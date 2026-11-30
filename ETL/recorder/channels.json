@@ -431,6 +431,20 @@
     "enabled": true
   },
   {
+    "id": "uk-government-live",
+    "name": "UK Government Live",
+    "group": "Government",
+    "hls_url": "https://vetostreams.akamaized.net/ukgovlive/main.m3u8",
+    "enabled": false
+  },
+  {
+    "id": "weightlifting-dreamboat-ch01",
+    "name": "Weightlifting (dreamboat-ch01)",
+    "group": "Sports",
+    "hls_url": "https://vetointv.akamaized.net/Dreamboat-CH01/master.m3u8",
+    "enabled": true
+  },
+  {
     "id": "veto-cricket-live",
     "name": "Veto Cricket Live",
     "group": "Sports",

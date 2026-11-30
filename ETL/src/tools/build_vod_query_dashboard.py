@@ -1207,10 +1207,67 @@ function renderRoutes(rows){
 }
 
 function renderMinutes(rows){
-  const minuteRows=grouped(rows,row=>row.minute_ist,0)
-    .sort((a,b)=>b.ips.size-a.ips.size||b.segments-a.segments)
-    .slice(0,50);
-  by('minutes').innerHTML=rowsHtml(minuteRows,group=>`<tr><td>${esc(group.label)}</td><td class="num">${countFmt.format(group.ips.size)}</td><td class="num">${countFmt.format(group.segments)}</td></tr>`,3);
+  const minutes=grouped(rows,row=>row.minute_ist,0);
+  minutes.sort((a,b)=>b.ips.size-a.ips.size||b.segments-a.segments);
+  by('minutes').innerHTML=rowsHtml(minutes.slice(0,50),group=>`<tr><td>${esc(group.label)}</td><td class="num">${countFmt.format(group.ips.size)}</td><td class="num">${countFmt.format(group.segments)}</td></tr>`,3);
+  renderMinuteTrend(minutes);
+}
+
+function renderMinuteTrend(minutes){
+  const chart=by('minuteTrendChart'), note=by('minuteTrendNote');
+  if(!minutes.length||!activeDays.length){
+    chart.innerHTML='<div class="chart-empty">No matching video activity</div>';
+    note.textContent='';
+    return;
+  }
+  // Parse the IST wall clock consistently in any browser time zone.
+  const toTime=value=>Date.parse(`${value.replace(' ','T')}Z`);
+  const dayMs=86400000;
+  const start=Date.parse(activeDays[0].date),end=Date.parse(activeDays.at(-1).date)+dayMs;
+  const dayCount=(end-start)/dayMs;
+  const band=dayCount>14?60:dayCount>3?15:1;
+  const step=band*60000;
+  const fullDays=new Set(activeDays.map(day=>day.date).filter(date=>!(dashboardIndex.partial_dates||[]).includes(date)));
+  const dateAt=time=>new Date(time).toISOString().slice(0,10);
+  const counts=Array.from({length:(end-start)/step},(_,index)=>fullDays.has(dateAt(start+index*step))?0:null);
+  for(const minute of minutes){
+    const index=Math.floor((toTime(minute.label)-start)/step);
+    if(index>=0&&index<counts.length)counts[index]=Math.max(counts[index]??0,minute.ips.size);
+  }
+  const width=720,height=250,left=55,right=22,top=18,bottom=35;
+  const plotWidth=width-left-right,plotHeight=height-top-bottom;
+  const max=Math.max(1,minutes[0].ips.size);
+  const x=index=>left+index*plotWidth/Math.max(1,counts.length-1);
+  const y=value=>top+(1-value/max)*plotHeight;
+  const labelAt=index=>new Date(start+index*step).toISOString().slice(dayCount===1?11:5,16).replace('T',' ');
+  const grid=[...new Set([0,.25,.5,.75,1].map(f=>Math.round(f*max)))].map(value=>
+    `<line x1="${left}" y1="${y(value)}" x2="${width-right}" y2="${y(value)}" class="chart-grid"/><text x="${left-7}" y="${y(value)+4}" text-anchor="end" class="chart-axis">${countFmt.format(value)}</text>`).join('');
+  const labels=[0,1,2,3,4].map(tick=>{
+    const index=Math.round(tick*(counts.length-1)/4);
+    return `<text x="${x(index)}" y="${height-13}" text-anchor="${tick===0?'start':tick===4?'end':'middle'}" class="chart-axis">${labelAt(index)}</text>`;
+  }).join('');
+  let path='',connect=false;
+  counts.forEach((value,index)=>{
+    if(value===null){connect=false;return;}
+    const point=`${x(index).toFixed(2)} ${y(value).toFixed(2)}`;
+    path+=connect?`L${point}`:`M${point}l0.01 0`;
+    connect=true;
+  });
+  chart.innerHTML=`<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Concurrent client IPs by IST time, ${band}-minute bands">${grid}${labels}<path d="${path}" fill="none" stroke="var(--teal)" stroke-width="2" stroke-linecap="round"/><circle r="4" fill="var(--teal)" stroke="white" visibility="hidden"/></svg>`;
+  const svg=chart.firstElementChild,marker=svg.querySelector('circle');
+  const description=band===1?'Distinct CLI IPs per minute':`Peak one-minute CLI IP count per ${band}-minute band`;
+  const peak=`${description} · Peak ${countFmt.format(minutes[0].ips.size)} at ${minutes[0].label} IST`;
+  note.textContent=peak;
+  svg.addEventListener('pointermove',event=>{
+    const point=svg.createSVGPoint();point.x=event.clientX;point.y=event.clientY;
+    const local=point.matrixTransform(svg.getScreenCTM().inverse());
+    const index=Math.max(0,Math.min(counts.length-1,Math.round((local.x-left)*(counts.length-1)/plotWidth)));
+    const value=counts[index];
+    marker.setAttribute('visibility',value===null?'hidden':'visible');
+    if(value!==null){marker.setAttribute('cx',x(index));marker.setAttribute('cy',y(value));}
+    note.textContent=`${labelAt(index)} IST · ${value===null?'No coverage':`${countFmt.format(value)} ${band===1?'concurrent':'peak concurrent'} CLI IPs`}`;
+  });
+  svg.addEventListener('pointerleave',()=>{marker.setAttribute('visibility','hidden');note.textContent=peak;});
 }
 
 function renderSessions(rows){
@@ -1352,6 +1409,7 @@ main{max-width:1440px;margin:auto;padding:16px}.kpis{display:grid;grid-template-
 <section><h2>Decoded Device and Platform</h2><div class="table-wrap"><table><thead><tr><th>Device type / Brand and model / OS / App platform</th><th class="num">CLI IPs</th><th class="num">Device IDs</th><th class="num">Sessions</th><th class="num">Watch time</th><th class="num">Segments</th></tr></thead><tbody id="devices"></tbody></table></div></section>
 <section><h2>Delivery Routes</h2><div class="table-wrap"><table><thead><tr><th>Host / Content code</th><th class="num">Segments</th><th class="num">CLI IPs</th><th class="num">Watch time</th></tr></thead><tbody id="routes"></tbody></table></div></section>
 <section><h2>Minute Concurrency</h2><div class="table-wrap"><table><thead><tr><th>IST minute</th><th class="num">Concurrent CLI IPs</th><th class="num">Segments</th></tr></thead><tbody id="minutes"></tbody></table></div></section>
+<section class="chart-panel"><h2>Concurrency Trend</h2><div class="chart-legend" id="minuteTrendNote"></div><div class="chart" id="minuteTrendChart"></div></section>
 </div>
 <section class="wide-section"><h2>Session Detail</h2><div class="table-wrap"><table><thead><tr><th>Title</th><th>Category</th><th>Session ID</th><th>Device ID</th><th>CLI IP</th><th>State</th><th>First request</th><th>Last request</th><th class="num">Request span</th><th class="num">Segment watch time</th></tr></thead><tbody id="sessionDetails"></tbody></table></div></section>
 <section class="wide-section"><h2>Segment Activity Ledger</h2><div class="event-controls"><input id="requestSearch" type="search" autocomplete="off" placeholder="Search title, category, status, CLI IP, decoded device, raw device, session, region, host, or path"><span class="ledger-count" id="ledgerCount"></span></div><div class="table-wrap"><table><thead><tr><th>First request IST</th><th class="num">Segments</th><th>Title</th><th>Category</th><th>Status</th><th>Channel</th><th>Decoded device</th><th>App platform / Raw device</th><th>CLI IP</th><th>Device ID</th><th>Session ID</th><th>Region</th><th>Host / Sample Path</th></tr></thead><tbody id="ledger"></tbody></table></div></section>
