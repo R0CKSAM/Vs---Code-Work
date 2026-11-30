@@ -1,0 +1,25 @@
+{
+  "baseline": "29 November STREAM master, two files, 28,191,301 requests; already ZSTD compressed",
+  "baseline_bytes": 1136875329,
+  "sample_rows": 1025767,
+  "sample_row_groups": 16,
+  "keep_for_current_dashboard": [
+    "reqTimeSec",
+    "cliIP",
+    "reqHost",
+    "UA",
+    "reqPath",
+    "queryStr",
+    "statusCode",
+    "bytes",
+    "country",
+    "state",
+    "city",
+    "asn"
+  ],
+  "preserved_basis": "queryStr retains device/session IDs and content parameters; UA supports the current device/OS classifications; paths/status/bytes support segment, manifest and bandwidth metrics. Keep extraction and lookup rules versioned.",
+  "lossless_scope": "Sample values round-trip exactly. Full raw schema only remains lossless when all 37 columns are kept. Projection retains selected raw values and request grain but discards other raw fields. Do not delete the source master on this basis.",
+  "coverage": "Storage changes do not fix missing source requests, missing identifier population or missing geography.",
+  "practical_choice": "ZSTD 9 gives approximately 57% reduction for the 12-field projection in this sample. ZSTD 19 gives approximately 60%, but sample write/verification took about nine times longer for this projection.",
+  "estimate_limit": "Full-day projected sizes are extrapolated sample estimates. No complete master rewrite was performed."
+}

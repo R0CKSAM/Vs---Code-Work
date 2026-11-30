@@ -1,0 +1,401 @@
+{
+  "source": "Y:\\Veto Logs Backup\\DO NOT DELETE\\source=Try\\request_detail",
+  "files": [
+    {
+      "file": "stream_request_detail_2026-11-29.parquet",
+      "bytes": 1331423327,
+      "rows": 28191301,
+      "schema": {
+        "UA": "string",
+        "asn": "string",
+        "billingRegion": "string",
+        "bytes": "string",
+        "cacheStatus": "string",
+        "cacheable": "string",
+        "city": "string",
+        "cliIP": "string",
+        "cmcd": "string",
+        "country": "string",
+        "errorCode": "string",
+        "fileSizeBucket": "string",
+        "lastByte": "string",
+        "maxAgeSec": "string",
+        "objSize": "string",
+        "overheadBytes": "string",
+        "queryStr": "string",
+        "reqEndTimeMSec": "string",
+        "reqHost": "string",
+        "reqId": "string",
+        "reqPath": "string",
+        "reqTimeSec": "string",
+        "rspContentLen": "string",
+        "rspContentType": "string",
+        "serverCountry": "string",
+        "startupError": "string",
+        "state": "string",
+        "statusCode": "string",
+        "throughput": "string",
+        "timeToFirstByte": "string",
+        "tlsOverheadTimeMSec": "string",
+        "tlsVersion": "string",
+        "totalBytes": "string",
+        "transferTimeMSec": "string",
+        "turnAroundTimeMSec": "string",
+        "uncompressedSize": "string",
+        "version": "string",
+        "request_ist": "timestamp[us]",
+        "device_id": "string",
+        "session_id": "string",
+        "channel_name": "string",
+        "channel": "string",
+        "content_title": "string",
+        "content_type": "string",
+        "category_name": "string",
+        "app_platform": "string",
+        "app_device": "string",
+        "decoded_os": "string",
+        "decoded_platform": "string",
+        "isp": "string"
+      }
+    }
+  ],
+  "rows": 28191301,
+  "columns": 50,
+  "fields": [
+    {
+      "field": "UA",
+      "type": "string",
+      "populated_rows": 28191300,
+      "missing_pct": 0.0
+    },
+    {
+      "field": "asn",
+      "type": "string",
+      "populated_rows": 28191301,
+      "missing_pct": 0.0
+    },
+    {
+      "field": "billingRegion",
+      "type": "string",
+      "populated_rows": 28191301,
+      "missing_pct": 0.0
+    },
+    {
+      "field": "bytes",
+      "type": "string",
+      "populated_rows": 28191301,
+      "missing_pct": 0.0
+    },
+    {
+      "field": "cacheStatus",
+      "type": "string",
+      "populated_rows": 28191301,
+      "missing_pct": 0.0
+    },
+    {
+      "field": "cacheable",
+      "type": "string",
+      "populated_rows": 28191301,
+      "missing_pct": 0.0
+    },
+    {
+      "field": "city",
+      "type": "string",
+      "populated_rows": 13465122,
+      "missing_pct": 52.2366
+    },
+    {
+      "field": "cliIP",
+      "type": "string",
+      "populated_rows": 28191301,
+      "missing_pct": 0.0
+    },
+    {
+      "field": "cmcd",
+      "type": "string",
+      "populated_rows": 0,
+      "missing_pct": 100.0
+    },
+    {
+      "field": "country",
+      "type": "string",
+      "populated_rows": 28191301,
+      "missing_pct": 0.0
+    },
+    {
+      "field": "errorCode",
+      "type": "string",
+      "populated_rows": 483238,
+      "missing_pct": 98.2859
+    },
+    {
+      "field": "fileSizeBucket",
+      "type": "string",
+      "populated_rows": 28191276,
+      "missing_pct": 0.0001
+    },
+    {
+      "field": "lastByte",
+      "type": "string",
+      "populated_rows": 28191301,
+      "missing_pct": 0.0
+    },
+    {
+      "field": "maxAgeSec",
+      "type": "string",
+      "populated_rows": 28191301,
+      "missing_pct": 0.0
+    },
+    {
+      "field": "objSize",
+      "type": "string",
+      "populated_rows": 28191301,
+      "missing_pct": 0.0
+    },
+    {
+      "field": "overheadBytes",
+      "type": "string",
+      "populated_rows": 691307,
+      "missing_pct": 97.5478
+    },
+    {
+      "field": "queryStr",
+      "type": "string",
+      "populated_rows": 5313136,
+      "missing_pct": 81.1533
+    },
+    {
+      "field": "reqEndTimeMSec",
+      "type": "string",
+      "populated_rows": 28191301,
+      "missing_pct": 0.0
+    },
+    {
+      "field": "reqHost",
+      "type": "string",
+      "populated_rows": 28191301,
+      "missing_pct": 0.0
+    },
+    {
+      "field": "reqId",
+      "type": "string",
+      "populated_rows": 28191301,
+      "missing_pct": 0.0
+    },
+    {
+      "field": "reqPath",
+      "type": "string",
+      "populated_rows": 28188511,
+      "missing_pct": 0.0099
+    },
+    {
+      "field": "reqTimeSec",
+      "type": "string",
+      "populated_rows": 28191301,
+      "missing_pct": 0.0
+    },
+    {
+      "field": "rspContentLen",
+      "type": "string",
+      "populated_rows": 28191301,
+      "missing_pct": 0.0
+    },
+    {
+      "field": "rspContentType",
+      "type": "string",
+      "populated_rows": 28186926,
+      "missing_pct": 0.0155
+    },
+    {
+      "field": "serverCountry",
+      "type": "string",
+      "populated_rows": 28191301,
+      "missing_pct": 0.0
+    },
+    {
+      "field": "startupError",
+      "type": "string",
+      "populated_rows": 28191301,
+      "missing_pct": 0.0
+    },
+    {
+      "field": "state",
+      "type": "string",
+      "populated_rows": 28032491,
+      "missing_pct": 0.5633
+    },
+    {
+      "field": "statusCode",
+      "type": "string",
+      "populated_rows": 28191301,
+      "missing_pct": 0.0
+    },
+    {
+      "field": "throughput",
+      "type": "string",
+      "populated_rows": 28191301,
+      "missing_pct": 0.0
+    },
+    {
+      "field": "timeToFirstByte",
+      "type": "string",
+      "populated_rows": 28191301,
+      "missing_pct": 0.0
+    },
+    {
+      "field": "tlsOverheadTimeMSec",
+      "type": "string",
+      "populated_rows": 28184380,
+      "missing_pct": 0.0246
+    },
+    {
+      "field": "tlsVersion",
+      "type": "string",
+      "populated_rows": 28189686,
+      "missing_pct": 0.0057
+    },
+    {
+      "field": "totalBytes",
+      "type": "string",
+      "populated_rows": 28191301,
+      "missing_pct": 0.0
+    },
+    {
+      "field": "transferTimeMSec",
+      "type": "string",
+      "populated_rows": 28191301,
+      "missing_pct": 0.0
+    },
+    {
+      "field": "turnAroundTimeMSec",
+      "type": "string",
+      "populated_rows": 28191301,
+      "missing_pct": 0.0
+    },
+    {
+      "field": "uncompressedSize",
+      "type": "string",
+      "populated_rows": 16193844,
+      "missing_pct": 42.5573
+    },
+    {
+      "field": "version",
+      "type": "string",
+      "populated_rows": 28191301,
+      "missing_pct": 0.0
+    },
+    {
+      "field": "request_ist",
+      "type": "timestamp[us]",
+      "populated_rows": 28191301,
+      "missing_pct": 0.0
+    },
+    {
+      "field": "device_id",
+      "type": "string",
+      "populated_rows": 264817,
+      "missing_pct": 99.0606
+    },
+    {
+      "field": "session_id",
+      "type": "string",
+      "populated_rows": 264818,
+      "missing_pct": 99.0606
+    },
+    {
+      "field": "channel_name",
+      "type": "string",
+      "populated_rows": 19051,
+      "missing_pct": 99.9324
+    },
+    {
+      "field": "channel",
+      "type": "string",
+      "populated_rows": 270769,
+      "missing_pct": 99.0395
+    },
+    {
+      "field": "content_title",
+      "type": "string",
+      "populated_rows": 285138,
+      "missing_pct": 98.9886
+    },
+    {
+      "field": "content_type",
+      "type": "string",
+      "populated_rows": 290369,
+      "missing_pct": 98.97
+    },
+    {
+      "field": "category_name",
+      "type": "string",
+      "populated_rows": 272475,
+      "missing_pct": 99.0335
+    },
+    {
+      "field": "app_platform",
+      "type": "string",
+      "populated_rows": 290369,
+      "missing_pct": 98.97
+    },
+    {
+      "field": "app_device",
+      "type": "string",
+      "populated_rows": 290367,
+      "missing_pct": 98.97
+    },
+    {
+      "field": "decoded_os",
+      "type": "string",
+      "populated_rows": 28191301,
+      "missing_pct": 0.0
+    },
+    {
+      "field": "decoded_platform",
+      "type": "string",
+      "populated_rows": 28191301,
+      "missing_pct": 0.0
+    },
+    {
+      "field": "isp",
+      "type": "string",
+      "populated_rows": 28190500,
+      "missing_pct": 0.0028
+    }
+  ],
+  "stats": {
+    "raw_requests": 28191301,
+    "first_ist": "2026-11-29 00:00:00.008000",
+    "last_ist": "2026-11-29 23:59:59.997000",
+    "outside_29nov_ist": 0,
+    "invalid_ist": 0,
+    "invalid_status": 0,
+    "invalid_bytes": 0,
+    "invalid_epoch": 0,
+    "unique_ips": 36851,
+    "nonblank_device_ids": 19137,
+    "nonblank_session_ids": 27513,
+    "broad_ts_requests": 11629576,
+    "successful_manifest_requests": 16271809,
+    "successful_ts_bytes": 43546848369902,
+    "ts_rows_with_device_id": 12712,
+    "ts_rows_with_session_id": 12712
+  },
+  "master_current_files": [
+    {
+      "file": "part_stream_2026_11_28_0.parquet",
+      "bytes": 55993995,
+      "rows": 1489733
+    },
+    {
+      "file": "part_stream_2026_11_29_0.parquet",
+      "bytes": 1080881334,
+      "rows": 26701568
+    }
+  ],
+  "master_current_rows": 28191301,
+  "extraction_sample_rows": 100000,
+  "extraction_mismatch_counts": {},
+  "elapsed_seconds": 94.6,
+  "note": "Full-file field/numeric/date scans; extraction parity checked only on first 100000 rows. Raw identifiers not exported. Count parity alone does not prove row-for-row equality."
+}

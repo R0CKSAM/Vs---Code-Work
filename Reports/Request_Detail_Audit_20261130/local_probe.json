@@ -1,0 +1,16 @@
+{
+  "raw_requests": 34582,
+  "unique_ips": 356,
+  "broad_ts_requests": 13961,
+  "grafana_eligible_segments": 13961,
+  "nonblank_device_ids": 23,
+  "nonblank_session_ids": 23,
+  "exact_ip_ua_combinations": 371,
+  "requests_with_ua": 34582,
+  "requests_with_device_id": 534,
+  "requests_with_session_id": 534,
+  "requests_with_city": 15281,
+  "successful_manifest_requests": 19925,
+  "successful_ts_bytes": 43441319547,
+  "non_200_206_requests": 678
+}

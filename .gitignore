@@ -72,3 +72,6 @@ Raj/P3-chrome report/output/
 /Reports/Sports_Identity_Explorer_*/identity*.duckdb*
 /Reports/Sports_Identity_Explorer_*/*.log
 /SPORTS-PDF/identity-explorer/__pycache__/
+/Reports/Dashboard_Storage_Benchmark_*/*.parquet
+/Reports/Request_Detail_Audit_*/scratch/
+/Reports/Try_Grafana_Field_Audit_*/scratch/

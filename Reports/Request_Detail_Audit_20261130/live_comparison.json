@@ -1,0 +1,111 @@
+{
+  "window": {
+    "fromUtc": "2026-11-28T18:30:00.000Z",
+    "label": "29 November 2026, 00:00\u00c3\u00a2\u00e2\u201a\u00ac\u00e2\u20ac\u015300:05 IST, end exclusive",
+    "toUtcExclusive": "2026-11-28T18:35:00.000Z"
+  },
+  "comparison": [
+    {
+      "metric": "raw_requests",
+      "request_detail": 34582,
+      "grafana": 34614,
+      "grafana_minus_detail": 32,
+      "difference_pct_vs_detail": 0.0925
+    },
+    {
+      "metric": "unique_ips",
+      "request_detail": 356,
+      "grafana": 358,
+      "grafana_minus_detail": 2,
+      "difference_pct_vs_detail": 0.5618
+    },
+    {
+      "metric": "broad_ts_requests",
+      "request_detail": 13961,
+      "grafana": 13971,
+      "grafana_minus_detail": 10,
+      "difference_pct_vs_detail": 0.0716
+    },
+    {
+      "metric": "grafana_eligible_segments",
+      "request_detail": 13961,
+      "grafana": 13971,
+      "grafana_minus_detail": 10,
+      "difference_pct_vs_detail": 0.0716
+    },
+    {
+      "metric": "nonblank_device_ids",
+      "request_detail": 23,
+      "grafana": 23,
+      "grafana_minus_detail": 0,
+      "difference_pct_vs_detail": 0.0
+    },
+    {
+      "metric": "nonblank_session_ids",
+      "request_detail": 23,
+      "grafana": 23,
+      "grafana_minus_detail": 0,
+      "difference_pct_vs_detail": 0.0
+    },
+    {
+      "metric": "exact_ip_ua_combinations",
+      "request_detail": 371,
+      "grafana": 373,
+      "grafana_minus_detail": 2,
+      "difference_pct_vs_detail": 0.5391
+    },
+    {
+      "metric": "requests_with_ua",
+      "request_detail": 34582,
+      "grafana": 34614,
+      "grafana_minus_detail": 32,
+      "difference_pct_vs_detail": 0.0925
+    },
+    {
+      "metric": "requests_with_device_id",
+      "request_detail": 534,
+      "grafana": 534,
+      "grafana_minus_detail": 0,
+      "difference_pct_vs_detail": 0.0
+    },
+    {
+      "metric": "requests_with_session_id",
+      "request_detail": 534,
+      "grafana": 534,
+      "grafana_minus_detail": 0,
+      "difference_pct_vs_detail": 0.0
+    },
+    {
+      "metric": "requests_with_city",
+      "request_detail": 15281,
+      "grafana": 15293,
+      "grafana_minus_detail": 12,
+      "difference_pct_vs_detail": 0.0785
+    },
+    {
+      "metric": "successful_manifest_requests",
+      "request_detail": 19925,
+      "grafana": 19938,
+      "grafana_minus_detail": 13,
+      "difference_pct_vs_detail": 0.0652
+    },
+    {
+      "metric": "successful_ts_bytes",
+      "request_detail": 43441319547,
+      "grafana": 43476459755,
+      "grafana_minus_detail": 35140208,
+      "difference_pct_vs_detail": 0.0809
+    },
+    {
+      "metric": "non_200_206_requests",
+      "request_detail": 678,
+      "grafana": 678,
+      "grafana_minus_detail": 0,
+      "difference_pct_vs_detail": 0.0
+    }
+  ],
+  "master": {
+    "requests": 34582,
+    "unique_ips": 356
+  }
+}

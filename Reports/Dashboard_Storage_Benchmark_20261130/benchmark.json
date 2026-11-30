@@ -1,0 +1,125 @@
+{
+  "source": "Y:\\Veto Logs Backup\\DO NOT DELETE\\source=stream\\year=2026\\month=11\\day=29",
+  "source_bytes": 1136875329,
+  "source_rows": 28191301,
+  "sample_rows": 1025767,
+  "sampled_row_groups": 16,
+  "source_row_groups": 248,
+  "results": [
+    {
+      "variant": "all_37_raw_columns",
+      "columns": 37,
+      "sample_rows": 1025767,
+      "zstd_level": 3,
+      "bytes": 41054173,
+      "exact_value_roundtrip": true,
+      "write_verify_seconds": 3.03,
+      "reduction_vs_sample_all37_zstd3_pct": 0.0,
+      "estimated_day_bytes_by_sample_ratio": 1136875329
+    },
+    {
+      "variant": "all_37_raw_columns",
+      "columns": 37,
+      "sample_rows": 1025767,
+      "zstd_level": 9,
+      "bytes": 39286549,
+      "exact_value_roundtrip": true,
+      "write_verify_seconds": 3.73,
+      "reduction_vs_sample_all37_zstd3_pct": 4.31,
+      "estimated_day_bytes_by_sample_ratio": 1087926149
+    },
+    {
+      "variant": "dashboard_12_columns",
+      "columns": 12,
+      "sample_rows": 1025767,
+      "zstd_level": 3,
+      "bytes": 19076642,
+      "exact_value_roundtrip": true,
+      "write_verify_seconds": 0.95,
+      "reduction_vs_sample_all37_zstd3_pct": 53.53,
+      "estimated_day_bytes_by_sample_ratio": 528271843
+    },
+    {
+      "variant": "dashboard_12_columns",
+      "columns": 12,
+      "sample_rows": 1025767,
+      "zstd_level": 9,
+      "bytes": 17667229,
+      "exact_value_roundtrip": true,
+      "write_verify_seconds": 1.61,
+      "reduction_vs_sample_all37_zstd3_pct": 56.97,
+      "estimated_day_bytes_by_sample_ratio": 489242270
+    },
+    {
+      "variant": "dashboard_plus_request_trace_13",
+      "columns": 13,
+      "sample_rows": 1025767,
+      "zstd_level": 3,
+      "bytes": 25826909,
+      "exact_value_roundtrip": true,
+      "write_verify_seconds": 1.08,
+      "reduction_vs_sample_all37_zstd3_pct": 37.09,
+      "estimated_day_bytes_by_sample_ratio": 715200758
+    },
+    {
+      "variant": "dashboard_plus_request_trace_13",
+      "columns": 13,
+      "sample_rows": 1025767,
+      "zstd_level": 9,
+      "bytes": 24295135,
+      "exact_value_roundtrip": true,
+      "write_verify_seconds": 1.97,
+      "reduction_vs_sample_all37_zstd3_pct": 40.82,
+      "estimated_day_bytes_by_sample_ratio": 672782755
+    },
+    {
+      "variant": "all_37_raw_columns",
+      "columns": 37,
+      "sample_rows": 1025767,
+      "zstd_level": 19,
+      "bytes": 36776021,
+      "exact_value_roundtrip": true,
+      "write_verify_seconds": 22.45,
+      "reduction_vs_sample_all37_zstd3_pct": 10.42,
+      "estimated_day_bytes_by_sample_ratio": 1018404413
+    },
+    {
+      "variant": "dashboard_12_columns",
+      "columns": 12,
+      "sample_rows": 1025767,
+      "zstd_level": 19,
+      "bytes": 16266725,
+      "exact_value_roundtrip": true,
+      "write_verify_seconds": 14.93,
+      "reduction_vs_sample_all37_zstd3_pct": 60.38,
+      "estimated_day_bytes_by_sample_ratio": 450459405
+    },
+    {
+      "variant": "dashboard_plus_request_trace_13",
+      "columns": 13,
+      "sample_rows": 1025767,
+      "zstd_level": 19,
+      "bytes": 22270400,
+      "exact_value_roundtrip": true,
+      "write_verify_seconds": 17.62,
+      "reduction_vs_sample_all37_zstd3_pct": 45.75,
+      "estimated_day_bytes_by_sample_ratio": 616713637
+    }
+  ],
+  "dashboard_columns": [
+    "reqTimeSec",
+    "cliIP",
+    "reqHost",
+    "UA",
+    "reqPath",
+    "queryStr",
+    "statusCode",
+    "bytes",
+    "country",
+    "state",
+    "city",
+    "asn"
+  ],
+  "elapsed_seconds": 17.4,
+  "caveat": "Full-day sizes are estimates from sample ratios, not measured complete-day rewrites. Original master is already ZSTD. Exact roundtrip checks cover all selected values in the sample; dropping columns loses nonselected raw information."
+}
