@@ -1,0 +1,150 @@
+{
+  "core_missing_fields": [
+    "reqTimeSec",
+    "device_id",
+    "session_id",
+    "UA",
+    "statusCode",
+    "reqPath",
+    "queryStr",
+    "bytes",
+    "reqId"
+  ],
+  "architecture": "Keep request-grain fact table with parsed identifiers and metadata. Build minute/channel/geo summaries separately. Adding columns after aggregation cannot recover discarded information.",
+  "coverage_limit": "Identifier parameters occur only on some requests. Never assign device identity to missing rows using IP alone. Exact people count is not established.",
+  "snapshot_limit": "Date partitions may gain late-arriving files. Freeze input manifests for comparisons; adding fields alone cannot correct differing source populations.",
+  "fields": [
+    {
+      "parameter": "reqTimeSec",
+      "source": "Direct master column",
+      "handling": "Keep original UTC request timestamp; derive IST/minute separately",
+      "restores": "Exact time filters, event ordering, minute charts"
+    },
+    {
+      "parameter": "device_id",
+      "source": "Extract from queryStr parameter device_id",
+      "handling": "Preserve raw value and normalized value; retain null/missing/blank flags; match Grafana extraction",
+      "restores": "Device uniques, device/IP relationships; app-traffic only where ID exists"
+    },
+    {
+      "parameter": "session_id",
+      "source": "Extract from queryStr parameter session_id",
+      "handling": "Preserve raw value and missing/blank handling; do not invent an ID from IP",
+      "restores": "Session uniques and sessions-per-device panels"
+    },
+    {
+      "parameter": "UA",
+      "source": "Direct master column",
+      "handling": "Retain complete raw UA separately from derived OS/Platform",
+      "restores": "IP+UA distincts; exact Grafana device/OS CASE rules; reclassification"
+    },
+    {
+      "parameter": "statusCode",
+      "source": "Direct master column",
+      "handling": "Retain numeric status",
+      "restores": "200/206 eligibility, HTTP error/status breakdown"
+    },
+    {
+      "parameter": "reqPath",
+      "source": "Direct master column",
+      "handling": "Retain original path; derive media/segment flags separately",
+      "restores": "Successful TS predicates, filename matching and manifest counts"
+    },
+    {
+      "parameter": "queryStr",
+      "source": "Direct master column",
+      "handling": "Retain original query string alongside parsed fields",
+      "restores": "Identifiers, content metadata, channel filters, later reprocessing"
+    },
+    {
+      "parameter": "bytes",
+      "source": "Direct master column",
+      "handling": "Preserve original response-byte field; do not substitute objSize or totalBytes",
+      "restores": "Grafana video bandwidth SUM(bytes)"
+    },
+    {
+      "parameter": "reqId",
+      "source": "Direct master column",
+      "handling": "Retain for request trace/reconciliation; do not assume it alone is a proven dedupe key",
+      "restores": "Diagnose count differences and processing lineage"
+    },
+    {
+      "parameter": "channel_name_request",
+      "source": "queryStr channel_name; also preserve channel separately",
+      "handling": "Preserve both raw parameter names; version any fallback to locally mapped channel",
+      "restores": "Match Grafana channel_name scope and prevent channel-identity confusion"
+    },
+    {
+      "parameter": "content_title_request",
+      "source": "queryStr content_title",
+      "handling": "Keep raw and URL-decoded title; preserve requested value separately from joined/inferred titles",
+      "restores": "Manifest-only popular content, title-level users/sessions"
+    },
+    {
+      "parameter": "content_type",
+      "source": "queryStr content_type",
+      "handling": "Keep as its own dimension",
+      "restores": "Live/VOD/content-type filters"
+    },
+    {
+      "parameter": "category_name",
+      "source": "queryStr category_name",
+      "handling": "Preserve original category",
+      "restores": "Category-level content/audience reporting"
+    },
+    {
+      "parameter": "platform_request",
+      "source": "queryStr platform",
+      "handling": "Keep distinct from derived UA Platform label",
+      "restores": "App-reported platform vs browser/device classifier audit"
+    },
+    {
+      "parameter": "device_request",
+      "source": "queryStr device",
+      "handling": "Preserve separately; this is not the stable device_id",
+      "restores": "App-provided device label"
+    },
+    {
+      "parameter": "reqHost, cliIP, country, state, city, asn",
+      "source": "Direct master columns; already retained under aliases in Try",
+      "handling": "Keep raw fields; distinguish missing geography from derived/enriched labels",
+      "restores": "Retain existing host/IP/geo capabilities"
+    },
+    {
+      "parameter": "source_file / source_partition / build_version",
+      "source": "Processing provenance; source path and exporter metadata",
+      "handling": "Record input manifest/fingerprints and late-arrival policy",
+      "restores": "Avoid silently comparing stale or differently populated snapshots"
+    },
+    {
+      "parameter": "cp",
+      "source": "Not in the 37-column sampled master schemas",
+      "handling": "Needs a richer retained source or feed metadata; do not infer from host alone",
+      "restores": "CP/feed-level reconciliation"
+    },
+    {
+      "parameter": "cmcd / player heartbeat / real playback duration",
+      "source": "cmcd column exists but empty in this sample; heartbeat events not established",
+      "handling": "Audit telemetry availability before promising player analytics",
+      "restores": "True watch time/concurrency/ad metrics cannot be fixed by request-count columns alone"
+    },
+    {
+      "parameter": "success_ts_requests",
+      "source": "Derive before aggregation from reqPath + statusCode",
+      "handling": "Copy exact current Grafana eligibility predicate, including segment filename rule",
+      "restores": "Comparable playtime and segment totals"
+    },
+    {
+      "parameter": "master_manifest_requests",
+      "source": "Derive before aggregation from path/URL + statusCode according to each panel",
+      "handling": "Use each panel definition; not all m3u8 requests or requests-minus-TS",
+      "restores": "Comparable manifest-view proxy"
+    },
+    {
+      "parameter": "successful_ts_bytes",
+      "source": "Derive before aggregation from bytes + reqPath + statusCode",
+      "handling": "Use SUM(bytes) for successful matching TS requests",
+      "restores": "Comparable video bandwidth rollups"
+    }
+  ]
+}

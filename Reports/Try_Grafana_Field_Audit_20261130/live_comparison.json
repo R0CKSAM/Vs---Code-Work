@@ -1,0 +1,50 @@
+{
+  "live_dashboard_version": 309,
+  "orgId": 743,
+  "filters": [],
+  "window": {
+    "fromUtc": "2026-11-23T18:30:00.000Z",
+    "label": "24 November 2026, 00:00\u00c3\u00a2\u00e2\u201a\u00ac\u00e2\u20ac\u015300:05 IST, end exclusive",
+    "toUtcExclusive": "2026-11-23T18:35:00.000Z"
+  },
+  "live_metrics": {
+    "raw_requests": 36699,
+    "unique_ips": 379,
+    "broad_ts_requests": 15119,
+    "grafana_eligible_segments": 15118,
+    "nonblank_device_ids": 36,
+    "nonblank_session_ids": 37,
+    "exact_ip_ua_combinations": 398,
+    "requests_with_ua": 36699,
+    "requests_with_device_id": 726,
+    "requests_with_session_id": 726,
+    "requests_with_city": 18294,
+    "successful_manifest_requests": 20668,
+    "successful_ts_bytes": 49389979148,
+    "non_200_206_requests": 905
+  },
+  "comparison": [
+    {
+      "metric": "requests",
+      "parquet": 36530,
+      "grafana": 36699,
+      "grafana_minus_parquet": 169,
+      "difference_pct_vs_parquet": 0.4626
+    },
+    {
+      "metric": "unique_ips",
+      "parquet": 377,
+      "grafana": 379,
+      "grafana_minus_parquet": 2,
+      "difference_pct_vs_parquet": 0.5305
+    },
+    {
+      "metric": "broad_ts_requests",
+      "parquet": 14991,
+      "grafana": 15119,
+      "grafana_minus_parquet": 128,
+      "difference_pct_vs_parquet": 0.8538
+    }
+  ],
+  "caution": "Five-minute spot check only; does not establish full-date parity. Exact nonblank ID counts differ in definition from Grafana uniq() panels."
+}

@@ -1,0 +1,182 @@
+{
+  "capturedAt": "2026-11-30T11:34:12.750Z",
+  "data": {
+    "results": {
+      "A": {
+        "frames": [
+          {
+            "data": {
+              "values": [
+                [
+                  36699
+                ],
+                [
+                  379
+                ],
+                [
+                  15119
+                ],
+                [
+                  15118
+                ],
+                [
+                  36
+                ],
+                [
+                  37
+                ],
+                [
+                  398
+                ],
+                [
+                  36699
+                ],
+                [
+                  726
+                ],
+                [
+                  726
+                ],
+                [
+                  18294
+                ],
+                [
+                  20668
+                ],
+                [
+                  49389979148
+                ],
+                [
+                  905
+                ]
+              ]
+            },
+            "schema": {
+              "fields": [
+                {
+                  "name": "raw_requests",
+                  "type": "number",
+                  "typeInfo": {
+                    "frame": "uint64"
+                  }
+                },
+                {
+                  "name": "unique_ips",
+                  "type": "number",
+                  "typeInfo": {
+                    "frame": "uint64"
+                  }
+                },
+                {
+                  "name": "broad_ts_requests",
+                  "type": "number",
+                  "typeInfo": {
+                    "frame": "uint64"
+                  }
+                },
+                {
+                  "name": "grafana_eligible_segments",
+                  "type": "number",
+                  "typeInfo": {
+                    "frame": "uint64"
+                  }
+                },
+                {
+                  "name": "nonblank_device_ids",
+                  "type": "number",
+                  "typeInfo": {
+                    "frame": "uint64"
+                  }
+                },
+                {
+                  "name": "nonblank_session_ids",
+                  "type": "number",
+                  "typeInfo": {
+                    "frame": "uint64"
+                  }
+                },
+                {
+                  "name": "exact_ip_ua_combinations",
+                  "type": "number",
+                  "typeInfo": {
+                    "frame": "uint64"
+                  }
+                },
+                {
+                  "name": "requests_with_ua",
+                  "type": "number",
+                  "typeInfo": {
+                    "frame": "uint64"
+                  }
+                },
+                {
+                  "name": "requests_with_device_id",
+                  "type": "number",
+                  "typeInfo": {
+                    "frame": "uint64"
+                  }
+                },
+                {
+                  "name": "requests_with_session_id",
+                  "type": "number",
+                  "typeInfo": {
+                    "frame": "uint64"
+                  }
+                },
+                {
+                  "name": "requests_with_city",
+                  "type": "number",
+                  "typeInfo": {
+                    "frame": "uint64"
+                  }
+                },
+                {
+                  "name": "successful_manifest_requests",
+                  "type": "number",
+                  "typeInfo": {
+                    "frame": "uint64"
+                  }
+                },
+                {
+                  "name": "successful_ts_bytes",
+                  "type": "number",
+                  "typeInfo": {
+                    "frame": "uint64",
+                    "nullable": true
+                  }
+                },
+                {
+                  "name": "non_200_206_requests",
+                  "type": "number",
+                  "typeInfo": {
+                    "frame": "uint64"
+                  }
+                }
+              ],
+              "meta": {
+                "executedQueryString": "SELECT count() AS raw_requests, uniqExact(cliIP) AS unique_ips,\n    countIf(reqPath LIKE '%.ts') AS broad_ts_requests,\n    countIf(1=1\n  AND reqPath LIKE '%.ts'\n  AND statusCode IN (200, 206)\n  AND extract(reqPath, '[-_](\\\\d+)\\\\.ts$') != ''\n  AND 1=1) AS grafana_eligible_segments,\n    uniqExactIf(device_id,device_id != '') AS nonblank_device_ids,\n    uniqExactIf(session_id,session_id != '') AS nonblank_session_ids,\n    uniqExact(cliIP,UA) AS exact_ip_ua_combinations,\n    countIf(UA != '') AS requests_with_ua,\n    countIf(device_id != '') AS requests_with_device_id,\n    countIf(session_id != '') AS requests_with_session_id,\n    countIf(city != '') AS requests_with_city,\n    countIf(reqPath LIKE '%.m3u8' AND statusCode IN (200,206)) AS successful_manifest_requests,\n    sumIf(bytes,reqPath LIKE '%.ts' AND statusCode IN (200,206)) AS successful_ts_bytes,\n    countIf(statusCode NOT IN (200,206)) AS non_200_206_requests\n    FROM Veto_Streamin.logs WHERE reqTimeSec >= toDateTime(1795458600,'UTC') AND reqTimeSec < toDateTime(1795458900,'UTC') SETTINGS hdx_query_max_execution_time=45",
+                "preferredVisualisationType": "table",
+                "typeVersion": [
+                  0,
+                  0
+                ]
+              },
+              "name": "A",
+              "refId": "A"
+            }
+          }
+        ],
+        "status": 200
+      }
+    }
+  },
+  "filters": [],
+  "ok": true,
+  "orgId": 743,
+  "sql": "SELECT count() AS raw_requests, uniqExact(cliIP) AS unique_ips,\n    countIf(reqPath LIKE '%.ts') AS broad_ts_requests,\n    countIf(1=1\n  AND reqPath LIKE '%.ts'\n  AND statusCode IN (200, 206)\n  AND extract(reqPath, '[-_](\\\\d+)\\\\.ts$') != ''\n  AND 1=1) AS grafana_eligible_segments,\n    uniqExactIf(device_id,device_id != '') AS nonblank_device_ids,\n    uniqExactIf(session_id,session_id != '') AS nonblank_session_ids,\n    uniqExact(cliIP,UA) AS exact_ip_ua_combinations,\n    countIf(UA != '') AS requests_with_ua,\n    countIf(device_id != '') AS requests_with_device_id,\n    countIf(session_id != '') AS requests_with_session_id,\n    countIf(city != '') AS requests_with_city,\n    countIf(reqPath LIKE '%.m3u8' AND statusCode IN (200,206)) AS successful_manifest_requests,\n    sumIf(bytes,reqPath LIKE '%.ts' AND statusCode IN (200,206)) AS successful_ts_bytes,\n    countIf(statusCode NOT IN (200,206)) AS non_200_206_requests\n    FROM Veto_Streamin.logs WHERE reqTimeSec >= toDateTime(1795458600,'UTC') AND reqTimeSec < toDateTime(1795458900,'UTC') SETTINGS hdx_query_max_execution_time=45",
+  "window": {
+    "fromUtc": "2026-11-23T18:30:00.000Z",
+    "label": "24 November 2026, 00:00â€“00:05 IST, end exclusive",
+    "toUtcExclusive": "2026-11-23T18:35:00.000Z"
+  }
+}

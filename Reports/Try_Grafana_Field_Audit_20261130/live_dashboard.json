@@ -1,0 +1,802 @@
+{
+  "capturedAt": "2026-11-30T11:33:24.260Z",
+  "dashboard": {
+    "panels": [
+      {
+        "id": 73,
+        "targets": [],
+        "title": "Session and Users Stats",
+        "type": "row"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 2,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT uniq(device_id) as total_users\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\nAND $__adHocFilter() ",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Users ( Based on Device ID - APP DATA) ",
+        "type": "stat"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 1,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT uniq(session_id) as total_session\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\nAND $__adHocFilter() ",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Sessions (Based on Session ID in query String - APP DATA)",
+        "type": "stat"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 8,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT uniqExact(cliIP) AS unique_cliIP\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\nAND $__adHocFilter() ",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Users  (Based on Uniq IP)",
+        "type": "stat"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 6,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "WITH tbl AS (\n  SELECT \n    uniq(session_id) as count_unique, \n    device_id\n  FROM ${table}\n  WHERE $__timeFilter(reqTimeSec)\n    AND $__adHocFilter()\n  GROUP BY 2   \n)\n\nSELECT countIf(count_unique = 1) as new_users\nFROM tbl\n",
+            "refId": "A"
+          }
+        ],
+        "title": "Total New Users ( Based on Device ID - APP DATA) ",
+        "type": "stat"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 7,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "WITH tbl AS (\n  SELECT \n    uniq(session_id) as count_unique, \n    device_id\n  FROM ${table}\n  WHERE $__timeFilter(reqTimeSec)\n    AND $__adHocFilter()\n  GROUP BY 2   \n)\n\nSELECT countIf(count_unique > 1) as returning_users\nFROM tbl\n",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Returning Users ( Based on Device ID - APP DATA) ",
+        "type": "stat"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 12,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT uniq(cliIP, UA) as total_sessions\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\nAND $__adHocFilter() ",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Sessions  (Based on Uniq IP & UA)",
+        "type": "stat"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 5,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT \ncount() as total_views\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec) \nAND ${master_manifest}\nAND $__adHocFilter() ",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Views (Total Master Manifest Requests)",
+        "type": "stat"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 41,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT \n  ROUND(count() * 6 / 3600.0, 2) as total_playtime_hours\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\n  AND reqPath LIKE '%.ts'\n  AND reqPath NOT LIKE '%.m3u8'\n  AND statusCode IN (200, 206)\n  AND extract(reqPath, '[-_](\\\\d+)\\\\.ts$') != ''\n  AND $__adHocFilter()\n  SETTINGS hdx_query_max_execution_time=60, hdx_query_admin_comment='db=${__dashboard}; dp=Total Session Duration (Hours); du=${__user.login}'",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Session Duration (Hours)",
+        "type": "stat"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 49,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT \n  ROUND(\n    (count() * 6 / 60.0) / uniq(cliIP),\n    2\n  ) as avg_watch_minutes_per_user\n  \nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\n  AND reqPath LIKE '%.ts'\n  AND reqPath NOT LIKE '%.m3u8'\n  AND statusCode IN (200, 206)\n  AND channel_name != ''\n  AND extract(reqPath, '[-_](\\\\d+)\\\\.ts$') != ''\n  AND $__adHocFilter()",
+            "refId": "A"
+          }
+        ],
+        "title": "Avg Watch Time per user (Based on Unique IP)",
+        "type": "stat"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 11,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT \n    uniq(cliIP) AS unique_cliIP,\n    uniq(cliIP, UA) AS unique_session\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec) \n    AND $__adHocFilter()",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Unique IPs & Session",
+        "type": "table"
+      },
+      {
+        "id": 74,
+        "targets": [],
+        "title": "Total Users ( Based on Device ID - APP DATA)  - Time Series",
+        "type": "row"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 4,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT \nuniq(device_id) as uniq_users, \n$__timeInterval(toStartOfMinute(reqTimeSec)) as time\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\nAND $__adHocFilter() \nGROUP BY time",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Users ( Based on Device ID - APP DATA) - Per Minute",
+        "type": "timeseries"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 67,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "WITH bucket AS (\n    SELECT \n        toStartOfInterval(reqTimeSec + INTERVAL 1 MINUTE, INTERVAL 1 MINUTE) AS time,\n        toStartOfInterval(reqTimeSec, INTERVAL 5 MINUTE) AS window_5m, \n        uniq(device_id) AS value\n    FROM ${table}\n    WHERE $__timeFilter(reqTimeSec)\n        AND $__adHocFilter() \n    GROUP BY time, window_5m\n    ORDER BY time\n), \nper_minute AS (\n    SELECT\n        time,\n        window_5m,\n        value, \n        row_number() OVER (\n            PARTITION BY window_5m\n            ORDER BY time\n        ) AS ranked\n    FROM bucket\n),\ncumulative AS (\n    -- Calculate cumulative sum for ALL rows\n    SELECT\n        time,\n        window_5m,\n        value AS total_device,\n        sum(value) OVER (\n            PARTITION BY window_5m\n            ORDER BY time\n            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW\n        ) AS cumulative_sum_5_min,\n        ranked\n    FROM per_minute\n)\n\n-- THEN filter to show only the 5th minute\nSELECT\n    time,\n    window_5m,\n    -- total_device,\n    cumulative_sum_5_min\nFROM cumulative\nWHERE ranked = 5\nORDER BY time\nSETTINGS hdx_query_max_execution_time=60, \n         hdx_query_admin_comment='db=${__dashboard}; dp=Cumulative 5min; du=${__user.login}'",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Users - Summation ( Based on Device ID - APP DATA) - Per 5 Minute",
+        "type": "timeseries"
+      },
+      {
+        "id": 75,
+        "targets": [],
+        "title": "Total Sessions (Based on Session ID in query String - APP DATA) - Time Series",
+        "type": "row"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 39,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT \nuniq(session_id) as total_session,\n$__timeInterval(toStartOfMinute(reqTimeSec)) as time\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\nAND $__adHocFilter() \nGROUP BY time",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Sessions (Based on Session ID in query String - APP DATA) - Per Minute",
+        "type": "timeseries"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 69,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "WITH bucket AS (\n    SELECT \n        toStartOfInterval(reqTimeSec + INTERVAL 1 MINUTE, INTERVAL 1 MINUTE) AS time,\n        toStartOfInterval(reqTimeSec, INTERVAL 5 MINUTE) AS window_5m, \n        uniq(session_id) AS value\n    FROM ${table}\n    WHERE $__timeFilter(reqTimeSec)\n        AND $__adHocFilter() \n    GROUP BY time, window_5m\n    ORDER BY time\n), \nper_minute AS (\n    SELECT\n        time,\n        window_5m,\n        value, \n        row_number() OVER (\n            PARTITION BY window_5m\n            ORDER BY time\n        ) AS ranked\n    FROM bucket\n),\ncumulative AS (\n    -- Calculate cumulative sum for ALL rows\n    SELECT\n        time,\n        window_5m,\n        value AS total_device,\n        sum(value) OVER (\n            PARTITION BY window_5m\n            ORDER BY time\n            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW\n        ) AS cumulative_sum_5_min,\n        ranked\n    FROM per_minute\n)\n\n-- THEN filter to show only the 5th minute\nSELECT\n    time,\n    window_5m,\n    cumulative_sum_5_min\nFROM cumulative\nWHERE ranked = 5\nORDER BY time\nSETTINGS hdx_query_max_execution_time=60, \n         hdx_query_admin_comment='db=${__dashboard}; dp=Cumulative 5min; du=${__user.login}'",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Sessions (Based on Session ID in query String - APP DATA) - Per 5 Minute",
+        "type": "timeseries"
+      },
+      {
+        "id": 76,
+        "targets": [],
+        "title": "Total Views (Total Master Manifest Requests) - Time Series",
+        "type": "row"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 3,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT \ncount() as total_views, \n$__timeInterval(toStartOfMinute(reqTimeSec)) as time\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec) \nAND ${master_manifest}\nAND $__adHocFilter() \nGROUP BY time",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Views (Total Master Manifest Requests) - Per Minute",
+        "type": "timeseries"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 70,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "WITH bucket AS (\n    SELECT \n        toStartOfInterval(reqTimeSec + INTERVAL 1 MINUTE, INTERVAL 1 MINUTE) AS time,\n        toStartOfInterval(reqTimeSec, INTERVAL 5 MINUTE) AS window_5m, \n        count() AS value\n    FROM ${table}\n    WHERE $__timeFilter(reqTimeSec)\n        AND $__adHocFilter() \n    GROUP BY time, window_5m\n    ORDER BY time\n), \nper_minute AS (\n    SELECT\n        time,\n        window_5m,\n        value, \n        row_number() OVER (\n            PARTITION BY window_5m\n            ORDER BY time\n        ) AS ranked\n    FROM bucket\n),\ncumulative AS (\n    -- Calculate cumulative sum for ALL rows\n    SELECT\n        time,\n        window_5m,\n        value AS total_device,\n        sum(value) OVER (\n            PARTITION BY window_5m\n            ORDER BY time\n            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW\n        ) AS cumulative_sum_5_min,\n        ranked\n    FROM per_minute\n)\n\n-- THEN filter to show only the 5th minute\nSELECT\n    time,\n    window_5m,\n    -- total_device,\n    cumulative_sum_5_min\nFROM cumulative\nWHERE ranked = 5\nORDER BY time\nSETTINGS hdx_query_max_execution_time=60, \n         hdx_query_admin_comment='db=${__dashboard}; dp=Cumulative 5min; du=${__user.login}'",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Views (Total Master Manifest Requests) - Per 5 Minute",
+        "type": "timeseries"
+      },
+      {
+        "id": 77,
+        "targets": [],
+        "title": "Total Users  (Based on Uniq IP) - Time Series",
+        "type": "row"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 9,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT \ntoStartOfMinute(reqTimeSec) AS time,\nuniq(cliIP) AS unique_cliIP\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec) \nAND $__adHocFilter() \nGROUP BY time\nORDER BY time",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Users  (Based on Uniq IP) - Per Minute",
+        "type": "timeseries"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 71,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "WITH bucket AS (\n    SELECT \n        toStartOfInterval(reqTimeSec + INTERVAL 1 MINUTE, INTERVAL 1 MINUTE) AS time,\n        toStartOfInterval(reqTimeSec, INTERVAL 5 MINUTE) AS window_5m, \n        uniq(cliIP) AS value\n    FROM ${table}\n    WHERE $__timeFilter(reqTimeSec)\n        AND $__adHocFilter() \n    GROUP BY time, window_5m\n    ORDER BY time\n), \nper_minute AS (\n    SELECT\n        time,\n        window_5m,\n        value, \n        row_number() OVER (\n            PARTITION BY window_5m\n            ORDER BY time\n        ) AS ranked\n    FROM bucket\n),\ncumulative AS (\n    -- Calculate cumulative sum for ALL rows\n    SELECT\n        time,\n        window_5m,\n        value AS total_device,\n        sum(value) OVER (\n            PARTITION BY window_5m\n            ORDER BY time\n            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW\n        ) AS cumulative_sum_5_min,\n        ranked\n    FROM per_minute\n)\n\n-- THEN filter to show only the 5th minute\nSELECT\n    time,\n    window_5m,\n    -- total_device,\n    cumulative_sum_5_min\nFROM cumulative\nWHERE ranked = 5\nORDER BY time\nSETTINGS hdx_query_max_execution_time=60, \n         hdx_query_admin_comment='db=${__dashboard}; dp=Cumulative 5min; du=${__user.login}'",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Users  (Based on Uniq IP) - Per 5 Minute",
+        "type": "timeseries"
+      },
+      {
+        "id": 78,
+        "targets": [],
+        "title": "Total Sessions  (Based on Uniq IP & UA) - Time Series",
+        "type": "row"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 38,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT \n    toStartOfMinute(reqTimeSec) AS time,\n    uniq(cliIP, UA) AS unique_sessions\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec) \n    AND $__adHocFilter() \nGROUP BY time\nORDER BY time",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Sessions  (Based on Uniq IP & UA) - Per Minute ",
+        "type": "timeseries"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 72,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "WITH bucket AS (\n    SELECT \n        toStartOfInterval(reqTimeSec + INTERVAL 1 MINUTE, INTERVAL 1 MINUTE) AS time,\n        toStartOfInterval(reqTimeSec, INTERVAL 5 MINUTE) AS window_5m, \n        uniq(cliIP, UA) AS value\n    FROM ${table}\n    WHERE $__timeFilter(reqTimeSec)\n        AND $__adHocFilter() \n    GROUP BY time, window_5m\n    ORDER BY time\n), \nper_minute AS (\n    SELECT\n        time,\n        window_5m,\n        value, \n        row_number() OVER (\n            PARTITION BY window_5m\n            ORDER BY time\n        ) AS ranked\n    FROM bucket\n),\ncumulative AS (\n    -- Calculate cumulative sum for ALL rows\n    SELECT\n        time,\n        window_5m,\n        value AS total_device,\n        sum(value) OVER (\n            PARTITION BY window_5m\n            ORDER BY time\n            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW\n        ) AS cumulative_sum_5_min,\n        ranked\n    FROM per_minute\n)\n\n-- THEN filter to show only the 5th minute\nSELECT\n    time,\n    window_5m,\n    -- total_device,\n    cumulative_sum_5_min\nFROM cumulative\nWHERE ranked = 5\nORDER BY time\nSETTINGS hdx_query_max_execution_time=60, \n         hdx_query_admin_comment='db=${__dashboard}; dp=Cumulative 5min; du=${__user.login}'",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Sessions  (Based on Uniq IP & UA) - Per 5 Minute",
+        "type": "timeseries"
+      },
+      {
+        "id": 79,
+        "targets": [],
+        "title": "Viewership Trend",
+        "type": "row"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 13,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT \n  ROUND(count() * 6 / 3600.0, 2) as total_playtime_hours\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\n  AND reqPath LIKE '%.ts'\n  AND reqPath NOT LIKE '%.m3u8'\n  AND statusCode IN (200, 206)\n  AND extract(reqPath, '[-_](\\\\d+)\\\\.ts$') != ''\n  AND $__adHocFilter()\n  SETTINGS hdx_query_max_execution_time=60, hdx_query_admin_comment='db=${__dashboard}; dp=Total Viewership (Hours); du=${__user.login}'",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Viewership (Hours)",
+        "type": "stat"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 22,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT \n  ROUND(\n    (count() * 6 / 60.0) / uniq(cliIP),\n    2\n  ) as avg_watch_minutes_per_user\n  \nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\n  AND reqPath LIKE '%.ts'\n  AND reqPath NOT LIKE '%.m3u8'\n  AND statusCode IN (200, 206)\n  AND channel_name != ''\n  AND extract(reqPath, '[-_](\\\\d+)\\\\.ts$') != ''\n  AND $__adHocFilter()",
+            "refId": "A"
+          }
+        ],
+        "title": "Avg Watch Time/User",
+        "type": "stat"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 14,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT \n  count() as total_segments\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\n  AND reqPath LIKE '%.ts'\n  AND statusCode IN (200, 206)\n  AND extract(reqPath, '[-_](\\\\d+)\\\\.ts$') != ''\n  AND $__adHocFilter()",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Segments Played",
+        "type": "stat"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 15,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT \n  SUM(bytes) as total_bandwidth\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\n  AND reqPath LIKE '%.ts'\n  AND statusCode IN (200, 206)\n  AND $__adHocFilter()",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Bandwidth (Video)",
+        "type": "stat"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 17,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "\nSELECT \n  count() * 6 / 60.0 as viewership_mins,\n  $__timeInterval(toStartOfMinute(reqTimeSec)) as time\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\n  AND reqPath LIKE '%.ts'\n  AND reqPath NOT LIKE '%.m3u8'\n  AND statusCode IN (200, 206)\n  AND extract(reqPath, '[-_](\\\\d+)\\\\.ts$') != ''\n  AND $__adHocFilter()\nGROUP BY time\nORDER BY time\n  SETTINGS hdx_query_max_execution_time=60, hdx_query_admin_comment='db=${__dashboard}; dp=Viewership minutes ; du=${__user.login}'",
+            "refId": "A"
+          }
+        ],
+        "title": "Viewership minutes ",
+        "type": "timeseries"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 34,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT\n  $__timeInterval(toStartOfMinute (reqTimeSec)) as time,\n  channel_name,\n  count() * 6 / 60.0 as playtime\nFROM\n  ${table}\nWHERE\n  $__timeFilter(reqTimeSec)\n  AND reqPath LIKE '%.ts'\n  AND statusCode IN (200, 206)\n  AND channel_name != ''\n  AND extract(reqPath, '[-_](\\\\d+)\\\\.ts$') != ''\n   AND $__adHocFilter()\nGROUP BY\n  time,\n  channel_name\nORDER BY\n  channel_name,\n  time\nSETTINGS hdx_query_max_execution_time=60, hdx_query_admin_comment='db=${__dashboard}; dp=Total Viewership (Hours); du=${__user.login}';",
+            "refId": "A"
+          }
+        ],
+        "title": "Playtime by Channel",
+        "type": "timeseries"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 68,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT\n  $__timeInterval(toStartOfMinute (reqTimeSec)) as time,\n  channel_name,\n  uniq(cliIP) AS unique_cliIP\nFROM\n  ${table}\nWHERE\n  $__timeFilter(reqTimeSec)\n -- AND reqPath LIKE '%.ts'\n -- AND statusCode IN (200, 206)\n AND channel_name != ''\n -- AND extract(reqPath, '[-_](\\\\d+)\\\\.ts$') != ''\n   AND $__adHocFilter()\nGROUP BY\n  time,\n  channel_name\nORDER BY\n  channel_name,\n  time\nSETTINGS hdx_query_max_execution_time=60, hdx_query_admin_comment='db=${__dashboard}; dp=Total Viewership (Hours); du=${__user.login}';",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Users (Based on Uniq IP) ",
+        "type": "timeseries"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 27,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT formatDateTime((reqTimeSec + 19800), '%d-%m-%Y') AS date_time,\n  extract(queryStr, 'content_title=([^&]+)') as content_title,\n  uniq(cliIP) AS unique_ip,\n  uniq(device_id) as user_device_id,\n  uniq(session_id) as total_session,\n  count() as views\nFROM ${table}\nWHERE\n  $__timeFilter(reqTimeSec)\n    AND $__adHocFilter()\n  AND reqPath LIKE '%.m3u8'\n  AND statusCode IN (200, 206)\n  AND channel_name != ''\n  AND content_title != ''\nGROUP BY\n  content_title,date_time\nORDER BY\n  views DESC\nSETTINGS hdx_query_max_execution_time=60, \n         hdx_query_admin_comment='db=${__dashboard}; dp=Device Analysis; du=${__user.login}';",
+            "refId": "A"
+          }
+        ],
+        "title": "Popular Content",
+        "type": "table"
+      },
+      {
+        "id": 80,
+        "targets": [],
+        "title": "Playtime ",
+        "type": "row"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 20,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "\n  SELECT \n    decodeURLComponent(country) as country,\n    decodeURLComponent(state) as state,\n   decodeURLComponent(city) as city,\n  count() * 6 / 60.0 as playtime_hours\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\n  AND reqPath LIKE '%.ts'\n  AND statusCode IN (200, 206)\n  AND state!= ''\n  AND extract(reqPath, '[-_](\\\\d+)\\\\.ts$') != ''\n  AND $__adHocFilter()\nGROUP BY  state,country,city\nORDER BY playtime_hours DESC\n  SETTINGS hdx_query_max_execution_time=60, hdx_query_admin_comment='db=${__dashboard}; dp=Playtime by Geography; du=${__user.login}'",
+            "refId": "A"
+          }
+        ],
+        "title": "Playtime by GEO",
+        "type": "piechart"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 58,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT \n    CASE\n        WHEN UA LIKE '%AFT%' THEN 'Amazon Fire TV'\n        WHEN UA LIKE '%BRAVIA%' THEN 'Sony BRAVIA'\n        WHEN UA LIKE '%MiTV%' OR UA LIKE '%MIBOX%' OR UA LIKE '%R3G%' OR UA LIKE '%R4G%' OR UA LIKE '%R4 Build%' THEN 'Xiaomi Mi TV'\n        WHEN UA LIKE '%HiSmartTV%' OR UA LIKE '%hi352%' THEN 'Hisense Smart TV'\n        WHEN UA LIKE '%PANASONIC%' THEN 'Panasonic TV'\n        WHEN UA LIKE '%VU TV%' OR UA LIKE '%VU 4K%' THEN 'VU TV'\n        WHEN UA LIKE '%Toshiba%' THEN 'Toshiba TV'\n        WHEN UA LIKE '%Sharp%' OR UA LIKE '%SW-%' OR UA LIKE '%SWTV%' THEN 'Sharp TV'\n        WHEN UA LIKE '%Y Series%' THEN 'TCL TV'\n        WHEN UA LIKE '%UnionTV%' THEN 'Union TV'\n        WHEN UA LIKE '%Web0S%' OR UA LIKE '%WebAppManager%' THEN 'LG Smart TV'\n        WHEN UA LIKE '%Apple TV%' THEN 'Apple TV'\n        WHEN UA LIKE '%iPhone%' OR UA LIKE '%iPad%'  THEN 'iPhone/iPad'\n        WHEN UA LIKE '%Tizen%' THEN 'Samsung Smart TV'\n        WHEN UA LIKE '%Haier MatrixTV%' THEN 'Haier MatrixTV'\n        WHEN UA LIKE '%Stream TV%' THEN 'Stream TV'\n        WHEN UA LIKE '%Tata Sky Binge%' THEN 'Tata Sky Binge'\n        WHEN UA LIKE '%NSTV%' THEN 'NSTV'\n        WHEN UA LIKE '%SANSUI TV%' THEN 'SANSUI TV'\n        WHEN UA LIKE '%AI PONT%' THEN 'AI PONT TV'\n        WHEN UA LIKE '%BeyondTV%' THEN 'Beyond TV'\n        WHEN UA LIKE '%XStream-Smart-Box%' THEN 'Airtel XStream Box'\n        WHEN UA LIKE '%ExoPlayer%' THEN 'ExoPlayer-Android'\n        ELSE 'Others'\n    END as device_name,\n    uniq(device_id) as total_users\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec) \nAND $__adHocFilter()\nGROUP BY device_name\nORDER BY total_users DESC\nSETTINGS hdx_query_max_execution_time=60, \n         hdx_query_admin_comment='db=${__dashboard}; dp=Device Analysis; du=${__user.login}';",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Device ID by Platform",
+        "type": "piechart"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 55,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT \n    CASE\n        WHEN UA LIKE '%Web0S%' OR UA LIKE '%WebOS%'                        THEN 'webOS'\n        WHEN UA LIKE '%Apple TV%'                                           THEN 'Apple TV'\n        WHEN UA LIKE '%iPhone%' OR UA LIKE '%iPad%' \n             OR UA LIKE '%CPU OS%like Mac OS X%'                            THEN 'iOS'\n        WHEN UA LIKE '%Macintosh%' OR UA LIKE '%Mac OS X%'                  THEN 'macOS'\n        WHEN (UA LIKE '%Android%' OR UA LIKE '%Dalvik%') \n             AND UA LIKE '%AFT%'                                            THEN 'FireOS'\n        WHEN (UA LIKE '%Android%' OR UA LIKE '%Dalvik%') \n             AND UA NOT LIKE '%AFT%'                                        THEN 'Android'\n        ELSE 'Others'\n    END AS operating_system,\n    uniq(device_id) as total_users\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec) \n  AND $__adHocFilter()\nGROUP BY operating_system\nORDER BY total_users DESC\nSETTINGS hdx_query_max_execution_time=60, \n         hdx_query_admin_comment='db=${__dashboard}; dp=OS Analysis; du=${__user.login}';",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Device ID by OS",
+        "type": "piechart"
+      },
+      {
+        "id": 81,
+        "targets": [],
+        "title": "Playtime - IP",
+        "type": "row"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 53,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT \n    decodeURLComponent(country) as country,\n    decodeURLComponent(state) as state,\n     decodeURLComponent(city) as city,\n    uniqExact(cliIP) AS unique_cliIP\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\n  AND $__adHocFilter()\n    AND statusCode IN (200, 206)\nGROUP BY country, state,city\nORDER BY unique_cliIP DESC\nSETTINGS hdx_query_max_execution_time=60, hdx_query_admin_comment='db=${__dashboard}; dp=Playtime by Geography; du=${__user.login}'",
+            "refId": "A"
+          }
+        ],
+        "title": "Unique Client IP by Geo",
+        "type": "piechart"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 33,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT \n    CASE\n        WHEN UA LIKE '%AFT%' THEN 'Amazon Fire TV'\n        WHEN UA LIKE '%BRAVIA%' THEN 'Sony BRAVIA'\n        WHEN UA LIKE '%MiTV%' OR UA LIKE '%MIBOX%' OR UA LIKE '%R3G%' OR UA LIKE '%R4G%' OR UA LIKE '%R4 Build%' THEN 'Xiaomi Mi TV'\n        WHEN UA LIKE '%HiSmartTV%' OR UA LIKE '%hi352%' THEN 'Hisense Smart TV'\n        WHEN UA LIKE '%PANASONIC%' THEN 'Panasonic TV'\n        WHEN UA LIKE '%VU TV%' OR UA LIKE '%VU 4K%' THEN 'VU TV'\n        WHEN UA LIKE '%Toshiba%' THEN 'Toshiba TV'\n        WHEN UA LIKE '%Sharp%' OR UA LIKE '%SW-%' OR UA LIKE '%SWTV%' THEN 'Sharp TV'\n        WHEN UA LIKE '%Y Series%' THEN 'TCL TV'\n        WHEN UA LIKE '%UnionTV%' THEN 'Union TV'\n        WHEN UA LIKE '%Web0S%' OR UA LIKE '%WebAppManager%' THEN 'LG Smart TV'\n        WHEN UA LIKE '%Apple TV%' THEN 'Apple TV'\n        WHEN UA LIKE '%iPhone%' OR UA LIKE '%iPad%'  THEN 'iPhone/iPad'\n        WHEN UA LIKE '%Tizen%' THEN 'Samsung Smart TV'\n        WHEN UA LIKE '%Haier MatrixTV%' THEN 'Haier MatrixTV'\n        WHEN UA LIKE '%Stream TV%' THEN 'Stream TV'\n        WHEN UA LIKE '%Tata Sky Binge%' THEN 'Tata Sky Binge'\n        WHEN UA LIKE '%NSTV%' THEN 'NSTV'\n        WHEN UA LIKE '%SANSUI TV%' THEN 'SANSUI TV'\n        WHEN UA LIKE '%AI PONT%' THEN 'AI PONT TV'\n        WHEN UA LIKE '%BeyondTV%' THEN 'Beyond TV'\n        WHEN UA LIKE '%XStream-Smart-Box%' THEN 'Airtel XStream Box'\n        WHEN UA LIKE '%ExoPlayer%' THEN 'ExoPlayer-Android'\n        ELSE 'Others'\n    END as device_name,\n     uniqExact(cliIP) AS unique_cliIP\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec) \nAND $__adHocFilter()\nGROUP BY device_name\nORDER BY unique_cliIP DESC\nSETTINGS hdx_query_max_execution_time=60, \n         hdx_query_admin_comment='db=${__dashboard}; dp=Device Analysis; du=${__user.login}';",
+            "refId": "A"
+          }
+        ],
+        "title": "IP by Platform(sessions)",
+        "type": "piechart"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "id": 37,
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT \n    CASE\n        WHEN UA LIKE '%Web0S%' OR UA LIKE '%WebOS%'                        THEN 'webOS'\n        WHEN UA LIKE '%Apple TV%'                                           THEN 'Apple TV'\n        WHEN UA LIKE '%iPhone%' OR UA LIKE '%iPad%' \n             OR UA LIKE '%CPU OS%like Mac OS X%'                            THEN 'iOS'\n        WHEN UA LIKE '%Macintosh%' OR UA LIKE '%Mac OS X%'                  THEN 'macOS'\n        WHEN (UA LIKE '%Android%' OR UA LIKE '%Dalvik%') \n             AND UA LIKE '%AFT%'                                            THEN 'FireOS'\n        WHEN (UA LIKE '%Android%' OR UA LIKE '%Dalvik%') \n             AND UA NOT LIKE '%AFT%'                                        THEN 'Android'\n        ELSE 'Others'\n    END AS operating_system,\n    uniq(cliIP) as device_unique_ips\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec) \n  AND $__adHocFilter()\nGROUP BY operating_system\nORDER BY device_unique_ips DESC\nSETTINGS hdx_query_max_execution_time=60, \n         hdx_query_admin_comment='db=${__dashboard}; dp=OS Analysis; du=${__user.login}';",
+            "refId": "A"
+          }
+        ],
+        "title": "IP by OS(sessions)",
+        "type": "piechart"
+      }
+    ],
+    "templating": {
+      "list": [
+        {
+          "allowCustomValue": true,
+          "datasource": {
+            "type": "hydrolix-hydrolix-datasource",
+            "uid": "ef79dxhbpxrswd"
+          },
+          "enableGroupBy": false,
+          "hide": 0,
+          "name": "filter",
+          "skipUrlSync": false,
+          "type": "adhoc"
+        },
+        {
+          "current": {
+            "text": "Veto_Streamin.logs",
+            "value": "Veto_Streamin.logs"
+          },
+          "hide": 2,
+          "name": "table",
+          "query": "Veto_Streamin.logs",
+          "skipUrlSync": true,
+          "type": "constant"
+        },
+        {
+          "current": {
+            "text": "(URL like '%main.m3u8%' OR URL like '%satsangmaster.m3u8%' OR URL like '%sanskarmaster.m3u8%' OR URL like '%index.m3u8%' OR URL like '%shubhmaster.m3u8%' OR URL like '%playlist.m3u8%' OR URL like '%master.m3u8%' )",
+            "value": "(URL like '%main.m3u8%' OR URL like '%satsangmaster.m3u8%' OR URL like '%sanskarmaster.m3u8%' OR URL like '%index.m3u8%' OR URL like '%shubhmaster.m3u8%' OR URL like '%playlist.m3u8%' OR URL like '%master.m3u8%' )"
+          },
+          "description": "(URL like '%main.m3u8%' OR URL like '%satsangmaster.m3u8%' OR URL like '%sanskarmaster.m3u8%' OR URL like '%index.m3u8%' OR URL like '%shubhmaster.m3u8%' OR URL like '%playlist.m3u8%' OR URL like '%master.m3u8%' )",
+          "hide": 2,
+          "name": "master_manifest",
+          "query": "(URL like '%main.m3u8%' OR URL like '%satsangmaster.m3u8%' OR URL like '%sanskarmaster.m3u8%' OR URL like '%index.m3u8%' OR URL like '%shubhmaster.m3u8%' OR URL like '%playlist.m3u8%' OR URL like '%master.m3u8%' )",
+          "skipUrlSync": true,
+          "type": "constant"
+        },
+        {
+          "current": {
+            "text": "((URL like '%main%.m3u8%' and URL not like '%main.m3u8%') OR (URL like '%live%/chunks.m3u8%' OR (URL like '%index%.m3u8%' and URL not like '%index.m3u8%') or (URL like '%HD%/HD%.m3u8%' or URL like '%SD%/SD%.m3u8%') OR URL like '%ndtvindia%.m3u8%' or URL like '%ndtvmarathi%.m3u8%'))",
+            "value": "((URL like '%main%.m3u8%' and URL not like '%main.m3u8%') OR (URL like '%live%/chunks.m3u8%' OR (URL like '%index%.m3u8%' and URL not like '%index.m3u8%') or (URL like '%HD%/HD%.m3u8%' or URL like '%SD%/SD%.m3u8%') OR URL like '%ndtvindia%.m3u8%' or URL like '%ndtvmarathi%.m3u8%'))"
+          },
+          "description": "((URL like '%main%.m3u8%' and URL not like '%main.m3u8%') OR (URL like '%live%/chunks.m3u8%' OR (URL like '%index%.m3u8%' and URL not like '%index.m3u8%') or (URL like '%HD%/HD%.m3u8%' or URL like '%SD%/SD%.m3u8%') OR URL like '%ndtvindia%.m3u8%' or URL like '%ndtvmarathi%.m3u8%'))",
+          "hide": 2,
+          "name": "child_manifest",
+          "query": "((URL like '%main%.m3u8%' and URL not like '%main.m3u8%') OR (URL like '%live%/chunks.m3u8%' OR (URL like '%index%.m3u8%' and URL not like '%index.m3u8%') or (URL like '%HD%/HD%.m3u8%' or URL like '%SD%/SD%.m3u8%') OR URL like '%ndtvindia%.m3u8%' or URL like '%ndtvmarathi%.m3u8%'))",
+          "skipUrlSync": true,
+          "type": "constant"
+        }
+      ]
+    },
+    "title": "Sessions & Users Monitoring with Playtime Analytics",
+    "uid": "db7ce6f6-d689-4976-89e5-ddf0b5401f97",
+    "version": 309
+  },
+  "filters": [],
+  "ok": true,
+  "org": {
+    "id": 743,
+    "name": "Akamai - Veto_Streamin"
+  },
+  "pageUrl": "https://grafana-apj.trafficpeak.live/d/db7ce6f6-d689-4976-89e5-ddf0b5401f97/6ea3fc9?from=now-1h&to=now&timezone=Asia%2FKolkata&var-filter="
+}

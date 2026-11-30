@@ -1,0 +1,919 @@
+{
+  "source": "Y:\\Veto Logs Backup\\DO NOT DELETE\\source=Try",
+  "files": 24,
+  "source_rows": 68818142,
+  "total_bytes": 505723089,
+  "columns": [
+    {
+      "field": "date_ist",
+      "type": "string",
+      "rows": 68818142,
+      "populated_rows": 68818142,
+      "missing_rows": 0,
+      "missing_pct": 0.0,
+      "approximate_distinct": 21
+    },
+    {
+      "field": "time_ist",
+      "type": "time64[us]",
+      "rows": 68818142,
+      "populated_rows": 68818142,
+      "missing_rows": 0,
+      "missing_pct": 0.0,
+      "approximate_distinct": 1445
+    },
+    {
+      "field": "bucket_start_ist",
+      "type": "time64[us]",
+      "rows": 68818142,
+      "populated_rows": 68818142,
+      "missing_rows": 0,
+      "missing_pct": 0.0,
+      "approximate_distinct": 104
+    },
+    {
+      "field": "bucket_end_ist",
+      "type": "time64[us]",
+      "rows": 68818142,
+      "populated_rows": 68818142,
+      "missing_rows": 0,
+      "missing_pct": 0.0,
+      "approximate_distinct": 104
+    },
+    {
+      "field": "cli_ip",
+      "type": "string",
+      "rows": 68818142,
+      "populated_rows": 68818142,
+      "missing_rows": 0,
+      "missing_pct": 0.0,
+      "approximate_distinct": 2264326
+    },
+    {
+      "field": "req_host",
+      "type": "string",
+      "rows": 68818142,
+      "populated_rows": 68818142,
+      "missing_rows": 0,
+      "missing_pct": 0.0,
+      "approximate_distinct": 101
+    },
+    {
+      "field": "content_key",
+      "type": "string",
+      "rows": 68818142,
+      "populated_rows": 6576265,
+      "missing_rows": 62241877,
+      "missing_pct": 90.444,
+      "approximate_distinct": 3164
+    },
+    {
+      "field": "candidate_id",
+      "type": "string",
+      "rows": 68818142,
+      "populated_rows": 68724880,
+      "missing_rows": 93262,
+      "missing_pct": 0.136,
+      "approximate_distinct": 156
+    },
+    {
+      "field": "channel",
+      "type": "string",
+      "rows": 68818142,
+      "populated_rows": 68818142,
+      "missing_rows": 0,
+      "missing_pct": 0.0,
+      "approximate_distinct": 47
+    },
+    {
+      "field": "content_title",
+      "type": "string",
+      "rows": 68818142,
+      "populated_rows": 7466249,
+      "missing_rows": 61351893,
+      "missing_pct": 89.151,
+      "approximate_distinct": 2811
+    },
+    {
+      "field": "country",
+      "type": "string",
+      "rows": 68818142,
+      "populated_rows": 68818142,
+      "missing_rows": 0,
+      "missing_pct": 0.0,
+      "approximate_distinct": 275
+    },
+    {
+      "field": "state",
+      "type": "string",
+      "rows": 68818142,
+      "populated_rows": 65597205,
+      "missing_rows": 3220937,
+      "missing_pct": 4.68,
+      "approximate_distinct": 290
+    },
+    {
+      "field": "city",
+      "type": "string",
+      "rows": 68818142,
+      "populated_rows": 21555706,
+      "missing_rows": 47262436,
+      "missing_pct": 68.677,
+      "approximate_distinct": 222
+    },
+    {
+      "field": "asn",
+      "type": "string",
+      "rows": 68818142,
+      "populated_rows": 68818142,
+      "missing_rows": 0,
+      "missing_pct": 0.0,
+      "approximate_distinct": 5762
+    },
+    {
+      "field": "isp",
+      "type": "string",
+      "rows": 68818142,
+      "populated_rows": 68818142,
+      "missing_rows": 0,
+      "missing_pct": 0.0,
+      "approximate_distinct": 4800
+    },
+    {
+      "field": "http_requests",
+      "type": "int64",
+      "rows": 68818142,
+      "populated_rows": 68818142,
+      "missing_rows": 0,
+      "missing_pct": 0.0,
+      "approximate_distinct": 6753
+    },
+    {
+      "field": "estimated_watch_seconds",
+      "type": "int64",
+      "rows": 68818142,
+      "populated_rows": 68818142,
+      "missing_rows": 0,
+      "missing_pct": 0.0,
+      "approximate_distinct": 514
+    },
+    {
+      "field": "OS",
+      "type": "string",
+      "rows": 68818142,
+      "populated_rows": 68818142,
+      "missing_rows": 0,
+      "missing_pct": 0.0,
+      "approximate_distinct": 11
+    },
+    {
+      "field": "Platform",
+      "type": "string",
+      "rows": 68818142,
+      "populated_rows": 68818142,
+      "missing_rows": 0,
+      "missing_pct": 0.0,
+      "approximate_distinct": 13
+    }
+  ],
+  "daily": [
+    {
+      "date_ist": "01-11-26",
+      "aggregate_rows": 1596896,
+      "first_bucket": "00:00:00",
+      "last_bucket": "23:59:00",
+      "represented_bucket_starts": 1440,
+      "min_bucket_seconds": 900.0,
+      "max_bucket_seconds": 900.0,
+      "http_requests": 30862375.0,
+      "estimated_watch_seconds": 69815334.0,
+      "negative_rows": 0,
+      "positive_time_zero_requests": 0,
+      "seconds_not_multiple_of_6": 0,
+      "seconds_above_6_per_request": 0
+    },
+    {
+      "date_ist": "02-11-26",
+      "aggregate_rows": 1276858,
+      "first_bucket": "00:00:00",
+      "last_bucket": "23:59:00",
+      "represented_bucket_starts": 1440,
+      "min_bucket_seconds": 900.0,
+      "max_bucket_seconds": 900.0,
+      "http_requests": 22823639.0,
+      "estimated_watch_seconds": 53547402.0,
+      "negative_rows": 0,
+      "positive_time_zero_requests": 0,
+      "seconds_not_multiple_of_6": 0,
+      "seconds_above_6_per_request": 0
+    },
+    {
+      "date_ist": "03-11-26",
+      "aggregate_rows": 1316142,
+      "first_bucket": "00:00:00",
+      "last_bucket": "23:59:00",
+      "represented_bucket_starts": 1440,
+      "min_bucket_seconds": 900.0,
+      "max_bucket_seconds": 900.0,
+      "http_requests": 26823218.0,
+      "estimated_watch_seconds": 54604308.0,
+      "negative_rows": 0,
+      "positive_time_zero_requests": 0,
+      "seconds_not_multiple_of_6": 0,
+      "seconds_above_6_per_request": 0
+    },
+    {
+      "date_ist": "04-11-26",
+      "aggregate_rows": 1237710,
+      "first_bucket": "00:00:00",
+      "last_bucket": "23:59:00",
+      "represented_bucket_starts": 1440,
+      "min_bucket_seconds": 900.0,
+      "max_bucket_seconds": 900.0,
+      "http_requests": 30499295.0,
+      "estimated_watch_seconds": 51864480.0,
+      "negative_rows": 0,
+      "positive_time_zero_requests": 0,
+      "seconds_not_multiple_of_6": 0,
+      "seconds_above_6_per_request": 0
+    },
+    {
+      "date_ist": "05-11-26",
+      "aggregate_rows": 3637997,
+      "first_bucket": "00:00:00",
+      "last_bucket": "23:59:00",
+      "represented_bucket_starts": 1440,
+      "min_bucket_seconds": 900.0,
+      "max_bucket_seconds": 900.0,
+      "http_requests": 96458643.0,
+      "estimated_watch_seconds": 162161106.0,
+      "negative_rows": 0,
+      "positive_time_zero_requests": 0,
+      "seconds_not_multiple_of_6": 0,
+      "seconds_above_6_per_request": 0
+    },
+    {
+      "date_ist": "06-11-26",
+      "aggregate_rows": 1199828,
+      "first_bucket": "00:00:00",
+      "last_bucket": "23:59:00",
+      "represented_bucket_starts": 1440,
+      "min_bucket_seconds": 900.0,
+      "max_bucket_seconds": 900.0,
+      "http_requests": 27914084.0,
+      "estimated_watch_seconds": 49763922.0,
+      "negative_rows": 0,
+      "positive_time_zero_requests": 0,
+      "seconds_not_multiple_of_6": 0,
+      "seconds_above_6_per_request": 0
+    },
+    {
+      "date_ist": "07-11-26",
+      "aggregate_rows": 1038888,
+      "first_bucket": "00:00:00",
+      "last_bucket": "23:59:00",
+      "represented_bucket_starts": 1440,
+      "min_bucket_seconds": 900.0,
+      "max_bucket_seconds": 900.0,
+      "http_requests": 15902826.0,
+      "estimated_watch_seconds": 42228828.0,
+      "negative_rows": 0,
+      "positive_time_zero_requests": 0,
+      "seconds_not_multiple_of_6": 0,
+      "seconds_above_6_per_request": 0
+    },
+    {
+      "date_ist": "08-11-26",
+      "aggregate_rows": 1264678,
+      "first_bucket": "00:00:00",
+      "last_bucket": "23:59:00",
+      "represented_bucket_starts": 1440,
+      "min_bucket_seconds": 900.0,
+      "max_bucket_seconds": 900.0,
+      "http_requests": 20641499.0,
+      "estimated_watch_seconds": 50433894.0,
+      "negative_rows": 0,
+      "positive_time_zero_requests": 0,
+      "seconds_not_multiple_of_6": 0,
+      "seconds_above_6_per_request": 0
+    },
+    {
+      "date_ist": "09-11-26",
+      "aggregate_rows": 4632186,
+      "first_bucket": "00:00:00",
+      "last_bucket": "23:59:00",
+      "represented_bucket_starts": 1440,
+      "min_bucket_seconds": 900.0,
+      "max_bucket_seconds": 900.0,
+      "http_requests": 127681602.0,
+      "estimated_watch_seconds": 198556308.0,
+      "negative_rows": 0,
+      "positive_time_zero_requests": 0,
+      "seconds_not_multiple_of_6": 0,
+      "seconds_above_6_per_request": 0
+    },
+    {
+      "date_ist": "10-11-26",
+      "aggregate_rows": 4179476,
+      "first_bucket": "00:00:00",
+      "last_bucket": "23:59:00",
+      "represented_bucket_starts": 1440,
+      "min_bucket_seconds": 900.0,
+      "max_bucket_seconds": 900.0,
+      "http_requests": 126505775.0,
+      "estimated_watch_seconds": 180330780.0,
+      "negative_rows": 0,
+      "positive_time_zero_requests": 0,
+      "seconds_not_multiple_of_6": 0,
+      "seconds_above_6_per_request": 0
+    },
+    {
+      "date_ist": "11-11-26",
+      "aggregate_rows": 7457262,
+      "first_bucket": "00:00:00",
+      "last_bucket": "23:59:00",
+      "represented_bucket_starts": 1440,
+      "min_bucket_seconds": 900.0,
+      "max_bucket_seconds": 900.0,
+      "http_requests": 196000390.0,
+      "estimated_watch_seconds": 417877866.0,
+      "negative_rows": 0,
+      "positive_time_zero_requests": 0,
+      "seconds_not_multiple_of_6": 0,
+      "seconds_above_6_per_request": 0
+    },
+    {
+      "date_ist": "12-11-26",
+      "aggregate_rows": 3123450,
+      "first_bucket": "00:00:00",
+      "last_bucket": "23:59:00",
+      "represented_bucket_starts": 1440,
+      "min_bucket_seconds": 900.0,
+      "max_bucket_seconds": 900.0,
+      "http_requests": 80044307.0,
+      "estimated_watch_seconds": 132822960.0,
+      "negative_rows": 0,
+      "positive_time_zero_requests": 0,
+      "seconds_not_multiple_of_6": 0,
+      "seconds_above_6_per_request": 0
+    },
+    {
+      "date_ist": "13-11-26",
+      "aggregate_rows": 2951606,
+      "first_bucket": "00:00:00",
+      "last_bucket": "23:59:00",
+      "represented_bucket_starts": 1440,
+      "min_bucket_seconds": 900.0,
+      "max_bucket_seconds": 900.0,
+      "http_requests": 80025543.0,
+      "estimated_watch_seconds": 127147890.0,
+      "negative_rows": 0,
+      "positive_time_zero_requests": 0,
+      "seconds_not_multiple_of_6": 0,
+      "seconds_above_6_per_request": 0
+    },
+    {
+      "date_ist": "14-11-26",
+      "aggregate_rows": 5196659,
+      "first_bucket": "00:00:00",
+      "last_bucket": "23:59:00",
+      "represented_bucket_starts": 1440,
+      "min_bucket_seconds": 900.0,
+      "max_bucket_seconds": 900.0,
+      "http_requests": 106350387.0,
+      "estimated_watch_seconds": 251338236.0,
+      "negative_rows": 0,
+      "positive_time_zero_requests": 0,
+      "seconds_not_multiple_of_6": 0,
+      "seconds_above_6_per_request": 0
+    },
+    {
+      "date_ist": "15-11-26",
+      "aggregate_rows": 938805,
+      "first_bucket": "00:00:00",
+      "last_bucket": "23:59:00",
+      "represented_bucket_starts": 1440,
+      "min_bucket_seconds": 900.0,
+      "max_bucket_seconds": 900.0,
+      "http_requests": 19121731.0,
+      "estimated_watch_seconds": 37685694.0,
+      "negative_rows": 0,
+      "positive_time_zero_requests": 0,
+      "seconds_not_multiple_of_6": 0,
+      "seconds_above_6_per_request": 0
+    },
+    {
+      "date_ist": "16-11-26",
+      "aggregate_rows": 1037437,
+      "first_bucket": "00:00:00",
+      "last_bucket": "23:59:00",
+      "represented_bucket_starts": 1440,
+      "min_bucket_seconds": 900.0,
+      "max_bucket_seconds": 900.0,
+      "http_requests": 19369259.0,
+      "estimated_watch_seconds": 42795900.0,
+      "negative_rows": 0,
+      "positive_time_zero_requests": 0,
+      "seconds_not_multiple_of_6": 0,
+      "seconds_above_6_per_request": 0
+    },
+    {
+      "date_ist": "17-11-26",
+      "aggregate_rows": 13933676,
+      "first_bucket": "00:00:00",
+      "last_bucket": "23:59:00",
+      "represented_bucket_starts": 1440,
+      "min_bucket_seconds": 900.0,
+      "max_bucket_seconds": 900.0,
+      "http_requests": 394262537.0,
+      "estimated_watch_seconds": 915567018.0,
+      "negative_rows": 0,
+      "positive_time_zero_requests": 0,
+      "seconds_not_multiple_of_6": 0,
+      "seconds_above_6_per_request": 0
+    },
+    {
+      "date_ist": "18-11-26",
+      "aggregate_rows": 3796067,
+      "first_bucket": "00:00:00",
+      "last_bucket": "23:59:00",
+      "represented_bucket_starts": 1440,
+      "min_bucket_seconds": 900.0,
+      "max_bucket_seconds": 900.0,
+      "http_requests": 107435504.0,
+      "estimated_watch_seconds": 175787472.0,
+      "negative_rows": 0,
+      "positive_time_zero_requests": 0,
+      "seconds_not_multiple_of_6": 0,
+      "seconds_above_6_per_request": 0
+    },
+    {
+      "date_ist": "19-11-26",
+      "aggregate_rows": 3153415,
+      "first_bucket": "00:00:00",
+      "last_bucket": "23:59:00",
+      "represented_bucket_starts": 1440,
+      "min_bucket_seconds": 900.0,
+      "max_bucket_seconds": 900.0,
+      "http_requests": 89519098.0,
+      "estimated_watch_seconds": 140310810.0,
+      "negative_rows": 0,
+      "positive_time_zero_requests": 0,
+      "seconds_not_multiple_of_6": 0,
+      "seconds_above_6_per_request": 0
+    },
+    {
+      "date_ist": "20-11-26",
+      "aggregate_rows": 1783091,
+      "first_bucket": "00:00:00",
+      "last_bucket": "23:59:00",
+      "represented_bucket_starts": 1440,
+      "min_bucket_seconds": 900.0,
+      "max_bucket_seconds": 900.0,
+      "http_requests": 41029389.0,
+      "estimated_watch_seconds": 80548644.0,
+      "negative_rows": 0,
+      "positive_time_zero_requests": 0,
+      "seconds_not_multiple_of_6": 0,
+      "seconds_above_6_per_request": 0
+    },
+    {
+      "date_ist": "21-11-26",
+      "aggregate_rows": 1006627,
+      "first_bucket": "00:00:00",
+      "last_bucket": "23:59:00",
+      "represented_bucket_starts": 1440,
+      "min_bucket_seconds": 900.0,
+      "max_bucket_seconds": 900.0,
+      "http_requests": 16693891.0,
+      "estimated_watch_seconds": 40951038.0,
+      "negative_rows": 0,
+      "positive_time_zero_requests": 0,
+      "seconds_not_multiple_of_6": 0,
+      "seconds_above_6_per_request": 0
+    },
+    {
+      "date_ist": "22-11-26",
+      "aggregate_rows": 988821,
+      "first_bucket": "00:00:00",
+      "last_bucket": "23:59:00",
+      "represented_bucket_starts": 1440,
+      "min_bucket_seconds": 900.0,
+      "max_bucket_seconds": 900.0,
+      "http_requests": 15565621.0,
+      "estimated_watch_seconds": 39875052.0,
+      "negative_rows": 0,
+      "positive_time_zero_requests": 0,
+      "seconds_not_multiple_of_6": 0,
+      "seconds_above_6_per_request": 0
+    },
+    {
+      "date_ist": "23-11-26",
+      "aggregate_rows": 1003128,
+      "first_bucket": "00:00:00",
+      "last_bucket": "23:59:00",
+      "represented_bucket_starts": 1440,
+      "min_bucket_seconds": 900.0,
+      "max_bucket_seconds": 900.0,
+      "http_requests": 16953261.0,
+      "estimated_watch_seconds": 41854194.0,
+      "negative_rows": 0,
+      "positive_time_zero_requests": 0,
+      "seconds_not_multiple_of_6": 0,
+      "seconds_above_6_per_request": 0
+    },
+    {
+      "date_ist": "24-11-26",
+      "aggregate_rows": 1067439,
+      "first_bucket": "00:00:00",
+      "last_bucket": "23:59:00",
+      "represented_bucket_starts": 1440,
+      "min_bucket_seconds": 900.0,
+      "max_bucket_seconds": 900.0,
+      "http_requests": 17840348.0,
+      "estimated_watch_seconds": 45505998.0,
+      "negative_rows": 0,
+      "positive_time_zero_requests": 0,
+      "seconds_not_multiple_of_6": 0,
+      "seconds_above_6_per_request": 0
+    }
+  ],
+  "examples": {
+    "req_host": [
+      {
+        "value": "mbgthz-veto.akamaized.net",
+        "aggregate_rows": 20256658
+      },
+      {
+        "value": "vetointv.akamaized.net",
+        "aggregate_rows": 17918770
+      },
+      {
+        "value": "veto.akamaized.net",
+        "aggregate_rows": 15683153
+      },
+      {
+        "value": "veto-vod.akamaized.net",
+        "aggregate_rows": 4437815
+      },
+      {
+        "value": "irgjlk-veto.akamaized.net",
+        "aggregate_rows": 2493554
+      },
+      {
+        "value": "tennis-vod.akamaized.net",
+        "aggregate_rows": 2154394
+      },
+      {
+        "value": "ndtv-veto.akamaized.net",
+        "aggregate_rows": 1424068
+      },
+      {
+        "value": "nn-veto.akamaized.net",
+        "aggregate_rows": 913201
+      }
+    ],
+    "channel": [
+      {
+        "value": "Davis Cup (f98c8)",
+        "aggregate_rows": 22884121
+      },
+      {
+        "value": "Weightlifting (dreamboat-ch01)",
+        "aggregate_rows": 17888465
+      },
+      {
+        "value": "India TV",
+        "aggregate_rows": 13509558
+      },
+      {
+        "value": "Veto VOD",
+        "aggregate_rows": 4437815
+      },
+      {
+        "value": "India TV SpeedNews",
+        "aggregate_rows": 2480430
+      },
+      {
+        "value": "Davis VOD (693ac)",
+        "aggregate_rows": 2153812
+      },
+      {
+        "value": "Ndtv India",
+        "aggregate_rows": 1126997
+      },
+      {
+        "value": "NewsNation",
+        "aggregate_rows": 635091
+      }
+    ],
+    "content_key": [
+      {
+        "value": "1g2593x7",
+        "aggregate_rows": 386151
+      },
+      {
+        "value": "2vifkli4",
+        "aggregate_rows": 362834
+      },
+      {
+        "value": "758imfs5",
+        "aggregate_rows": 345560
+      },
+      {
+        "value": "695mjnfl",
+        "aggregate_rows": 341434
+      },
+      {
+        "value": "l5dg2c0q",
+        "aggregate_rows": 279982
+      },
+      {
+        "value": "wsc6xrzk",
+        "aggregate_rows": 249573
+      },
+      {
+        "value": "a9mij3fw",
+        "aggregate_rows": 240628
+      },
+      {
+        "value": "aitu0rax",
+        "aggregate_rows": 190735
+      }
+    ],
+    "candidate_id": [
+      {
+        "value": "f98c8ae68a354ab59a4e28e3dd700d4f",
+        "aggregate_rows": 22884121
+      },
+      {
+        "value": "dreamboat-ch01",
+        "aggregate_rows": 17893267
+      },
+      {
+        "value": "vglive-sk-274906",
+        "aggregate_rows": 13508830
+      },
+      {
+        "value": "693ac32e6ca0d700028320f5",
+        "aggregate_rows": 6576265
+      },
+      {
+        "value": "vglive-sk-479089",
+        "aggregate_rows": 2480386
+      },
+      {
+        "value": "vglive-sk-834057",
+        "aggregate_rows": 1126997
+      },
+      {
+        "value": "national",
+        "aggregate_rows": 635091
+      },
+      {
+        "value": "b4umo001",
+        "aggregate_rows": 364561
+      }
+    ],
+    "country": [
+      {
+        "value": "IN",
+        "aggregate_rows": 64968733
+      },
+      {
+        "value": "BD",
+        "aggregate_rows": 2201760
+      },
+      {
+        "value": "US",
+        "aggregate_rows": 285109
+      },
+      {
+        "value": "SA",
+        "aggregate_rows": 196380
+      },
+      {
+        "value": "GB",
+        "aggregate_rows": 150327
+      },
+      {
+        "value": "AE",
+        "aggregate_rows": 132830
+      },
+      {
+        "value": "MY",
+        "aggregate_rows": 90051
+      },
+      {
+        "value": "AU",
+        "aggregate_rows": 65506
+      }
+    ],
+    "state": [
+      {
+        "value": "Delhi",
+        "aggregate_rows": 9296111
+      },
+      {
+        "value": "West Bengal",
+        "aggregate_rows": 8895793
+      },
+      {
+        "value": "Maharashtra",
+        "aggregate_rows": 8281585
+      },
+      {
+        "value": "Uttar Pradesh",
+        "aggregate_rows": 8053252
+      },
+      {
+        "value": "Jammu & Kashmir",
+        "aggregate_rows": 7699222
+      },
+      {
+        "value": "Karnataka",
+        "aggregate_rows": 3135863
+      },
+      {
+        "value": "Gujarat",
+        "aggregate_rows": 2656007
+      },
+      {
+        "value": "Rajasthan",
+        "aggregate_rows": 1875465
+      }
+    ],
+    "city": [
+      {
+        "value": "NEWDELHI",
+        "aggregate_rows": 8603701
+      },
+      {
+        "value": "MUMBAI",
+        "aggregate_rows": 6169816
+      },
+      {
+        "value": "BANGALORE",
+        "aggregate_rows": 2770631
+      },
+      {
+        "value": "CHENNAI",
+        "aggregate_rows": 1343796
+      },
+      {
+        "value": "HYDERABAD",
+        "aggregate_rows": 948064
+      },
+      {
+        "value": "PUNE",
+        "aggregate_rows": 807846
+      },
+      {
+        "value": "RIYADH",
+        "aggregate_rows": 95440
+      },
+      {
+        "value": "DUBAI",
+        "aggregate_rows": 95180
+      }
+    ],
+    "asn": [
+      {
+        "value": "55836",
+        "aggregate_rows": 24721088
+      },
+      {
+        "value": "24560",
+        "aggregate_rows": 11764897
+      },
+      {
+        "value": "45609",
+        "aggregate_rows": 10083891
+      },
+      {
+        "value": "38266",
+        "aggregate_rows": 1666217
+      },
+      {
+        "value": "133982",
+        "aggregate_rows": 1553739
+      },
+      {
+        "value": "9829",
+        "aggregate_rows": 1301840
+      },
+      {
+        "value": "63949",
+        "aggregate_rows": 1263512
+      },
+      {
+        "value": "45271",
+        "aggregate_rows": 701582
+      }
+    ],
+    "isp": [
+      {
+        "value": "Reliance Jio Infocomm Limited",
+        "aggregate_rows": 24721088
+      },
+      {
+        "value": "Bharti Airtel Ltd. Telemedia Services",
+        "aggregate_rows": 11764897
+      },
+      {
+        "value": "Bharti Airtel Ltd.",
+        "aggregate_rows": 10124627
+      },
+      {
+        "value": "Vodafone Idea Ltd",
+        "aggregate_rows": 2374411
+      },
+      {
+        "value": "Excitel Broadband Private Limited",
+        "aggregate_rows": 1553739
+      },
+      {
+        "value": "National Internet Backbone",
+        "aggregate_rows": 1301840
+      },
+      {
+        "value": "Akamai Connected Cloud",
+        "aggregate_rows": 1263512
+      },
+      {
+        "value": "Atria Convergence Technologies Ltd.",
+        "aggregate_rows": 740386
+      }
+    ],
+    "OS": [
+      {
+        "value": "Android",
+        "aggregate_rows": 47978794
+      },
+      {
+        "value": "FireOS",
+        "aggregate_rows": 11694849
+      },
+      {
+        "value": "Others",
+        "aggregate_rows": 4000810
+      },
+      {
+        "value": "iOS",
+        "aggregate_rows": 3420618
+      },
+      {
+        "value": "webOS",
+        "aggregate_rows": 703655
+      },
+      {
+        "value": "Tizen",
+        "aggregate_rows": 407345
+      },
+      {
+        "value": "Apple TV",
+        "aggregate_rows": 262346
+      },
+      {
+        "value": "Windows",
+        "aggregate_rows": 188724
+      }
+    ],
+    "Platform": [
+      {
+        "value": "ExoPlayer-Android",
+        "aggregate_rows": 38459288
+      },
+      {
+        "value": "Others",
+        "aggregate_rows": 11735783
+      },
+      {
+        "value": "Amazon Fire TV",
+        "aggregate_rows": 11694849
+      },
+      {
+        "value": "iPhone/iPad",
+        "aggregate_rows": 3418093
+      },
+      {
+        "value": "Smart TV / Other",
+        "aggregate_rows": 931072
+      },
+      {
+        "value": "LG Smart TV",
+        "aggregate_rows": 704682
+      },
+      {
+        "value": "Sony BRAVIA",
+        "aggregate_rows": 477543
+      },
+      {
+        "value": "Samsung Smart TV",
+        "aggregate_rows": 407345
+      }
+    ]
+  },
+  "elapsed_seconds": 70.8,
+  "scope_note": "Aggregate rows are not raw requests. Cardinalities are approximate diagnostics."
+}

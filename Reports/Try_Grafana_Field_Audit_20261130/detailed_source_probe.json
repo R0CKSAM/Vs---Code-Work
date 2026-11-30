@@ -1,0 +1,7 @@
+{
+  "source": "source=stream/year=2026/month=11/day=16/part_stream_2026_11_15_0.parquet",
+  "sample_rows": 100000,
+  "device_id_parameter_rows": 1695,
+  "session_id_parameter_rows": 1695,
+  "note": "Parameter presence in first 100000 rows only; not a full-partition population audit. No parameter values exported."
+}
