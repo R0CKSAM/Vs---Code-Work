@@ -836,6 +836,7 @@ function selectedDates(){
 
 async function refreshData(){
   const version=++loadVersion;
+  by('minuteExport').disabled=true;
   const dates=selectedDates();
   const dateWord=dates.length===1?'date':'dates';
   const loaded=[];
@@ -1206,10 +1207,30 @@ function renderRoutes(rows){
   by('routes').innerHTML=rowsHtml(routeRows,group=>`<tr><td>${esc(group.label)}</td><td class="num">${countFmt.format(group.segments)}</td><td class="num">${countFmt.format(group.ips.size)}</td><td class="num">${duration(group.hours)}</td></tr>`,4);
 }
 
+let minuteExportRows=[];
+
+function exportMinuteConcurrency(){
+  if(by('minuteExport').disabled)return;
+  const csv=['minute_ist,concurrent_cli_ips,segments',...minuteExportRows].join('\\r\\n');
+  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  const link=document.createElement('a');
+  link.href=url;
+  link.download=`vod_minute_concurrency_${activeDays[0].date}_to_${activeDays.at(-1).date}_IST.csv`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
 function renderMinutes(rows){
   const minutes=grouped(rows,row=>row.minute_ist,0);
   minutes.sort((a,b)=>b.ips.size-a.ips.size||b.segments-a.segments);
   by('minutes').innerHTML=rowsHtml(minutes.slice(0,50),group=>`<tr><td>${esc(group.label)}</td><td class="num">${countFmt.format(group.ips.size)}</td><td class="num">${countFmt.format(group.segments)}</td></tr>`,3);
+  minuteExportRows=minutes.filter(group=>group.label!=='Unknown / NA')
+    .sort((a,b)=>a.label.localeCompare(b.label))
+    .map(group=>`${group.label},${group.ips.size},${group.segments}`);
+  by('minuteExport').disabled=!minuteExportRows.length||
+    selectedDates().join(',')!==activeDays.map(day=>day.date).join(',');
   renderMinuteTrend(minutes);
 }
 
@@ -1330,6 +1351,7 @@ function render(){
 }
 
 function scheduleRender(delay=80){
+  by('minuteExport').disabled=true;
   renderVersion+=1;
   clearTimeout(renderTimer);
   renderTimer=setTimeout(render,delay);
@@ -1362,6 +1384,7 @@ by('requestSearch').addEventListener('input',()=>{clearTimeout(ledgerTimer);ledg
 by('davisPreset').addEventListener('click',selectDavisCup);
 by('davisViewToggle').addEventListener('click',()=>setDavisMode(!davisMode));
 by('universalExportExcel').addEventListener('click',exportUniversalExcel);
+by('minuteExport').addEventListener('click',exportMinuteConcurrency);
 document.addEventListener('click',event=>{if(!event.composedPath().some(node=>node instanceof Element&&node.matches('.picker')))closePickers();});
 document.addEventListener('keydown',event=>{if(event.key==='Escape')closePickers();});
 renderDateAvailability();
@@ -1408,7 +1431,7 @@ main{max-width:1440px;margin:auto;padding:16px}.kpis{display:grid;grid-template-
 <section><h2>Regions</h2><div class="table-wrap"><table><thead><tr><th>Country / State</th><th class="num">CLI IPs</th><th class="num">Sessions</th><th class="num">Devices</th><th class="num">Watch time</th></tr></thead><tbody id="regions"></tbody></table></div></section>
 <section><h2>Decoded Device and Platform</h2><div class="table-wrap"><table><thead><tr><th>Device type / Brand and model / OS / App platform</th><th class="num">CLI IPs</th><th class="num">Device IDs</th><th class="num">Sessions</th><th class="num">Watch time</th><th class="num">Segments</th></tr></thead><tbody id="devices"></tbody></table></div></section>
 <section><h2>Delivery Routes</h2><div class="table-wrap"><table><thead><tr><th>Host / Content code</th><th class="num">Segments</th><th class="num">CLI IPs</th><th class="num">Watch time</th></tr></thead><tbody id="routes"></tbody></table></div></section>
-<section><h2>Minute Concurrency</h2><div class="table-wrap"><table><thead><tr><th>IST minute</th><th class="num">Concurrent CLI IPs</th><th class="num">Segments</th></tr></thead><tbody id="minutes"></tbody></table></div></section>
+<section><div class="section-heading"><h2>Minute Concurrency</h2><button id="minuteExport" class="export-button" type="button" disabled>Download CSV</button></div><div class="table-wrap"><table><thead><tr><th>IST minute</th><th class="num">Concurrent CLI IPs</th><th class="num">Segments</th></tr></thead><tbody id="minutes"></tbody></table></div></section>
 <section class="chart-panel"><h2>Concurrency Trend</h2><div class="chart-legend" id="minuteTrendNote"></div><div class="chart" id="minuteTrendChart"></div></section>
 </div>
 <section class="wide-section"><h2>Session Detail</h2><div class="table-wrap"><table><thead><tr><th>Title</th><th>Category</th><th>Session ID</th><th>Device ID</th><th>CLI IP</th><th>State</th><th>First request</th><th>Last request</th><th class="num">Request span</th><th class="num">Segment watch time</th></tr></thead><tbody id="sessionDetails"></tbody></table></div></section>
