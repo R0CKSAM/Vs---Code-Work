@@ -1,0 +1,335 @@
+"""Private YouTube concurrency dashboard."""
+
+import argparse
+import csv
+from datetime import date, datetime
+from functools import wraps
+from getpass import getpass
+import hashlib
+import io
+import os
+from pathlib import Path
+import secrets
+import sqlite3
+from time import time
+
+from flask import Flask, Response, abort, g, jsonify, redirect, render_template, request, send_file, session, url_for
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from archive import Archive, IST, MAX_DAYS
+from insights import Insights, TABS
+
+ROOT = Path(__file__).resolve().parent
+ARCHIVE = r"Z:\Veto Logs Backup\DO NOT DELETE\source=Youtube\year=2026"
+SESSION_SECONDS = 8 * 3600
+LOGIN_WINDOW = 15 * 60
+
+
+def connect(path):
+    db = sqlite3.connect(path, timeout=10)
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA foreign_keys = ON")
+    return db
+
+
+def initialize(directory):
+    directory.mkdir(parents=True, exist_ok=True)
+    key = directory / "session.key"
+    if not key.exists():
+        with key.open("x", encoding="ascii") as handle:
+            handle.write(secrets.token_hex(32))
+    path = directory / "accounts.sqlite3"
+    with connect(path) as db:
+        db.executescript("""
+            CREATE TABLE IF NOT EXISTS users (
+                username TEXT PRIMARY KEY, password TEXT NOT NULL,
+                role TEXT NOT NULL CHECK (role IN ('admin', 'viewer'))
+            );
+            CREATE TABLE IF NOT EXISTS sessions (
+                token TEXT PRIMARY KEY, username TEXT NOT NULL REFERENCES users(username),
+                expires REAL NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS audit (
+                id INTEGER PRIMARY KEY, time REAL NOT NULL, user TEXT, event TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS login_failures (client TEXT NOT NULL, time REAL NOT NULL);
+            CREATE INDEX IF NOT EXISTS login_client ON login_failures(client, time);
+        """)
+    return path, key.read_text(encoding="ascii")
+
+
+def digest(value):
+    return hashlib.sha256(value.encode("ascii")).hexdigest()
+
+
+def audit(db, username, event):
+    db.execute("INSERT INTO audit(time, user, event) VALUES (?, ?, ?)", (time(), username, event))
+
+
+def require_login(function):
+    @wraps(function)
+    def protected(*args, **kwargs):
+        if g.user is None:
+            if request.path.startswith("/api/"):
+                abort(401)
+            return redirect(url_for("login"))
+        return function(*args, **kwargs)
+    return protected
+
+
+def bucket_series(points, band):
+    result = []
+    for start in range(0, len(points), band):
+        bucket = points[start:start + band]
+        measured = [entry for entry in bucket if entry[1] is not None]
+        peak = max(measured, key=lambda entry: entry[1], default=None)
+        result.append([bucket[0][0].isoformat(timespec="minutes"), peak[1] if peak else None,
+                       peak[2] if peak else 0])
+    return result
+
+
+def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False):
+    database, secret = initialize(Path(directory))
+    archive = Archive(archive_root)
+    insights = Insights(archive)
+    app = Flask(__name__, static_folder="static", template_folder="templates")
+    app.config.update(
+        SECRET_KEY=secret, SESSION_COOKIE_NAME="yt_dash_session",
+        SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Strict",
+        SESSION_COOKIE_SECURE=secure, MAX_CONTENT_LENGTH=16 * 1024,
+        TRUSTED_HOSTS=os.getenv("YT_DASH_TRUSTED_HOSTS", "127.0.0.1,localhost").split(","),
+    )
+
+    @app.before_request
+    def load_user():
+        g.db = connect(database)
+        token = session.get("token")
+        g.user = g.db.execute("""
+            SELECT u.username, u.role FROM sessions s JOIN users u USING(username)
+            WHERE s.token=? AND s.expires>?
+        """, (digest(token), time())).fetchone() if token else None
+        if request.method == "POST":
+            supplied = request.form.get("csrf", "")
+            expected = session.get("csrf", "")
+            if not expected or not secrets.compare_digest(supplied.encode(), expected.encode()):
+                abort(403)
+
+    @app.teardown_appcontext
+    def close_db(_error):
+        if "db" in g:
+            g.db.close()
+
+    @app.after_request
+    def headers(response):
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+            "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        )
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Cache-Control"] = "no-store"
+        if secure:
+            response.headers["Strict-Transport-Security"] = "max-age=31536000"
+        return response
+
+    @app.errorhandler(OSError)
+    def archive_unavailable(error):
+        app.logger.error("YouTube archive read failed", exc_info=error)
+        return jsonify(error="The YouTube archive is temporarily unavailable. Try again shortly."), 503
+
+    @app.route("/login", methods=["GET", "POST"])
+    def login():
+        if g.user is not None:
+            return redirect(url_for("dashboard"))
+        error, status = "", 200
+        if request.method == "POST":
+            client = request.remote_addr or "local"
+            now = time()
+            login_name = request.form.get("username", "").strip().casefold()[:64]
+            password = request.form.get("password", "")
+            with g.db:
+                g.db.execute("DELETE FROM login_failures WHERE time<?", (now - LOGIN_WINDOW,))
+                attempts = g.db.execute(
+                    "SELECT count(*) FROM login_failures WHERE client=?", (client,)
+                ).fetchone()[0]
+                if attempts >= 8:
+                    error, status = "Too many attempts. Try again in 15 minutes.", 429
+                else:
+                    user = g.db.execute("SELECT * FROM users WHERE username=?", (login_name,)).fetchone()
+                    if user and len(password) <= 256 and check_password_hash(user["password"], password):
+                        token = secrets.token_urlsafe(32)
+                        g.db.execute("DELETE FROM sessions WHERE expires<=?", (now,))
+                        g.db.execute("DELETE FROM login_failures WHERE client=?", (client,))
+                        g.db.execute("INSERT INTO sessions VALUES (?, ?, ?)",
+                                     (digest(token), login_name, now + SESSION_SECONDS))
+                        audit(g.db, login_name, "sign_in")
+                        session.clear()
+                        session.update(token=token, csrf=secrets.token_urlsafe(32))
+                        return redirect(url_for("dashboard"))
+                    g.db.execute("INSERT INTO login_failures VALUES (?, ?)", (client, now))
+                    audit(g.db, login_name if user else None, "sign_in_failed")
+                    error, status = "Check your username and password.", 401
+        return render_template("login.html", csrf=session.setdefault("csrf", secrets.token_urlsafe(32)),
+                               error=error), status
+
+    @app.post("/logout")
+    @require_login
+    def logout():
+        with g.db:
+            g.db.execute("DELETE FROM sessions WHERE token=?", (digest(session["token"]),))
+            audit(g.db, g.user["username"], "sign_out")
+        session.clear()
+        return redirect(url_for("login"))
+
+    @app.get("/")
+    @require_login
+    def dashboard():
+        return render_template("dashboard.html", csrf=session["csrf"], user=dict(g.user), insight_tabs=TABS)
+
+    @app.get("/assets/chart.js")
+    @require_login
+    def chart_library():
+        return send_file(ROOT.parent / "RevenueLive" / "static" / "chart.umd.min.js", mimetype="text/javascript")
+
+    @app.get("/api/dates")
+    @require_login
+    def dates():
+        today = datetime.now(IST).date()
+        available = [d.isoformat() for d in archive.dates() if d <= today]
+        return jsonify(dates=available, today=today.isoformat(), max_days=MAX_DAYS)
+
+    def report_selection():
+        now = datetime.now(IST)
+        try:
+            start, end = (date.fromisoformat(request.args[key]) for key in ("from", "to"))
+        except (KeyError, ValueError):
+            abort(400, description="Choose a valid start and end date.")
+        if not 0 <= (end - start).days < MAX_DAYS or end > now.date() or start.year < 2000:
+            abort(400, description=f"Choose up to {MAX_DAYS} days, ending no later than today IST.")
+        selected = set(request.args.getlist("channel"))
+        if len(selected) > 100 or any(len(key) > 100 for key in selected):
+            abort(400, description="Invalid channel selection.")
+        return start, end, selected, now
+
+    def get_report():
+        start, end, selected, now = report_selection()
+        return archive.report(start, end, selected, now), start, end, now
+
+    @app.get("/api/insights/<tab>")
+    @require_login
+    def insight(tab):
+        if tab not in TABS:
+            abort(404)
+        start, end, selected, now = report_selection()
+        params = {key: request.args.get(key, "")[:160] for key in ("search", "video", "video_channel")}
+        params["mode"] = "video" if request.args.get("mode") == "video" else "channel"
+        return jsonify(insights.report(tab, start, end, selected, now, params))
+
+    @app.get("/api/report")
+    @require_login
+    def report():
+        result, start, end, now = get_report()
+        points = result.pop("points")
+        per_channel = result.pop("channel_minutes")
+        band = 1 if start == end else 5 if (end - start).days < 7 else 15
+        observed = [point for point in points if point[1] is not None]
+        latest = observed[-1] if observed else None
+        peak = max(observed, key=lambda entry: entry[1], default=None)
+        channel_series = {}
+        for channel in result["channels"]:
+            key = channel["key"]
+            minutes = per_channel[key]
+            channel_series[key] = [value for _, value, _ in
+                                   bucket_series([(stamp, minutes.get(stamp), 1) for stamp, _, _ in points], band)]
+        result.update(
+            trend=bucket_series(points, band), channel_series=channel_series, band=band,
+            latest_total=latest[1] if latest else None, latest_minute=latest[0].isoformat(timespec="minutes") if latest else None,
+            latest_channels=latest[2] if latest else 0, peak_total=peak[1] if peak else None,
+            peak_minute=peak[0].isoformat(timespec="minutes") if peak else None,
+            observed_minutes=len(observed), total_minutes=len(points),
+            now=now.replace(tzinfo=None).isoformat(timespec="seconds"),
+        )
+        return jsonify(result)
+
+    @app.get("/api/export")
+    @require_login
+    def export():
+        result, start, end, _now = get_report()
+        buffer = io.StringIO(newline="")
+        writer = csv.writer(buffer)
+        keys = [channel["key"] for channel in result["channels"]]
+        # Channel names originate from files and must remain text in spreadsheet software.
+        labels = [channel["name"] for channel in result["channels"]]
+        columns = ["'" + label if label.lstrip().startswith(("=", "+", "-", "@")) else label for label in labels]
+        writer.writerow(["minute_ist", "reported_concurrency", "channels_with_counts", *columns])
+        for stamp, count, coverage in result["points"]:
+            writer.writerow([stamp.isoformat(sep=" ", timespec="minutes"), count, coverage,
+                             *(result["channel_minutes"][key].get(stamp) for key in keys)])
+        return Response(
+            "\ufeff" + buffer.getvalue(), mimetype="text/csv",
+            headers={"Content-Disposition": f'attachment; filename="youtube_concurrency_{start}_to_{end}_IST.csv"'},
+        )
+
+    @app.get("/api/audit")
+    @require_login
+    def audit_log():
+        if g.user["role"] != "admin":
+            abort(403)
+        return jsonify(events=[dict(row) for row in g.db.execute(
+            "SELECT time, user, event FROM audit ORDER BY id DESC LIMIT 100"
+        )])
+
+    return app
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["serve", "user", "bootstrap"], nargs="?", default="serve")
+    parser.add_argument("--port", type=int, default=8822)
+    parser.add_argument("--archive", default=os.getenv("YT_DASH_ARCHIVE", ARCHIVE))
+    parser.add_argument("--instance", type=Path, default=ROOT / "instance")
+    parser.add_argument("--https-cookie", action="store_true")
+    parser.add_argument("--username", default="admin")
+    parser.add_argument("--role", choices=["admin", "viewer"], default="viewer")
+    args = parser.parse_args()
+    if args.action == "serve":
+        app = create_app(args.instance, args.archive, args.https_cookie)
+        try:
+            from waitress import serve
+        except ImportError:
+            if args.https_cookie:
+                parser.error("Install waitress before deploying behind an HTTPS reverse proxy.")
+            app.run(host="127.0.0.1", port=args.port, debug=False)
+        else:
+            serve(app, host="127.0.0.1", port=args.port, threads=4)
+        return
+    database, _key = initialize(args.instance)
+    if args.action == "bootstrap":
+        with connect(database) as db:
+            if db.execute("SELECT 1 FROM users LIMIT 1").fetchone():
+                return
+            password = secrets.token_urlsafe(24)
+            db.execute("INSERT INTO users VALUES (?, ?, ?)", ("admin", generate_password_hash(password), "admin"))
+            with (args.instance / "local-login.txt").open("x", encoding="utf-8") as handle:
+                handle.write(f"Username: admin\nPassword: {password}\n")
+            audit(db, "admin", "bootstrap")
+        print(f"Created local login file in {args.instance}")
+        return
+    username = args.username.strip().casefold()
+    if not username or len(username) > 64:
+        parser.error("Username must contain 1–64 characters.")
+    password = getpass("Password: ")
+    if not 12 <= len(password) <= 256 or password != getpass("Confirm password: "):
+        parser.error("Use matching passwords of 12–256 characters.")
+    with connect(database) as db:
+        db.execute("""
+            INSERT INTO users VALUES (?, ?, ?)
+            ON CONFLICT(username) DO UPDATE SET password=excluded.password, role=excluded.role
+        """, (username, generate_password_hash(password), args.role))
+        db.execute("DELETE FROM sessions WHERE username=?", (username,))
+        audit(db, username, "account_updated_locally")
+
+
+if __name__ == "__main__":
+    main()

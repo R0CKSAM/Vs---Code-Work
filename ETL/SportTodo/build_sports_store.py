@@ -37,19 +37,25 @@ def main():
     shutil.copy2(ROOT / 'Reqhost Tagging.xlsx', run / 'mapping.xlsx')
     shutil.copy2(ETL / 'output/device_decode/ua_decode_lookup_both_all.parquet', run / 'ua.parquet')
     shutil.copy2(ETL / 'data/asn/ip2location_asn_cache.json', run / 'asn.json')
-    mappings = []
     seen = {}
+    conflicts = {}
     for _, day, host, match, event in load_workbook(run / 'mapping.xlsx', data_only=True).active.iter_rows(min_row=2, values_only=True):
         if not day:
             continue
         entry = dict(date=day.date().isoformat(), host=host.strip().lower(), match=match, event=event)
         key = (entry['date'], entry['host'])
-        if key in seen and seen[key] != entry:
-            raise ValueError(f'Ambiguous mapping: {key}')
-        if key not in seen:
-            mappings.append(entry)
-            seen[key] = entry
-    state = dict(run=str(run), status='running', mapping_count=len(mappings), completed=[], skipped=[], issues=[])
+        first = seen.setdefault(key, entry)
+        if first != entry:
+            options = conflicts.setdefault(key, [first])
+            if entry not in options:
+                options.append(entry)
+    mappings = [entry for key, entry in seen.items() if key not in conflicts]
+    issues = [
+        dict(mapping=options[0], alternatives=options[1:],
+             reason='Conflicting workbook labels for the same date and host; existing data retained')
+        for options in conflicts.values()
+    ]
+    state = dict(run=str(run), status='running', mapping_count=len(seen), completed=[], skipped=[], issues=issues)
     def status():
         state['updated_at_ist'] = datetime.now(IST).isoformat()
         # Status is operational metadata; data partitions and previous run receipts are immutable.
