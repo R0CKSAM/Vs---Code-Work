@@ -1,0 +1,58 @@
+{
+  "sample_rows": 1048576,
+  "max_fractional_decimal_places": 3,
+  "sample_time_values_verified_exact_in_microseconds": true,
+  "sample_roundtrip": true,
+  "results": [
+    {
+      "variant": "ten_day_sample_original_time",
+      "sample_rows": 1048576,
+      "bytes": 18690581,
+      "columns": 12,
+      "estimated_full_file_bytes": 3742697218
+    },
+    {
+      "variant": "ten_day_sample_native_time",
+      "sample_rows": 1048576,
+      "bytes": 19958332,
+      "columns": 12,
+      "estimated_full_file_bytes": 3996558141
+    },
+    {
+      "variant": "ten_day_sample_native_time_no_query",
+      "sample_rows": 1048576,
+      "bytes": 19453051,
+      "columns": 11,
+      "estimated_full_file_bytes": 3895378098
+    },
+    {
+      "variant": "ten_day_sample_millisecond_time",
+      "sample_rows": 1048576,
+      "bytes": 18766722,
+      "columns": 12,
+      "estimated_full_file_bytes": 3757944080
+    },
+    {
+      "variant": "ten_day_sample_delta_millisecond_time",
+      "sample_rows": 1048576,
+      "bytes": 16176749,
+      "columns": 12,
+      "estimated_full_file_bytes": 3239314684
+    },
+    {
+      "variant": "ten_day_sample_delta_microsecond_time",
+      "sample_rows": 1048576,
+      "bytes": 17495801,
+      "columns": 12,
+      "estimated_full_file_bytes": 3503448380
+    },
+    {
+      "variant": "ten_day_sample_delta_millisecond_no_query",
+      "sample_rows": 1048576,
+      "bytes": 15671468,
+      "columns": 11,
+      "estimated_full_file_bytes": 3138134640
+    }
+  ],
+  "caution": "Native timestamp full-file sizes are sample estimates. Full-file precision validation must precede conversion; original timestamp string spelling would not be retained."
+}

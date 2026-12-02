@@ -2,6 +2,7 @@ import streamlit as st
 import duckdb
 from pathlib import Path
 import tempfile
+import os
 
 st.set_page_config(layout="wide")
 st.title("📊 Parquet Date-wise Explorer")
@@ -12,96 +13,77 @@ def duckdb_path(path_value):
     return "'" + str(path_value).replace("\\", "/").replace("'", "''") + "'"
 
 
-# -----------------------------
-# Root folder input
-# -----------------------------
-root_path = st.text_input(
-    "Enter ROOT folder path",
-    r"D:\Veto Logs Backup"
+# File paths accept Windows Copy-as-path quotes, multiple lines and raw CDN JSON.
+from parquet_reader_sources import parse_paths, source_sql
+
+root_path = st.text_area(
+    "File or folder paths",
+    os.environ.get("PARQUET_EXPLORER_ROOT", r"D:\Veto Logs Backup"),
+    height=100,
+    help='Paste a folder, a direct Parquet/JSON log file, or multiple quoted paths. One path per line also works.'
 )
-
-if not root_path:
+if not root_path.strip():
+    st.info("Paste a file or folder path above.")
     st.stop()
-
-root = Path(root_path)
-
-if not root.exists():
-    st.error("Root path does not exist.")
+try:
+    paths=parse_paths(root_path)
+    for path in paths:
+        if not path.exists():raise ValueError(f"Path not found or inaccessible: {path}")
+    if not paths:raise ValueError("No paths were entered.")
+    selected_sources=[]
+    if len(paths)==1 and paths[0].is_dir():
+        root=paths[0]
+        mode=st.radio("Choose input type",["Entire root folder","Select one or more subfolders","Select single parquet file"])
+        if mode=="Entire root folder":selected_sources=sorted(root.rglob("*.parquet"))
+        elif mode=="Select one or more subfolders":
+            folders=sorted(p for p in root.iterdir() if p.is_dir())
+            chosen=st.multiselect("Choose one or more subfolders",folders,format_func=lambda p:p.name)
+            selected_sources=[p for folder in chosen for p in sorted(folder.glob("*.parquet"))]
+        else:
+            files=sorted(root.rglob("*.parquet"))
+            if files:selected_sources=[st.selectbox("Choose parquet file",files,format_func=lambda p:str(p.relative_to(root)))]
+        if not selected_sources:
+            st.info("No Parquet files selected. For a raw JSON CDN log, paste its direct file path above.")
+            st.stop()
+    else:
+        for path in paths:
+            if path.is_dir():selected_sources.extend(sorted(path.rglob("*.parquet")))
+            else:selected_sources.append(path)
+    selected_sources=list(dict.fromkeys(selected_sources))
+    input_sql=source_sql(selected_sources)
+except (ValueError,OSError,EOFError) as e:
+    st.error(str(e))
     st.stop()
-
-if not root.is_dir():
-    st.error("Please enter a folder path, not a file path.")
-    st.stop()
-
-# -----------------------------
-# Choose folder/file
-# -----------------------------
-st.subheader("📂 Select data source")
-
-mode = st.radio(
-    "Choose input type",
-    [
-        "Entire root folder",
-        "Select one or more subfolders",
-        "Select single parquet file"
-    ]
-)
-
-parquet_source_sql = None
-
-if mode == "Entire root folder":
-    parquet_source_sql = duckdb_path(root / "**" / "*.parquet")
-
-elif mode == "Select one or more subfolders":
-    subfolders = sorted([f for f in root.iterdir() if f.is_dir()])
-
-    if not subfolders:
-        st.warning("No subfolders found inside root folder.")
-        st.stop()
-
-    selected_folders = st.multiselect(
-        "Choose one or more subfolders",
-        subfolders,
-        format_func=lambda x: f"{x.name} ({len(list(x.glob('*.parquet')))} files)"
-    )
-
-    if not selected_folders:
-        st.info("Select at least one folder.")
-        st.stop()
-
-    parquet_source_sql = "[" + ", ".join(
-        duckdb_path(folder / "*.parquet")
-        for folder in selected_folders
-    ) + "]"
-
-else:
-    parquet_files = sorted(root.rglob("*.parquet"))
-
-    if not parquet_files:
-        st.warning("No parquet files found inside root folder.")
-        st.stop()
-
-    selected_file = st.selectbox(
-        "Choose parquet file",
-        parquet_files,
-        format_func=lambda x: str(x.relative_to(root))
-    )
-
-    parquet_source_sql = duckdb_path(selected_file)
-
-st.success(f"Using: {parquet_source_sql}")
+st.success(f"Selected {len(selected_sources):,} file(s). Files are read in place; they are not converted or overwritten.")
+if len(selected_sources)>1:
+    st.caption("Files are appended by column name. Missing columns stay null; overlapping requests are not automatically deduplicated.")
+with st.expander("Selected source files"):
+    st.write([str(p) for p in selected_sources])
 
 # -----------------------------
 # DuckDB
 # -----------------------------
 con = duckdb.connect()
-con.execute("SET threads=12;")
-con.execute("SET memory_limit='28GB';")
+con.execute("SET threads=?", [int(os.environ.get("PARQUET_EXPLORER_THREADS", "4"))])
+con.execute("SET memory_limit=?", [os.environ.get("PARQUET_EXPLORER_MEMORY", "4GB")])
 con.execute("SET preserve_insertion_order=false;")
 
 # -----------------------------
 # Timezone choice
 # -----------------------------
+try:
+    con.execute("CREATE VIEW source_records AS " + input_sql)
+    source_columns = [r[0] for r in con.execute("DESCRIBE source_records").fetchall()]
+except Exception as e:
+    st.error(f"Could not read the selected files: {e}")
+    con.close()
+    st.stop()
+if "reqTimeSec" not in source_columns:
+    st.warning("These files have no reqTimeSec CDN timestamp. Showing a raw preview; date analysis is unavailable.")
+    st.dataframe(con.execute("SELECT * FROM source_records LIMIT 100").fetchdf(), use_container_width=True)
+    con.close()
+    st.stop()
+
 timezone_mode = st.radio(
     "Treat date filter as",
     ["IST", "UTC"],
@@ -136,11 +118,11 @@ try:
             to_timestamp(TRY_CAST(reqTimeSec AS DOUBLE)) AS req_time_utc,
             to_timestamp(TRY_CAST(reqTimeSec AS DOUBLE)) AT TIME ZONE 'Asia/Kolkata' AS req_time_ist,
             {record_date_expr} AS record_date
-        FROM read_parquet({parquet_source_sql})
+        FROM source_records
         WHERE TRY_CAST(reqTimeSec AS DOUBLE) IS NOT NULL;
     """)
 except Exception as e:
-    st.error(f"Error loading parquet: {e}")
+    st.error(f"Error preparing the selected data: {e}")
     con.close()
     st.stop()
 
