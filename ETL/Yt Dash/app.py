@@ -1,6 +1,7 @@
 """Private YouTube concurrency dashboard."""
 
 import argparse
+from contextlib import closing
 import csv
 from datetime import date, datetime
 from functools import wraps
@@ -14,13 +15,14 @@ import sqlite3
 from time import time
 
 from flask import Flask, Response, abort, g, jsonify, redirect, render_template, request, send_file, session, url_for
+from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from archive import Archive, IST, MAX_DAYS
 from insights import Insights, TABS
 
 ROOT = Path(__file__).resolve().parent
-ARCHIVE = r"Z:\Veto Logs Backup\DO NOT DELETE\source=Youtube\year=2026"
+ARCHIVE = r"Z:\Veto Logs Backup\DO NOT DELETE\source=Youtube"
 SESSION_SECONDS = 8 * 3600
 LOGIN_WINDOW = 15 * 60
 
@@ -39,7 +41,7 @@ def initialize(directory):
         with key.open("x", encoding="ascii") as handle:
             handle.write(secrets.token_hex(32))
     path = directory / "accounts.sqlite3"
-    with connect(path) as db:
+    with closing(connect(path)) as db:
         db.executescript("""
             CREATE TABLE IF NOT EXISTS users (
                 username TEXT PRIMARY KEY, password TEXT NOT NULL,
@@ -138,6 +140,12 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False):
         app.logger.error("YouTube archive read failed", exc_info=error)
         return jsonify(error="The YouTube archive is temporarily unavailable. Try again shortly."), 503
 
+    @app.errorhandler(HTTPException)
+    def request_error(error):
+        if request.path.startswith("/api/"):
+            return jsonify(error=error.description), error.code
+        return error
+
     @app.route("/login", methods=["GET", "POST"])
     def login():
         if g.user is not None:
@@ -192,6 +200,14 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False):
     def chart_library():
         return send_file(ROOT.parent / "RevenueLive" / "static" / "chart.umd.min.js", mimetype="text/javascript")
 
+    @app.get("/assets/flatpickr.<kind>")
+    @require_login
+    def calendar_library(kind):
+        types = {"js": "text/javascript", "css": "text/css"}
+        if kind not in types:
+            abort(404)
+        return send_file(ROOT.parent / "RevenueLive" / "static" / f"flatpickr.min.{kind}", mimetype=types[kind])
+
     @app.get("/api/dates")
     @require_login
     def dates():
@@ -212,9 +228,9 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False):
             abort(400, description="Invalid channel selection.")
         return start, end, selected, now
 
-    def get_report():
+    def get_report(*, all_videos=False):
         start, end, selected, now = report_selection()
-        return archive.report(start, end, selected, now), start, end, now
+        return archive.report(start, end, selected, now, all_videos=all_videos), start, end, now
 
     @app.get("/api/insights/<tab>")
     @require_login
@@ -224,12 +240,13 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False):
         start, end, selected, now = report_selection()
         params = {key: request.args.get(key, "")[:160] for key in ("search", "video", "video_channel")}
         params["mode"] = "video" if request.args.get("mode") == "video" else "channel"
+        params["detail_only"] = tab == "videos" and request.args.get("detail_only") == "1"
         return jsonify(insights.report(tab, start, end, selected, now, params))
 
     @app.get("/api/report")
     @require_login
     def report():
-        result, start, end, now = get_report()
+        result, start, end, now = get_report(all_videos=request.args.get("catalog") == "all")
         points = result.pop("points")
         per_channel = result.pop("channel_minutes")
         band = 1 if start == end else 5 if (end - start).days < 7 else 15
@@ -246,6 +263,7 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False):
             trend=bucket_series(points, band), channel_series=channel_series, band=band,
             latest_total=latest[1] if latest else None, latest_minute=latest[0].isoformat(timespec="minutes") if latest else None,
             latest_channels=latest[2] if latest else 0, peak_total=peak[1] if peak else None,
+            peak_channels=peak[2] if peak else 0,
             peak_minute=peak[0].isoformat(timespec="minutes") if peak else None,
             observed_minutes=len(observed), total_minutes=len(points),
             now=now.replace(tzinfo=None).isoformat(timespec="seconds"),
@@ -302,11 +320,11 @@ def main():
                 parser.error("Install waitress before deploying behind an HTTPS reverse proxy.")
             app.run(host="127.0.0.1", port=args.port, debug=False)
         else:
-            serve(app, host="127.0.0.1", port=args.port, threads=4)
+            serve(app, host="127.0.0.1", port=args.port, threads=4, channel_timeout=240)
         return
     database, _key = initialize(args.instance)
     if args.action == "bootstrap":
-        with connect(database) as db:
+        with closing(connect(database)) as db, db:
             if db.execute("SELECT 1 FROM users LIMIT 1").fetchone():
                 return
             password = secrets.token_urlsafe(24)
@@ -322,7 +340,7 @@ def main():
     password = getpass("Password: ")
     if not 12 <= len(password) <= 256 or password != getpass("Confirm password: "):
         parser.error("Use matching passwords of 12–256 characters.")
-    with connect(database) as db:
+    with closing(connect(database)) as db, db:
         db.execute("""
             INSERT INTO users VALUES (?, ?, ?)
             ON CONFLICT(username) DO UPDATE SET password=excluded.password, role=excluded.role

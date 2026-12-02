@@ -4,15 +4,54 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Veto YouTube Live</title>
+  <link rel="stylesheet" href="{{ url_for('calendar_library', kind='css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <script defer src="{{ url_for('chart_library') }}"></script>
+  <script defer src="{{ url_for('calendar_library', kind='js') }}"></script>
   <script defer src="{{ url_for('static', filename='dashboard.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='video-explorer.js') }}"></script>
   <script defer src="{{ url_for('static', filename='insights.js') }}"></script>
 </head>
 <body>
   <header class="topbar">
     <div class="shell topbar-inner">
-      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span> VETO <span>YouTube</span></a>
+      <section class="filter-panel" aria-label="Report filters">
+        <div class="date-filter">
+          <span id="dateRangeLabel">Date range</span>
+          <details id="datePicker">
+            <summary aria-labelledby="dateRangeLabel dateRangeValue"><span id="dateRangeValue">Today</span></summary>
+            <div class="picker-panel date-panel">
+              <input id="rangeCalendar" type="hidden" hidden>
+              <div id="calendarHost"></div>
+              <p id="dateRangeHint"></p>
+              <button id="closeDatePicker" type="button" hidden>Close calendar</button>
+            </div>
+          </details>
+        </div>
+        <div class="channel-filter">
+          <span id="channelLabel">Channels</span>
+          <details id="channelPicker">
+            <summary aria-labelledby="channelLabel channelSummary"><span id="channelSummary">India TV</span></summary>
+            <div class="picker-panel">
+              <input id="channelSearch" type="search" placeholder="Search channels" aria-label="Search channels">
+              <div id="channelOptions"></div>
+              <button id="clearChannels" type="button">Reset to all</button>
+            </div>
+          </details>
+        </div>
+        <label>View
+          <select id="dashboardView">
+            <option value="overview">Overview</option>
+            {% for key, label in insight_tabs.items() %}
+            <option value="{{ key }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <div class="filter-actions">
+          <button id="today" type="button">Today</button>
+          <button id="apply" class="primary" type="button">Apply</button>
+        </div>
+      </section>
       <div class="account">
         <span>{{ user.username }}</span>
         <form method="post" action="{{ url_for('logout') }}">
@@ -23,47 +62,20 @@
     </div>
   </header>
   <main class="shell">
-    <div class="page-heading">
-      <h1>Live YouTube audience</h1>
-      <div id="feedStatus" class="status" data-state="loading" role="status">Loading data</div>
-    </div>
-    <section class="filter-panel" aria-label="Report filters">
-      <label>From <input id="from" type="date"></label>
-      <label>To <input id="to" type="date"></label>
-      <div class="channel-filter">
-        <span id="channelLabel">Channels</span>
-        <details id="channelPicker">
-          <summary aria-labelledby="channelLabel channelSummary"><span id="channelSummary">India TV</span></summary>
-          <div class="picker-panel">
-            <input id="channelSearch" type="search" placeholder="Search channels" aria-label="Search channels">
-            <div id="channelOptions"></div>
-            <div class="picker-actions">
-              <button id="clearChannels" type="button">Reset to all</button>
-              <button id="applyChannels" class="primary" type="button">Apply filters</button>
-            </div>
-          </div>
-        </details>
+    <div class="report-status">
+      <div class="filter-context" role="status">
+        <span id="reportSelection"></span>
+        <span id="filterPending"></span>
       </div>
-      <div class="filter-actions">
-        <button id="today" type="button">Today</button>
-        <button id="apply" class="primary" type="button">Apply</button>
+      <div class="report-actions">
+        <div id="feedStatus" class="status" data-state="loading" role="status">Loading data</div>
         <a id="export" class="button" aria-disabled="true">Download CSV</a>
       </div>
-    </section>
-    <div class="filter-context" role="status">
-      <span id="reportSelection"></span>
-      <span id="filterPending"></span>
     </div>
     <p id="notice" class="notice" role="status" hidden></p>
 
-    <nav class="insight-tabs" role="tablist" aria-label="Audience insights" id="dashboardTabs">
-      <button id="tab-overview" data-view="overview" role="tab" aria-selected="true" aria-controls="reportResults" type="button">Overview</button>
-      {% for key, label in insight_tabs.items() %}
-      <button id="tab-{{ key }}" data-view="{{ key }}" role="tab" aria-selected="false" aria-controls="insightResults" tabindex="-1" type="button">{{ label }}</button>
-      {% endfor %}
-    </nav>
-
-    <div id="reportResults" role="tabpanel" aria-labelledby="tab-overview" aria-busy="true">
+    <div id="reportResults" class="overview-workspace" role="region" aria-label="YouTube audience overview" aria-busy="true" data-ready="false">
+    <div class="overview-main">
     <div class="metrics" aria-label="Audience summary">
       <section class="metric featured"><h2>Latest reported concurrency</h2><strong id="latest">—</strong><small id="latestNote"></small></section>
       <section class="metric"><h2>Peak reported concurrency</h2><strong id="peak">—</strong><small id="peakNote"></small></section>
@@ -91,16 +103,57 @@
           <tbody id="channels"></tbody>
         </table></div>
       </section>
-      <section class="panel" aria-labelledby="videoHeading">
-        <div class="section-head"><div><h2 id="videoHeading">Live videos</h2><p>Ranked by reported peak · up to 100</p></div></div>
-        <div class="table-scroll" role="region" aria-labelledby="videoHeading" tabindex="0"><table>
+      <section class="panel video-panel" aria-labelledby="videoHeading">
+        <div class="section-head"><div><h2 id="videoHeading">Live videos</h2><p>Select a title to explore its timeline. Sorted by peak viewers.</p></div></div>
+        <div id="videoList" class="table-scroll" role="region" aria-labelledby="videoHeading" tabindex="0"><table>
           <thead><tr><th scope="col">Video</th><th scope="col">Peak</th><th scope="col">Last live IST</th></tr></thead>
           <tbody id="videoRows"></tbody>
         </table></div>
+        <div class="video-list-footer"><span id="videoListCount" role="status"></span><button id="moreVideos" type="button" hidden>Load more videos</button></div>
       </section>
     </div>
     </div>
-    <section id="insightResults" class="panel insight-panel" role="tabpanel" aria-labelledby="tab-compare" hidden>
+    <dialog id="videoDetail" class="panel video-detail" aria-labelledby="videoDetailHeading">
+      <div class="video-detail-toolbar">
+        <p class="video-detail-label">Video concurrency</p>
+        <div class="video-detail-actions">
+          <button id="expandVideoDetail" type="button">Expand chart</button>
+          <button id="closeVideoDetail" type="button">Close</button>
+        </div>
+      </div>
+      <header class="video-detail-header">
+        <h2 id="videoDetailHeading" tabindex="-1" autofocus><span id="videoDetailTitle"></span></h2>
+        <div class="video-detail-meta"><span id="videoDetailChannel"></span><span id="videoDetailRange"></span></div>
+      </header>
+      <div class="video-detail-body">
+        <p id="videoDetailStatus" class="video-detail-status" role="status" hidden></p>
+        <button id="retryVideoDetail" type="button" hidden>Retry chart</button>
+        <div id="videoDetailContent" hidden>
+          <dl class="video-stat-grid">
+            <div><dt>Reported peak</dt><dd id="videoDetailPeak"></dd></div>
+            <div><dt>Latest count</dt><dd><span id="videoDetailLatest"></span><small id="videoDetailLatestTime"></small></dd></div>
+          </dl>
+          <div id="videoChartStage" class="video-chart-stage" hidden>
+            <div class="video-chart-header">
+              <output id="videoReading" for="videoScrub"><strong id="videoReadingValue"></strong><span id="videoReadingTime"></span></output>
+              <div class="video-chart-actions" role="group" aria-label="Jump to a time">
+                <button id="videoJumpPeak" type="button">Chart peak</button>
+                <button id="videoJumpLatest" type="button">Latest</button>
+              </div>
+            </div>
+            <div class="chart-frame video-chart-frame"><canvas id="videoChart" role="img" aria-label="Selected video concurrency over time in IST"></canvas></div>
+            <div class="video-chart-controls">
+              <label for="videoScrub">Explore timeline</label>
+              <input type="range" id="videoScrub" min="0" value="0">
+            </div>
+          </div>
+          <p id="videoChartNote"></p>
+        </div>
+        <a id="watchVideo" class="button" target="_blank" rel="noopener noreferrer" hidden>Open on YouTube</a>
+      </div>
+    </dialog>
+    </div>
+    <section id="insightResults" class="panel insight-panel" aria-labelledby="insightTitle" data-ready="false" hidden>
       <div class="section-head"><div><h2 id="insightTitle"></h2><p id="insightDescription"></p></div></div>
       <div id="insightControls" class="insight-controls"></div>
       <div id="insightBody" class="insight-body"></div>

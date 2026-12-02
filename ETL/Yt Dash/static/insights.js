@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  const tabs = [...el("dashboardTabs").querySelectorAll("[role=tab]")];
+  const viewMenu = el("dashboardView");
   const body = el("insightBody");
   const controls = el("insightControls");
   const reports = el("insightResults");
@@ -15,7 +15,6 @@
   let videoChannel = "";
   let chart;
   let searchTimer;
-  let hasResults = false;
 
   const views = {
     compare: ["The end date versus yesterday and the previous seven-day median at the same IST minute. The median needs at least three days with data.", showCompare],
@@ -136,7 +135,8 @@
       for (const [direction, label] of [["rise", "Largest rises"], ["drop", "Largest drops"]]) {
         const rows = group[direction].map(row => [
           row.title ? row.title + " · " + row.channel : row.video ? row.video + " · " + row.channel : row.channel,
-          row.date + " " + row.from + "–" + row.to, count(row.before), count(row.after),
+          row.from_date + " " + row.from + "–" + (row.date !== row.from_date ? row.date + " " : "") + row.to,
+          count(row.before), count(row.after),
           (row.delta > 0 ? "+" : "") + count(row.delta), row.before ? pct(100 * row.delta / row.before) : "—",
         ]);
         body.append(node("h4", label), table(headers, rows, group.minutes + "-minute " + label.toLowerCase()));
@@ -241,26 +241,21 @@
   }
 
   function activate(tab, focus = false) {
-    const button = tabs.find(item => item.dataset.view === tab);
-    if (!button) return;
-    if (focus) button.focus();
+    const option = Array.from(viewMenu.options).find(item => item.value === tab);
+    if (!option) return;
+    viewMenu.value = tab;
+    if (focus) viewMenu.focus();
     if (tab !== selectedTab) {
       clearTimeout(searchTimer);
       selectedTab = tab;
-      hasResults = false;
       chart?.destroy();
       chart = null;
-      for (const item of tabs) {
-        item.setAttribute("aria-selected", String(item === button));
-        item.tabIndex = item === button ? 0 : -1;
-      }
       reports.hidden = tab === "overview";
       el("reportResults").hidden = tab !== "overview";
       el("export").hidden = tab !== "overview";
       body.replaceChildren();
       if (tab !== "overview") {
-        reports.setAttribute("aria-labelledby", button.id);
-        el("insightTitle").textContent = button.textContent;
+        el("insightTitle").textContent = option.textContent;
         el("insightDescription").textContent = views[tab][0];
         setupControls(tab);
       }
@@ -268,26 +263,11 @@
     load();
   }
 
-  for (const button of tabs) {
-    button.addEventListener("click", () => activate(button.dataset.view));
-    button.addEventListener("keydown", event => {
-      const index = tabs.indexOf(button);
-      const next = {ArrowLeft: (index + tabs.length - 1) % tabs.length,
-        ArrowRight: (index + 1) % tabs.length, Home: 0, End: tabs.length - 1}[event.key];
-      if (next === undefined) return;
-      event.preventDefault();
-      activate(tabs[next].dataset.view, true);
-    });
-  }
+  viewMenu.value = selectedTab;
+  viewMenu.addEventListener("change", () => activate(viewMenu.value));
 
   window.ytInsights = {
     selected: () => selectedTab === "overview" ? null : selectedTab,
-    hasResults: () => hasResults,
-    openVideo(channel, id) {
-      videoChannel = channel;
-      video = id;
-      activate("videos", true);
-    },
     addParams(params) {
       if (selectedTab === "changes") params.set("mode", mode);
       else if (selectedTab === "videos") {
@@ -304,7 +284,6 @@
       chart = null;
       body.replaceChildren();
       views[tab][1](data);
-      hasResults = true;
       const clear = controls.querySelector("button");
       if (tab === "videos" && clear) clear.disabled = !video;
     },

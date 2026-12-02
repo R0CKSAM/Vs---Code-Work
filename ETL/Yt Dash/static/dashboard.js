@@ -9,6 +9,9 @@ const selected = new Set(["indiatv"]);
 const hiddenSeries = new Set();
 let options = [];
 let calendar;
+let rangeCalendar;
+let draftRange;
+let loadingCalendar = false;
 let active;
 let current;
 let displayed;
@@ -100,8 +103,10 @@ function updateFilterContext() {
     const names = channels.map(key => options.find(option => option[0] === key)?.[1] || key);
     const scope = names.length === 0 ? "All channels" : names.length <= 2 ? names.join(", ") : names.length + " selected channels";
     el("reportSelection").textContent = "Showing " + date + " IST · " + scope;
+  } else {
+    el("reportSelection").textContent = "";
   }
-  const pending = active && (el("from").value !== active.from || el("to").value !== active.to ||
+  const pending = active && (draftRange.from !== active.from || draftRange.to !== active.to ||
     selected.size !== active.channels.length || active.channels.some(key => !selected.has(key)));
   el("filterPending").textContent = pending ? "Changes ready to apply" : "";
 }
@@ -130,37 +135,11 @@ function paintTables(data) {
   for (const item of ranked) {
     tableRow(channels, [item.name, format(item.latest), format(item.peak), tableStamp(item.last)]);
   }
-  const videos = el("videoRows");
-  videos.replaceChildren();
-  if (!data.videos.length) emptyRow(videos, "No live videos observed", 3);
-  for (const item of data.videos) {
-    const content = document.createElement("span");
-    const validId = /^[a-zA-Z0-9_-]{11}$/.test(item.video);
-    const title = document.createElement(validId ? "a" : "span");
-    title.textContent = item.title || item.video;
-    if (validId) {
-      title.href = "https://www.youtube.com/watch?v=" + item.video;
-      title.target = "_blank";
-      title.rel = "noopener noreferrer";
-    }
-    const detail = document.createElement("small");
-    detail.className = "video-meta";
-    detail.textContent = item.channel + " · " + item.video;
-    content.append(title, detail);
-    if (el("tab-videos")) {
-      const inspect = document.createElement("button");
-      inspect.type = "button";
-      inspect.className = "inline-action";
-      inspect.textContent = "Inspect";
-      inspect.addEventListener("click", () => window.ytInsights.openVideo(item.channel_key, item.video));
-      content.append(inspect);
-    }
-    tableRow(videos, [content, format(item.peak), tableStamp(item.last)]);
-  }
 }
 
 function paintChart(data) {
   chart?.destroy();
+  const singleDay = displayed?.from === displayed?.to;
   const sources = breakdown
     ? data.channels.map(item => [item.key, item.name, data.channel_series[item.key]])
     : [[null, "Combined", data.trend.map(point => point[1])]];
@@ -199,7 +178,7 @@ function paintChart(data) {
         x: {ticks: {maxTicksLimit: 8, maxRotation: 0, color: "#655773",
                     callback(index) {
                       const value = this.getLabelForValue(index);
-                      return displayed.from === displayed.to ? value.slice(11, 16) : value.slice(5, 10);
+                      return singleDay ? value.slice(11, 16) : value.slice(5, 10);
                     }},
             grid: {display: false}},
         y: {beginAtZero: true, ticks: {color: "#655773", callback: value => format(value)},
@@ -234,17 +213,16 @@ function paintChart(data) {
 }
 
 function paintReportContext(data) {
-  const knownOptions = new Map(data.options);
-  for (const [key, label] of options) if (selected.has(key) && !knownOptions.has(key)) knownOptions.set(key, label);
-  const nextOptions = [...knownOptions];
+  const knownOptions = new Map([...options, ...data.options]);
+  const nextOptions = [...knownOptions].sort((first, second) => first[1].localeCompare(second[1]));
   if (JSON.stringify(options) !== JSON.stringify(nextOptions)) {
     options = nextOptions;
     updatePicker();
   }
   updateFilterContext();
   const messages = [];
-  if (data.missing_dates.length) messages.push("No archive samples for " + data.missing_dates.join(", ") + ".");
-  if (data.read_errors) messages.push(data.read_errors + " source files could not be read. Results may be partial.");
+  if (data.missing_dates.length) messages.push("No samples for the selected channels on " + data.missing_dates.join(", ") + ".");
+  if (data.read_errors) messages.push(data.read_errors + " source files contain missing or unreadable records. Results may be partial.");
   notice(messages.join(" "));
   const through = data.latest_minute;
   if (!through) status("No data available for this selection", "warning");
@@ -261,10 +239,11 @@ function paint(data) {
   el("videos").textContent = format(data.video_count);
   el("minutes").textContent = format(data.observed_minutes);
   el("latestNote").textContent = data.latest_minute ? stamp(data.latest_minute) + " · " + data.latest_channels + "/" + data.channels.length + " channels" : "";
-  el("peakNote").textContent = data.peak_minute ? stamp(data.peak_minute) + " IST" : "";
+  el("peakNote").textContent = data.peak_minute ? stamp(data.peak_minute) + " IST · " + data.peak_channels + "/" + data.channels.length + " channels" : "";
   el("coverageNote").textContent = "Out of " + format(data.total_minutes) + " elapsed minutes";
   el("chartNote").textContent = data.band === 1 ? "One-minute samples · IST" : "Peak minute in each " + data.band + "-minute band · IST";
   paintTables(data);
+  window.ytVideoExplorer.paint(data.videos, displayed);
   paintChart(data);
 }
 
@@ -276,11 +255,20 @@ async function load(quiet = false) {
   controller = request;
   const params = new URLSearchParams({from: active.from, to: active.to});
   for (const key of active.channels) params.append("channel", key);
-  const insight = window.ytInsights?.selected();
+  const insight = window.ytInsights?.selected() || null;
   const panel = el(insight ? "insightResults" : "reportResults");
   const endpoint = insight ? "/api/insights/" + insight : "/api/report";
   if (insight) window.ytInsights.addParams(params);
-  if (!quiet) {
+  else params.set("catalog", "all");
+  const reportKey = endpoint + "?" + params;
+  const previous = displayed?.key === reportKey;
+  if (!previous) {
+    window.ytVideoExplorer.reset();
+    displayed = null;
+    panel.dataset.ready = "false";
+    updateFilterContext();
+  }
+  if (!quiet || !previous) {
     status("Loading report", "loading");
     panel.setAttribute("aria-busy", "true");
     notice("");
@@ -288,34 +276,35 @@ async function load(quiet = false) {
     el("export").setAttribute("aria-disabled", "true");
   }
   try {
-    const result = await get(endpoint + "?" + params, request.signal);
+    const result = await get(reportKey, request.signal);
     if (controller !== request) return;
     const today = result.now.slice(0, 10);
     if (today !== calendar.today) {
       const previous = calendar.today;
       calendar.today = today;
-      for (const id of ["from", "to"]) el(id).max = today;
+      rangeCalendar.set("maxDate", today);
       if (active.from === previous && active.to === previous) {
-        if (el("from").value === previous && el("to").value === previous) {
-          el("from").value = el("to").value = today;
+        if (draftRange.from === previous && draftRange.to === previous) {
+          stageDateRange(today, today);
         }
         active = {...active, from: today, to: today};
         return load(true);
       }
     }
-    displayed = active;
+    displayed = {...active, key: reportKey};
     paintReportContext(result);
+    panel.dataset.ready = "true";
     if (insight) window.ytInsights.paint(insight, result);
     else {
       current = result;
       paint(result);
+      params.delete("catalog");
       el("export").href = "/api/export?" + params;
       el("export").removeAttribute("aria-disabled");
     }
   } catch (error) {
     if (controller === request && error.name !== "AbortError") {
       status("Report unavailable", "warning");
-      const previous = insight ? window.ytInsights.hasResults() : current;
       notice(error.message + (previous ? " The last successful report is still shown." : ""));
     }
   } finally {
@@ -327,48 +316,66 @@ async function load(quiet = false) {
 }
 
 function apply() {
-  if (!calendar) return;
-  const from = el("from").value;
-  const to = el("to").value;
+  if (!draftRange) return;
+  const {from, to} = draftRange;
   const delta = (Date.parse(to) - Date.parse(from)) / 86400000;
   if (!(delta >= 0 && delta < calendar.max_days && to <= calendar.today)) {
     notice("Choose a valid date range of up to " + calendar.max_days + " days, ending no later than today IST.");
     return;
   }
   active = {from, to, channels: [...selected]};
-  el("channelPicker").open = false;
+  for (const picker of filterPickers) picker.open = false;
   updateFilterContext();
   load();
 }
 
+function stageDateRange(from, to, syncCalendar = true) {
+  draftRange = {from, to};
+  if (syncCalendar) rangeCalendar.setDate([from, to], false);
+  const endLabel = statusDate.format(new Date(to));
+  const startLabel = (from.slice(0, 4) === to.slice(0, 4) ? shortDate : statusDate).format(new Date(from));
+  el("dateRangeValue").textContent = from === to ? endLabel : startLabel + " – " + endLabel;
+  updateFilterContext();
+}
+
 async function initialize() {
+  if (loadingCalendar) return;
+  loadingCalendar = true;
   try {
     calendar = await get("/api/dates");
-    const first = calendar.dates[0] || calendar.today;
-    for (const id of ["from", "to"]) {
-      el(id).min = first;
-      el(id).max = calendar.today;
-      el(id).value = calendar.today;
-    }
+    rangeCalendar = flatpickr(el("rangeCalendar"), {
+      inline: true,
+      appendTo: el("calendarHost"),
+      mode: "range",
+      dateFormat: "Y-m-d",
+      ariaDateFormat: "j F Y",
+      disableMobile: true,
+      minDate: calendar.dates[0] || calendar.today,
+      maxDate: calendar.today,
+      onChange(dates, _text, picker) {
+        if (dates.length) stageDateRange(picker.formatDate(dates[0], "Y-m-d"), picker.formatDate(dates.at(-1), "Y-m-d"), false);
+      },
+      onMonthChange: () => requestAnimationFrame(() => positionFilterMenu(el("datePicker"))),
+      onYearChange: () => requestAnimationFrame(() => positionFilterMenu(el("datePicker"))),
+    });
+    el("dateRangeHint").textContent = "Pick one day or a range of up to " + calendar.max_days + " days.";
+    stageDateRange(calendar.today, calendar.today);
     apply();
   } catch (error) {
     status("Archive unavailable", "warning");
     notice(error.message);
     el("reportResults").setAttribute("aria-busy", "false");
+  } finally {
+    loadingCalendar = false;
   }
 }
 
 el("channelSearch").addEventListener("input", () => updatePicker());
 el("clearChannels").addEventListener("click", () => { selected.clear(); updatePicker(); updateFilterContext(); });
-el("applyChannels").addEventListener("click", () => {
-  apply();
-  if (!el("channelPicker").open) el("channelPicker").querySelector("summary").focus();
-});
-for (const id of ["from", "to"]) el(id).addEventListener("input", updateFilterContext);
-el("apply").addEventListener("click", () => calendar ? apply() : initialize());
+el("apply").addEventListener("click", () => draftRange ? apply() : initialize());
 el("today").addEventListener("click", () => {
-  if (!calendar) return initialize();
-  el("from").value = el("to").value = calendar.today;
+  if (!draftRange) return initialize();
+  stageDateRange(calendar.today, calendar.today);
   apply();
 });
 for (const id of ["combined", "byChannel"]) {
@@ -379,32 +386,67 @@ for (const id of ["combined", "byChannel"]) {
     if (current) paintChart(current);
   });
 }
-const channelPicker = el("channelPicker");
-const channelToggle = channelPicker.querySelector("summary");
+const filterPickers = [el("datePicker"), el("channelPicker")];
+const dateClose = el("closeDatePicker");
 
-function positionChannelMenu() {
-  if (!channelPicker.open) return;
-  const bounds = channelToggle.getBoundingClientRect();
-  const below = window.innerHeight - bounds.bottom - 16;
+function positionFilterMenu(picker) {
+  if (!picker.open) return;
+  const bounds = picker.querySelector("summary").getBoundingClientRect();
+  const headerBottom = picker.closest("header").getBoundingClientRect().bottom;
+  const belowTop = Math.max(bounds.bottom, headerBottom);
+  const below = window.innerHeight - belowTop - 16;
   const above = bounds.top - 16;
+  picker.style.setProperty("--picker-offset", belowTop - bounds.bottom + "px");
+  if (picker.id === "datePicker") {
+    const panel = picker.querySelector(".date-panel");
+    dateClose.hidden = true;
+    picker.dataset.placement = "below";
+    if (panel.offsetHeight <= below) return;
+    if (panel.offsetHeight <= above) {
+      picker.dataset.placement = "above";
+      return;
+    }
+    dateClose.hidden = false;
+    picker.dataset.placement = "overlay";
+    const left = Math.max(8, Math.min(bounds.left, document.documentElement.clientWidth - panel.offsetWidth - 8));
+    const top = Math.max(8, Math.min(belowTop + 6, window.innerHeight - panel.offsetHeight - 8));
+    panel.style.setProperty("--date-panel-left", left + "px");
+    panel.style.setProperty("--date-panel-top", top + "px");
+    return;
+  }
   const opensAbove = below < 280 && above > below;
-  channelPicker.dataset.placement = opensAbove ? "above" : "below";
-  channelPicker.style.setProperty("--picker-height", Math.min(352, Math.max(0, opensAbove ? above : below)) + "px");
+  picker.dataset.placement = opensAbove ? "above" : "below";
+  picker.style.setProperty("--picker-height", Math.min(352, Math.max(0, opensAbove ? above : below)) + "px");
 }
 
-channelPicker.addEventListener("toggle", () => {
-  document.documentElement.classList.toggle("channel-menu-open", channelPicker.open);
-  if (channelPicker.open) positionChannelMenu();
-});
-window.addEventListener("resize", positionChannelMenu);
+function closeFilterMenu(picker) {
+  picker.open = false;
+  picker.querySelector("summary").focus({preventScroll: true});
+}
+
+dateClose.addEventListener("click", () => closeFilterMenu(el("datePicker")));
+
+for (const picker of filterPickers) {
+  picker.addEventListener("toggle", () => {
+    if (picker.open) {
+      for (const other of filterPickers) if (other !== picker) other.open = false;
+      if (picker.id === "datePicker" && draftRange) {
+        rangeCalendar.setDate([draftRange.from, draftRange.to], false);
+      }
+      positionFilterMenu(picker);
+    }
+    document.documentElement.classList.toggle("filter-menu-open", filterPickers.some(item => item.open));
+  });
+  picker.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeFilterMenu(picker);
+    }
+  }, true);
+}
+window.addEventListener("resize", () => filterPickers.forEach(positionFilterMenu));
 document.addEventListener("click", event => {
-  if (!channelPicker.contains(event.target)) channelPicker.open = false;
-});
-channelPicker.addEventListener("keydown", event => {
-  if (event.key === "Escape") {
-    event.preventDefault();
-    channelPicker.open = false;
-    channelToggle.focus({preventScroll: true});
-  }
+  const path = event.composedPath();
+  for (const picker of filterPickers) if (!path.includes(picker)) picker.open = false;
 });
 initialize();

@@ -1,0 +1,351 @@
+"use strict";
+
+(() => {
+  const workspace = el("reportResults");
+  const list = el("videoList");
+  const rows = el("videoRows");
+  const more = el("moreVideos");
+  const pane = el("videoDetail");
+  const heading = el("videoDetailHeading");
+  const expand = el("expandVideoDetail");
+  const message = el("videoDetailStatus");
+  const retry = el("retryVideoDetail");
+  const stage = el("videoChartStage");
+  const scrub = el("videoScrub");
+  const jumpPeak = el("videoJumpPeak");
+  const jumpLatest = el("videoJumpLatest");
+  const compact = matchMedia("(max-width: 960px)");
+  const batchSize = 30;
+  const keyOf = item => JSON.stringify([item.channel_key, item.video]);
+  let catalog = [];
+  let signature = "";
+  let visible = 0;
+  let scope;
+  let chosen;
+  let request;
+  let plot;
+  let expanded = false;
+
+  function listButton(key) {
+    return Array.from(rows.rows).find(row => row.dataset.videoKey === key)?.querySelector("button");
+  }
+
+  function renderBatch(count = batchSize) {
+    const start = visible;
+    const stop = Math.min(start + count, catalog.length);
+    for (let index = start; index < stop; index++) {
+      const item = catalog[index];
+      const key = keyOf(item);
+      const content = document.createElement("div");
+      const button = document.createElement("button");
+      const meta = document.createElement("small");
+      button.type = "button";
+      button.className = "video-title-button";
+      button.textContent = item.title || item.video;
+      button.setAttribute("aria-controls", pane.id);
+      button.setAttribute("aria-haspopup", "dialog");
+      button.setAttribute("aria-pressed", String(chosen?.key === key));
+      meta.className = "video-meta";
+      meta.textContent = item.channel + " · " + item.video;
+      content.append(button, meta);
+      tableRow(rows, [content, format(item.peak), tableStamp(item.last)]);
+      const row = rows.lastElementChild;
+      row.dataset.videoKey = key;
+      row.addEventListener("click", () => openVideo(item, button));
+    }
+    visible = stop;
+    el("videoListCount").textContent = catalog.length ? format(visible) + " of " + format(catalog.length) + " videos" : "";
+    more.hidden = visible === catalog.length;
+  }
+
+  function setMessage(text, loading = false) {
+    message.textContent = text;
+    message.hidden = !text;
+    message.dataset.loading = String(loading);
+  }
+
+  function clearDetail() {
+    request?.abort();
+    request = null;
+    plot?.destroy();
+    plot = null;
+    scrub.oninput = null;
+    jumpPeak.onclick = null;
+    jumpLatest.onclick = null;
+    pane.removeAttribute("aria-busy");
+    retry.hidden = true;
+    stage.hidden = true;
+    el("videoDetailContent").hidden = true;
+  }
+
+  function closeVideo(restoreFocus = true) {
+    const button = chosen && listButton(chosen.key);
+    clearDetail();
+    chosen = null;
+    expanded = false;
+    if (pane.open) pane.close();
+    workspace.classList.remove("has-video-detail");
+    button?.setAttribute("aria-pressed", "false");
+    if (restoreFocus) (button || list).focus();
+  }
+
+  function presentPane() {
+    const modal = compact.matches || expanded;
+    const pageScroll = window.scrollY;
+    workspace.classList.toggle("has-video-detail", !compact.matches);
+    expand.hidden = compact.matches;
+    expand.textContent = expanded ? "Dock chart" : "Expand chart";
+    const scroll = pane.scrollTop;
+    if (pane.open && pane.matches(":modal") !== modal) pane.close();
+    if (!pane.open) {
+      if (modal) pane.showModal();
+      else pane.show();
+      pane.scrollTop = scroll;
+      window.scrollTo({top: pageScroll, behavior: "instant"});
+    }
+    heading.focus({preventScroll: true});
+  }
+
+  function openVideo(item, button) {
+    const key = keyOf(item);
+    if (chosen?.key !== key) {
+      if (chosen) listButton(chosen.key)?.setAttribute("aria-pressed", "false");
+      chosen = {key, item};
+      button.setAttribute("aria-pressed", "true");
+      updateTitle();
+      presentPane();
+      pane.scrollTop = 0;
+      loadDetail();
+    } else {
+      heading.focus({preventScroll: true});
+    }
+  }
+
+  function updateTitle() {
+    const {item} = chosen;
+    el("videoDetailTitle").textContent = item.title || item.video;
+    el("videoDetailChannel").textContent = item.channel + " · " + item.video;
+    const end = statusDate.format(new Date(scope.to));
+    el("videoDetailRange").textContent = (scope.from === scope.to ? end :
+      statusDate.format(new Date(scope.from)) + " – " + end) + " · IST";
+    const link = el("watchVideo");
+    link.hidden = !/^[a-zA-Z0-9_-]{11}$/.test(item.video);
+    if (!link.hidden) link.href = "https://www.youtube.com/watch?v=" + item.video;
+  }
+
+  function drawDetail(result, hadChart) {
+    const {detail, points, last_count: latest} = result;
+    const selectedTime = hadChart && scrub.value !== scrub.max ? plot.data.labels[Number(scrub.value)] : null;
+    retry.hidden = true;
+    plot?.destroy();
+    plot = null;
+    scrub.oninput = null;
+    jumpPeak.onclick = null;
+    jumpLatest.onclick = null;
+    stage.hidden = true;
+    el("videoDetailContent").hidden = !detail;
+    if (!detail) {
+      setMessage("No live samples for this video in the applied dates.");
+      return;
+    }
+    el("videoDetailPeak").textContent = format(detail.peak);
+    el("videoDetailLatest").textContent = format(latest);
+    el("videoDetailLatestTime").textContent = result.last_reading ? stamp(result.last_reading) + " IST" : "";
+    const first = points.findIndex(point => point[1] != null);
+    const last = points.findLastIndex(point => point[1] != null);
+    const notice = [detail.band === 1 ? "One-minute samples" : "Peak minute in each " + detail.band + "-minute band", "IST"];
+    if (result.read_errors) notice.push("Some source files could not be read");
+    el("videoChartNote").textContent = notice.join(" · ");
+    if (first < 0 || !window.Chart) {
+      setMessage(first < 0 ? "No minute-by-minute counts are available to plot for this video." : "Chart unavailable. The reported counts are shown below.");
+      return;
+    }
+
+    const range = points.slice(first, last + 1);
+    const values = range.map(point => point[1]);
+    const multiDay = range[0][0].slice(0, 10) !== range.at(-1)[0].slice(0, 10);
+    const axis = stamp => multiDay ? shortDate.format(new Date(stamp.slice(0, 10))) + " " + stamp.slice(11, 16) : stamp.slice(11, 16);
+    let selectedIndex = -1;
+    const showReading = (index, activeChart) => {
+      if (index === selectedIndex) return;
+      selectedIndex = index;
+      const [time, count] = range[index];
+      const when = (detail.band === 1 ? "" : "Band from ") + stamp(time) + " IST";
+      const value = count == null ? "No sample" : format(count) + " viewers";
+      scrub.value = index;
+      el("videoReadingValue").textContent = value;
+      el("videoReadingTime").textContent = when;
+      scrub.setAttribute("aria-valuetext", when + " · " + value);
+      activeChart?.draw();
+    };
+    const oldReading = selectedTime ? range.findIndex(([time]) => time === selectedTime) : -1;
+    scrub.max = String(range.length - 1);
+    scrub.disabled = range.length === 1;
+    jumpPeak.disabled = scrub.disabled;
+    jumpLatest.disabled = scrub.disabled;
+    showReading(oldReading >= 0 ? oldReading : range.length - 1);
+    stage.hidden = false;
+    setMessage("");
+    plot = new Chart(el("videoChart"), {
+      type: "line",
+      data: {
+        labels: range.map(point => point[0]),
+        datasets: [{
+          label: "Concurrent viewers", data: values, borderColor: "#6935c2", borderWidth: 2.25,
+          backgroundColor: ({chart}) => {
+            if (!chart.chartArea) return "#ac82f045";
+            const fill = chart.ctx.createLinearGradient(0, chart.chartArea.top, 0, chart.chartArea.bottom);
+            fill.addColorStop(0, "#9363e197");
+            fill.addColorStop(1, "#b4d3ff16");
+            return fill;
+          },
+          fill: true, spanGaps: false, pointHoverRadius: 5,
+          pointRadius: ({dataIndex}) => values[dataIndex] != null && values[dataIndex - 1] == null && values[dataIndex + 1] == null ? 3 : 0,
+        }],
+      },
+      plugins: [{
+        id: "video-timeline-marker",
+        afterEvent(chart, {event, inChartArea, replay}) {
+          if (!inChartArea || replay) return;
+          const index = Math.round(chart.scales.x.getValueForPixel(event.x));
+          if (index >= 0 && index < range.length) showReading(index, chart);
+        },
+        afterDatasetsDraw(chart) {
+          const {ctx, chartArea} = chart;
+          const x = chart.scales.x.getPixelForValue(selectedIndex);
+          if (!Number.isFinite(x)) return;
+          ctx.save();
+          ctx.strokeStyle = "#8d67c1";
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.moveTo(x, chartArea.top);
+          ctx.lineTo(x, chartArea.bottom);
+          ctx.stroke();
+          if (values[selectedIndex] != null) {
+            const y = chart.scales.y.getPixelForValue(values[selectedIndex]);
+            ctx.setLineDash([]);
+            ctx.beginPath();
+            ctx.arc(x, y, 4.5, 0, 2 * Math.PI);
+            ctx.fillStyle = "#6935c2";
+            ctx.fill();
+            ctx.strokeStyle = "#fff";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          }
+          ctx.restore();
+        },
+      }],
+      options: {
+        animation: false, responsive: true, maintainAspectRatio: false,
+        plugins: {legend: {display: false}, tooltip: {enabled: false}},
+        scales: {
+          x: {offset: range.length === 1, ticks: {maxTicksLimit: 5, maxRotation: 0, color: "#655773",
+              callback(index) { return axis(this.getLabelForValue(index)); }}, grid: {display: false}},
+          y: {beginAtZero: true, ticks: {maxTicksLimit: 6, color: "#655773", callback: value => format(value)},
+              grid: {color: "#e6dcee"}},
+        },
+      },
+    });
+    const peak = values.reduce((best, count, index) => count != null && count > values[best] ? index : best, 0);
+    scrub.oninput = () => showReading(Number(scrub.value), plot);
+    jumpPeak.onclick = () => showReading(peak, plot);
+    jumpLatest.onclick = () => showReading(range.length - 1, plot);
+  }
+
+  async function loadDetail(quiet = false) {
+    const controller = new AbortController();
+    const {item} = chosen;
+    const params = new URLSearchParams({
+      from: scope.from, to: scope.to, video: item.video, video_channel: item.channel_key, detail_only: "1",
+    });
+    for (const key of scope.channels) params.append("channel", key);
+    if (!quiet) {
+      clearDetail();
+      setMessage("Loading video concurrency…", true);
+    } else {
+      request?.abort();
+    }
+    request = controller;
+    pane.setAttribute("aria-busy", "true");
+    try {
+      const result = await get("/api/insights/videos?" + params, controller.signal);
+      if (request !== controller) return;
+      drawDetail(result, quiet && Boolean(plot));
+    } catch (error) {
+      if (request !== controller || error.name === "AbortError") return;
+      setMessage(error.message + (quiet && plot ? " The last successful chart is still shown." : ""));
+      retry.hidden = false;
+    } finally {
+      if (request === controller) pane.removeAttribute("aria-busy");
+    }
+  }
+
+  list.addEventListener("scroll", () => {
+    if (!more.hidden && list.scrollHeight - list.clientHeight - list.scrollTop <= 100) renderBatch();
+  }, {passive: true});
+  more.addEventListener("click", () => {
+    const index = visible;
+    renderBatch();
+    if (catalog[index]) listButton(keyOf(catalog[index]))?.focus();
+  });
+  el("closeVideoDetail").addEventListener("click", () => closeVideo());
+  expand.addEventListener("click", () => {
+    expanded = !expanded;
+    presentPane();
+  });
+  compact.addEventListener("change", () => {
+    if (chosen) presentPane();
+  });
+  pane.addEventListener("cancel", event => {
+    event.preventDefault();
+    closeVideo();
+  });
+  retry.addEventListener("click", () => {
+    heading.focus({preventScroll: true});
+    loadDetail();
+  });
+  pane.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !pane.matches(":modal")) {
+      event.preventDefault();
+      closeVideo();
+    }
+  });
+
+  window.ytVideoExplorer = {
+    reset() {
+      closeVideo(false);
+      catalog = [];
+      signature = "";
+      visible = 0;
+      list.scrollTop = 0;
+      scope = null;
+    },
+    paint(items, selection) {
+      scope = selection;
+      const mapping = JSON.stringify(items);
+      if (mapping === signature) return;
+      signature = mapping;
+      const focus = rows.contains(document.activeElement) ? document.activeElement.closest("tr")?.dataset.videoKey : null;
+      const scroll = list.scrollTop;
+      const count = visible || batchSize;
+      catalog = items;
+      rows.replaceChildren();
+      visible = 0;
+      if (!catalog.length) emptyRow(rows, "No live videos observed", 3);
+      const focusIndex = focus ? catalog.findIndex(item => keyOf(item) === focus) : -1;
+      renderBatch(Math.max(count, focusIndex + 1));
+      list.scrollTop = scroll;
+      if (focus) (listButton(focus) || list).focus({preventScroll: true});
+      if (chosen) {
+        const next = items.find(item => keyOf(item) === chosen.key);
+        if (!next) closeVideo(false);
+        else {
+          const changed = next.last !== chosen.item.last || next.peak !== chosen.item.peak;
+          chosen.item = next;
+          updateTitle();
+          if (changed) loadDetail(true);
+        }
+      }
+    },
+  };
+})();
