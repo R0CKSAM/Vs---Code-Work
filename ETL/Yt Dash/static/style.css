@@ -347,9 +347,14 @@ small, .section-head p, footer { color: var(--muted); font-size: .77rem; }
 .panel > .section-head, .overview-chart > .section-head { background: linear-gradient(105deg, var(--inset), var(--panel) 64%, #eaf0f5); }
 .section-head h2 { color: var(--heading); font-size: clamp(1rem, .94rem + .25vw, 1.18rem); font-weight: 780; letter-spacing: -.02em; margin-bottom: .25rem; }
 .section-head p { line-height: 1.4; }
-.chart-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+.chart-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
 .chart-actions button { padding: .38rem .62rem; color: var(--accent-strong); font-size: .8rem; font-weight: 650; }
 .chart-actions button[aria-disabled="true"]:hover { border-color: var(--line); }
+.chart-switch { display: flex; flex-wrap: wrap; gap: .12rem; padding: .12rem; border: 1px solid var(--line); border-radius: 9px; background: var(--inset); }
+.chart-switch button { padding: .3rem .5rem; border-color: transparent; background: transparent; }
+.chart-switch button:hover { background: var(--raised); }
+.chart-switch button[aria-pressed="true"] { border-color: #cbb9e8; background: var(--accent-soft); font-weight: 750; }
+@media (max-width: 550px) { .chart-switch button { padding-inline: .38rem; font-size: .74rem; } }
 .chart-frame { height: clamp(245px, 36vh, 450px); margin: 0 .65rem; position: relative; }
 .overview-chart-plot { width: 100%; height: 100%; }
 .overview-hover-readout {

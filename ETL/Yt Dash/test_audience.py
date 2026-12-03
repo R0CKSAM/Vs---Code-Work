@@ -171,6 +171,28 @@ class AudienceAudit(unittest.TestCase):
         self.assertEqual([row["key"] for row in share["rows"]], [first, second])
         self.assertEqual([round(row["share"], 1) for row in share["rows"]], [86.5, 13.5])
 
+    def test_daily_and_hourly_concurrency_from_reported_minutes(self):
+        channel = KEYS[0]
+        previous = TODAY - timedelta(days=1)
+        missing = TODAY - timedelta(days=2)
+        self.archive.records[missing] = DaySamples(()), LABELS, 0
+        self.archive.records[previous] = DaySamples([
+            sample(previous, 0, channel, 0), sample(previous, 65, channel, 300),
+        ]), LABELS, 0
+        self.archive.records[TODAY] = DaySamples([
+            sample(TODAY, 0, channel, 20), sample(TODAY, 10, channel, None, "no_live_streams"),
+            sample(TODAY, 21, channel, 1_000),
+        ]), LABELS, 0
+        self.login()
+        stats = self.response("/api/report", [channel], start=missing).json
+        self.assertEqual(stats["summary_dates"], [day.isoformat() for day in (missing, previous, TODAY)])
+        summary = stats["channel_summaries"][channel]
+        self.assertEqual(summary["daily"], [None, {"average": 150, "peak": 300, "minutes": 2},
+                                             {"average": 10, "peak": 20, "minutes": 2}])
+        self.assertEqual(summary["hourly"][0], {"average": 20 / 3, "peak": 20, "minutes": 3})
+        self.assertEqual(summary["hourly"][1], {"average": 300, "peak": 300, "minutes": 1})
+        self.assertEqual(summary["hourly"][2:], [None] * 22)
+
     def test_all_channel_comparison_uses_end_date_channel_scope(self):
         baseline_only = "baseline-only"
         for day, (rows, names, errors) in list(self.archive.records.items()):

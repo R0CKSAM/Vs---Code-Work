@@ -34,6 +34,8 @@ const expandOverviewChart = el("expandOverviewChart");
 const overviewPlot = el("chart");
 const overviewHoverReadout = el("overviewHoverReadout");
 const overviewHoverPoint = el("overviewHoverPoint");
+const overviewViewButtons = overviewChart.querySelectorAll("[data-concurrency-view]");
+const overviewMeasureButtons = overviewChart.querySelectorAll("[data-concurrency-measure]");
 let options = [];
 let calendar;
 let rangeCalendar;
@@ -46,6 +48,10 @@ let channelShareChart;
 let overviewLines = [];
 let overviewTimes = [];
 let overviewHover;
+let overviewData;
+let overviewDateKey;
+let overviewView = "timeline";
+let overviewMeasure = "average";
 let controller;
 let refreshTimer;
 let liveVideosTimer;
@@ -335,34 +341,40 @@ function showOverviewReading({offsetX: x, offsetY: y}) {
     hideOverviewReading();
     return;
   }
-  const minute = Math.round(chart.convertFromPixel({xAxisIndex: 0}, x));
+  const index = Math.round(chart.convertFromPixel({xAxisIndex: 0}, x));
   let closest;
   let distance = 20;
   overviewLines.forEach(([key, , values], line) => {
-    const count = values[minute];
+    const count = values[index];
     if (count == null || hiddenSeries.has(key)) return;
-    const [plotX, plotY] = chart.convertToPixel({seriesIndex: line}, [minute, count]);
+    const [plotX, plotY] = chart.convertToPixel({seriesIndex: line}, [index, count]);
     const candidate = Math.abs(plotY - y);
     if (candidate < distance) {
       distance = candidate;
-      closest = {line, minute, count, x: plotX, y: plotY};
+      closest = {line, index, count, x: plotX, y: plotY};
     }
   });
   if (!closest) {
     hideOverviewReading();
     return;
   }
-  if (overviewHover?.line === closest.line && overviewHover.minute === minute) return;
+  if (overviewHover?.line === closest.line && overviewHover.index === index) return;
   if (overviewHover?.line !== closest.line) {
     hideOverviewReading();
     chart.dispatchAction({type: "highlight", seriesIndex: closest.line});
   }
   overviewHover = closest;
-  const [, title, , color] = overviewLines[closest.line];
+  const [, title, , color, coverage] = overviewLines[closest.line];
   el("overviewHoverChannel").textContent = title;
-  el("overviewHoverViewers").textContent = format(closest.count) + " viewers";
-  const band = displayed?.from === displayed?.to ? "" : "Band starting ";
-  el("overviewHoverTime").textContent = band + stamp(overviewTimes[minute]) + " IST";
+  el("overviewHoverViewers").textContent = formatAverage(closest.count) + " viewers";
+  const period = overviewTimes[index];
+  const hoverTime = el("overviewHoverTime");
+  if (overviewView === "hourly") hoverTime.textContent = period + "–" + period.slice(0, 2) + ":59 IST";
+  else if (overviewView === "daily") hoverTime.textContent = statusDate.format(new Date(period)) + (period === calendar.today ? " · Partial day" : "");
+  else hoverTime.textContent = (overviewData.band > 1 ? "Band starting " : "") + stamp(period) + " IST";
+  const coverageLine = el("overviewHoverCoverage");
+  coverageLine.hidden = !coverage;
+  if (coverage) coverageLine.textContent = format(coverage[index]) + " reported minutes";
   overviewHoverPoint.style.left = closest.x + "px";
   overviewHoverPoint.style.top = closest.y + "px";
   overviewHoverPoint.style.backgroundColor = color;
@@ -383,15 +395,54 @@ function updateOverviewChannels() {
   }))});
 }
 
+function clockLabel(minute) {
+  return String(Math.floor(minute / 60)).padStart(2, "0") + ":" + String(minute % 60).padStart(2, "0");
+}
+
 function paintChart(data) {
   hideOverviewReading();
-  const singleDay = displayed?.from === displayed?.to;
-  overviewLines = data.channels.map(({key, name}) => [key, name, data.channel_series[key], channelColor(key, name)]);
-  overviewTimes = data.trend.map(point => point[0]);
-  for (const [id, value] of [["chartStart", data.range_start], ["chartEnd", data.range_end]]) {
+  const {from, to} = displayed;
+  const singleDay = from === to;
+  const dateKey = from + "/" + to;
+  if (overviewDateKey !== dateKey) {
+    overviewView = singleDay ? "timeline" : "daily";
+    overviewMeasure = "average";
+    overviewDateKey = dateKey;
+  }
+  overviewData = data;
+  const timeline = overviewView === "timeline";
+  const hourly = overviewView === "hourly";
+  const peak = overviewMeasure === "peak";
+  for (const button of overviewViewButtons) {
+    button.hidden = singleDay && button.dataset.concurrencyView === "daily";
+    button.setAttribute("aria-pressed", String(button.dataset.concurrencyView === overviewView));
+  }
+  el("chartMeasure").hidden = timeline;
+  for (const button of overviewMeasureButtons) {
+    button.setAttribute("aria-pressed", String(button.dataset.concurrencyMeasure === overviewMeasure));
+  }
+
+  const note = timeline ? (data.band === 1 ? "One-minute samples · IST" : "Peak minute in each " + data.band + "-minute band · IST") :
+    (peak ? "Highest reported minute" : "Average across reported minutes") + (hourly ? " by IST hour across selected dates" : " per IST day");
+  el("chartNote").textContent = note + (!timeline && to === calendar.today ? " · Today is partial" : "");
+  overviewPlot.setAttribute("aria-label", "YouTube concurrency by channel. " + note);
+
+  const padding = timeline && singleDay ? Array(Math.max(0, 1440 - data.trend.length)).fill(null) : [];
+  overviewTimes = timeline ? (singleDay ? Array.from({length: 1440}, (_, i) => from + "T" + clockLabel(i)) : data.trend.map(point => point[0])) :
+    (hourly ? Array.from({length: 24}, (_, hour) => clockLabel(hour * 60)) : data.summary_dates);
+  overviewLines = data.channels.map(({key, name}) => {
+    const color = channelColor(key, name);
+    if (timeline) return [key, name, data.channel_series[key].concat(padding), color];
+    const bins = data.channel_summaries[key][overviewView];
+    return [key, name, bins.map(bin => bin?.[overviewMeasure] ?? null), color, bins.map(bin => bin?.minutes ?? 0)];
+  });
+
+  const chartStart = timeline ? data.range_start : from;
+  const chartEnd = timeline ? (singleDay ? to + "T23:59" : data.range_end) : to;
+  for (const [id, value] of [["chartStart", chartStart], ["chartEnd", chartEnd]]) {
     const time = el(id);
-    time.textContent = formatChartTime(value);
-    if (value) time.dateTime = value + "+05:30";
+    time.textContent = timeline ? formatChartTime(value) : statusDate.format(new Date(value));
+    if (value) time.dateTime = timeline ? value + "+05:30" : value;
     else time.removeAttribute("datetime");
   }
   const legend = el("chartLegend");
@@ -421,7 +472,10 @@ function paintChart(data) {
     xAxis: {type: "category", data: overviewTimes, boundaryGap: false,
       axisTick: {show: false}, axisLine: {lineStyle: {color: "#d8cfe4"}},
       axisLabel: {hideOverlap: true, showMinLabel: true, showMaxLabel: true, color: "#655773",
+        interval: timeline ? "auto" : Math.max(0, Math.ceil(overviewTimes.length / 12) - 1),
         formatter: value => {
+          if (hourly) return value;
+          if (!timeline) return shortDate.format(new Date(value));
           const time = value.slice(11, 16);
           return singleDay ? time : shortDate.format(new Date(value.slice(0, 10))) + "\n" + time;
         }}},
@@ -430,8 +484,8 @@ function paintChart(data) {
       splitLine: {lineStyle: {color: "#ebe4f3"}}},
     series: overviewLines.map(([key, title, values, color]) => ({
       id: key, name: title, type: "line", data: hiddenSeries.has(key) ? [] : values,
-      showSymbol: true, symbolSize: 5,
-      symbol: (_value, {dataIndex}) => (
+      showSymbol: true, symbolSize: timeline ? 5 : 7,
+      symbol: !timeline && values.length <= 62 ? "circle" : (_value, {dataIndex}) => (
         values[dataIndex] != null && values[dataIndex - 1] == null && values[dataIndex + 1] == null ? "circle" : "none"
       ),
       connectNulls: false, lineStyle: {color, width: 1.8},
@@ -469,6 +523,22 @@ function paintChart(data) {
   }
 }
 
+for (const button of overviewViewButtons) {
+  button.addEventListener("click", () => {
+    if (!overviewData || overviewView === button.dataset.concurrencyView) return;
+    overviewView = button.dataset.concurrencyView;
+    paintChart(overviewData);
+  });
+}
+
+for (const button of overviewMeasureButtons) {
+  button.addEventListener("click", () => {
+    if (!overviewData || overviewMeasure === button.dataset.concurrencyMeasure) return;
+    overviewMeasure = button.dataset.concurrencyMeasure;
+    paintChart(overviewData);
+  });
+}
+
 function paintReportContext(data) {
   const knownOptions = new Map([...options, ...data.options]);
   const nextOptions = [...knownOptions].sort(([, first], [, second]) => channelOrder.compare(first, second));
@@ -502,7 +572,6 @@ function paint(data, historical) {
     el("latestNote").textContent = data.latest_minute ? stamp(data.latest_minute) + " IST" : "";
     el("peakNote").textContent = data.peak_minute ? stamp(data.peak_minute) + " IST" : "";
   }
-  el("chartNote").textContent = data.band === 1 ? "One-minute samples · IST" : "Peak minute in each " + data.band + "-minute band · IST";
   const breakdown = el("channelBreakdown");
   breakdown.hidden = !multipleChannels;
   if (!breakdown.hidden) {

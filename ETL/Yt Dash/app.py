@@ -3,7 +3,7 @@
 import argparse
 from contextlib import closing
 import csv
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from functools import wraps
 from getpass import getpass
 import hashlib
@@ -148,6 +148,22 @@ def bucket_series(points, band):
         result.append([bucket[0][0].isoformat(timespec="minutes"), peak[1] if peak else None,
                        peak[2] if peak else 0])
     return result
+
+
+def channel_summaries(minutes, start, day_count):
+    daily = [[0, 0, 0] for _ in range(day_count)]
+    hourly = [[0, 0, 0] for _ in range(24)]
+    for stamp, viewers in minutes.items():
+        for bucket in (daily[(stamp.date() - start).days], hourly[stamp.hour]):
+            bucket[0] += viewers
+            bucket[1] = max(bucket[1], viewers)
+            bucket[2] += 1
+
+    return {
+        name: [{"average": total / count, "peak": peak, "minutes": count} if count else None
+               for total, peak, count in buckets]
+        for name, buckets in (("daily", daily), ("hourly", hourly))
+    }
 
 
 def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False, *, viewer_only=False):
@@ -561,21 +577,26 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False, 
         result, start, end, now = get_report(all_videos=request.args.get("catalog") == "all", progress=progress)
         points = result.pop("points")
         per_channel = result.pop("channel_minutes")
-        band = chart_band((end - start).days + 1)
+        day_count = (end - start).days + 1
+        band = chart_band(day_count)
         observed = [point for point in points if point[1] is not None]
         latest = observed[-1] if observed else None
         peak = max(observed, key=lambda entry: entry[1], default=None)
         buckets = range(0, len(points), band)
         channel_series = {}
+        summaries = {}
         for channel in result["channels"]:
             key = channel["key"]
             values = [per_channel[key].get(stamp) for stamp, _, _ in points]
+            summaries[key] = channel_summaries(per_channel[key], start, day_count)
             channel_series[key] = values if band == 1 else [
                 max((value for value in values[start:start + band] if value is not None), default=None)
                 for start in buckets
             ]
         result.update(
             trend=bucket_series(points, band), channel_series=channel_series, band=band,
+            summary_dates=[(start + timedelta(days=offset)).isoformat() for offset in range(day_count)],
+            channel_summaries=summaries,
             average_total=sum(value for _, value, _ in observed) / len(observed) if observed else None,
             latest_total=latest[1] if latest else None, latest_minute=latest[0].isoformat(timespec="minutes") if latest else None,
             latest_channels=latest[2] if latest else 0, peak_total=peak[1] if peak else None,

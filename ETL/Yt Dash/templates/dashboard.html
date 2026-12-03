@@ -106,6 +106,15 @@
         <div class="section-head">
           <div><h2 id="chartHeading">Concurrency over time</h2><p id="chartNote">Reported viewers · IST</p></div>
           <div class="chart-actions">
+            <div class="chart-switch" role="group" aria-label="Concurrency view">
+              <button type="button" data-concurrency-view="timeline" aria-controls="chart" aria-pressed="true">Timeline</button>
+              <button type="button" data-concurrency-view="daily" aria-controls="chart" aria-pressed="false">Day by day</button>
+              <button type="button" data-concurrency-view="hourly" aria-controls="chart" aria-pressed="false">24-hour profile</button>
+            </div>
+            <div id="chartMeasure" class="chart-switch" role="group" aria-label="Concurrency statistic" hidden>
+              <button type="button" data-concurrency-measure="average" aria-controls="chart" aria-pressed="true">Average</button>
+              <button type="button" data-concurrency-measure="peak" aria-controls="chart" aria-pressed="false">Peak</button>
+            </div>
             <button id="showAllChartChannels" type="button" aria-controls="chart chartLegend" aria-disabled="true">Show all channels</button>
             <button id="expandOverviewChart" type="button" aria-controls="overviewChart" aria-expanded="false">Expand chart</button>
           </div>
@@ -117,6 +126,7 @@
             <span id="overviewHoverChannel"></span>
             <strong id="overviewHoverViewers"></strong>
             <small id="overviewHoverTime"></small>
+            <small id="overviewHoverCoverage" hidden></small>
           </div>
         </div>
         <div class="chart-time-range" aria-label="Chart time range">
