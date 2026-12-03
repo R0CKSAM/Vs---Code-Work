@@ -99,6 +99,7 @@ Cold reads load selected channel files where possible, with at most three
 archive reads at a time. Previously read Parquet blocks can be reused as the
 collector publishes new files, and repeated overview queries reuse each day's
 calculated channel minutes.
+An export can reuse the most recent matching historical report for one minute.
 
 For a like-for-like comparison, health coverage, or a channel share, a usable
 channel minute has counts for its active videos or an explicit no-live result.

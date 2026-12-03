@@ -14,7 +14,7 @@ import re
 import secrets
 import sqlite3
 from threading import Lock, Timer
-from time import time
+from time import monotonic, time
 from urllib.parse import urlsplit
 
 from flask import Flask, Response, abort, flash, g, jsonify, redirect, render_template, request, send_file, session, url_for
@@ -32,6 +32,9 @@ MAX_PASSWORD_ATTEMPTS = 8
 SHARE_DETAILS_TTL = 60
 MIN_PASSWORD_LENGTH = 8
 MAX_PASSWORD_LENGTH = 256
+HISTORICAL_SNAPSHOT_TTL = 60
+HISTORICAL_SNAPSHOT_ENTRIES = 1_000_000
+PROGRESS_ID = re.compile(r"[0-9a-f]{32}")
 SUPER_ADMIN_EMAIL = "smarth.sarin@vetostreaming.com"
 EMAIL_PATTERN = re.compile(
     r"[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*"
@@ -162,6 +165,37 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False, 
             raise ValueError("YT_DASH_SHARE_ORIGIN must be an HTTPS origin.")
     share_details = {}
     share_lock = Lock()
+    snapshot_lock = Lock()
+    historical_snapshot = None
+    progress_lock = Lock()
+    progress_by_request = {}
+
+    def track_report_progress(function):
+        @wraps(function)
+        def tracked(*args, **kwargs):
+            progress_id = request.args.get("progress")
+            if progress_id is None:
+                return function(*args, **kwargs)
+            if not PROGRESS_ID.fullmatch(progress_id):
+                abort(400, description="Invalid report progress ID.")
+            key = digest(session["token"]), progress_id
+            started = monotonic()
+            with progress_lock:
+                if key in progress_by_request:
+                    abort(409, description="This report is already running.")
+                progress_by_request[key] = started, 0, 0
+
+            def update(completed, total):
+                with progress_lock:
+                    progress_by_request[key] = started, completed, total
+
+            try:
+                return function(*args, progress=update, **kwargs)
+            finally:
+                with progress_lock:
+                    del progress_by_request[key]
+
+        return tracked
 
     def expire_share_details(token, receipt):
         with share_lock:
@@ -455,9 +489,42 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False, 
             abort(400, description="Choose a valid date range ending no later than today IST.")
         return start, end, selected_channels(), now
 
-    def get_report(*, all_videos=False):
+    def get_report(*, all_videos=False, progress=None):
+        nonlocal historical_snapshot
         start, end, selected, now = report_selection()
-        return archive.report(start, end, selected, now, all_videos=all_videos), start, end, now
+        if end == now.date():
+            return archive.report(start, end, selected, now, all_videos=all_videos, progress=progress), start, end, now
+
+        key = start, end, frozenset(selected)
+        with snapshot_lock:
+            snapshot = historical_snapshot
+            if snapshot and monotonic() >= snapshot[1]:
+                historical_snapshot = snapshot = None
+        if snapshot and snapshot[0] == key:
+            result = snapshot[2].copy()
+        else:
+            # Overview and CSV can use the same historical counts and dates.
+            result = archive.report(start, end, selected, now, all_videos=True, progress=progress)
+            size = len(result["points"]) + sum(map(len, result["channel_minutes"].values()))
+            if not result["read_errors"] and size <= HISTORICAL_SNAPSHOT_ENTRIES:
+                with snapshot_lock:
+                    historical_snapshot = key, monotonic() + HISTORICAL_SNAPSHOT_TTL, result.copy()
+        if not all_videos:
+            result["videos"] = result["videos"][:100]
+        return result, start, end, now
+
+    @app.get("/api/progress/<progress_id>")
+    @require_login
+    def report_progress(progress_id):
+        if not PROGRESS_ID.fullmatch(progress_id):
+            abort(404)
+        key = digest(session["token"]), progress_id
+        with progress_lock:
+            progress = progress_by_request.get(key)
+        if progress is None:
+            return jsonify(progress=None)
+        started, completed, total = progress
+        return jsonify(progress={"completed": completed, "total": total, "elapsed": monotonic() - started})
 
     @app.get("/api/live-videos")
     @require_login
@@ -467,28 +534,31 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False, 
 
     @app.get("/api/insights/<tab>")
     @require_login
-    def insight(tab):
+    @track_report_progress
+    def insight(tab, *, progress=None):
         if tab not in TABS and tab != "share":
             abort(404)
         if not can_view_insight(tab):
             abort(403)
         start, end, selected, now = report_selection()
         params = {"mode": "video" if request.args.get("mode") == "video" else "channel"}
-        return jsonify(insights.report(tab, start, end, selected, now, params))
+        return jsonify(insights.report(tab, start, end, selected, now, params, progress=progress))
 
     @app.get("/api/insights/videos")
     @require_login
-    def video_timeline():
+    @track_report_progress
+    def video_timeline(*, progress=None):
         start, end, selected, now = report_selection()
         params = {key: request.args.get(key, "")[:160] for key in ("video", "video_channel")}
         if not all(params.values()):
             abort(400, description="Choose a video and a channel.")
-        return jsonify(insights.report("videos", start, end, selected, now, params))
+        return jsonify(insights.report("videos", start, end, selected, now, params, progress=progress))
 
     @app.get("/api/report")
     @require_login
-    def report():
-        result, start, end, now = get_report(all_videos=request.args.get("catalog") == "all")
+    @track_report_progress
+    def report(*, progress=None):
+        result, start, end, now = get_report(all_videos=request.args.get("catalog") == "all", progress=progress)
         points = result.pop("points")
         per_channel = result.pop("channel_minutes")
         band = chart_band((end - start).days + 1)

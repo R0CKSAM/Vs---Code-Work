@@ -1,4 +1,5 @@
 import csv
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import date, datetime, timedelta
 import io
@@ -7,6 +8,7 @@ import json
 from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
+from threading import Event
 import unittest
 from unittest.mock import patch
 
@@ -169,6 +171,82 @@ class AudienceAudit(unittest.TestCase):
         self.assertEqual([row["key"] for row in share["rows"]], [first, second])
         self.assertEqual([round(row["share"], 1) for row in share["rows"]], [86.5, 13.5])
 
+    def test_all_channel_comparison_uses_end_date_channel_scope(self):
+        baseline_only = "baseline-only"
+        for day, (rows, names, errors) in list(self.archive.records.items()):
+            if day < TODAY:
+                samples = DaySamples(sorted((*rows, sample(day, 20, baseline_only, 5_000)), key=lambda row: row[0]))
+                self.archive.records[day] = samples, names | {baseline_only: "Baseline only"}, errors
+        self.login()
+        latest = sum(expected(key, 20) for key in KEYS)
+        comparison = self.response("/api/insights/compare").json
+        self.assertEqual(comparison["points"][-1], ["00:20", latest, latest - len(KEYS), latest - 4 * len(KEYS), 7])
+        explicit = self.response("/api/insights/compare", [baseline_only, KEYS[0]]).json
+        self.assertIsNone(explicit["points"][-1][1])
+        self.assertEqual(explicit["points"][-1][2], expected(KEYS[0], 20) - 1 + 5_000)
+
+    def test_historical_export_reuses_overview_until_expiry(self):
+        self.login()
+        previous_day = TODAY - timedelta(days=1)
+        selected = ["indiatv"]
+        historical = {"start": previous_day, "end": previous_day}
+        with patch.object(self.archive, "report", wraps=self.archive.report) as load_report, \
+                patch("app.monotonic", return_value=100) as clock:
+            overview = self.response("/api/report", selected, **historical, catalog="all").json
+            export = self.response("/api/export", selected, **historical)
+            rows = list(csv.DictReader(io.StringIO(export.get_data(as_text=True).lstrip("\ufeff"))))
+            totals = [int(row["reported_concurrency"]) for row in rows if row["reported_concurrency"]]
+            self.assertEqual(max(totals), overview["peak_total"])
+            self.assertEqual(load_report.call_count, 1)
+
+            for _ in range(2):
+                self.response("/api/report", selected)
+            self.assertEqual(load_report.call_count, 3)
+            self.response("/api/export", selected, **historical)
+            self.assertEqual(load_report.call_count, 3)
+
+            clock.return_value += 61
+            self.response("/api/export", selected, **historical)
+            self.assertEqual(load_report.call_count, 4)
+            self.response("/api/export", [ERROR_CHANNEL], **historical)
+            self.assertEqual(load_report.call_count, 5)
+
+    def test_report_progress_is_session_scoped_and_cleared_after_completion(self):
+        self.login()
+        reporting_client = self.app.test_client()
+        with self.client.session_transaction() as current, reporting_client.session_transaction() as reporting:
+            reporting.update(current)
+        other_client = self.app.test_client()
+        self.login(client=other_client)
+        progress_id = "a" * 32
+        status_url = "/api/progress/" + progress_id
+        second_day = Event()
+        release = Event()
+        read_day = self.archive.day
+
+        def delayed_day(day, selected):
+            if day == TODAY:
+                second_day.set()
+                if not release.wait(10):
+                    raise TimeoutError("The progress check did not finish")
+            return read_day(day, selected)
+
+        with patch.object(self.archive, "day", side_effect=delayed_day), ThreadPoolExecutor(max_workers=1) as worker:
+            future = worker.submit(reporting_client.get, "/api/report", query_string={
+                "from": TODAY - timedelta(days=1), "to": TODAY, "channel": "indiatv", "progress": progress_id,
+            })
+            try:
+                self.assertTrue(second_day.wait(10))
+                progress = self.client.get(status_url).json["progress"]
+                self.assertEqual((progress["completed"], progress["total"]), (1, 2))
+                self.assertGreaterEqual(progress["elapsed"], 0)
+                self.assertIsNone(other_client.get(status_url).json["progress"])
+                self.assertEqual(self.app.test_client().get(status_url).status_code, 401)
+            finally:
+                release.set()
+            self.assertEqual(future.result(timeout=10).status_code, 200)
+        self.assertIsNone(self.client.get(status_url).json["progress"])
+
     def test_missing_or_out_of_scope_data_and_range_edges(self):
         self.login()
         dashboard = self.client.get("/").data
@@ -211,13 +289,18 @@ class AudienceAudit(unittest.TestCase):
         self.assertEqual(self.client.get("/api/live-videos").status_code, 401)
         self.login()
         live = self.client.get("/api/live-videos").json
+        readings = live.pop("readings")
         self.assertEqual(live, {"count": 1, "checked": 3, "channels": len(KEYS), "as_of": "2026-12-02T00:19"})
+        self.assertEqual({(row["channel_key"], row["video"]): row["viewers"] for row in readings},
+                         {(KEYS[1], "live"): None, (KEYS[2], "live"): 0})
         ended = self.client.get("/api/live-videos", query_string={"channel": KEYS[0]}).json
         self.assertEqual((ended["count"], ended["checked"]), (0, 1))
+        self.assertEqual(ended["readings"], [])
         report = self.response("/api/report", [KEYS[0]]).json
         self.assertEqual(report["channel_series"][KEYS[0]][19], 0)
         stale = self.client.get("/api/live-videos", query_string={"channel": KEYS[3]}).json
         self.assertIsNone(stale["count"])
+        self.assertEqual(stale["readings"], [])
 
     def test_complete_catalog_and_selected_video_timeline(self):
         samples, *metadata = self.archive.records[TODAY]
@@ -243,6 +326,11 @@ class AudienceAudit(unittest.TestCase):
         self.assertIn(target, {item["video"] for item in full["videos"][100:]})
         self.assertEqual([row["peak"] for row in full["videos"]],
                          sorted((row["peak"] for row in full["videos"]), reverse=True))
+        target_row = next(row for row in full["videos"] if row["video"] == target)
+        self.assertEqual(target_row["average"], (1 + 0 + 8 + 2) / 4)
+        multi_day_catalog = self.response("/api/report", [key], start=yesterday, catalog="all").json
+        target_row = next(row for row in multi_day_catalog["videos"] if row["video"] == target)
+        self.assertEqual(target_row["average"], (8 + 1 + 0 + 8 + 2) / 5)
 
         query = {"video": target, "video_channel": key}
         timeline = self.response("/api/insights/videos", [key], **query).json

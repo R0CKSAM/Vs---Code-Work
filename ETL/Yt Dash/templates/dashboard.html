@@ -1,4 +1,11 @@
 <!doctype html>
+{% macro date_presets(placement) %}
+  <div class="date-presets date-presets-{{ placement }}" role="group" aria-label="Date shortcuts">
+    <button type="button" data-date-preset="1" hidden>Today</button>
+    <button type="button" data-date-preset="7" title="Last 7 days including today">7D</button>
+    <button type="button" data-date-preset="30" title="Last 30 days including today">30D</button>
+  </div>
+{% endmacro %}
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -25,6 +32,7 @@
               <span id="dateRangeValue" class="filter-value">Today</span>
             </summary>
             <div class="picker-panel date-panel">
+              {{ date_presets('picker') }}
               <input id="rangeCalendar" type="hidden" hidden>
               <div id="calendarHost"></div>
               <p id="dateRangeHint"></p>
@@ -38,15 +46,17 @@
               <span id="channelLabel" class="filter-caption">Channels</span>
               <span id="channelSummary" class="filter-value">India TV</span>
             </summary>
-            <div class="picker-panel">
-              <input id="channelSearch" type="search" placeholder="Search channels" aria-label="Search channels">
-              <div id="channelOptions"></div>
-              <button id="clearChannels" type="button">Reset to all</button>
+            <div class="picker-panel channel-picker-panel">
+              <div class="channel-picker-toolbar">
+                <button id="selectAllChannels" type="button" aria-controls="channelOptions" aria-disabled="true">Select all</button>
+                <span id="channelSelectionCount" role="status"></span>
+              </div>
+              <div id="channelOptions" role="group" aria-labelledby="channelLabel">Loading channels</div>
             </div>
           </details>
         </div>
         <div class="filter-actions">
-          <button id="today" type="button">Today</button>
+          {{ date_presets('header') }}
           <button id="apply" class="primary" type="button">Apply</button>
         </div>
       </section>
@@ -84,10 +94,10 @@
 
     <div id="reportResults" class="overview-workspace" role="region" aria-label="YouTube audience overview" aria-busy="true" data-ready="false">
     <div id="overviewMetrics" class="metrics" aria-label="Audience summary">
-      <section class="metric featured"><h2>Live Concurrency</h2><strong id="latest">—</strong><small id="latestNote"></small></section>
+      <section class="metric featured"><h2 id="latestHeading">Live Concurrency</h2><strong id="latest">—</strong><small id="latestNote"></small></section>
       <section class="metric"><h2>Average Concurrency</h2><strong id="average">—</strong><small>Across minutes with reported counts</small></section>
       <section class="metric"><h2>Peak reported concurrency</h2><strong id="peak">—</strong><small id="peakNote"></small></section>
-      <section class="metric"><h2>Current Live Videos</h2><strong id="videos">—</strong><small id="liveVideosNote">Checking current status</small></section>
+      <section id="currentLiveVideosMetric" class="metric"><h2>Current Live Videos</h2><strong id="videos">—</strong><small id="liveVideosNote">Checking current status</small></section>
     </div>
 
     <div class="overview-analytics">
@@ -117,26 +127,11 @@
       </div>
     </section>
 
-      <section id="channelBreakdown" class="panel channel-panel" aria-labelledby="channelHeading" hidden>
-        <div class="section-head"><div><h2 id="channelHeading">Channel breakdown</h2><p>Latest sample times may differ. Averages use reported minutes per channel.</p></div></div>
-        <div class="table-scroll" role="region" aria-labelledby="channelHeading" tabindex="0"><table>
-          <thead><tr><th scope="col">Channel</th><th scope="col">Latest</th><th scope="col">Average</th><th scope="col">Peak</th><th scope="col">Sample IST</th></tr></thead>
-          <tbody id="channels"></tbody>
-        </table></div>
-        <section class="channel-share" aria-labelledby="channelShareHeading">
-          <h3 id="channelShareHeading">Channel share</h3>
-          <p id="channelShareStatus" role="status"></p>
-          <div id="channelShareFrame" class="channel-share-frame" hidden>
-            <canvas id="channelShareChart" role="img"></canvas>
-          </div>
-        </section>
-      </section>
-    </div>
     <div class="video-workspace">
       <section class="panel video-panel" aria-labelledby="videoHeading">
-        <div class="section-head"><div><h2 id="videoHeading">Live videos</h2><p>Select a title to explore its timeline. Sorted by peak viewers.</p></div></div>
+        <div class="section-head"><div><h2 id="videoHeading">Live videos</h2><p id="videoListNote">Select a title to explore its timeline. Sorted by peak viewers.</p></div></div>
         <div id="videoList" class="table-scroll" role="region" aria-labelledby="videoHeading" tabindex="0"><table>
-          <thead><tr><th scope="col">Video</th><th scope="col">Peak</th><th scope="col">Last live IST</th></tr></thead>
+          <thead><tr><th scope="col">Video</th><th scope="col" title="Current reported viewers. NA if off air or unavailable.">Live</th><th scope="col" title="Average viewers across reported minutes in the selected dates.">Average</th><th scope="col" title="Highest reported viewer count in the selected dates.">Peak</th></tr></thead>
           <tbody id="videoRows"></tbody>
         </table></div>
         <div class="video-list-footer"><span id="videoListCount" role="status"></span><button id="moreVideos" type="button" hidden>Load more videos</button></div>
@@ -180,6 +175,21 @@
         <a id="watchVideo" class="button" target="_blank" rel="noopener noreferrer" hidden>Open on YouTube</a>
       </div>
     </dialog>
+      <section id="channelBreakdown" class="panel channel-panel" aria-labelledby="channelHeading" hidden>
+        <div class="section-head"><div><h2 id="channelHeading">Channel breakdown</h2><p id="channelBreakdownNote">Latest sample times may differ. Averages use reported minutes per channel.</p></div></div>
+        <div class="table-scroll" role="region" aria-labelledby="channelHeading" tabindex="0"><table>
+          <thead><tr><th scope="col">Channel</th><th id="channelLatestHeading" scope="col">Latest reported</th><th scope="col">Average</th><th scope="col">Peak</th><th scope="col">Sample IST</th></tr></thead>
+          <tbody id="channels"></tbody>
+        </table></div>
+        <section class="channel-share" aria-labelledby="channelShareHeading">
+          <h3 id="channelShareHeading">Channel share</h3>
+          <p id="channelShareStatus" role="status"></p>
+          <div id="channelShareFrame" class="channel-share-frame" hidden>
+            <canvas id="channelShareChart" role="img"></canvas>
+          </div>
+        </section>
+      </section>
+    </div>
     </div>
     </div>
     <section id="insightResults" class="panel insight-panel" aria-labelledby="insightTitle" data-ready="false" hidden>
@@ -192,8 +202,12 @@
   <dialog id="overviewChartDialog" class="overview-chart-dialog" aria-labelledby="chartHeading"></dialog>
   <div id="dashboardLoading" class="dashboard-loading" role="status">
     <div class="dashboard-loading-card">
-      <span class="dashboard-spinner" aria-hidden="true"></span>
-      <span id="dashboardLoadingLabel">Loading dashboard</span>
+      <div class="dashboard-loading-mark" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <div class="dashboard-loading-caption">
+        <span>Loading…</span><span id="dashboardLoadingPercent" aria-hidden="true" hidden></span>
+      </div>
     </div>
   </div>
 </body>

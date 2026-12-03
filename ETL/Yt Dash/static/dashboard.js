@@ -5,7 +5,24 @@ const number = new Intl.NumberFormat("en-IN");
 const shortDate = new Intl.DateTimeFormat("en-IN", {day: "2-digit", month: "short", timeZone: "UTC"});
 const statusDate = new Intl.DateTimeFormat("en-GB", {day: "2-digit", month: "short", year: "numeric", timeZone: "UTC"});
 const sharePercent = new Intl.NumberFormat("en-IN", {style: "percent", maximumFractionDigits: 1});
-const palette = ["#6834b5", "#08745c", "#2364a6", "#a34d00", "#a5316e", "#617328", "#975796", "#a13f3b"];
+const channelOrder = new Intl.Collator("en", {sensitivity: "base", numeric: true});
+const chartFontFamily = getComputedStyle(document.documentElement).fontFamily;
+if (window.Chart) Chart.defaults.font.family = chartFontFamily;
+const channelColors = new Map([
+  ["aajtak", "#00b050"],
+  ["abpnews", "#0000ff"],
+  ["tv9bharatvarsh", "#ff9900"],
+  ["news18india", "#ff00ff"],
+  ["indiatv", "#ff0000"],
+  ["newsnation", "#800080"],
+  ["zeenews", "#ffff00"],
+  ["news24", "#00ffff"],
+  ["indianews", "#808080"],
+  ["republicbharat", "#963634"],
+  ["timesnownavbharat", "#e15759"],
+  ["ndtvindia", "#aa00ff"],
+]);
+const fallbackColors = ["#6834b5", "#08745c", "#2364a6", "#a34d00", "#a5316e", "#617328", "#975796", "#a13f3b"];
 const liveRefreshSpanMs = 30 * 86400000;
 const selected = new Set(["indiatv"]);
 const hiddenSeries = new Set();
@@ -33,33 +50,56 @@ let controller;
 let refreshTimer;
 let liveVideosTimer;
 let resumeRefresh;
-const loadingMessages = new Map();
+const loadingOperations = new Set();
+
+function channelColor(key, label = "") {
+  const normalize = value => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const id = normalize(key);
+  const assigned = channelColors.get(id) ?? channelColors.get(normalize(label));
+  if (assigned) return assigned;
+  let index = 0;
+  for (const char of id) index = (index * 31 + char.charCodeAt(0)) % fallbackColors.length;
+  return fallbackColors[index];
+}
 
 function renderLoading() {
   const overlay = el("dashboardLoading");
   const host = document.querySelector("#videoDetail:modal, #overviewChartDialog:modal") ||
     document.fullscreenElement || document.body;
-  const message = Array.from(loadingMessages.values()).at(-1);
-  if ((!message || overlay.parentNode !== host) && overlay.matches(":popover-open")) {
+  const operation = Array.from(loadingOperations).findLast(item => item.visible);
+  if ((!operation || overlay.parentNode !== host) && overlay.matches(":popover-open")) {
     overlay.hidePopover();
   }
   if (overlay.parentNode !== host) host.append(overlay);
-  overlay.hidden = !message;
-  if (message && el("dashboardLoadingLabel").textContent !== message) {
-    el("dashboardLoadingLabel").textContent = message;
-  }
-  if (message && !overlay.matches(":popover-open") && overlay.showPopover) {
+  overlay.hidden = !operation;
+  const progress = operation?.progress;
+  const percent = el("dashboardLoadingPercent");
+  percent.hidden = !(progress?.elapsed >= 2 && progress.completed > 0 && progress.completed < progress.total);
+  if (!percent.hidden) percent.textContent = Math.floor(100 * progress.completed / progress.total) + "%";
+  if (operation && !overlay.matches(":popover-open") && overlay.showPopover) {
     overlay.popover = "manual";
     overlay.showPopover();
   }
 }
 
-function beginLoading(message) {
-  const operation = Symbol();
-  loadingMessages.set(operation, message);
+function beginLoading(immediate = false) {
+  const operation = {visible: immediate || !el("dashboardLoading").hidden, progress: null};
+  loadingOperations.add(operation);
+  const showTimer = operation.visible ? null : setTimeout(() => {
+    operation.visible = true;
+    renderLoading();
+  }, 180);
   renderLoading();
-  return () => {
-    if (loadingMessages.delete(operation)) renderLoading();
+  return {
+    update(progress) {
+      if (!loadingOperations.has(operation)) return;
+      operation.progress = progress;
+      renderLoading();
+    },
+    finish() {
+      clearTimeout(showTimer);
+      if (loadingOperations.delete(operation)) renderLoading();
+    },
   };
 }
 
@@ -115,36 +155,77 @@ async function get(url, signal) {
   return response.json();
 }
 
+async function getWithProgress(url, signal, loading) {
+  if (!loading || !window.crypto?.getRandomValues) return get(url, signal);
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
+  const reportUrl = new URL(url, location.origin);
+  reportUrl.searchParams.set("progress", id);
+  let timer;
+  let finished = false;
+  async function poll() {
+    try {
+      const response = await fetch("/api/progress/" + id, {signal});
+      if (response.ok) {
+        const {progress} = await response.json();
+        if (!finished && progress) loading.update(progress);
+      }
+    } catch {
+      // The report request handles errors independently of progress polling.
+    }
+    if (!finished && !signal.aborted) timer = setTimeout(poll, 1000);
+  }
+  timer = setTimeout(poll, 500);
+  try {
+    return await get(reportUrl, signal);
+  } finally {
+    finished = true;
+    clearTimeout(timer);
+  }
+}
+
 function updatePicker() {
-  const search = el("channelSearch").value.trim().toLowerCase();
   const list = el("channelOptions");
   const focused = list.contains(document.activeElement) ? document.activeElement.value : null;
   list.replaceChildren();
-  const matches = options.filter(([, label]) => label.toLowerCase().includes(search));
-  if (!matches.length) list.textContent = search ? "No matching channels" : "No channels in this period";
-  for (const [key, label] of matches) {
+  if (!options.length) list.textContent = "No channels in this period";
+  for (const [key, label] of options) {
     const row = document.createElement("label");
     const input = document.createElement("input");
+    const swatch = document.createElement("span");
     input.type = "checkbox";
     input.value = key;
-    input.checked = selected.has(key);
+    input.checked = !selected.size || selected.has(key);
     input.addEventListener("change", () => {
+      if (!input.checked && (selected.size || options.length) === 1) {
+        input.checked = true;
+        el("channelSelectionCount").textContent = "Keep one channel selected";
+        return;
+      }
+      if (!input.checked && !selected.size) {
+        for (const [channel] of options) selected.add(channel);
+      }
       if (input.checked) selected.add(key);
       else selected.delete(key);
       updateSummary();
       updateFilterContext();
     });
-    row.append(input, document.createTextNode(label));
+    swatch.className = "channel-option-swatch";
+    swatch.style.backgroundColor = channelColor(key, label);
+    swatch.setAttribute("aria-hidden", "true");
+    row.append(input, document.createTextNode(label), swatch);
     list.append(row);
     if (key === focused) input.focus({preventScroll: true});
   }
-  if (focused && !matches.some(([key]) => key === focused)) el("channelSearch").focus();
+  if (focused && !options.some(([key]) => key === focused)) el("selectAllChannels").focus({preventScroll: true});
   updateSummary();
 }
 
 function updateSummary() {
   const label = selected.size === 1 ? options.find(([key]) => selected.has(key))?.[1] : null;
   el("channelSummary").textContent = label || (selected.size ? number.format(selected.size) + " selected" : "All channels");
+  const count = selected.size ? options.filter(([key]) => selected.has(key)).length : options.length;
+  el("channelSelectionCount").textContent = options.length ? `${format(count)} of ${format(options.length)} selected` : "";
+  el("selectAllChannels").setAttribute("aria-disabled", String(!options.length || !selected.size));
 }
 
 function updateFilterContext() {
@@ -159,6 +240,7 @@ function updateFilterContext() {
   }
   const pending = active && (draftRange.from !== active.from || draftRange.to !== active.to ||
     selected.size !== active.channels.length || active.channels.some(key => !selected.has(key)));
+  el("apply").toggleAttribute("data-pending", Boolean(pending));
   el("filterPending").textContent = pending ? "Changes ready to apply" : "";
 }
 
@@ -184,7 +266,11 @@ function paintTables(data) {
   const ranked = [...data.channels].sort((a, b) => (b.latest ?? -1) - (a.latest ?? -1));
   if (!ranked.length) emptyRow(channels, "No channels in this selection", 5);
   for (const item of ranked) {
-    tableRow(channels, [item.name, format(item.latest), formatAverage(item.average), format(item.peak), tableStamp(item.last)]);
+    const name = document.createElement("strong");
+    name.className = "channel-name";
+    name.textContent = item.name;
+    name.style.setProperty("--channel-color", channelColor(item.key, item.name));
+    tableRow(channels, [name, format(item.latest), formatAverage(item.average), format(item.peak), tableStamp(item.last)]);
   }
 }
 
@@ -194,7 +280,7 @@ function clearChannelShare() {
   el("channelShareFrame").hidden = true;
 }
 
-async function refreshChannelShare(params, request, channels) {
+async function refreshChannelShare(params, request) {
   const statusLine = el("channelShareStatus");
   if (!channelShareChart) statusLine.textContent = "Loading channel share";
   try {
@@ -212,8 +298,7 @@ async function refreshChannelShare(params, request, channels) {
       statusLine.textContent = "Channel share chart unavailable.";
       return;
     }
-    const colorByChannel = new Map(channels.map(({key}, index) => [key, palette[index % palette.length]]));
-    const colors = slices.map(row => colorByChannel.get(row.key));
+    const colors = slices.map(row => channelColor(row.key, row.name));
     const labels = slices.map(row => row.name + " · " + sharePercent.format(row.count / data.total));
     const timestamp = formatChartTime(data.date + "T" + data.time);
     statusLine.textContent = timestamp + " · " + format(data.total) + " across " + slices.length + " channels shown";
@@ -222,7 +307,8 @@ async function refreshChannelShare(params, request, channels) {
     el("channelShareFrame").hidden = false;
     channelShareChart = new Chart(canvas, {
       type: "pie",
-      data: {labels, datasets: [{data: slices.map(row => row.count), backgroundColor: colors, borderColor: "#fff", borderWidth: 2}]},
+      data: {labels, datasets: [{data: slices.map(row => row.count), backgroundColor: colors,
+        hoverBackgroundColor: colors, borderColor: "#fff", borderWidth: 2}]},
       options: {
         responsive: true, maintainAspectRatio: false, animation: false,
         plugins: {
@@ -272,8 +358,8 @@ function showOverviewReading({offsetX: x, offsetY: y}) {
     chart.dispatchAction({type: "highlight", seriesIndex: closest.line});
   }
   overviewHover = closest;
-  const color = palette[closest.line % palette.length];
-  el("overviewHoverChannel").textContent = overviewLines[closest.line][1];
+  const [, title, , color] = overviewLines[closest.line];
+  el("overviewHoverChannel").textContent = title;
   el("overviewHoverViewers").textContent = format(closest.count) + " viewers";
   const band = displayed?.from === displayed?.to ? "" : "Band starting ";
   el("overviewHoverTime").textContent = band + stamp(overviewTimes[minute]) + " IST";
@@ -300,7 +386,7 @@ function updateOverviewChannels() {
 function paintChart(data) {
   hideOverviewReading();
   const singleDay = displayed?.from === displayed?.to;
-  overviewLines = data.channels.map(item => [item.key, item.name, data.channel_series[item.key]]);
+  overviewLines = data.channels.map(({key, name}) => [key, name, data.channel_series[key], channelColor(key, name)]);
   overviewTimes = data.trend.map(point => point[0]);
   for (const [id, value] of [["chartStart", data.range_start], ["chartEnd", data.range_end]]) {
     const time = el(id);
@@ -330,6 +416,7 @@ function paintChart(data) {
   }
   chart.setOption({
     animation: false,
+    textStyle: {fontFamily: chartFontFamily},
     grid: {left: 6, right: 18, top: 14, bottom: 8, outerBoundsMode: "same", outerBoundsContain: "axisLabel"},
     xAxis: {type: "category", data: overviewTimes, boundaryGap: false,
       axisTick: {show: false}, axisLine: {lineStyle: {color: "#d8cfe4"}},
@@ -341,14 +428,14 @@ function paintChart(data) {
     yAxis: {type: "value", min: 0, splitNumber: 5,
       axisLabel: {color: "#655773", formatter: value => format(value)},
       splitLine: {lineStyle: {color: "#ebe4f3"}}},
-    series: overviewLines.map(([key, title, values], index) => ({
+    series: overviewLines.map(([key, title, values, color]) => ({
       id: key, name: title, type: "line", data: hiddenSeries.has(key) ? [] : values,
       showSymbol: true, symbolSize: 5,
       symbol: (_value, {dataIndex}) => (
         values[dataIndex] != null && values[dataIndex - 1] == null && values[dataIndex + 1] == null ? "circle" : "none"
       ),
-      connectNulls: false, lineStyle: {color: palette[index % palette.length], width: 1.8},
-      itemStyle: {color: palette[index % palette.length]},
+      connectNulls: false, lineStyle: {color, width: 1.8},
+      itemStyle: {color},
       emphasis: {focus: "series", lineStyle: {width: 3.2}},
       blur: {lineStyle: {opacity: 0.22}, itemStyle: {opacity: 0.22}},
     })),
@@ -358,14 +445,14 @@ function paintChart(data) {
   } else {
     const updateReset = () => chartChannelReset.setAttribute("aria-disabled",
       String(!overviewLines.some(([key]) => hiddenSeries.has(key))));
-    overviewLines.forEach(([key, label], index) => {
+    overviewLines.forEach(([key, label, , color]) => {
       const button = document.createElement("button");
       const swatch = document.createElement("span");
       button.type = "button";
       button.dataset.series = key;
       button.setAttribute("aria-pressed", String(!hiddenSeries.has(key)));
       swatch.className = "swatch";
-      swatch.dataset.color = String(index % palette.length);
+      swatch.style.backgroundColor = color;
       swatch.setAttribute("aria-hidden", "true");
       button.append(swatch, label);
       button.addEventListener("click", () => {
@@ -384,8 +471,8 @@ function paintChart(data) {
 
 function paintReportContext(data) {
   const knownOptions = new Map([...options, ...data.options]);
-  const nextOptions = [...knownOptions].sort((first, second) => first[1].localeCompare(second[1]));
-  if (JSON.stringify(options) !== JSON.stringify(nextOptions)) {
+  const nextOptions = [...knownOptions].sort(([, first], [, second]) => channelOrder.compare(first, second));
+  if (JSON.stringify(options) !== JSON.stringify(nextOptions) || !options.length) {
     options = nextOptions;
     updatePicker();
   }
@@ -403,10 +490,12 @@ function paintReportContext(data) {
   }
 }
 
-function paint(data) {
+function paint(data, historical) {
   const multipleChannels = data.channels.length > 1;
   el("overviewMetrics").hidden = multipleChannels;
+  el("currentLiveVideosMetric").hidden = historical;
   if (!multipleChannels) {
+    el("latestHeading").textContent = historical ? "Last recorded concurrency" : "Live Concurrency";
     el("latest").textContent = format(data.latest_total);
     el("peak").textContent = format(data.peak_total);
     el("average").textContent = formatAverage(data.average_total);
@@ -416,7 +505,18 @@ function paint(data) {
   el("chartNote").textContent = data.band === 1 ? "One-minute samples · IST" : "Peak minute in each " + data.band + "-minute band · IST";
   const breakdown = el("channelBreakdown");
   breakdown.hidden = !multipleChannels;
-  if (!breakdown.hidden) paintTables(data);
+  if (!breakdown.hidden) {
+    el("channelLatestHeading").textContent = historical ? "Last recorded" : "Latest reported";
+    el("channelBreakdownNote").textContent = historical
+      ? "Last recorded shows each channel’s final reported count in the selected dates."
+      : "Latest sample times may differ. Averages use reported minutes per channel.";
+    paintTables(data);
+  }
+  el("videoHeading").textContent = historical ? "Videos in selected dates" : "Live videos";
+  el("videoListNote").textContent = historical
+    ? "Sorted by peak viewers. Current counts appear when today is included."
+    : "Select a title to explore its timeline. Sorted by peak viewers.";
+  if (historical) window.ytVideoExplorer.updateLive([]);
   window.ytVideoExplorer.paint(data.videos, displayed);
   paintChart(data);
 }
@@ -436,6 +536,7 @@ async function refreshLiveVideos(params, request) {
   try {
     const live = await get("/api/live-videos?" + params, request.signal);
     if (request.signal.aborted) return;
+    window.ytVideoExplorer.updateLive(live.readings ?? []);
     const partial = live.checked < live.channels;
     el("videos").textContent = live.count == null || (partial && live.count === 0)
       ? format(null) : format(live.count) + (partial ? "+" : "");
@@ -444,11 +545,16 @@ async function refreshLiveVideos(params, request) {
       : "No recent live status";
   } catch {
     if (request.signal.aborted) return;
+    window.ytVideoExplorer.updateLive([]);
     el("videos").textContent = format(null);
     el("liveVideosNote").textContent = "Live status unavailable";
   }
   if (!request.signal.aborted && !refreshesAutomatically()) {
-    liveVideosTimer = scheduleRefresh(() => refreshLiveVideos(params, request));
+    liveVideosTimer = scheduleRefresh(() => {
+      const endOfSelection = Date.parse(active.to + "T00:00:00+05:30") + 86400000;
+      if (Date.now() >= endOfSelection) load(true);
+      else refreshLiveVideos(params, request);
+    });
   }
 }
 
@@ -470,9 +576,7 @@ async function load(quiet = false) {
   const reportKey = endpoint + "?" + params;
   const previous = displayed?.key === reportKey;
   const foreground = !quiet || !previous;
-  const finishLoading = foreground
-    ? beginLoading(insight ? "Loading " + el("dashboardView").querySelector('[aria-current="page"]').textContent.toLowerCase() : "Loading report")
-    : null;
+  const loading = foreground ? beginLoading() : null;
   if (!previous) {
     window.ytVideoExplorer.reset();
     displayed = null;
@@ -491,36 +595,44 @@ async function load(quiet = false) {
     }
   }
   try {
-    const result = await get(reportKey, request.signal);
+    const result = await getWithProgress(reportKey, request.signal, loading);
     if (controller !== request) return;
     const today = result.now.slice(0, 10);
     if (today !== calendar.today) {
       const previous = calendar.today;
       calendar.today = today;
       rangeCalendar.set("maxDate", today);
-      if (active.from === previous && active.to === previous) {
-        if (draftRange.from === previous && draftRange.to === previous) {
-          stageDateRange(today, today);
+      if (active.preset && active.to === previous) {
+        const from = datePresetStart(active.preset);
+        if (draftRange.preset === active.preset && draftRange.to === previous) {
+          stageDateRange(from, today, true, active.preset);
+        } else {
+          updateDatePresets();
         }
-        active = {...active, from: today, to: today};
+        active = {...active, from, to: today};
         return load(true);
       }
+      updateDatePresets();
     }
     displayed = {...active, key: reportKey};
     paintReportContext(result);
     panel.dataset.ready = "true";
     if (insight) window.ytInsights.paint(insight, result);
     else {
-      paint(result);
+      const historical = displayed.to < today;
+      paint(result, historical);
       params.delete("catalog");
+      const channelParams = new URLSearchParams();
+      for (const channel of result.channels) channelParams.append("channel", channel.key);
       if (!previous || result.channels.length < 2) clearChannelShare();
       if (result.channels.length > 1) {
-        refreshChannelShare(params, request, result.channels);
-      } else {
-        const liveParams = new URLSearchParams();
-        if (result.channels.length === 1) liveParams.set("channel", result.channels[0].key);
-        refreshLiveVideos(liveParams, request);
+        const shareParams = new URLSearchParams(params);
+        if (!shareParams.has("channel")) {
+          for (const key of channelParams.getAll("channel")) shareParams.append("channel", key);
+        }
+        refreshChannelShare(shareParams, request);
       }
+      if (!historical) refreshLiveVideos(channelParams, request);
       el("export").href = "/api/export?" + params;
       el("export").removeAttribute("aria-disabled");
     }
@@ -530,7 +642,7 @@ async function load(quiet = false) {
       notice(error.message + (previous ? " The last successful report is still shown." : ""));
     }
   } finally {
-    finishLoading?.();
+    loading?.finish();
     if (controller === request || panel.hidden) panel.setAttribute("aria-busy", "false");
     if (controller === request && refreshesAutomatically()) {
       refreshTimer = scheduleRefresh(() => load(true));
@@ -546,25 +658,38 @@ function apply(closePickers = true) {
     notice("Choose a valid date range ending no later than today IST.");
     return;
   }
-  active = {from, to, channels: [...selected]};
+  active = {...draftRange, channels: [...selected]};
   if (closePickers) for (const picker of filterPickers) picker.open = false;
   updateFilterContext();
   load();
 }
 
-function stageDateRange(from, to, syncCalendar = true) {
-  draftRange = {from, to};
+function datePresetStart(days) {
+  const start = new Date(Date.parse(calendar.today) - (days - 1) * 86400000).toISOString().slice(0, 10);
+  const earliest = calendar.dates[0] || calendar.today;
+  return start < earliest ? earliest : start;
+}
+
+function updateDatePresets() {
+  for (const button of datePresetButtons) {
+    button.hidden = draftRange.to === calendar.today && draftRange.from === datePresetStart(Number(button.dataset.datePreset));
+  }
+}
+
+function stageDateRange(from, to, syncCalendar = true, preset = null) {
+  draftRange = {from, to, preset};
   if (syncCalendar) rangeCalendar.setDate([from, to], false);
   const endLabel = statusDate.format(new Date(to));
   const startLabel = (from.slice(0, 4) === to.slice(0, 4) ? shortDate : statusDate).format(new Date(from));
   el("dateRangeValue").textContent = from === to ? endLabel : startLabel + " – " + endLabel;
+  updateDatePresets();
   updateFilterContext();
 }
 
 async function initialize() {
   if (loadingCalendar) return;
   loadingCalendar = true;
-  const finishLoading = beginLoading("Loading dashboard");
+  const loading = beginLoading(true);
   try {
     calendar = await get("/api/dates");
     rangeCalendar = flatpickr(el("rangeCalendar"), {
@@ -586,19 +711,18 @@ async function initialize() {
       onYearChange: () => requestAnimationFrame(() => positionFilterMenu(el("datePicker"))),
     });
     el("dateRangeHint").textContent = "Pick a day or select a start and end date.";
-    stageDateRange(calendar.today, calendar.today);
+    stageDateRange(calendar.today, calendar.today, true, 1);
     apply(false);
   } catch (error) {
     status("Archive unavailable", "warning");
     notice(error.message);
     el("reportResults").setAttribute("aria-busy", "false");
   } finally {
-    finishLoading();
+    loading.finish();
     loadingCalendar = false;
   }
 }
 
-el("channelSearch").addEventListener("input", () => updatePicker());
 function updateOverviewChartSize() {
   const expanded = document.fullscreenElement === overviewChart || overviewChartDialog.open;
   expandOverviewChart.textContent = expanded ? "Exit full screen" : "Expand chart";
@@ -645,16 +769,28 @@ chartChannelReset.addEventListener("click", () => {
   updateOverviewChannels();
   chartChannelReset.setAttribute("aria-disabled", "true");
 });
-el("clearChannels").addEventListener("click", () => { selected.clear(); updatePicker(); updateFilterContext(); });
-el("apply").addEventListener("click", () => draftRange ? apply() : initialize());
-el("today").addEventListener("click", () => {
-  if (!draftRange) return initialize();
-  stageDateRange(calendar.today, calendar.today);
-  apply();
+el("selectAllChannels").addEventListener("click", () => {
+  if (!options.length || !selected.size) return;
+  selected.clear();
+  for (const input of el("channelOptions").querySelectorAll("input")) input.checked = true;
+  updateSummary();
+  updateFilterContext();
 });
+el("apply").addEventListener("click", () => draftRange ? apply() : initialize());
 const datePicker = el("datePicker");
+const datePresetButtons = document.querySelectorAll("[data-date-preset]");
 const filterPickers = [datePicker, el("channelPicker"), el("accountPicker")];
 const dateClose = el("closeDatePicker");
+
+for (const button of datePresetButtons) {
+  button.addEventListener("click", () => {
+    if (!draftRange) return initialize();
+    const days = Number(button.dataset.datePreset);
+    stageDateRange(datePresetStart(days), calendar.today, true, days);
+    apply();
+    datePicker.querySelector("summary").focus({preventScroll: true});
+  });
+}
 
 datePicker.querySelector("summary").addEventListener("click", () => {
   if (!datePicker.open && draftRange) rangeCalendar.setDate([draftRange.from, draftRange.to], false);

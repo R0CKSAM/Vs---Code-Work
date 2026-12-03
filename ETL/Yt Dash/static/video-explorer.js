@@ -1,7 +1,6 @@
 "use strict";
 
 (() => {
-  const workspace = el("reportResults");
   const list = el("videoList");
   const rows = el("videoRows");
   const more = el("moreVideos");
@@ -17,13 +16,16 @@
   const compact = matchMedia("(max-width: 960px)");
   const batchSize = 30;
   const keyOf = item => JSON.stringify([item.channel_key, item.video]);
+  const videoCount = value => value == null ? "NA" : formatAverage(value);
   let catalog = [];
+  let liveViewers = new Map();
   let signature = "";
   let visible = 0;
   let scope;
   let chosen;
   let request;
-  let finishDetailLoading;
+  let detailNeedsRefresh = false;
+  let detailLoading;
   let plot;
   let expanded = false;
 
@@ -49,9 +51,10 @@
       meta.className = "video-meta";
       meta.textContent = item.channel + " · " + item.video;
       content.append(button, meta);
-      tableRow(rows, [content, format(item.peak), tableStamp(item.last)]);
+      tableRow(rows, [content, videoCount(liveViewers.get(key)), videoCount(item.average), videoCount(item.peak)]);
       const row = rows.lastElementChild;
       row.dataset.videoKey = key;
+      row.style.setProperty("--channel-color", channelColor(item.channel_key, item.channel));
       row.addEventListener("click", () => openVideo(item, button));
     }
     visible = stop;
@@ -67,8 +70,9 @@
   function clearDetail() {
     request?.abort();
     request = null;
-    finishDetailLoading?.();
-    finishDetailLoading = null;
+    detailNeedsRefresh = false;
+    detailLoading?.finish();
+    detailLoading = null;
     plot?.destroy();
     plot = null;
     scrub.oninput = null;
@@ -87,7 +91,6 @@
     expanded = false;
     if (pane.open) pane.close();
     renderLoading();
-    workspace.classList.remove("has-video-detail");
     button?.setAttribute("aria-pressed", "false");
     if (restoreFocus) (button || list).focus();
   }
@@ -95,7 +98,6 @@
   function presentPane() {
     const modal = compact.matches || expanded;
     const pageScroll = window.scrollY;
-    workspace.classList.toggle("has-video-detail", !compact.matches);
     expand.hidden = compact.matches;
     expand.textContent = expanded ? "Dock chart" : "Expand chart";
     const scroll = pane.scrollTop;
@@ -133,6 +135,7 @@
 
   function updateTitle() {
     const {item} = chosen;
+    pane.style.setProperty("--channel-color", channelColor(item.channel_key, item.channel));
     el("videoDetailTitle").textContent = item.title || item.video;
     el("videoDetailChannel").textContent = item.channel + " · " + item.video;
     const end = statusDate.format(new Date(scope.to));
@@ -209,17 +212,19 @@
     showReading(oldReading >= 0 ? oldReading : range.length - 1);
     stage.hidden = false;
     setMessage("");
+    const color = pane.style.getPropertyValue("--channel-color");
     plot = new Chart(el("videoChart"), {
       type: "line",
       data: {
         labels: range.map(point => point[0]),
         datasets: [{
-          label: "Concurrent viewers", data: values, borderColor: "#6935c2", borderWidth: 2.25,
+          label: "Concurrent viewers", data: values, borderColor: color, borderWidth: 2.25,
+          pointBackgroundColor: color,
           backgroundColor: ({chart}) => {
-            if (!chart.chartArea) return "#ac82f045";
+            if (!chart.chartArea) return color + "30";
             const fill = chart.ctx.createLinearGradient(0, chart.chartArea.top, 0, chart.chartArea.bottom);
-            fill.addColorStop(0, "#9363e197");
-            fill.addColorStop(1, "#b4d3ff16");
+            fill.addColorStop(0, color + "60");
+            fill.addColorStop(1, color + "0c");
             return fill;
           },
           fill: true, spanGaps: false, pointHoverRadius: 5,
@@ -238,7 +243,7 @@
           const x = chart.scales.x.getPixelForValue(selectedIndex);
           if (!Number.isFinite(x)) return;
           ctx.save();
-          ctx.strokeStyle = "#8d67c1";
+          ctx.strokeStyle = color;
           ctx.setLineDash([3, 3]);
           ctx.beginPath();
           ctx.moveTo(x, chartArea.top);
@@ -249,7 +254,7 @@
             ctx.setLineDash([]);
             ctx.beginPath();
             ctx.arc(x, y, 4.5, 0, 2 * Math.PI);
-            ctx.fillStyle = "#6935c2";
+            ctx.fillStyle = color;
             ctx.fill();
             ctx.strokeStyle = "#fff";
             ctx.lineWidth = 2;
@@ -279,7 +284,10 @@
   }
 
   async function loadDetail(quiet = false) {
-    if (quiet && finishDetailLoading) return;
+    if (quiet && request) {
+      detailNeedsRefresh = true;
+      return;
+    }
     const controller = new AbortController();
     const {item} = chosen;
     const params = new URLSearchParams({
@@ -289,14 +297,12 @@
     if (!quiet) {
       clearDetail();
       setMessage("");
-      finishDetailLoading = beginLoading("Loading video concurrency");
-    } else {
-      request?.abort();
+      detailLoading = beginLoading();
     }
     request = controller;
     pane.setAttribute("aria-busy", "true");
     try {
-      const result = await get("/api/insights/videos?" + params, controller.signal);
+      const result = await getWithProgress("/api/insights/videos?" + params, controller.signal, detailLoading);
       if (request !== controller) return;
       drawDetail(result, quiet && Boolean(plot));
     } catch (error) {
@@ -305,9 +311,14 @@
       retry.hidden = false;
     } finally {
       if (request === controller) {
+        request = null;
         pane.removeAttribute("aria-busy");
-        finishDetailLoading?.();
-        finishDetailLoading = null;
+        detailLoading?.finish();
+        detailLoading = null;
+        if (detailNeedsRefresh) {
+          detailNeedsRefresh = false;
+          loadDetail(true);
+        }
       }
     }
   }
@@ -347,6 +358,7 @@
     reset() {
       closeVideo(false);
       catalog = [];
+      liveViewers.clear();
       signature = "";
       visible = 0;
       list.scrollTop = 0;
@@ -363,7 +375,7 @@
       catalog = items;
       rows.replaceChildren();
       visible = 0;
-      if (!catalog.length) emptyRow(rows, "No live videos observed", 3);
+      if (!catalog.length) emptyRow(rows, "No live videos observed", 4);
       const focusIndex = focus ? catalog.findIndex(item => keyOf(item) === focus) : -1;
       renderBatch(Math.max(count, focusIndex + 1));
       list.scrollTop = scroll;
@@ -372,11 +384,18 @@
         const next = items.find(item => keyOf(item) === chosen.key);
         if (!next) closeVideo(false);
         else {
-          const changed = next.last !== chosen.item.last || next.peak !== chosen.item.peak;
+          const changed = next.last !== chosen.item.last || next.peak !== chosen.item.peak || next.average !== chosen.item.average;
           chosen.item = next;
           updateTitle();
           if (changed) loadDetail(true);
         }
+      }
+    },
+    updateLive(readings) {
+      liveViewers = new Map(readings.map(item => [keyOf(item), item.viewers]));
+      for (const row of rows.rows) {
+        const key = row.dataset.videoKey;
+        if (key) row.cells[1].textContent = videoCount(liveViewers.get(key));
       }
     },
   };

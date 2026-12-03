@@ -1,11 +1,11 @@
 """On-demand analytics for the YouTube dashboard tabs."""
 
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from statistics import median
 from threading import Lock
 
-from archive import LABELS, POLL_ERRORS, chart_band, minute_measurements
+from archive import LABELS, POLL_ERRORS, chart_band, minute_measurements, read_report_days
 
 
 TABS = {
@@ -102,7 +102,7 @@ class Insights:
                 self.cache[key] = cached
             return cached
 
-    def report(self, tab, start, end, selected, now, params):
+    def report(self, tab, start, end, selected, now, params, *, progress=None):
         available = set(self.archive.dates())
         requested = [end] if tab in {"compare", "share"} else list(days_between(start, end))
         history = list(days_between(end - timedelta(days=7), end - timedelta(days=1))) if tab == "compare" else []
@@ -112,10 +112,12 @@ class Insights:
             if channel and (not selected or channel in selected):
                 scope = (channel,)
         dates = history + requested
-        readings = self.archive.map_days(dates, lambda day: self.get_day(day, now, available, scope))
+        readings = read_report_days(
+            self.archive, dates, lambda day: self.get_day(day, now, available, scope), progress,
+        )
         data = dict(zip(dates, readings))
         labels = {key: name for item in data.values() for key, name in item.labels.items()}
-        keys = sorted(selected or labels)
+        keys = sorted(selected or (data[end].labels if tab == "compare" else labels))
         result = BUILDERS[tab](data, requested, keys, labels, params)
         result["missing_dates"] = [day.isoformat() for day in requested
                                    if not any(key in data[day].health for key in keys)]
@@ -217,21 +219,23 @@ def video_timeline(data, days, keys, _labels, params):
     daily_peaks = [data[day].video_peaks[choice] for day in days if choice in data[day].video_peaks] if channel in keys else []
     if not daily_peaks:
         return {"detail": None, "points": [], "last_reading": None, "last_count": None}
-    series, last_reading, last_count = [], None, None
-    for day in days:
-        item = data[day]
-        values = item.videos.get(choice, {})
-        prefix = day.isoformat() + "T"
-        for index in range(item.end_minute + 1):
-            count = values.get(index)
-            label = prefix + format_minute(index)
-            series.append([label, count])
-            if count is not None:
-                last_reading, last_count = label, count
     band = chart_band(len(days))
-    if band > 1:
-        series = [[series[i][0], max((point[1] for point in series[i:i + band] if point[1] is not None), default=None)]
-                  for i in range(0, len(series), band)]
+    start = datetime.combine(days[0], time.min)
+    end_offset = (len(days) - 1) * 1440 + data[days[-1]].end_minute
+    peaks, last_offset, last_count = {}, -1, None
+    for day_offset, day in enumerate(days):
+        for minute, count in data[day].videos.get(choice, {}).items():
+            offset = day_offset * 1440 + minute
+            bucket = offset // band * band
+            peaks[bucket] = max(count, peaks.get(bucket, 0))
+            if offset > last_offset:
+                last_offset, last_count = offset, count
+
+    def label(offset):
+        return (start + timedelta(minutes=offset)).isoformat(timespec="minutes")
+
+    series = [[label(offset), peaks.get(offset)] for offset in range(0, end_offset + 1, band)]
+    last_reading = label(last_offset) if last_offset >= 0 else None
     peak = max((reading for reading in daily_peaks if reading is not None), key=lambda reading: reading[0], default=None)
     detail = {
         "peak": peak[0] if peak else None,

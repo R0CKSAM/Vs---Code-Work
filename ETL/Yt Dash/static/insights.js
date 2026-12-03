@@ -6,6 +6,7 @@
   const body = el("insightBody");
   const controls = el("insightControls");
   const reports = el("insightResults");
+  const comparisonColors = ["#6834b5", "#08745c", "#2364a6"];
   const decimal = new Intl.NumberFormat("en-IN", {maximumFractionDigits: 1, signDisplay: "auto"});
   const pct = n => n == null ? "—" : decimal.format(n) + "%";
   const count = n => n == null ? "—" : decimal.format(n);
@@ -80,7 +81,7 @@
     chart = new Chart(canvas, {
       type: "line",
       data: {labels, datasets: datasets.map((series, index) => ({
-        ...series, borderColor: palette[index], backgroundColor: palette[index],
+        ...series, borderColor: comparisonColors[index], backgroundColor: comparisonColors[index],
         pointRadius: ({dataIndex}) => series.data[dataIndex] != null && series.data[dataIndex - 1] == null && series.data[dataIndex + 1] == null ? 2 : 0,
         spanGaps: false, borderWidth: 1.7,
       }))},

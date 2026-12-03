@@ -2,6 +2,7 @@
 
 from collections import defaultdict, deque, OrderedDict
 from concurrent.futures import Future, ThreadPoolExecutor
+from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from functools import cached_property, lru_cache
 from heapq import merge
@@ -121,6 +122,16 @@ def minute_measurements(samples):
         yield minute, channel, reported, complete, measured, inactive
 
 
+@dataclass(slots=True)
+class VideoSummary:
+    title: str
+    first: datetime
+    last: datetime
+    peak: int | None = None
+    viewer_total: int = 0
+    measured_minutes: int = 0
+
+
 class DaySamples(tuple):
     @cached_property
     def overview(self):
@@ -130,14 +141,32 @@ class DaySamples(tuple):
         for stamp, channel, video, title, count, status in self:
             observed.add(channel)
             if video and status == "is_live":
-                stream = videos[channel].setdefault(video, [title, stamp, stamp, None])
-                stream[0], stream[2] = title or stream[0], stamp
+                stream = videos[channel].get(video)
+                if stream is None:
+                    stream = videos[channel][video] = VideoSummary(title, stamp, stamp)
+                stream.title, stream.last = title or stream.title, stamp
                 if count is not None:
-                    stream[3] = max(count, stream[3] or 0)
-        for minute, channel, reported, _, _, _ in minute_measurements(self):
+                    stream.peak = max(count, stream.peak or 0)
+        for minute, channel, reported, _, measured, _ in minute_measurements(self):
             if reported is not None:
                 minutes[channel][minute] = reported
+            for video, viewers in measured.items():
+                stream = videos[channel][video]
+                stream.viewer_total += viewers
+                stream.measured_minutes += 1
         return observed, minutes, videos
+
+
+def read_report_days(archive, dates, load, progress):
+    readings = archive.map_days(dates, load)
+    if progress is None:
+        yield from readings
+        return
+    total = len(dates)
+    progress(0, total)
+    for completed, day in enumerate(readings, 1):
+        progress(completed, total)
+        yield day
 
 
 class Archive:
@@ -313,25 +342,28 @@ class Archive:
             labels = previous_labels | labels
         channels = set(selected or labels)
         polls = {}
-        for stamp, channel, video, _title, _count, status in reversed(samples):
+        for stamp, channel, video, _title, count, status in reversed(samples):
             if now - stamp > LIVE_POLL_AGE:
                 break
             if stamp > now or channel not in channels:
                 continue
-            poll = polls.setdefault(channel, (stamp, set(), set()))
+            poll = polls.setdefault(channel, (stamp, {}, set()))
             if stamp == poll[0]:
                 poll[2].add(status)
                 if status == "is_live" and video:
-                    poll[1].add(video)
+                    poll[1][video] = count
         videos = set()
+        readings = []
         as_of = None
         checked = 0
-        for stamp, live_ids, statuses in polls.values():
+        for channel, (stamp, live_counts, statuses) in polls.items():
             complete = not statuses.intersection(UNRESOLVED) and bool(
-                live_ids or statuses.intersection(INACTIVE_POLL)
+                live_counts or statuses.intersection(INACTIVE_POLL)
             )
-            if complete or live_ids:
-                videos.update(live_ids)
+            if complete or live_counts:
+                videos.update(live_counts)
+                readings.extend({"channel_key": channel, "video": video, "viewers": viewers}
+                                for video, viewers in live_counts.items())
                 as_of = max(as_of, stamp) if as_of else stamp
                 checked += complete
         return {
@@ -339,9 +371,10 @@ class Archive:
             "checked": checked,
             "channels": len(channels),
             "as_of": as_of.isoformat(timespec="minutes") if as_of else None,
+            "readings": readings,
         }
 
-    def report(self, start, end, selected, today, *, all_videos=False):
+    def report(self, start, end, selected, today, *, all_videos=False, progress=None):
         available = set(self.dates())
         missing, labels, streams = [], {}, {}
         channel_minutes = defaultdict(dict)
@@ -353,7 +386,9 @@ class Archive:
             last_at = min(last_at, today.replace(second=0, microsecond=0, tzinfo=None))
         before = last_at + timedelta(minutes=1)
         days = [start + timedelta(days=offset) for offset in range((end - start).days + 1)]
-        readings = self.map_days(days, lambda day: self.day(day, selected) if day in available else EMPTY_DAY)
+        readings = read_report_days(
+            self, days, lambda day: self.day(day, selected) if day in available else EMPTY_DAY, progress,
+        )
         for day, (rows, names, read_errors) in zip(days, readings):
             labels.update(names)
             errors += read_errors
@@ -372,12 +407,14 @@ class Archive:
                     channel_minutes[channel][minute] = reported
                     combined[minute][0] += reported
                     combined[minute][1] += 1
-                for video, (title, first, last, peak) in videos_by_channel.get(channel, {}).items():
+                for video, daily in videos_by_channel.get(channel, {}).items():
                     key = (channel, video)
-                    stream = streams.setdefault(key, [title, first, last, None])
-                    stream[0], stream[2] = title or stream[0], last
-                    if peak is not None:
-                        stream[3] = max(peak, stream[3] or 0)
+                    stream = streams.setdefault(key, VideoSummary(daily.title, daily.first, daily.last))
+                    stream.title, stream.last = daily.title or stream.title, daily.last
+                    if daily.peak is not None:
+                        stream.peak = max(daily.peak, stream.peak or 0)
+                    stream.viewer_total += daily.viewer_total
+                    stream.measured_minutes += daily.measured_minutes
 
         keys = sorted(selected or labels.keys())
         points = []
@@ -400,9 +437,10 @@ class Archive:
                 "peak": max(tracked.values(), default=None), "minutes": len(tracked),
             })
         videos = [
-            {"channel": labels.get(channel, channel), "channel_key": channel, "video": video, "title": title,
-             "first": stamp_text(first), "last": stamp_text(last), "peak": peak}
-            for (channel, video), (title, first, last, peak) in streams.items()
+            {"channel": labels.get(channel, channel), "channel_key": channel, "video": video, "title": stream.title,
+             "first": stamp_text(stream.first), "last": stamp_text(stream.last), "peak": stream.peak,
+             "average": stream.viewer_total / stream.measured_minutes if stream.measured_minutes else None}
+            for (channel, video), stream in streams.items()
         ]
         videos.sort(key=lambda item: (-(item["peak"] if item["peak"] is not None else -1),
                                       item["video"], item["channel_key"]))
