@@ -6,10 +6,12 @@ param(
     [ipaddress]$ListenAddress = '192.168.50.126',
     [ValidateRange(1024, 65535)][int]$Port = 8090,
     [ValidateRange(1024, 65535)][int]$BackendPort = 8823,
+    [string]$VerificationCertificate,
     [switch]$AllowFirewall
 )
 
 $ErrorActionPreference = 'Stop'
+$Hostname = $Hostname.ToLowerInvariant()
 $dashboard = $PSScriptRoot
 $nginx = (Resolve-Path -LiteralPath (Join-Path $dashboard '..\tools\nginx\nginx.exe')).ProviderPath
 $python = (Resolve-Path -LiteralPath (Join-Path $dashboard '..\..\venv\Scripts\python.exe')).ProviderPath
@@ -52,13 +54,16 @@ $body = $body.Replace('__CERTIFICATE__', $certificatePath).Replace('__PRIVATE_KE
 if ($LASTEXITCODE -ne 0) { throw 'Nginx configuration or certificate validation failed.' }
 
 $origin = "https://${Hostname}:$Port"
+if ($VerificationCertificate) {
+    $VerificationCertificate = (Resolve-Path -LiteralPath $VerificationCertificate).ProviderPath
+}
 $previousHosts = $env:YT_DASH_TRUSTED_HOSTS
 $previousOrigin = $env:YT_DASH_SHARE_ORIGIN
 try {
     $env:YT_DASH_TRUSTED_HOSTS = $Hostname
     $env:YT_DASH_SHARE_ORIGIN = $origin
     $backend = Start-Process -FilePath $python -WorkingDirectory $dashboard -WindowStyle Hidden -PassThru `
-        -ArgumentList @('-u', 'app.py', 'serve', '--port', "$BackendPort", '--https-cookie') `
+        -ArgumentList @('-u', 'app.py', 'serve', '--port', "$BackendPort", '--https-cookie', '--viewer-only') `
         -RedirectStandardOutput (Join-Path $runtime 'backend.out.log') -RedirectStandardError (Join-Path $runtime 'backend.err.log')
 } finally {
     $env:YT_DASH_TRUSTED_HOSTS = $previousHosts
@@ -71,16 +76,39 @@ try {
     $proxy = Start-Process -FilePath $nginx -WorkingDirectory $runtime -WindowStyle Hidden -PassThru `
         -ArgumentList @('-p', ('"' + $prefix + '"'), '-c', 'nginx.conf')
     $deadline = (Get-Date).AddSeconds(12)
-    do {
-        try {
-            $login = Invoke-WebRequest -Uri "$origin/login" -UseBasicParsing -TimeoutSec 3
-            if ($login.StatusCode -eq 200) { break }
-        } catch {
-            $lastError = $_.Exception.Message
-        }
-        Start-Sleep -Milliseconds 350
-    } while ((Get-Date) -lt $deadline)
-    if (-not $login -or $login.StatusCode -ne 200) { throw "HTTPS login verification failed: $lastError" }
+    if ($VerificationCertificate) {
+        $verify = @'
+import ssl
+import sys
+from urllib.request import HTTPSHandler, ProxyHandler, build_opener
+
+context = ssl.create_default_context(cafile=sys.argv[2])
+client = build_opener(ProxyHandler({}), HTTPSHandler(context=context))
+try:
+    with client.open(sys.argv[1] + "/login", timeout=3) as response:
+        sys.exit(0 if response.status == 200 else 1)
+except OSError:
+    sys.exit(1)
+'@
+        do {
+            $verify | & $python -B - $origin $VerificationCertificate 2>$null
+            $ready = $LASTEXITCODE -eq 0
+            if ($ready) { break }
+            Start-Sleep -Milliseconds 350
+        } while ((Get-Date) -lt $deadline)
+        if (-not $ready) { throw 'HTTPS login verification failed with the selected certificate.' }
+    } else {
+        do {
+            try {
+                $login = Invoke-WebRequest -Uri "$origin/login" -UseBasicParsing -TimeoutSec 3
+                if ($login.StatusCode -eq 200) { break }
+            } catch {
+                $lastError = $_.Exception.Message
+            }
+            Start-Sleep -Milliseconds 350
+        } while ((Get-Date) -lt $deadline)
+        if (-not $login -or $login.StatusCode -ne 200) { throw "HTTPS login verification failed: $lastError" }
+    }
     if ($AllowFirewall) {
         $rule = 'Veto YouTube Dashboard LAN'
         $networks = @('192.168.50.0/24', '192.168.55.0/24', '192.168.56.0/24')

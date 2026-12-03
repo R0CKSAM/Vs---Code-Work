@@ -12,7 +12,7 @@
     <div class="shell viewer-topbar">
       {% include "_brand.html" %}
       <div class="account">
-        <span>{{ user }}</span>
+        {% with account_email=user %}{% include "_account_initial.html" %}{% endwith %}
         <form action="{{ url_for('logout') }}" method="post">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <button type="submit">Sign out</button>

@@ -139,7 +139,9 @@ def bucket_series(points, band):
     return result
 
 
-def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False):
+def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False, *, viewer_only=False):
+    if viewer_only and not secure:
+        raise ValueError("The viewer-only listener requires HTTPS.")
     database, secret = initialize(Path(directory))
     archive = Archive(archive_root)
     insights = Insights(archive)
@@ -158,7 +160,7 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False):
             if share_details.get(token, {}).get("receipt") == receipt:
                 del share_details[token]
     app.config.update(
-        SECRET_KEY=secret, SESSION_COOKIE_NAME="yt_dash_session",
+        SECRET_KEY=secret, SESSION_COOKIE_NAME="yt_dash_viewer_session" if viewer_only else "yt_dash_session",
         SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Strict",
         SESSION_COOKIE_SECURE=secure, MAX_CONTENT_LENGTH=16 * 1024,
         TRUSTED_HOSTS=os.getenv("YT_DASH_TRUSTED_HOSTS", "127.0.0.1,localhost").split(","),
@@ -166,13 +168,16 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False):
 
     @app.before_request
     def load_user():
+        if viewer_only and not request.is_secure:
+            abort(403)
         g.db = connect(database)
         token = session.get("token")
         g.user = g.db.execute("""
             SELECT u.username, u.role FROM sessions s JOIN users u USING(username)
             WHERE s.token=? AND s.expires>?
+              AND (?=0 OR u.role='viewer')
               AND NOT EXISTS (SELECT 1 FROM disabled_viewers d WHERE d.username=u.username)
-        """, (digest(token), time())).fetchone() if token else None
+        """, (digest(token), time(), viewer_only)).fetchone() if token else None
         if request.method == "POST":
             supplied = request.form.get("csrf", "")
             expected = session.get("csrf", "")
@@ -229,8 +234,9 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False):
                 else:
                     user = g.db.execute("""
                         SELECT * FROM users u WHERE username=?
+                        AND (?=0 OR u.role='viewer')
                         AND NOT EXISTS (SELECT 1 FROM disabled_viewers d WHERE d.username=u.username)
-                    """, (login_name,)).fetchone() if valid_email(login_name) else None
+                    """, (login_name, viewer_only)).fetchone() if valid_email(login_name) else None
                     if user and len(password) <= MAX_PASSWORD_LENGTH and check_password_hash(user["password"], password):
                         token = secrets.token_urlsafe(32)
                         g.db.execute("DELETE FROM sessions WHERE expires<=?", (now,))
@@ -472,11 +478,14 @@ def main():
     parser.add_argument("--archive", default=os.getenv("YT_DASH_ARCHIVE", ARCHIVE))
     parser.add_argument("--instance", type=Path, default=ROOT / "instance")
     parser.add_argument("--https-cookie", action="store_true")
+    parser.add_argument("--viewer-only", action="store_true", help="Accept viewer accounts through the HTTPS proxy.")
     parser.add_argument("--email", "--username", dest="email", default=SUPER_ADMIN_EMAIL)
     parser.add_argument("--role", choices=["admin", "viewer"])
     args = parser.parse_args()
     if args.action == "serve":
-        app = create_app(args.instance, args.archive, args.https_cookie)
+        if args.viewer_only and not args.https_cookie:
+            parser.error("--viewer-only requires --https-cookie and an HTTPS reverse proxy.")
+        app = create_app(args.instance, args.archive, args.https_cookie, viewer_only=args.viewer_only)
         try:
             from waitress import serve
         except ImportError:

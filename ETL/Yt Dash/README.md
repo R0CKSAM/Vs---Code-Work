@@ -38,6 +38,8 @@ Supply the server certificate chain and private key in PEM format. Use a
 certificate trusted by office browsers with a SAN for the address people
 will open. The default listener is `https://ITVINTERN03.indiatvnews.com:8090/`
 and its Waitress backend stays at `127.0.0.1:8823`.
+The LAN listener accepts only viewer email/password logins. Create and
+manage viewer accounts using the local dashboard on the ETL PC.
 On this PC, TCP 8090 already has an inbound rule for the ETL Nginx binary
 and the three War Room subnets. Leave off `-AllowFirewall` to reuse that rule.
 Port 8090 is shared with the War Room launcher, so this launcher checks for

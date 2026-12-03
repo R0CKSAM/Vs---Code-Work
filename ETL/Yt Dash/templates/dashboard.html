@@ -18,7 +18,7 @@
       {% include "_brand.html" %}
       <div class="account">
         {% if user.role == 'admin' %}<a class="button manage-viewers-link" href="{{ url_for('viewers') }}">Manage viewers</a>{% endif %}
-        <span title="{{ user.username }}">{{ user.username }}</span>
+        {% with account_email=user.username %}{% include "_account_initial.html" %}{% endwith %}
         <form method="post" action="{{ url_for('logout') }}">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <button type="submit">Sign out</button>

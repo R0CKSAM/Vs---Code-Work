@@ -286,6 +286,35 @@ class AudienceAudit(unittest.TestCase):
                          [f"viewer_{action}: guest@example.com" for action in ("enable", "disable", "reset", "create")])
         self.assertNotIn(password, str(events))
 
+    def test_https_viewer_listener_excludes_admin_accounts_and_sessions(self):
+        address = "https://localhost"
+        app = create_app(self.directory.name, secure=True, viewer_only=True)
+        lan = app.test_client()
+        self.assertEqual(lan.get("/login").status_code, 403)
+        self.assertEqual(lan.get("/api/dates", base_url=address).status_code, 401)
+        self.login()
+        with self.client.session_transaction() as state:
+            admin_token = state["token"]
+        with lan.session_transaction(base_url=address) as state:
+            state["token"] = admin_token
+        self.assertEqual(lan.get("/api/dates", base_url=address).status_code, 401)
+
+        def sign_in(email):
+            page = lan.get("/login", base_url=address)
+            csrf = re.search(rb'name="csrf" value="([^"]+)"', page.data)[1].decode()
+            return lan.post("/login", base_url=address, data={
+                "csrf": csrf, "email": email, "password": "qa-local-test-password",
+            })
+
+        self.assertEqual(sign_in(SUPER_ADMIN_EMAIL).status_code, 401)
+        response = sign_in("test-viewer@example.com")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("yt_dash_viewer_session=", response.headers["Set-Cookie"])
+        self.assertIn("Secure", response.headers["Set-Cookie"])
+        self.assertNotIn(b"Manage viewers", lan.get("/", base_url=address).data)
+        self.assertEqual(lan.get("/admin/viewers", base_url=address).status_code, 403)
+        self.assertEqual(lan.get("/api/audit", base_url=address).status_code, 403)
+
     def test_access_controls_and_secure_response(self):
         self.assertEqual(self.client.get("/api/dates").status_code, 401)
         self.assertEqual(self.client.post("/login", data={"email": "test-viewer@example.com"}).status_code, 403)

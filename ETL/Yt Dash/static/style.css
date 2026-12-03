@@ -50,7 +50,19 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .brand-divider { flex: 0 0 1px; height: 1.6rem; margin-inline-start: .85rem; background: #b6a7cb; border-radius: 1px; }
 .brand-youtube { width: 8.88rem; height: auto; }
 .account { display: flex; align-items: center; justify-self: end; gap: .7rem; color: var(--muted); font-size: .8rem; }
-.account span { max-width: 10ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-initial {
+  position: relative; display: inline-grid; place-items: center; flex: 0 0 2rem; width: 2rem; height: 2rem;
+  border: 1px solid #cdb9ed; border-radius: 7px; color: var(--accent-strong);
+  background: linear-gradient(135deg, #f0e6ff, #eaf3ff); font-size: .9rem; font-weight: 750;
+}
+.account-initial:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.account-email {
+  position: absolute; inset: 100% -2.5rem auto auto; z-index: 4;
+  width: max-content; max-width: 14rem; padding: .35rem .5rem; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--panel); color: var(--text); box-shadow: var(--shadow);
+  font-size: .8rem; font-weight: 500; overflow-wrap: anywhere; visibility: hidden;
+}
+.account-initial:hover .account-email, .account-initial:focus-visible .account-email { visibility: visible; }
 .account button { background: transparent; }
 .topbar-inner > .account .button, .topbar-inner > .account button,
 .filter-actions > button, .filter-panel summary, .view-filter { height: 2.5rem; }
@@ -396,7 +408,6 @@ footer { padding: .95rem 0 1.4rem; line-height: 1.5; }
   .shell { width: calc(100% - 1.25rem); }
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .metric { min-height: 97px; padding: .72rem; }
-  .account span { display: none; }
   .topbar .brand-veto { width: 3.25rem; }
   .topbar .brand-youtube { width: 5.2rem; }
   .topbar .brand-divider { height: 1.1rem; margin-inline-start: .35rem; }
@@ -410,9 +421,10 @@ footer { padding: .95rem 0 1.4rem; line-height: 1.5; }
   th, td { padding: .55rem .47rem; }
 }
 @media (max-width: 360px) {
-  .topbar-inner { column-gap: .3rem; }
-  .topbar-inner .brand-veto { width: 2.55rem; }
-  .topbar-inner .brand-youtube { width: 4.85rem; }
-  .topbar-inner > .account { font-size: .7rem; }
+  .topbar-inner { column-gap: .2rem; }
+  .topbar-inner .brand-veto { width: 2.25rem; }
+  .topbar-inner .brand-youtube { width: 3.75rem; }
+  .topbar-inner > .account { gap: .2rem; font-size: .7rem; }
+  .account-initial { width: 1.625rem; height: 1.625rem; flex-basis: 1.625rem; }
   .topbar-inner > .account .button, .topbar-inner > .account button { padding-inline: .25rem; }
 }
