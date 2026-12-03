@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manage viewers · Veto YouTube</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script defer src="{{ url_for('static', filename='viewer-share.js') }}"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell viewer-topbar">
+      {% include "_brand.html" %}
+      <div class="account">
+        <span>{{ user }}</span>
+        <form action="{{ url_for('logout') }}" method="post">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button type="submit">Sign out</button>
+        </form>
+      </div>
+    </div>
+  </header>
+  <main class="shell viewer-page">
+    <div class="viewer-page-heading">
+      <h1>Manage viewers</h1>
+      <a class="button" href="{{ url_for('dashboard') }}">Back to dashboard</a>
+    </div>
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+    <p class="notice viewer-feedback" data-category="{{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>
+    {% endfor %}
+    <section class="panel viewer-share" aria-labelledby="viewerShareHeading">
+      <div class="section-head">
+        <div>
+          <h2 id="viewerShareHeading">Share dashboard access</h2>
+          <p>{% if shared_address %}Send the sign-in link to your viewer.{% else %}Local link · opens on the ETL PC. A shared address has not been configured.{% endif %}</p>
+        </div>
+        <button type="button" data-copy="viewerSignIn">Copy sign-in link</button>
+      </div>
+      <a id="viewerSignIn" href="{{ sign_in_url }}">{{ sign_in_url }}</a>
+      {% if details %}
+      <div id="viewerCredentials">
+        <p>Sign-in details for <strong>{{ details.username }}</strong>. Send these privately. The password is shown for this confirmation only.</p>
+        <label for="viewerPassword">Password</label>
+        <input id="viewerPassword" type="password" readonly value="{{ details.password }}" autocomplete="off">
+        <button type="button" id="toggleViewerPassword" aria-controls="viewerPassword">Show password</button>
+        <button type="button" id="copyViewerDetails" data-email="{{ details.username }}">Copy sign-in details</button>
+        <button type="button" id="dismissViewerDetails">Hide details</button>
+      </div>
+      {% endif %}
+      <p id="viewerCopyFeedback" role="status" hidden></p>
+    </section>
+    <div class="viewer-layout">
+      <section class="panel" aria-labelledby="createViewerHeading">
+        <div class="section-head"><h2 id="createViewerHeading">Create viewer</h2></div>
+        <form class="viewer-form" action="{{ url_for('update_viewer') }}" method="post">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="action" value="create">
+          <label>Email <input name="email" type="email" autocomplete="off" autocapitalize="none" maxlength="254" required></label>
+          <label>Password <input name="password" type="password" autocomplete="new-password" minlength="{{ password_min_length }}" maxlength="{{ password_max_length }}" aria-describedby="passwordHint" required></label>
+          <small id="passwordHint">Use at least {{ password_min_length }} characters. Share the password privately.</small>
+          <label>Confirm password <input name="confirm_password" type="password" autocomplete="new-password" minlength="{{ password_min_length }}" maxlength="{{ password_max_length }}" required></label>
+          <button class="primary" type="submit">Create viewer</button>
+        </form>
+      </section>
+      <section class="panel" aria-labelledby="viewerAccountsHeading">
+        <div class="section-head"><div><h2 id="viewerAccountsHeading">Viewer accounts</h2><p>Viewers can open the dashboard and download CSVs.</p></div></div>
+        {% for account in accounts %}
+        <div class="viewer-row">
+          <div class="viewer-summary">
+            <div class="viewer-name"><strong id="viewerName{{ loop.index }}">{{ account.username }}</strong>
+              <span class="status" data-state="{{ 'warning' if account.disabled else 'live' }}">{{ 'Disabled' if account.disabled else 'Active' }}</span>
+              <button type="button" data-copy="viewerName{{ loop.index }}" aria-label="Copy email for {{ account.username }}">Copy email</button>
+            </div>
+            <form action="{{ url_for('update_viewer') }}" method="post">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="email" value="{{ account.username }}">
+              <button type="submit" name="action" value="{{ 'enable' if account.disabled else 'disable' }}"
+                      aria-label="{{ 'Enable' if account.disabled else 'Disable' }} access for {{ account.username }}">{{ 'Enable access' if account.disabled else 'Disable access' }}</button>
+            </form>
+          </div>
+          <details class="viewer-reset">
+            <summary>Reset password<span class="viewer-sr-only"> for {{ account.username }}</span></summary>
+            <form class="viewer-form" action="{{ url_for('update_viewer') }}" method="post">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="action" value="reset">
+              <input type="hidden" name="email" value="{{ account.username }}">
+              <label>New password <input name="password" type="password" autocomplete="new-password" minlength="{{ password_min_length }}" maxlength="{{ password_max_length }}" required></label>
+              <label>Confirm new password <input name="confirm_password" type="password" autocomplete="new-password" minlength="{{ password_min_length }}" maxlength="{{ password_max_length }}" required></label>
+              <small>Saving signs the viewer out of all active sessions.</small>
+              <button class="primary" type="submit">Save new password</button>
+            </form>
+          </details>
+        </div>
+        {% else %}
+        <p class="viewer-empty">No viewer accounts yet.</p>
+        {% endfor %}
+      </section>
+    </div>
+  </main>
+</body>
+</html>

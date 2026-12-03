@@ -19,9 +19,14 @@ let chart;
 let breakdown = true;
 let controller;
 let refreshTimer;
+let liveVideosTimer;
 
 function format(value) {
   return value == null ? "—" : number.format(value);
+}
+
+function formatAverage(value) {
+  return format(value == null ? null : Math.round(value));
 }
 
 function stamp(value) {
@@ -131,9 +136,9 @@ function paintTables(data) {
   const channels = el("channels");
   channels.replaceChildren();
   const ranked = [...data.channels].sort((a, b) => (b.latest ?? -1) - (a.latest ?? -1));
-  if (!ranked.length) emptyRow(channels, "No channels in this selection", 4);
+  if (!ranked.length) emptyRow(channels, "No channels in this selection", 5);
   for (const item of ranked) {
-    tableRow(channels, [item.name, format(item.latest), format(item.peak), tableStamp(item.last)]);
+    tableRow(channels, [item.name, format(item.latest), formatAverage(item.average), format(item.peak), tableStamp(item.last)]);
   }
 }
 
@@ -236,20 +241,39 @@ function paintReportContext(data) {
 function paint(data) {
   el("latest").textContent = format(data.latest_total);
   el("peak").textContent = format(data.peak_total);
-  el("videos").textContent = format(data.video_count);
-  el("minutes").textContent = format(data.observed_minutes);
+  el("average").textContent = formatAverage(data.average_total);
   el("latestNote").textContent = data.latest_minute ? stamp(data.latest_minute) + " · " + data.latest_channels + "/" + data.channels.length + " channels" : "";
   el("peakNote").textContent = data.peak_minute ? stamp(data.peak_minute) + " IST · " + data.peak_channels + "/" + data.channels.length + " channels" : "";
-  el("coverageNote").textContent = "Out of " + format(data.total_minutes) + " elapsed minutes";
   el("chartNote").textContent = data.band === 1 ? "One-minute samples · IST" : "Peak minute in each " + data.band + "-minute band · IST";
   paintTables(data);
   window.ytVideoExplorer.paint(data.videos, displayed);
   paintChart(data);
 }
 
+async function refreshLiveVideos(params, request) {
+  try {
+    const live = await get("/api/live-videos?" + params, request.signal);
+    if (request.signal.aborted) return;
+    const partial = live.checked < live.channels;
+    el("videos").textContent = live.count == null || (partial && live.count === 0)
+      ? format(null) : format(live.count) + (partial ? "+" : "");
+    el("liveVideosNote").textContent = live.as_of
+      ? live.as_of.slice(11) + " IST" + (partial ? " · " + live.checked + "/" + live.channels + " channels fully checked" : " · selected channels")
+      : "No recent live status";
+  } catch {
+    if (request.signal.aborted) return;
+    el("videos").textContent = format(null);
+    el("liveVideosNote").textContent = "Live status unavailable";
+  }
+  if (active.to !== calendar.today && !request.signal.aborted) {
+    liveVideosTimer = setTimeout(() => refreshLiveVideos(params, request), 30000);
+  }
+}
+
 async function load(quiet = false) {
   if (!active) return;
   clearTimeout(refreshTimer);
+  clearTimeout(liveVideosTimer);
   controller?.abort();
   const request = new AbortController();
   controller = request;
@@ -266,7 +290,14 @@ async function load(quiet = false) {
     window.ytVideoExplorer.reset();
     displayed = null;
     panel.dataset.ready = "false";
+    el("videos").textContent = format(null);
+    el("liveVideosNote").textContent = "Checking current status";
     updateFilterContext();
+  }
+  if (!insight) {
+    const liveParams = new URLSearchParams();
+    for (const key of active.channels) liveParams.append("channel", key);
+    refreshLiveVideos(liveParams, request);
   }
   if (!quiet || !previous) {
     status("Loading report", "loading");

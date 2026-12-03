@@ -15,13 +15,14 @@ From the workspace root:
 .\venv\Scripts\python.exe '.\ETL\Yt Dash\app.py' serve
 ~~~
 
-The initial admin credentials are in instance/local-login.txt. Keep the file
-private. Set a new password interactively and remove the bootstrap note once
-it is no longer needed:
+The default super admin signs in as `smarth.sarin@vetostreaming.com`.
+For a new instance, the initial credentials are in instance/local-login.txt.
+Keep the file private and remove the bootstrap note once it is no longer needed.
+To set the password interactively:
 
 ~~~powershell
-.\venv\Scripts\python.exe '.\ETL\Yt Dash\app.py' user --username admin --role admin
-.\venv\Scripts\python.exe '.\ETL\Yt Dash\app.py' user --username reporting --role viewer
+.\venv\Scripts\python.exe '.\ETL\Yt Dash\app.py' user --email smarth.sarin@vetostreaming.com --role admin
+.\venv\Scripts\python.exe '.\ETL\Yt Dash\app.py' user --email reporting@example.com --role viewer
 ~~~
 
 The server listens on loopback. For shared access, install Waitress, put an
@@ -30,8 +31,24 @@ hostname, and run serve --https-cookie. Use a service account with read access
 to the archive and a private writable --instance directory. Set --archive or
 YT_DASH_ARCHIVE to the approved UNC path if the service account does not see
 the mapped drive. Keep instance/ out of source control and protect it with
-filesystem permissions. The proxy should limit sign-in requests because the
-app groups its own login rate limit by the process's direct peer address.
+filesystem permissions. In HTTPS mode, the loopback proxy must overwrite
+`X-Forwarded-For` with the connecting client's address for rate limiting.
+For the office LAN, `start-lan.ps1` uses the existing ETL Nginx binary.
+Supply the server certificate chain and private key in PEM format. Use a
+certificate trusted by office browsers with a SAN for the address people
+will open. The default listener is `https://ITVINTERN03.indiatvnews.com:8090/`
+and its Waitress backend stays at `127.0.0.1:8823`.
+On this PC, TCP 8090 already has an inbound rule for the ETL Nginx binary
+and the three War Room subnets. Leave off `-AllowFirewall` to reuse that rule.
+Port 8090 is shared with the War Room launcher, so this launcher checks for
+an existing listener and leaves it running if the port is in use.
+The `-Hostname` option selects the hostname covered by the certificate.
+For another port that requires a new rule, run with `-AllowFirewall` from elevated PowerShell.
+
+~~~powershell
+& '.\ETL\Yt Dash\start-lan.ps1' -Certificate 'C:\certs\yt-chain.pem' -PrivateKey 'C:\certs\yt-key.pem'
+~~~
+
 Allow up to four minutes for an upstream report response. A cold 31-day
 all-channel query can take about two minutes on the network archive.
 
@@ -39,6 +56,14 @@ Passwords are hashed. Login and logout require CSRF tokens. Sessions expire
 after eight hours, and password changes revoke existing sessions. Admins can
 read the latest 100 audit events at /api/audit. Both roles can view and export
 all dashboard data.
+
+Admins can open **Manage viewers** from the dashboard header to create viewer
+accounts, reset passwords, and disable or re-enable access. Disabling access
+also revokes active sessions. Viewer account changes appear in the audit log.
+The same screen can copy the sign-in URL and viewer emails. Create or reset a
+viewer password to copy it on the immediate confirmation page. Set
+`YT_DASH_SHARE_ORIGIN` to the approved HTTPS origin once a shared endpoint
+is running so copied links use that address.
 
 ## How counts work
 

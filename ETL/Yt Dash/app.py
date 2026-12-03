@@ -10,11 +10,14 @@ import hashlib
 import io
 import os
 from pathlib import Path
+import re
 import secrets
 import sqlite3
+from threading import Lock, Timer
 from time import time
+from urllib.parse import urlsplit
 
-from flask import Flask, Response, abort, g, jsonify, redirect, render_template, request, send_file, session, url_for
+from flask import Flask, Response, abort, flash, g, jsonify, redirect, render_template, request, send_file, session, url_for
 from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -25,6 +28,23 @@ ROOT = Path(__file__).resolve().parent
 ARCHIVE = r"Z:\Veto Logs Backup\DO NOT DELETE\source=Youtube"
 SESSION_SECONDS = 8 * 3600
 LOGIN_WINDOW = 15 * 60
+SHARE_DETAILS_TTL = 60
+MIN_PASSWORD_LENGTH = 8
+MAX_PASSWORD_LENGTH = 256
+SUPER_ADMIN_EMAIL = "smarth.sarin@vetostreaming.com"
+EMAIL_PATTERN = re.compile(
+    r"[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*"
+    r"@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+)
+
+
+def normalize_email(value):
+    return value.strip().casefold()
+
+
+def valid_email(value):
+    return (len(value) <= 254 and len(value.partition("@")[0]) <= 64
+            and EMAIL_PATTERN.fullmatch(value) is not None)
 
 
 def connect(path):
@@ -51,12 +71,16 @@ def initialize(directory):
                 token TEXT PRIMARY KEY, username TEXT NOT NULL REFERENCES users(username),
                 expires REAL NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS disabled_viewers (
+                username TEXT PRIMARY KEY REFERENCES users(username)
+            );
             CREATE TABLE IF NOT EXISTS audit (
                 id INTEGER PRIMARY KEY, time REAL NOT NULL, user TEXT, event TEXT NOT NULL
             );
             CREATE TABLE IF NOT EXISTS login_failures (client TEXT NOT NULL, time REAL NOT NULL);
             CREATE INDEX IF NOT EXISTS login_client ON login_failures(client, time);
         """)
+        migrate_default_admin(db)
     return path, key.read_text(encoding="ascii")
 
 
@@ -68,6 +92,21 @@ def audit(db, username, event):
     db.execute("INSERT INTO audit(time, user, event) VALUES (?, ?, ?)", (time(), username, event))
 
 
+def migrate_default_admin(db):
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        legacy = db.execute("SELECT 1 FROM users WHERE username='admin' AND role='admin'").fetchone()
+        if not legacy:
+            return
+        if db.execute("SELECT 1 FROM users WHERE username=?", (SUPER_ADMIN_EMAIL,)).fetchone():
+            raise RuntimeError("Default admin migration cannot proceed because its email is already in use.")
+        db.execute("PRAGMA defer_foreign_keys=ON")
+        db.execute("UPDATE users SET username=? WHERE username='admin'", (SUPER_ADMIN_EMAIL,))
+        db.execute("UPDATE sessions SET username=? WHERE username='admin'", (SUPER_ADMIN_EMAIL,))
+        db.execute("UPDATE disabled_viewers SET username=? WHERE username='admin'", (SUPER_ADMIN_EMAIL,))
+        audit(db, SUPER_ADMIN_EMAIL, "default_admin_email_migrated")
+
+
 def require_login(function):
     @wraps(function)
     def protected(*args, **kwargs):
@@ -75,6 +114,16 @@ def require_login(function):
             if request.path.startswith("/api/"):
                 abort(401)
             return redirect(url_for("login"))
+        return function(*args, **kwargs)
+    return protected
+
+
+def require_admin(function):
+    @wraps(function)
+    @require_login
+    def protected(*args, **kwargs):
+        if g.user["role"] != "admin":
+            abort(403)
         return function(*args, **kwargs)
     return protected
 
@@ -95,6 +144,19 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False):
     archive = Archive(archive_root)
     insights = Insights(archive)
     app = Flask(__name__, static_folder="static", template_folder="templates")
+    share_origin = os.getenv("YT_DASH_SHARE_ORIGIN", "").strip().rstrip("/")
+    if share_origin:
+        url = urlsplit(share_origin)
+        if (url.scheme != "https" or not url.hostname or url.username is not None
+                or url.path or url.query or url.fragment):
+            raise ValueError("YT_DASH_SHARE_ORIGIN must be an HTTPS origin.")
+    share_details = {}
+    share_lock = Lock()
+
+    def expire_share_details(token, receipt):
+        with share_lock:
+            if share_details.get(token, {}).get("receipt") == receipt:
+                del share_details[token]
     app.config.update(
         SECRET_KEY=secret, SESSION_COOKIE_NAME="yt_dash_session",
         SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Strict",
@@ -109,6 +171,7 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False):
         g.user = g.db.execute("""
             SELECT u.username, u.role FROM sessions s JOIN users u USING(username)
             WHERE s.token=? AND s.expires>?
+              AND NOT EXISTS (SELECT 1 FROM disabled_viewers d WHERE d.username=u.username)
         """, (digest(token), time())).fetchone() if token else None
         if request.method == "POST":
             supplied = request.form.get("csrf", "")
@@ -154,7 +217,7 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False):
         if request.method == "POST":
             client = request.remote_addr or "local"
             now = time()
-            login_name = request.form.get("username", "").strip().casefold()[:64]
+            login_name = normalize_email(request.form.get("email", ""))
             password = request.form.get("password", "")
             with g.db:
                 g.db.execute("DELETE FROM login_failures WHERE time<?", (now - LOGIN_WINDOW,))
@@ -164,8 +227,11 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False):
                 if attempts >= 8:
                     error, status = "Too many attempts. Try again in 15 minutes.", 429
                 else:
-                    user = g.db.execute("SELECT * FROM users WHERE username=?", (login_name,)).fetchone()
-                    if user and len(password) <= 256 and check_password_hash(user["password"], password):
+                    user = g.db.execute("""
+                        SELECT * FROM users u WHERE username=?
+                        AND NOT EXISTS (SELECT 1 FROM disabled_viewers d WHERE d.username=u.username)
+                    """, (login_name,)).fetchone() if valid_email(login_name) else None
+                    if user and len(password) <= MAX_PASSWORD_LENGTH and check_password_hash(user["password"], password):
                         token = secrets.token_urlsafe(32)
                         g.db.execute("DELETE FROM sessions WHERE expires<=?", (now,))
                         g.db.execute("DELETE FROM login_failures WHERE client=?", (client,))
@@ -177,13 +243,15 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False):
                         return redirect(url_for("dashboard"))
                     g.db.execute("INSERT INTO login_failures VALUES (?, ?)", (client, now))
                     audit(g.db, login_name if user else None, "sign_in_failed")
-                    error, status = "Check your username and password.", 401
+                    error, status = "Check your email and password.", 401
         return render_template("login.html", csrf=session.setdefault("csrf", secrets.token_urlsafe(32)),
-                               error=error), status
+                               error=error, password_max_length=MAX_PASSWORD_LENGTH), status
 
     @app.post("/logout")
     @require_login
     def logout():
+        with share_lock:
+            share_details.pop(digest(session["token"]), None)
         with g.db:
             g.db.execute("DELETE FROM sessions WHERE token=?", (digest(session["token"]),))
             audit(g.db, g.user["username"], "sign_out")
@@ -194,6 +262,94 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False):
     @require_login
     def dashboard():
         return render_template("dashboard.html", csrf=session["csrf"], user=dict(g.user), insight_tabs=TABS)
+
+    @app.get("/assets/veto-logo.png")
+    def veto_logo():
+        return send_file(ROOT.parent / "RevenueLive" / "static" / "veto-logo.png", mimetype="image/png")
+
+    @app.get("/admin/viewers")
+    @require_admin
+    def viewers():
+        accounts = g.db.execute("""
+            SELECT u.username, d.username IS NOT NULL AS disabled
+            FROM users u LEFT JOIN disabled_viewers d USING(username)
+            WHERE u.role='viewer' ORDER BY disabled, u.username COLLATE NOCASE
+        """).fetchall()
+        with share_lock:
+            details = share_details.pop(digest(session["token"]), None)
+        if details and details["expires"] <= time():
+            details = None
+        sign_in_url = share_origin + url_for("login") if share_origin else url_for("login", _external=True)
+        return render_template("viewers.html", csrf=session["csrf"], accounts=accounts,
+                               user=g.user["username"], sign_in_url=sign_in_url,
+                               shared_address=bool(share_origin), details=details,
+                               password_min_length=MIN_PASSWORD_LENGTH, password_max_length=MAX_PASSWORD_LENGTH)
+
+    @app.post("/admin/viewers")
+    @require_admin
+    def update_viewer():
+        action = request.form.get("action")
+        username = normalize_email(request.form.get("email", ""))
+        if action not in {"create", "reset", "disable", "enable"}:
+            abort(400)
+        if action == "create" and not valid_email(username):
+            flash("Enter a valid email address.", "error")
+            return redirect(url_for("viewers"), code=303)
+        if action == "create" and username == SUPER_ADMIN_EMAIL:
+            flash("That email is reserved for the super admin.", "error")
+            return redirect(url_for("viewers"), code=303)
+        if action in {"create", "reset"}:
+            password = request.form.get("password", "")
+            if not MIN_PASSWORD_LENGTH <= len(password) <= MAX_PASSWORD_LENGTH or password != request.form.get("confirm_password"):
+                flash(f"Enter matching passwords of {MIN_PASSWORD_LENGTH}–{MAX_PASSWORD_LENGTH} characters.", "error")
+                return redirect(url_for("viewers"), code=303)
+            password_hash = generate_password_hash(password)
+
+        with g.db:
+            # Keep permission checks, account updates and session revocation in one write transaction.
+            g.db.execute("BEGIN IMMEDIATE")
+            admin = g.db.execute("""
+                SELECT 1 FROM sessions s JOIN users u USING(username)
+                WHERE s.token=? AND s.expires>? AND u.role='admin'
+            """, (digest(session["token"]), time())).fetchone()
+            if not admin:
+                abort(403)
+            current = g.db.execute("SELECT role FROM users WHERE username=?", (username,)).fetchone()
+            if action == "create":
+                if current:
+                    flash("That email is already in use.", "error")
+                    return redirect(url_for("viewers"), code=303)
+                g.db.execute("INSERT INTO users VALUES (?, ?, 'viewer')", (username, password_hash))
+                message = "Viewer created."
+            else:
+                if not current or current["role"] != "viewer":
+                    abort(404)
+                if action == "reset":
+                    g.db.execute("UPDATE users SET password=? WHERE username=?", (password_hash, username))
+                    message = "Password updated and existing sessions signed out."
+                elif action == "disable":
+                    g.db.execute("INSERT OR IGNORE INTO disabled_viewers VALUES (?)", (username,))
+                    message = "Viewer access disabled and existing sessions signed out."
+                else:
+                    g.db.execute("DELETE FROM disabled_viewers WHERE username=?", (username,))
+                    message = "Viewer access enabled."
+                if action != "enable":
+                    g.db.execute("DELETE FROM sessions WHERE username=?", (username,))
+            audit(g.db, g.user["username"], f"viewer_{action}: {username}")
+        if action in {"create", "reset"}:
+            token = digest(session["token"])
+            receipt = secrets.token_hex(16)
+            entry = {"username": username, "password": password,
+                     "expires": time() + SHARE_DETAILS_TTL, "receipt": receipt}
+            with share_lock:
+                if len(share_details) >= 128:
+                    share_details.pop(next(iter(share_details)))
+                share_details[token] = entry
+            timer = Timer(SHARE_DETAILS_TTL, expire_share_details, args=(token, receipt))
+            timer.daemon = True
+            timer.start()
+        flash(message, "success")
+        return redirect(url_for("viewers"), code=303)
 
     @app.get("/assets/chart.js")
     @require_login
@@ -215,6 +371,12 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False):
         available = [d.isoformat() for d in archive.dates() if d <= today]
         return jsonify(dates=available, today=today.isoformat(), max_days=MAX_DAYS)
 
+    def selected_channels():
+        selected = set(request.args.getlist("channel"))
+        if len(selected) > 100 or any(len(key) > 100 for key in selected):
+            abort(400, description="Invalid channel selection.")
+        return selected
+
     def report_selection():
         now = datetime.now(IST)
         try:
@@ -223,14 +385,17 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False):
             abort(400, description="Choose a valid start and end date.")
         if not 0 <= (end - start).days < MAX_DAYS or end > now.date() or start.year < 2000:
             abort(400, description=f"Choose up to {MAX_DAYS} days, ending no later than today IST.")
-        selected = set(request.args.getlist("channel"))
-        if len(selected) > 100 or any(len(key) > 100 for key in selected):
-            abort(400, description="Invalid channel selection.")
-        return start, end, selected, now
+        return start, end, selected_channels(), now
 
     def get_report(*, all_videos=False):
         start, end, selected, now = report_selection()
         return archive.report(start, end, selected, now, all_videos=all_videos), start, end, now
+
+    @app.get("/api/live-videos")
+    @require_login
+    def live_videos():
+        selected = selected_channels()
+        return jsonify(archive.live_videos(selected, datetime.now(IST)))
 
     @app.get("/api/insights/<tab>")
     @require_login
@@ -261,6 +426,7 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False):
                                    bucket_series([(stamp, minutes.get(stamp), 1) for stamp, _, _ in points], band)]
         result.update(
             trend=bucket_series(points, band), channel_series=channel_series, band=band,
+            average_total=sum(value for _, value, _ in observed) / len(observed) if observed else None,
             latest_total=latest[1] if latest else None, latest_minute=latest[0].isoformat(timespec="minutes") if latest else None,
             latest_channels=latest[2] if latest else 0, peak_total=peak[1] if peak else None,
             peak_channels=peak[2] if peak else 0,
@@ -290,10 +456,8 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False):
         )
 
     @app.get("/api/audit")
-    @require_login
+    @require_admin
     def audit_log():
-        if g.user["role"] != "admin":
-            abort(403)
         return jsonify(events=[dict(row) for row in g.db.execute(
             "SELECT time, user, event FROM audit ORDER BY id DESC LIMIT 100"
         )])
@@ -308,8 +472,8 @@ def main():
     parser.add_argument("--archive", default=os.getenv("YT_DASH_ARCHIVE", ARCHIVE))
     parser.add_argument("--instance", type=Path, default=ROOT / "instance")
     parser.add_argument("--https-cookie", action="store_true")
-    parser.add_argument("--username", default="admin")
-    parser.add_argument("--role", choices=["admin", "viewer"], default="viewer")
+    parser.add_argument("--email", "--username", dest="email", default=SUPER_ADMIN_EMAIL)
+    parser.add_argument("--role", choices=["admin", "viewer"])
     args = parser.parse_args()
     if args.action == "serve":
         app = create_app(args.instance, args.archive, args.https_cookie)
@@ -320,7 +484,9 @@ def main():
                 parser.error("Install waitress before deploying behind an HTTPS reverse proxy.")
             app.run(host="127.0.0.1", port=args.port, debug=False)
         else:
-            serve(app, host="127.0.0.1", port=args.port, threads=4, channel_timeout=240)
+            proxy = {"trusted_proxy": "127.0.0.1",
+                     "trusted_proxy_headers": {"x-forwarded-for", "x-forwarded-proto"}} if args.https_cookie else {}
+            serve(app, host="127.0.0.1", port=args.port, threads=4, channel_timeout=240, **proxy)
         return
     database, _key = initialize(args.instance)
     if args.action == "bootstrap":
@@ -328,23 +494,28 @@ def main():
             if db.execute("SELECT 1 FROM users LIMIT 1").fetchone():
                 return
             password = secrets.token_urlsafe(24)
-            db.execute("INSERT INTO users VALUES (?, ?, ?)", ("admin", generate_password_hash(password), "admin"))
+            db.execute("INSERT INTO users VALUES (?, ?, 'admin')", (SUPER_ADMIN_EMAIL, generate_password_hash(password)))
             with (args.instance / "local-login.txt").open("x", encoding="utf-8") as handle:
-                handle.write(f"Username: admin\nPassword: {password}\n")
-            audit(db, "admin", "bootstrap")
+                handle.write(f"Email: {SUPER_ADMIN_EMAIL}\nPassword: {password}\n")
+            audit(db, SUPER_ADMIN_EMAIL, "bootstrap")
         print(f"Created local login file in {args.instance}")
         return
-    username = args.username.strip().casefold()
-    if not username or len(username) > 64:
-        parser.error("Username must contain 1–64 characters.")
+    username = normalize_email(args.email)
+    if not valid_email(username):
+        parser.error("Enter a valid email address.")
+    is_super_admin = username == SUPER_ADMIN_EMAIL
+    if is_super_admin and args.role == "viewer":
+        parser.error("The default super admin must have the admin role.")
+    role = args.role or ("admin" if is_super_admin else "viewer")
     password = getpass("Password: ")
-    if not 12 <= len(password) <= 256 or password != getpass("Confirm password: "):
-        parser.error("Use matching passwords of 12–256 characters.")
+    if not MIN_PASSWORD_LENGTH <= len(password) <= MAX_PASSWORD_LENGTH or password != getpass("Confirm password: "):
+        parser.error(f"Use matching passwords of {MIN_PASSWORD_LENGTH}–{MAX_PASSWORD_LENGTH} characters.")
     with closing(connect(database)) as db, db:
         db.execute("""
             INSERT INTO users VALUES (?, ?, ?)
             ON CONFLICT(username) DO UPDATE SET password=excluded.password, role=excluded.role
-        """, (username, generate_password_hash(password), args.role))
+        """, (username, generate_password_hash(password), role))
+        db.execute("DELETE FROM disabled_viewers WHERE username=? AND ?='admin'", (username, role))
         db.execute("DELETE FROM sessions WHERE username=?", (username,))
         audit(db, username, "account_updated_locally")
 

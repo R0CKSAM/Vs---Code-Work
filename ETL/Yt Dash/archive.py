@@ -27,6 +27,7 @@ LABELS = {
 FIELDS = ("date", "time", "video_id", "title", "concurrent_viewers", "status")
 LOG = logging.getLogger(__name__)
 MAX_DAYS = 31
+LIVE_POLL_AGE = timedelta(minutes=5)
 EMPTY_DAY = ((), {}, 0, {})
 POLL_ERRORS = {"lookup_error", "channel_discovery_error", "source_error"}
 UNRESOLVED = POLL_ERRORS | {"end_pending"}
@@ -261,6 +262,44 @@ class Archive:
                 LOG.exception("Could not open journal %s", Path(filename).name)
         return sorted(samples.values(), key=lambda sample: sample[0]), labels, len(unreadable), saved
 
+    def live_videos(self, selected, now):
+        day = now.date()
+        now = now.replace(tzinfo=None)
+        samples, labels, _, _ = self.day(day, selected)
+        if now - datetime.combine(day, time.min) < LIVE_POLL_AGE:
+            previous, previous_labels, _, _ = self.day(day - timedelta(days=1), selected)
+            samples = [*previous, *samples]
+            labels = previous_labels | labels
+        channels = set(selected or labels)
+        polls = {}
+        for stamp, channel, video, _title, _count, status in reversed(samples):
+            if now - stamp > LIVE_POLL_AGE:
+                break
+            if stamp > now or channel not in channels:
+                continue
+            poll = polls.setdefault(channel, (stamp, set(), set()))
+            if stamp == poll[0]:
+                poll[2].add(status)
+                if status == "is_live" and video:
+                    poll[1].add(video)
+        videos = set()
+        as_of = None
+        checked = 0
+        for stamp, live_ids, statuses in polls.values():
+            complete = not statuses.intersection(UNRESOLVED) and bool(
+                live_ids or statuses.intersection({"no_live_streams", "stream_ended"})
+            )
+            if complete or live_ids:
+                videos.update(live_ids)
+                as_of = max(as_of, stamp) if as_of else stamp
+                checked += complete
+        return {
+            "count": len(videos) if as_of else None,
+            "checked": checked,
+            "channels": len(channels),
+            "as_of": as_of.isoformat(timespec="minutes") if as_of else None,
+        }
+
     def report(self, start, end, selected, today, *, all_videos=False):
         available = set(self.dates())
         latest = None
@@ -315,6 +354,7 @@ class Archive:
             channels.append({
                 "key": key, "name": labels.get(key, LABELS.get(key, key)),
                 "latest": tracked.get(last), "last": stamp_text(last),
+                "average": sum(tracked.values()) / len(tracked) if tracked else None,
                 "peak": max(tracked.values(), default=None), "minutes": len(tracked),
             })
         videos = [

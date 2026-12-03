@@ -13,7 +13,7 @@ from unittest.mock import patch
 import duckdb
 from werkzeug.security import generate_password_hash
 
-from app import connect, create_app
+from app import SUPER_ADMIN_EMAIL, connect, create_app, initialize
 from archive import Archive, LABELS
 from insights import Day, changes, peaks
 
@@ -70,6 +70,7 @@ class FixtureArchive:
         return map(load, dates)
 
     report = Archive.report
+    live_videos = Archive.live_videos
 
 
 class AudienceAudit(unittest.TestCase):
@@ -87,15 +88,16 @@ class AudienceAudit(unittest.TestCase):
         with closing(connect(root / "accounts.sqlite3")) as db, db:
             hashed = generate_password_hash("qa-local-test-password")
             db.executemany("INSERT INTO users VALUES (?, ?, ?)", [
-                ("test-admin", hashed, "admin"), ("test-viewer", hashed, "viewer"),
+                (SUPER_ADMIN_EMAIL, hashed, "admin"), ("test-viewer@example.com", hashed, "viewer"),
             ])
         self.client = self.app.test_client()
 
-    def login(self, username="test-admin"):
+    def login(self, email=SUPER_ADMIN_EMAIL, password="qa-local-test-password", client=None):
+        client = client or self.client
         headers = {"Host": "localhost"}
-        csrf = re.search(rb'name="csrf" value="([^"]+)"', self.client.get("/login", headers=headers).data)[1].decode()
-        return self.client.post("/login", data={"csrf": csrf, "username": username,
-                                               "password": "qa-local-test-password"}, headers=headers)
+        csrf = re.search(rb'name="csrf" value="([^"]+)"', client.get("/login", headers=headers).data)[1].decode()
+        return client.post("/login", data={"csrf": csrf, "email": email,
+                                         "password": password}, headers=headers)
 
     def response(self, endpoint, channels=(), start=TODAY, end=TODAY, **extra):
         query = [("from", start.isoformat()), ("to", end.isoformat()), *extra.items()]
@@ -123,6 +125,11 @@ class AudienceAudit(unittest.TestCase):
                 self.assertEqual(overview["trend"][4][2], len(keys) - (ERROR_CHANNEL in scope))
                 csv_rows = list(csv.DictReader(io.StringIO(self.response("/api/export", selection).get_data(as_text=True).lstrip("\ufeff"))))
                 self.assertEqual(len(csv_rows), 21)
+                minute_totals = [int(row["reported_concurrency"]) for row in csv_rows if row["reported_concurrency"] != ""]
+                self.assertAlmostEqual(overview["average_total"], sum(minute_totals) / len(minute_totals))
+                for channel in overview["channels"]:
+                    values = [int(row[channel["name"]]) for row in csv_rows if row[channel["name"]] != ""]
+                    self.assertAlmostEqual(channel["average"], sum(values) / len(values))
                 self.assertEqual(int(csv_rows[-1]["reported_concurrency"]), chosen_total)
                 self.assertEqual(set(csv_rows[0]) - {"minute_ist", "reported_concurrency", "channels_with_counts"},
                                  {LABELS[key] for key in keys})
@@ -152,7 +159,9 @@ class AudienceAudit(unittest.TestCase):
     def test_missing_or_out_of_scope_data_and_range_edges(self):
         self.login()
         missing = TODAY - timedelta(days=8)
-        self.assertEqual(self.response("/api/report", start=missing, end=missing).json["missing_dates"], [missing.isoformat()])
+        empty = self.response("/api/report", start=missing, end=missing).json
+        self.assertEqual(empty["missing_dates"], [missing.isoformat()])
+        self.assertIsNone(empty["average_total"])
         unknown = self.response("/api/insights/heatmap", ["untracked"]).json
         self.assertEqual(unknown["missing_dates"], [TODAY.isoformat()])
         self.assertEqual(unknown["rows"][0]["hours"][0], [None, 0])
@@ -163,6 +172,26 @@ class AudienceAudit(unittest.TestCase):
         for start, end in ((TODAY - timedelta(days=31), TODAY),
                            (TODAY, TODAY + timedelta(days=1)), (TODAY, missing)):
             self.assertEqual(self.client.get("/api/report", query_string={"from": start, "to": end}).status_code, 400)
+
+    def test_current_live_videos_uses_latest_fresh_polls(self):
+        rows = [
+            sample(TODAY, 8, KEYS[3], 51),
+            sample(TODAY, 16, KEYS[0], 43, video="ended"),
+            sample(TODAY, 19, KEYS[0], None, "stream_ended", video="ended", second=0),
+            sample(TODAY, 19, KEYS[1], None, "is_live", video="live", second=0),
+            sample(TODAY, 19, KEYS[2], 0, "is_live", video="live", second=0),
+            sample(TODAY, 19, KEYS[4], None, "lookup_error", second=0),
+            sample(TODAY, 20, KEYS[0], 99, video="future"),
+        ]
+        self.archive.records[TODAY] = rows, LABELS, 0, {}
+        self.assertEqual(self.client.get("/api/live-videos").status_code, 401)
+        self.login()
+        live = self.client.get("/api/live-videos").json
+        self.assertEqual(live, {"count": 1, "checked": 3, "channels": len(KEYS), "as_of": "2026-12-02T00:19"})
+        ended = self.client.get("/api/live-videos", query_string={"channel": KEYS[0]}).json
+        self.assertEqual((ended["count"], ended["checked"]), (0, 1))
+        stale = self.client.get("/api/live-videos", query_string={"channel": KEYS[3]}).json
+        self.assertIsNone(stale["count"])
 
     def test_complete_catalog_and_selected_video_timeline(self):
         rows = self.archive.records[TODAY][0]
@@ -198,10 +227,69 @@ class AudienceAudit(unittest.TestCase):
         self.assertIsNone(out_of_scope["detail"])
         self.assertEqual(out_of_scope["points"], [])
 
+    def test_manage_viewer_access_and_sessions(self):
+        path = "/admin/viewers"
+        viewer = self.app.test_client()
+        password, reset_password = "testpass", "12345678"
+        self.assertEqual(self.client.get(path).status_code, 302)
+        self.login("test-viewer@example.com", client=viewer)
+        self.assertNotIn(b"Manage viewers", viewer.get("/").data)
+        self.assertEqual(viewer.get(path).status_code, 403)
+        with viewer.session_transaction() as state:
+            csrf = state["csrf"]
+        self.assertEqual(viewer.post(path, data={"csrf": csrf, "action": "disable", "email": "test-viewer@example.com"}).status_code, 403)
+        self.login()
+        self.assertIn(b"Manage viewers", self.client.get("/").data)
+        with self.client.session_transaction() as state:
+            csrf = state["csrf"]
+        self.assertEqual(self.client.post(path, data={"action": "create"}).status_code, 403)
+
+        def manage(action, email="Guest@example.com", secret=""):
+            return self.client.post(path, data={"csrf": csrf, "action": action, "email": email,
+                                                "password": secret, "confirm_password": secret},
+                                    follow_redirects=True)
+
+        self.assertIn(b"matching passwords", manage("create", secret="1234567").data)
+        self.assertIn(b"valid email address", manage("create", "Guest", password).data)
+        self.assertIn(b"reserved", manage("create", SUPER_ADMIN_EMAIL, password).data)
+        another_admin = self.app.test_client()
+        self.login(client=another_admin)
+        created = self.client.post(path, data={"csrf": csrf, "action": "create", "email": "Guest@example.com",
+                                               "password": password, "confirm_password": password})
+        self.assertEqual(created.status_code, 303)
+        self.assertNotIn(password, str(created.headers))
+        self.assertNotIn(password.encode(), another_admin.get(path).data)
+        confirmation = self.client.get(path)
+        self.assertIn(b"Viewer created", confirmation.data)
+        self.assertIn(password.encode(), confirmation.data)
+        self.assertIn("no-store", confirmation.headers["Cache-Control"])
+        self.assertNotIn(password.encode(), self.client.get(path).data)
+        self.assertIn(b"email is already in use", manage("create", "GUEST@example.com", reset_password).data)
+        self.assertEqual(manage("disable", SUPER_ADMIN_EMAIL).status_code, 404)
+        guest = self.app.test_client()
+        self.assertEqual(self.login("GUEST@example.com", password, guest).status_code, 302)
+        self.assertEqual(guest.get("/api/dates").status_code, 200)
+        reset = manage("reset", secret=reset_password)
+        self.assertIn(b"Password updated", reset.data)
+        self.assertIn(reset_password.encode(), reset.data)
+        self.assertNotIn(reset_password.encode(), self.client.get(path).data)
+        self.assertEqual(guest.get("/api/dates").status_code, 401)
+        self.assertEqual(self.login("guest@example.com", password, guest).status_code, 401)
+        self.assertEqual(self.login("guest@example.com", reset_password, guest).status_code, 302)
+        self.assertIn(b"access disabled", manage("disable").data)
+        self.assertEqual(guest.get("/api/dates").status_code, 401)
+        self.assertEqual(self.login("guest@example.com", reset_password, guest).status_code, 401)
+        self.assertIn(b"access enabled", manage("enable").data)
+        self.assertEqual(self.login("guest@example.com", reset_password, guest).status_code, 302)
+        events = self.client.get("/api/audit").json["events"]
+        self.assertEqual([row["event"] for row in events if row["user"] == SUPER_ADMIN_EMAIL and row["event"].startswith("viewer_")],
+                         [f"viewer_{action}: guest@example.com" for action in ("enable", "disable", "reset", "create")])
+        self.assertNotIn(password, str(events))
+
     def test_access_controls_and_secure_response(self):
         self.assertEqual(self.client.get("/api/dates").status_code, 401)
-        self.assertEqual(self.client.post("/login", data={"username": "test-viewer"}).status_code, 403)
-        login = self.login("test-viewer")
+        self.assertEqual(self.client.post("/login", data={"email": "test-viewer@example.com"}).status_code, 403)
+        login = self.login("test-viewer@example.com")
         self.assertEqual(login.status_code, 302)
         cookie = login.headers["Set-Cookie"]
         for control in ("Secure", "HttpOnly", "SameSite=Strict"):
@@ -222,6 +310,22 @@ class AudienceAudit(unittest.TestCase):
 
 
 class ArchiveAudit(unittest.TestCase):
+    def test_default_admin_email_migration(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            path, _ = initialize(root)
+            hashed = generate_password_hash("qa-local-test-password")
+            with closing(connect(path)) as db, db:
+                db.execute("INSERT INTO users VALUES ('admin', ?, 'admin')", (hashed,))
+                db.execute("INSERT INTO sessions VALUES ('existing', 'admin', 2000000000)")
+            initialize(root)
+            initialize(root)
+            with closing(connect(path)) as db:
+                self.assertEqual(tuple(db.execute("SELECT * FROM users").fetchone()), (SUPER_ADMIN_EMAIL, hashed, "admin"))
+                self.assertEqual(db.execute("SELECT username FROM sessions").fetchone()[0], SUPER_ADMIN_EMAIL)
+                self.assertEqual(db.execute("SELECT count(*) FROM audit").fetchone()[0], 1)
+                self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+
     def test_midnight_windows_and_unknown_vs_zero(self):
         yesterday = TODAY - timedelta(days=1)
         before = [sample(yesterday, minute, "indiatv", 10) for minute in range(1430, 1440)]
