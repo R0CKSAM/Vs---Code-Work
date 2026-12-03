@@ -1,12 +1,14 @@
 """Read near-live YouTube samples without writing to the collector archive."""
 
-from collections import defaultdict, deque
+from collections import defaultdict, deque, OrderedDict
 from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import date, datetime, time, timedelta
-from functools import lru_cache
+from functools import cached_property, lru_cache
+from heapq import merge
 from itertools import islice
 import json
 import logging
+from operator import itemgetter
 from os import scandir
 from pathlib import Path
 import re
@@ -26,20 +28,23 @@ LABELS = {
 }
 FIELDS = ("date", "time", "video_id", "title", "concurrent_viewers", "status")
 LOG = logging.getLogger(__name__)
-MAX_DAYS = 31
 LIVE_POLL_AGE = timedelta(minutes=5)
-EMPTY_DAY = ((), {}, 0, {})
+EMPTY_DAY = ((), {}, 0)
 POLL_ERRORS = {"lookup_error", "channel_discovery_error", "source_error"}
 UNRESOLVED = POLL_ERRORS | {"end_pending"}
+INACTIVE_POLL = {"no_live_streams", "stream_ended"}
 
 
-def saved_file_status(saved, selected):
-    latest = max((item for channel, item in saved.items() if not selected or channel in selected), default=None)
-    if latest is None:
-        return None
-    slot, through, filename = latest
-    return {"slot": slot.isoformat(timespec="minutes"), "through": through.isoformat(timespec="seconds"),
-            "filename": filename}
+def chart_band(days):
+    if days == 1:
+        return 1
+    if days <= 7:
+        return 5
+    minutes = days * 1440
+    for band in (15, 30, 60, 120, 240, 480, 720, 1440):
+        if minutes <= band * 3000:
+            return band
+    return ((days + 2999) // 3000) * 1440
 
 
 def parse_sample(raw, day, channel):
@@ -61,12 +66,21 @@ def parse_sample(raw, day, channel):
 def read_final_files(files):
     if not files:
         return []
+    source = 'FROM read_parquet(?, union_by_name=?, hive_partitioning=false, filename=true)'
+    statement = f'SELECT filename, {", ".join(FIELDS)} {source} ORDER BY filename'
+    paths = [path for path, _, _ in files]
     with duckdb.connect(config={"threads": 2, "memory_limit": "512MB"}) as connection:
-        return connection.execute(
-            f'SELECT filename, {", ".join(FIELDS)} '
-            'FROM read_parquet(?, union_by_name=true, hive_partitioning=false, filename=true) ORDER BY filename',
-            [[path for path, _, _ in files]],
-        ).fetchall()
+        try:
+            return connection.execute(statement, [paths, False]).fetchall()
+        except (duckdb.BinderException, duckdb.ConversionException, duckdb.InvalidInputException):
+            # Older partitions can contain files with a different schema.
+            try:
+                return connection.execute(statement, [paths, True]).fetchall()
+            except duckdb.BinderException:
+                description = connection.execute(f"DESCRIBE SELECT * {source}", [paths, True]).fetchall()
+                names = {column[0].casefold() for column in description}
+                columns = ", ".join(field if field in names else f"NULL AS {field}" for field in FIELDS)
+                return connection.execute(f"SELECT filename, {columns} {source} ORDER BY filename", [paths, True]).fetchall()
 
 
 def journal_rows(path):
@@ -101,17 +115,36 @@ def minute_measurements(samples):
             values[video] = viewers
     for (minute, channel), (_stamp, values, statuses) in polls.items():
         measured = {video: total for video, total in values.items() if total is not None}
-        inactive = not values and "no_live_streams" in statuses and not statuses.intersection(UNRESOLVED)
+        inactive = not values and bool(statuses & INACTIVE_POLL) and not statuses.intersection(UNRESOLVED)
         reported = sum(measured.values()) if measured or inactive else None
         complete = reported if len(measured) == len(values) and not statuses.intersection(UNRESOLVED) else None
         yield minute, channel, reported, complete, measured, inactive
+
+
+class DaySamples(tuple):
+    @cached_property
+    def overview(self):
+        observed = set()
+        minutes = defaultdict(dict)
+        videos = defaultdict(dict)
+        for stamp, channel, video, title, count, status in self:
+            observed.add(channel)
+            if video and status == "is_live":
+                stream = videos[channel].setdefault(video, [title, stamp, stamp, None])
+                stream[0], stream[2] = title or stream[0], stamp
+                if count is not None:
+                    stream[3] = max(count, stream[3] or 0)
+        for minute, channel, reported, _, _, _ in minute_measurements(self):
+            if reported is not None:
+                minutes[channel][minute] = reported
+        return observed, minutes, videos
 
 
 class Archive:
     def __init__(self, root):
         self.root = Path(root)
         self.lock = Lock()
-        self.cache = {}
+        self.cache = OrderedDict()
         self.pending = {}
         self.read_slots = Semaphore(3)
         self.reader = ThreadPoolExecutor(max_workers=3, thread_name_prefix="youtube-archive")
@@ -163,6 +196,7 @@ class Archive:
             for candidate in ((day, frozenset()), key):
                 cached = self.cache.get(candidate)
                 if cached and tick - cached[0] < ttl:
+                    self.cache.move_to_end(candidate)
                     return cached[1]
             pending = self.pending.get((day, frozenset())) or self.pending.get(key)
             leader = pending is None
@@ -175,8 +209,9 @@ class Archive:
                 result = self.read_day(day, key[1])
             with self.lock:
                 if len(self.cache) >= 40 and key not in self.cache:
-                    self.cache.pop(next(iter(self.cache)))
+                    self.cache.popitem(last=False)
                 self.cache[key] = (monotonic(), result)
+                self.cache.move_to_end(key)
             pending.set_result(result)
         except BaseException as error:
             pending.set_exception(error)
@@ -187,14 +222,19 @@ class Archive:
         return result
 
     def read_day(self, day, selected=()):
-        year_dir = self.root if self.root.name.startswith("year=") else self.root / f"year={day:%Y}"
+        partition = f"year={day:%Y}"
+        if self.root.name.startswith("year=") and self.root.name != partition:
+            return EMPTY_DAY
+        year_dir = self.root if self.root.name == partition else self.root / partition
         folder = year_dir / f"month={day:%m}" / f"day={day:%d}"
         try:
             with scandir(folder) as entries:
                 paths = sorted(entries, key=lambda entry: entry.name)
         except FileNotFoundError:
             return EMPTY_DAY
-        labels, channels, slots, finalized, journals = {}, {}, {}, [], []
+        labels, channels, finalized, journals = {}, {}, defaultdict(list), []
+        slot_times = {}
+        live_day = day == datetime.now(IST).date()
         unreadable = set()
         for path in paths:
             match = FILE.fullmatch(path.name)
@@ -204,8 +244,10 @@ class Archive:
                 if selected and key not in selected:
                     continue
                 try:
-                    slots[path.path] = (datetime.strptime(match[2], "%d-%m-%Y_%H-%M"),
-                                        path.name.removesuffix(".journal"))
+                    slot_text = match[2]
+                    if slot_text not in slot_times:
+                        slot_times[slot_text] = datetime.strptime(slot_text, "%d-%m-%Y_%H-%M")
+                    slot = slot_times[slot_text]
                 except ValueError:
                     continue
                 channels[path.path] = key
@@ -213,61 +255,60 @@ class Archive:
                     journals.append(path.path)
                 else:
                     try:
-                        finalized.append(file_version(path.path, path.stat(follow_symlinks=False)))
+                        group = slot.hour // 4 if live_day else 0
+                        finalized[group].append(file_version(path.path, path.stat(follow_symlinks=False)))
                     except OSError:
                         unreadable.add(path.path)
         samples = {}
-        saved = {}
 
-        def add(sample, path, committed):
+        def add(sample, path):
             result = parse_sample(sample, day, channels[path])
-            if result is not None:
-                stamp, channel, video, title, viewers, status = result
-                samples[stamp, channel, video] = (stamp, channel, video, title, viewers, status)
-                if committed:
-                    slot, filename = slots[path]
-                    candidate = (slot, stamp, filename)
-                    if channel not in saved or candidate > saved[channel]:
-                        saved[channel] = candidate
-            else:
+            if result is None:
                 unreadable.add(path)
+            else:
+                samples[result[:3]] = result
 
-        try:
-            for filename, *sample in read_final_files(tuple(finalized)):
-                add(sample, filename, True)
-        except (duckdb.Error, OSError):
-            for version in finalized:
-                filename = version[0]
-                try:
-                    for _, *sample in read_final_files((version,)):
-                        add(sample, filename, True)
-                except (duckdb.Error, OSError):
+        def read_batch(versions):
+            try:
+                yield from read_final_files(tuple(versions))
+            except (duckdb.Error, OSError):
+                if len(versions) == 1:
+                    filename = versions[0][0]
                     unreadable.add(filename)
-                    LOG.exception("Could not read archive file %s", Path(filename).name)
+                    LOG.warning("Could not read archive file %s", Path(filename).name)
+                else:
+                    midpoint = len(versions) // 2
+                    yield from read_batch(versions[:midpoint])
+                    yield from read_batch(versions[midpoint:])
+
+        # Merge in filename order so repeated samples resolve the same way across live blocks.
+        batches = (read_batch(versions) for versions in finalized.values())
+        for filename, *sample in merge(*batches, key=itemgetter(0)):
+            add(sample, filename)
         for filename in journals:
             try:
                 for sample in journal_rows(Path(filename)):
-                    add(sample, filename, False)
+                    add(sample, filename)
             except FileNotFoundError:
                 # The collector may publish the file and remove its journal between listing and reading.
                 published = filename.removesuffix(".journal")
                 try:
                     for _, *sample in read_final_files((file_version(published, Path(published).stat()),)):
-                        add(sample, filename, True)
+                        add(sample, filename)
                 except (duckdb.Error, OSError):
                     unreadable.add(filename)
                     LOG.warning("Journal rolled over before a sample could be read: %s", Path(filename).name)
             except OSError:
                 unreadable.add(filename)
                 LOG.exception("Could not open journal %s", Path(filename).name)
-        return sorted(samples.values(), key=lambda sample: sample[0]), labels, len(unreadable), saved
+        return DaySamples(sorted(samples.values(), key=lambda sample: sample[0])), labels, len(unreadable)
 
     def live_videos(self, selected, now):
         day = now.date()
         now = now.replace(tzinfo=None)
-        samples, labels, _, _ = self.day(day, selected)
+        samples, labels, _ = self.day(day, selected)
         if now - datetime.combine(day, time.min) < LIVE_POLL_AGE:
-            previous, previous_labels, _, _ = self.day(day - timedelta(days=1), selected)
+            previous, previous_labels, _ = self.day(day - timedelta(days=1), selected)
             samples = [*previous, *samples]
             labels = previous_labels | labels
         channels = set(selected or labels)
@@ -287,7 +328,7 @@ class Archive:
         checked = 0
         for stamp, live_ids, statuses in polls.values():
             complete = not statuses.intersection(UNRESOLVED) and bool(
-                live_ids or statuses.intersection({"no_live_streams", "stream_ended"})
+                live_ids or statuses.intersection(INACTIVE_POLL)
             )
             if complete or live_ids:
                 videos.update(live_ids)
@@ -302,11 +343,9 @@ class Archive:
 
     def report(self, start, end, selected, today, *, all_videos=False):
         available = set(self.dates())
-        latest = None
         missing, labels, streams = [], {}, {}
         channel_minutes = defaultdict(dict)
         combined = defaultdict(lambda: [0, 0])
-        saved_status = None
         errors = 0
         start_at = datetime.combine(start, time.min)
         last_at = datetime.combine(end, time(23, 59))
@@ -315,27 +354,30 @@ class Archive:
         before = last_at + timedelta(minutes=1)
         days = [start + timedelta(days=offset) for offset in range((end - start).days + 1)]
         readings = self.map_days(days, lambda day: self.day(day, selected) if day in available else EMPTY_DAY)
-        for day, (rows, names, read_errors, saved) in zip(days, readings):
-            rows = [row for row in rows if row[0] < before and (not selected or row[1] in selected)]
-            saved_status = saved_file_status(saved, selected) or saved_status
-            if not rows:
-                missing.append(day.isoformat())
+        for day, (rows, names, read_errors) in zip(days, readings):
             labels.update(names)
             errors += read_errors
-            if rows:
-                latest = rows[-1][0]
-            for stamp, channel, video, title, viewers, status in rows:
-                if video and status == "is_live":
-                    key = (channel, video)
-                    stream = streams.setdefault(key, [title, stamp, stamp, None])
-                    stream[0], stream[2] = title or stream[0], stamp
-                    if viewers is not None:
-                        stream[3] = max(viewers, stream[3] or 0)
-            for minute, channel, reported, _complete, _measured, _inactive in minute_measurements(rows):
-                if reported is not None:
+            if not rows:
+                missing.append(day.isoformat())
+                continue
+            if rows[-1][0] >= before:
+                rows = DaySamples(row for row in rows if row[0] < before)
+            observed, minutes_by_channel, videos_by_channel = rows.overview
+            tracked = observed.intersection(selected) if selected else observed
+            if not tracked:
+                missing.append(day.isoformat())
+                continue
+            for channel in tracked:
+                for minute, reported in minutes_by_channel.get(channel, {}).items():
                     channel_minutes[channel][minute] = reported
                     combined[minute][0] += reported
                     combined[minute][1] += 1
+                for video, (title, first, last, peak) in videos_by_channel.get(channel, {}).items():
+                    key = (channel, video)
+                    stream = streams.setdefault(key, [title, first, last, None])
+                    stream[0], stream[2] = title or stream[0], last
+                    if peak is not None:
+                        stream[3] = max(peak, stream[3] or 0)
 
         keys = sorted(selected or labels.keys())
         points = []
@@ -366,8 +408,6 @@ class Archive:
                                       item["video"], item["channel_key"]))
         return {
             "points": points, "channel_minutes": channel_minutes,
-            "latest_sample": latest.isoformat(timespec="seconds") if latest else None,
-            "latest_saved_file": saved_status,
             "missing_dates": missing, "read_errors": errors, "channels": channels,
             "options": sorted(labels.items(), key=lambda row: row[1].casefold()),
             "videos": videos if all_videos else videos[:100], "video_count": len(videos),

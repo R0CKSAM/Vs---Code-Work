@@ -14,8 +14,8 @@ import duckdb
 from werkzeug.security import generate_password_hash
 
 from app import SUPER_ADMIN_EMAIL, connect, create_app, initialize
-from archive import Archive, LABELS
-from insights import Day, changes, peaks
+from archive import Archive, DaySamples, LABELS, read_final_files
+from insights import Day, changes
 
 
 TODAY = date(2026, 12, 2)
@@ -58,7 +58,7 @@ class FixtureArchive:
                 rows.append(sample(day, 19, ERROR_CHANNEL, None, "lookup_error", video="partial"))
                 rows.append(sample(day, 4, ERROR_CHANNEL, None, "source_error", second=55))
                 rows.append(sample(day, 22, ERROR_CHANNEL, 9999))
-            self.records[day] = sorted(rows, key=lambda row: row[0]), LABELS, 0, {}
+            self.records[day] = DaySamples(sorted(rows, key=lambda row: row[0])), LABELS, 0
 
     def dates(self):
         return list(self.records)
@@ -108,18 +108,20 @@ class AudienceAudit(unittest.TestCase):
 
     def test_every_channel_subset_against_all_views_and_export(self):
         self.assertEqual(self.login().status_code, 302)
+        self.assertIn(b'data-view="health"', self.client.get("/").data)
+        self.assertNotIn(b'data-view="share"', self.client.get("/").data)
         scopes = (selection for size in range(len(KEYS) + 1) for selection in combinations(KEYS, size))
         for selection in scopes:
             keys = selection or KEYS
             scope = set(keys)
             chosen_total = sum(expected(key, 20) for key in keys)
             incomplete = {4, 19} if ERROR_CHANNEL in scope else set()
-            complete_minutes = [i for i in range(21) if i not in incomplete]
             query = lambda view, **extra: self.response("/api/insights/" + view, selection, **extra).json
             with self.subTest(selection=selection):
                 overview = self.response("/api/report", selection).json
                 self.assertEqual(overview["latest_total"], chosen_total)
                 self.assertEqual(overview["latest_minute"], "2026-12-02T00:20")
+                self.assertEqual((overview["range_start"], overview["range_end"]), ("2026-12-02T00:00", "2026-12-02T00:20"))
                 self.assertEqual({row["key"] for row in overview["channels"]}, scope)
                 self.assertEqual(overview["trend"][2][1], sum(expected(key, 2) for key in keys))
                 self.assertEqual(overview["trend"][4][2], len(keys) - (ERROR_CHANNEL in scope))
@@ -139,39 +141,61 @@ class AudienceAudit(unittest.TestCase):
                 for minute in incomplete:
                     self.assertIsNone(comparison["points"][minute][1])
                 share = query("share")
-                self.assertEqual(share["total"], sum(expected(key, 20) for key in KEYS))
+                self.assertEqual(share["total"], chosen_total)
                 self.assertEqual(sum(row["count"] for row in share["rows"]), chosen_total)
-                for row in query("peaks")["rows"]:
-                    self.assertLessEqual(row["peak"], chosen_total)
+                self.assertEqual({row["key"] for row in share["rows"]}, scope)
+                self.assertAlmostEqual(sum(row["share"] for row in share["rows"]), 100)
                 for channel in query("health")["rows"]:
                     self.assertEqual(channel["elapsed"], 21)
                     self.assertEqual(channel["errors"], 2 if channel["name"] == LABELS[ERROR_CHANNEL] else 0)
-                self.assertEqual(query("heatmap")["rows"][0]["hours"][0], [
-                    round(sum(sum(expected(key, i) for key in keys) for i in complete_minutes) / len(complete_minutes)),
-                    len(complete_minutes),
-                ])
-                catalog = query("videos")
-                self.assertEqual({row["channel_key"] for row in catalog["rows"]}, scope)
-                self.assertTrue(all(row["last"] == "2026-12-02T00:20" for row in catalog["rows"] if row["video"] != "previous-video"))
+                self.assertEqual({row["channel_key"] for row in overview["videos"]}, scope)
+                self.assertTrue(all(row["last"] == "2026-12-02T00:20" for row in overview["videos"] if row["video"] != "previous-video"))
                 for mode in ("channel", "video"):
                     self.assertEqual([group["minutes"] for group in query("changes", mode=mode)["groups"]], [5, 15, 60])
 
+    def test_share_compares_only_selected_channels_at_their_latest_shared_minute(self):
+        first, second, other = KEYS[:3]
+        samples = DaySamples([
+            sample(TODAY, 17, first, 34780),
+            sample(TODAY, 17, second, 5431),
+            sample(TODAY, 17, other, 76985),
+            sample(TODAY, 18, first, 40000),
+            sample(TODAY, 19, second, 6000),
+        ])
+        self.archive.records[TODAY] = samples, LABELS, 0
+        self.login()
+        share = self.response("/api/insights/share", [first, second]).json
+        self.assertEqual((share["time"], share["total"]), ("00:17", 40211))
+        self.assertEqual([row["key"] for row in share["rows"]], [first, second])
+        self.assertEqual([round(row["share"], 1) for row in share["rows"]], [86.5, 13.5])
+
     def test_missing_or_out_of_scope_data_and_range_edges(self):
         self.login()
+        dashboard = self.client.get("/").data
+        for removed in (b"heatmap", b"peaks", b"videos"):
+            self.assertNotIn(b'data-view="' + removed + b'"', dashboard)
+        self.assertEqual(self.client.get("/api/insights/heatmap").status_code, 404)
+        self.assertEqual(self.client.get("/api/insights/peaks").status_code, 404)
+        self.assertEqual(self.client.get("/api/insights/videos", query_string={"from": TODAY, "to": TODAY}).status_code, 400)
         missing = TODAY - timedelta(days=8)
         empty = self.response("/api/report", start=missing, end=missing).json
         self.assertEqual(empty["missing_dates"], [missing.isoformat()])
         self.assertIsNone(empty["average_total"])
-        unknown = self.response("/api/insights/heatmap", ["untracked"]).json
+        unknown = self.response("/api/insights/compare", ["untracked"]).json
         self.assertEqual(unknown["missing_dates"], [TODAY.isoformat()])
-        self.assertEqual(unknown["rows"][0]["hours"][0], [None, 0])
-        for n, band in ((1, 1), (2, 5), (7, 5), (8, 15), (31, 15)):
+        self.assertTrue(all(row[1:] == [None, None, None, 0] for row in unknown["points"]))
+        for n, band in ((1, 1), (2, 5), (7, 5), (8, 15), (31, 15), (32, 30), (90, 60)):
             overview = self.response("/api/report", ["indiatv"], start=TODAY - timedelta(days=n-1)).json
             self.assertEqual(overview["band"], band)
             self.assertEqual(overview["total_minutes"], (n-1)*1440+21)
-        for start, end in ((TODAY - timedelta(days=31), TODAY),
-                           (TODAY, TODAY + timedelta(days=1)), (TODAY, missing)):
+        for start, end in ((TODAY, TODAY + timedelta(days=1)), (TODAY, missing)):
             self.assertEqual(self.client.get("/api/report", query_string={"from": start, "to": end}).status_code, 400)
+        start = TODAY - timedelta(days=31)
+        export = self.response("/api/export", ["indiatv"], start=start)
+        rows = list(csv.DictReader(io.StringIO(export.get_data(as_text=True).lstrip("\ufeff"))))
+        self.assertEqual(len(rows), 31 * 1440 + 21)
+        self.assertEqual(rows[0]["minute_ist"], f"{start} 00:00")
+        self.assertEqual(rows[-1]["minute_ist"], f"{TODAY} 00:20")
 
     def test_current_live_videos_uses_latest_fresh_polls(self):
         rows = [
@@ -183,24 +207,32 @@ class AudienceAudit(unittest.TestCase):
             sample(TODAY, 19, KEYS[4], None, "lookup_error", second=0),
             sample(TODAY, 20, KEYS[0], 99, video="future"),
         ]
-        self.archive.records[TODAY] = rows, LABELS, 0, {}
+        self.archive.records[TODAY] = DaySamples(rows), LABELS, 0
         self.assertEqual(self.client.get("/api/live-videos").status_code, 401)
         self.login()
         live = self.client.get("/api/live-videos").json
         self.assertEqual(live, {"count": 1, "checked": 3, "channels": len(KEYS), "as_of": "2026-12-02T00:19"})
         ended = self.client.get("/api/live-videos", query_string={"channel": KEYS[0]}).json
         self.assertEqual((ended["count"], ended["checked"]), (0, 1))
+        report = self.response("/api/report", [KEYS[0]]).json
+        self.assertEqual(report["channel_series"][KEYS[0]][19], 0)
         stale = self.client.get("/api/live-videos", query_string={"channel": KEYS[3]}).json
         self.assertIsNone(stale["count"])
 
     def test_complete_catalog_and_selected_video_timeline(self):
-        rows = self.archive.records[TODAY][0]
+        samples, *metadata = self.archive.records[TODAY]
+        rows = list(samples)
         key = "indiatv"
         rows.extend(sample(TODAY, 3, key, index + 1, video=f"extra-{index:06d}") for index in range(125))
         target = "extra-000000"
-        rows.extend((sample(TODAY, 6, key, 0, video=target), sample(TODAY, 8, key, 8, video=target),
+        rows.extend((sample(TODAY, 6, key, 0, video=target), sample(TODAY, 8, key, 8, video=target, second=9),
+                     sample(TODAY, 8, key, 8, video=target),
                      sample(TODAY, 10, key, 2, video=target)))
-        rows.sort(key=lambda row: row[0])
+        self.archive.records[TODAY] = (DaySamples(sorted(rows, key=lambda row: row[0])), *metadata)
+        yesterday = TODAY - timedelta(days=1)
+        earlier, *metadata = self.archive.records[yesterday]
+        earlier_peak = sample(yesterday, 1438, key, 8, video=target, second=5)
+        self.archive.records[yesterday] = (DaySamples((*earlier, earlier_peak)), *metadata)
         self.login()
         limited = self.response("/api/report", [key]).json
         self.assertEqual(len(limited["videos"]), 100)
@@ -212,15 +244,16 @@ class AudienceAudit(unittest.TestCase):
         self.assertEqual([row["peak"] for row in full["videos"]],
                          sorted((row["peak"] for row in full["videos"]), reverse=True))
 
-        query = {"video": target, "video_channel": key, "detail_only": "1"}
+        query = {"video": target, "video_channel": key}
         timeline = self.response("/api/insights/videos", [key], **query).json
-        self.assertEqual(timeline["rows"], [])
         self.assertEqual(timeline["detail"]["peak"], 8)
+        self.assertEqual(timeline["detail"]["peak_at"], "2026-12-02T00:08:09")
         self.assertEqual(timeline["last_count"], 2)
         self.assertEqual(timeline["last_reading"], "2026-12-02T00:10")
         self.assertEqual([value for _, value in timeline["points"]][3:11], [1, None, None, 0, None, 8, None, 2])
-        multi_day = self.response("/api/insights/videos", [key], start=TODAY - timedelta(days=1), **query).json
+        multi_day = self.response("/api/insights/videos", [key], start=yesterday, **query).json
         self.assertEqual(multi_day["detail"]["band"], 5)
+        self.assertEqual(multi_day["detail"]["peak_at"], "2026-12-01T23:58:05")
         self.assertEqual(multi_day["last_count"], 2)
         self.assertIn(["2026-12-02T00:05", 8], multi_day["points"])
         out_of_scope = self.response("/api/insights/videos", [ERROR_CHANNEL], **query).json
@@ -311,12 +344,16 @@ class AudienceAudit(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertIn("yt_dash_viewer_session=", response.headers["Set-Cookie"])
         self.assertIn("Secure", response.headers["Set-Cookie"])
-        self.assertNotIn(b"Manage viewers", lan.get("/", base_url=address).data)
+        dashboard = lan.get("/", base_url=address).data
+        self.assertNotIn(b"Manage viewers", dashboard)
+        self.assertNotIn(b'data-view="health"', dashboard)
+        self.assertEqual(lan.get("/api/insights/health", base_url=address).status_code, 403)
         self.assertEqual(lan.get("/admin/viewers", base_url=address).status_code, 403)
         self.assertEqual(lan.get("/api/audit", base_url=address).status_code, 403)
 
     def test_access_controls_and_secure_response(self):
         self.assertEqual(self.client.get("/api/dates").status_code, 401)
+        self.assertEqual(self.client.get("/api/insights/health").status_code, 401)
         self.assertEqual(self.client.post("/login", data={"email": "test-viewer@example.com"}).status_code, 403)
         login = self.login("test-viewer@example.com")
         self.assertEqual(login.status_code, 302)
@@ -325,17 +362,62 @@ class AudienceAudit(unittest.TestCase):
             self.assertIn(control, cookie)
         self.assertIn("max-age=31536000", login.headers["Strict-Transport-Security"])
         self.assertEqual(self.client.get("/api/audit").status_code, 403)
+        self.assertEqual(self.client.get("/api/insights/health").status_code, 403)
         page = self.client.get("/")
         self.assertEqual(page.status_code, 200)
+        self.assertNotIn(b'data-view="health"', page.data)
         self.assertIn("no-store", page.headers["Cache-Control"])
         self.assertIn("frame-ancestors 'none'", page.headers["Content-Security-Policy"])
         for extension in ("css", "js"):
             response = self.client.get("/assets/flatpickr." + extension)
             self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.headers["Cache-Control"], "private, no-cache")
+            cached = self.client.get("/assets/flatpickr." + extension, headers={"If-None-Match": response.headers["ETag"]})
+            self.assertEqual(cached.status_code, 304)
+            cached.close()
             response.close()
         csrf = re.search(rb'name="csrf" value="([^"]+)"', page.data)[1].decode()
         self.assertEqual(self.client.post("/logout", data={"csrf": csrf}).status_code, 302)
         self.assertEqual(self.client.get("/api/dates").status_code, 401)
+
+    def test_viewer_changes_own_password_and_revokes_other_sessions(self):
+        email = "test-viewer@example.com"
+        old_password, new_password = "qa-local-test-password", "new-pass"
+        path = "/account/password"
+        address = "https://localhost"
+        app = create_app(self.directory.name, secure=True, viewer_only=True)
+        viewer = app.test_client()
+        self.assertEqual(viewer.get(path, base_url=address).location, "/login")
+        self.assertEqual(self.login(email, client=self.client).status_code, 302)
+        login_page = viewer.get("/login", base_url=address)
+        csrf = re.search(rb'name="csrf" value="([^"]+)"', login_page.data)[1].decode()
+        self.assertEqual(viewer.post("/login", base_url=address, data={
+            "csrf": csrf, "email": email, "password": old_password,
+        }).status_code, 302)
+        self.assertIn(b"Change password", viewer.get("/", base_url=address).data)
+        with viewer.session_transaction(base_url=address) as state:
+            old_token, csrf = state["token"], state["csrf"]
+
+        def change(current=old_password, new=new_password, confirm=new_password, csrf_token=csrf):
+            return viewer.post(path, base_url=address, follow_redirects=True, data={
+                "csrf": csrf_token, "current_password": current, "password": new,
+                "confirm_password": confirm, "email": SUPER_ADMIN_EMAIL,
+            })
+
+        self.assertEqual(change(csrf_token="invalid").status_code, 403)
+        self.assertIn(b"current password is incorrect", change(current="wrong").data)
+        self.assertIn(b"matching new passwords", change(confirm="different").data)
+        self.assertIn(b"matching new passwords", change(new="short", confirm="short").data)
+        self.assertIn(b"differs from your current password", change(new=old_password, confirm=old_password).data)
+        self.assertIn(b"Password changed", change().data)
+        with viewer.session_transaction(base_url=address) as state:
+            self.assertNotEqual(state["token"], old_token)
+            self.assertNotEqual(state["csrf"], csrf)
+        self.assertEqual(viewer.get(path, base_url=address).status_code, 200)
+        self.assertEqual(self.client.get("/api/dates").status_code, 401)
+        self.assertEqual(self.login(email, old_password).status_code, 401)
+        self.assertEqual(self.login(email, new_password).status_code, 302)
+        self.assertEqual(self.login(client=self.app.test_client()).status_code, 302)
 
 
 class ArchiveAudit(unittest.TestCase):
@@ -360,12 +442,10 @@ class ArchiveAudit(unittest.TestCase):
         before = [sample(yesterday, minute, "indiatv", 10) for minute in range(1430, 1440)]
         after = [sample(TODAY, minute, "indiatv", 25) for minute in range(5)]
         data = {
-            yesterday: Day(before, LABELS, 0, 1439, {}),
-            TODAY: Day(after, LABELS, 0, 20, {}),
+            yesterday: Day(before, LABELS, 0, 1439),
+            TODAY: Day(after, LABELS, 0, 20),
         }
         ranges = [yesterday, TODAY]
-        result = peaks(data, ranges, ["indiatv"], LABELS, {})["rows"][0]
-        self.assertEqual(result["average"], 15)
         change = changes(data, ranges, ["indiatv"], LABELS, {})["groups"][0]["rise"][0]
         self.assertEqual((change["from_date"], change["date"], change["delta"]),
                          ("2026-12-01", "2026-12-02", 15))
@@ -388,8 +468,55 @@ class ArchiveAudit(unittest.TestCase):
             journal = day / "indiatv_02-12-2026_00-15_fixture.parquet.journal"
             journal.write_text(json.dumps(["2026-12-02", "00:15:01", None, None, None, "source_error"])
                                + "\ninvalid-json\n" + '{"incomplete":', encoding="utf-8")
-            rows, _, errors, _ = archive.read_day(TODAY)
+            rows, _, errors = archive.read_day(TODAY)
             self.assertEqual((len(rows), errors), (2, 1))
+
+    def test_live_archive_reuses_read_only_finalized_blocks(self):
+        with TemporaryDirectory() as root, patch("archive.datetime", AuditClock):
+            folder = Path(root) / "year=2026" / "month=12" / "day=02"
+            folder.mkdir(parents=True)
+            archive = Archive(root)
+            read_final_files.cache_clear()
+            self.addCleanup(read_final_files.cache_clear)
+            with duckdb.connect() as db:
+                for clock in ("00-00", "04-00", "04-15"):
+                    parquet = folder / f"indiatv_02-12-2026_{clock}.parquet"
+                    db.execute("""
+                        COPY (SELECT '2026-12-02' AS date, ? AS time, 'video' AS video_id,
+                                     'Title' AS title, 10 AS concurrent_viewers, 'is_live' AS status)
+                        TO ? (FORMAT PARQUET)
+                    """, [str(parquet), clock.replace("-", ":") + ":09"])
+                    rows, _, errors = archive.read_day(TODAY)
+                    self.assertEqual(errors, 0)
+            self.assertEqual(len(rows), 3)
+            self.assertEqual(read_final_files.cache_info().hits, 2)
+
+    def test_archive_keeps_healthy_rows_beside_a_legacy_schema_and_corrupt_file(self):
+        with TemporaryDirectory() as root:
+            folder = Path(root) / "year=2026" / "month=12" / "day=02"
+            folder.mkdir(parents=True)
+            current = folder / "indiatv_02-12-2026_00-00.parquet"
+            legacy = folder / "indiatv_02-12-2026_00-15.parquet"
+            corrupt = folder / "indiatv_02-12-2026_00-30.parquet"
+            with duckdb.connect() as db:
+                db.execute("""
+                    COPY (SELECT '2026-12-02' AS date, '00:00:09' AS time, 'video' AS video_id,
+                                 'Title' AS title, 11 AS concurrent_viewers, 'is_live' AS status)
+                    TO ? (FORMAT PARQUET)
+                """, [str(current)])
+                db.execute("""
+                    COPY (SELECT '2026-12-02' AS date, '00:15:09' AS time, 'video' AS video_id,
+                                 22 AS concurrent_viewers, 'is_live' AS status)
+                    TO ? (FORMAT PARQUET)
+                """, [str(legacy)])
+            archive = Archive(root)
+            rows, _, errors = archive.read_day(TODAY)
+            self.assertEqual(([(row[3], row[4]) for row in rows], errors), ([("Title", 11), ("", 22)], 0))
+            corrupt.write_bytes(b"incomplete parquet")
+            with self.assertLogs("archive", level="WARNING"):
+                recovered, _, errors = archive.read_day(TODAY)
+            self.assertEqual(recovered, rows)
+            self.assertEqual(errors, 1)
 
 
 if __name__ == "__main__":

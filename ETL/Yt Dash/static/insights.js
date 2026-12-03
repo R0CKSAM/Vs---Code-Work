@@ -2,6 +2,7 @@
 
 (() => {
   const viewMenu = el("dashboardView");
+  const viewOptions = [...viewMenu.querySelectorAll("[data-view]")];
   const body = el("insightBody");
   const controls = el("insightControls");
   const reports = el("insightResults");
@@ -10,19 +11,11 @@
   const count = n => n == null ? "—" : decimal.format(n);
   let selectedTab = "overview";
   let mode = "channel";
-  let search = "";
-  let video = "";
-  let videoChannel = "";
   let chart;
-  let searchTimer;
 
   const views = {
     compare: ["The end date versus yesterday and the previous seven-day median at the same IST minute. The median needs at least three days with data.", showCompare],
     changes: ["Largest rises and drops over 5, 15 and 60 minutes. Every minute in a window must have a usable count.", showChanges],
-    peaks: ["Highest reported minute and the best uninterrupted 15-minute average in the selected period.", showPeaks],
-    share: ["Share at the latest minute on the end date with a count for every channel tracked in the archive that day.", showShare],
-    videos: ["Open a video to see its timeline, peak and share of its channel’s reported audience.", showVideos],
-    heatmap: ["Mean reported concurrency by IST hour. Each cell shows how many minutes contributed.", showHeatmap],
     health: ["Coverage and lookup errors by channel, in minutes. Collector errors are counted separately from audience figures.", showHealth],
   };
 
@@ -144,61 +137,6 @@
     }
   }
 
-  function showPeaks(data) {
-    body.append(table(["Channel", "Peak viewers", "Peak IST", "Best 15-min avg", "Best window IST"],
-      data.rows.map(row => [row.name, count(row.peak), row.peak_at || "—", count(row.average), row.average_at || "—"]),
-      "Peak and sustained audience"));
-  }
-
-  function showShare(data) {
-    metrics(metric("Reported across tracked channels", count(data.total), data.time ? data.date + " · " + data.time + " IST" : "No shared measurement minute"),
-      metric("Channels tracked", count(data.tracked), "Denominator includes all tracked channels for " + data.date));
-    const rows = [...data.rows].sort((a, b) => (b.count ?? -1) - (a.count ?? -1));
-    body.append(table(["Channel", "Concurrent viewers", "Share of tracked audience"],
-      rows.map(row => [row.name, count(row.count), pct(row.share)]), "Channel share"));
-  }
-
-  function showVideos(data) {
-    if (data.detail) {
-      const item = data.detail;
-      body.append(node("h3", item.title), text(item.channel + " · " + item.video));
-      metrics(metric("Peak viewers", count(item.peak)),
-        metric("First live sample", stamp(item.first) + " IST"),
-        metric("Last live sample", stamp(item.last) + " IST"),
-        metric("Share of channel audience", pct(item.share), "Matched minutes while this video had a count"));
-      if (item.band > 1) body.append(text("Chart shows the peak minute in each " + item.band + "-minute band."));
-      drawChart(data.points.map(([label]) => stamp(label)), [{label: "Concurrent viewers", data: data.points.map(row => row[1])}], "Video concurrency timeline in IST");
-    } else if (video) {
-      body.append(text("That video has no live samples in the selected dates and channels."));
-    }
-    body.append(text("Showing " + count(data.rows.length) + " of " + count(data.matches) + " matching live videos."));
-    const rows = data.rows.map(item => {
-      const button = node("button", item.title, "inline-action video-choice");
-      button.type = "button";
-      button.addEventListener("click", () => {
-        video = item.video;
-        videoChannel = item.channel_key;
-        load();
-      });
-      return [button, item.channel, item.video, count(item.peak), stamp(item.last)];
-    });
-    body.append(table(["Video", "Channel", "Video ID", "Peak", "Last live IST"], rows, "Video catalog"));
-  }
-
-  function showHeatmap(data) {
-    const peak = Math.max(1, ...data.rows.flatMap(row => row.hours.map(([value]) => value || 0)));
-    const grid = table(["Date", ...Array.from({length: 24}, (_, hour) => String(hour).padStart(2, "0") + ":00")],
-      data.rows.map(row => [row.date, ...row.hours.map(([value, minutes]) => {
-        const cell = node("span", count(value), "heat-value");
-        cell.dataset.level = value == null ? "missing" : String(Math.min(4, Math.floor(value / peak * 5)));
-        cell.title = value == null ? "No usable count" : count(minutes) + " measured " + (minutes === 1 ? "minute" : "minutes");
-        cell.setAttribute("aria-label", count(value) + " viewers, " + minutes + " measured minutes");
-        return cell;
-      })]), "Hourly concurrency in IST");
-    grid.classList.add("heatmap");
-    body.append(grid);
-  }
-
   function showHealth(data) {
     body.append(table(["Channel", "Last sample IST", "Sampled minutes", "Usable counts", "Coverage", "Lookup / discovery errors", "No live streams", "No sample"],
       data.rows.map(row => [row.name, stamp(row.latest), count(row.samples), count(row.counts),
@@ -221,32 +159,17 @@
       picker.addEventListener("change", () => { mode = picker.value; load(); });
       label.append(picker);
       controls.append(label);
-    } else if (tab === "videos") {
-      const label = node("label", "Find a video");
-      const input = node("input");
-      input.type = "search";
-      input.placeholder = "Title, channel or video ID";
-      input.value = search;
-      input.addEventListener("input", () => {
-        search = input.value;
-        clearTimeout(searchTimer);
-        searchTimer = setTimeout(() => load(true), 250);
-      });
-      const clear = node("button", "Clear video");
-      clear.type = "button";
-      clear.addEventListener("click", () => { video = ""; videoChannel = ""; load(); });
-      label.append(input);
-      controls.append(label, clear);
     }
   }
 
-  function activate(tab, focus = false) {
-    const option = Array.from(viewMenu.options).find(item => item.value === tab);
-    if (!option) return;
-    viewMenu.value = tab;
-    if (focus) viewMenu.focus();
+  function activate(option) {
+    const tab = option.dataset.view;
+    for (const item of viewOptions) {
+      if (item === option) item.setAttribute("aria-current", "page");
+      else item.removeAttribute("aria-current");
+    }
+    closeFilterMenu(el("accountPicker"));
     if (tab !== selectedTab) {
-      clearTimeout(searchTimer);
       selectedTab = tab;
       chart?.destroy();
       chart = null;
@@ -263,20 +186,12 @@
     load();
   }
 
-  viewMenu.value = selectedTab;
-  viewMenu.addEventListener("change", () => activate(viewMenu.value));
+  for (const option of viewOptions) option.addEventListener("click", () => activate(option));
 
   window.ytInsights = {
     selected: () => selectedTab === "overview" ? null : selectedTab,
     addParams(params) {
       if (selectedTab === "changes") params.set("mode", mode);
-      else if (selectedTab === "videos") {
-        if (search) params.set("search", search);
-        if (video) {
-          params.set("video", video);
-          params.set("video_channel", videoChannel);
-        }
-      }
     },
     paint(tab, data) {
       if (tab !== selectedTab) return;
@@ -284,8 +199,6 @@
       chart = null;
       body.replaceChildren();
       views[tab][1](data);
-      const clear = controls.querySelector("button");
-      if (tab === "videos" && clear) clear.disabled = !video;
     },
   };
 })();

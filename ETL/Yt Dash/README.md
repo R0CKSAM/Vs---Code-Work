@@ -51,13 +51,14 @@ For another port that requires a new rule, run with `-AllowFirewall` from elevat
 & '.\ETL\Yt Dash\start-lan.ps1' -Certificate 'C:\certs\yt-chain.pem' -PrivateKey 'C:\certs\yt-key.pem'
 ~~~
 
-Allow up to four minutes for an upstream report response. A cold 31-day
-all-channel query can take about two minutes on the network archive.
+The LAN proxy allows up to 30 minutes for an upstream report response.
+Long-range reports can take several minutes on a cold network archive.
 
-Passwords are hashed. Login and logout require CSRF tokens. Sessions expire
-after eight hours, and password changes revoke existing sessions. Admins can
+Passwords are hashed. Forms require CSRF tokens. Sessions expire after eight
+hours. From the initials menu, signed-in users can change their password and
+keep their current session. The change signs out their other sessions. Admins can
 read the latest 100 audit events at /api/audit. Both roles can view and export
-all dashboard data.
+audience data. Collector health is available to admins.
 
 Admins can open **Manage viewers** from the dashboard header to create viewer
 accounts, reset passwords, and disable or re-enable access. Disabling access
@@ -69,25 +70,35 @@ is running so copied links use that address.
 
 ## How counts work
 
-- A date selection can span up to 31 calendar days. Today's view refreshes
-  every 30 seconds.
-- The chart shows one-minute counts for a single day. For longer ranges, it
-  shows the peak minute in each displayed band. The CSV always uses minute rows.
+- A date selection can span the available archive. Today's view refreshes
+  every 30 seconds while the dashboard is visible. Long-range reports refresh
+  when filters are applied.
+- The chart shows one line per selected channel. Each point is a one-minute
+  count for a single day, or the peak minute in each display band for longer
+  ranges. The chart uses wider bands for longer selections. The CSV streams
+  minute rows for the full selection.
 - Combined concurrency sums the last poll's reported counts for each channel
   within each minute. A person may appear in multiple streams. The latest and
   peak KPIs show how many selected channels reported counts at those times.
-- Missing counts stay blank. An explicit no-live result contributes zero.
+- Missing counts stay blank. A confirmed inactive channel contributes zero.
   Minutes with no reported counts appear as gaps. Historical dates can be partial.
-- Chart.js and Flatpickr are served from the existing RevenueLive vendor assets.
+- Overview uses the Apache ECharts 6.1.0 simple build from the official npm
+  package, served from this dashboard. Chart.js and Flatpickr come from the
+  existing RevenueLive vendor assets.
 
 ## Dashboard views
 
-The View menu in the header includes the overview and seven insight views.
+The initials menu includes the overview and available insight views under **Views**.
 Insight views load only when selected. The date and channel filters apply to
-each view. Same-time comparison and Channel share use the
-selected end date. The comparison loads up to seven prior dates.
+each view. Same-time comparison uses the selected end date and loads up to
+seven prior dates. In Overview, Channel breakdown includes a share pie from the
+latest shared minute on the selected end date. The pie compares the selected
+channels. With a single channel, the KPI cards are shown and the concurrency
+chart spans the row.
 Cold reads load selected channel files where possible, with at most three
-archive reads at a time. The in-memory day cache serves subsequent views.
+archive reads at a time. Previously read Parquet blocks can be reused as the
+collector publishes new files, and repeated overview queries reuse each day's
+calculated channel minutes.
 
 For a like-for-like comparison, health coverage, or a channel share, a usable
 channel minute has counts for its active videos or an explicit no-live result.
@@ -96,8 +107,8 @@ overview continues to show reported totals and their coverage.
 
 Insight titles and enablement live in the TABS mapping in insights.py. Each view's
 calculation has its own function there. Its layout and controls are in
-static/insights.js. Removing a key from TABS removes its menu option and API route.
-Keep the Video drill-down view enabled if you want the overview's Inspect links.
+static/insights.js. The Channel share API supplies the pie in Overview.
+Select a title in Overview's **Live videos** list to open its timeline.
 
 From the workspace root, run the audience and access checks with:
 

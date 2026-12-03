@@ -21,13 +21,14 @@ from flask import Flask, Response, abort, flash, g, jsonify, redirect, render_te
 from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from archive import Archive, IST, MAX_DAYS
+from archive import Archive, IST, chart_band
 from insights import Insights, TABS
 
 ROOT = Path(__file__).resolve().parent
 ARCHIVE = r"Z:\Veto Logs Backup\DO NOT DELETE\source=Youtube"
 SESSION_SECONDS = 8 * 3600
 LOGIN_WINDOW = 15 * 60
+MAX_PASSWORD_ATTEMPTS = 8
 SHARE_DETAILS_TTL = 60
 MIN_PASSWORD_LENGTH = 8
 MAX_PASSWORD_LENGTH = 256
@@ -36,6 +37,13 @@ EMAIL_PATTERN = re.compile(
     r"[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*"
     r"@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
 )
+ACTIVE_SESSION = """
+    FROM sessions s JOIN users u USING(username)
+    WHERE s.token=? AND s.expires>?
+      AND (?=0 OR u.role='viewer')
+      AND NOT EXISTS (SELECT 1 FROM disabled_viewers d WHERE d.username=u.username)
+"""
+STATIC_ENDPOINTS = {"static", "veto_logo", "chart_library", "calendar_library"}
 
 
 def normalize_email(value):
@@ -170,14 +178,12 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False, 
     def load_user():
         if viewer_only and not request.is_secure:
             abort(403)
+        if request.endpoint in {"static", "veto_logo"}:
+            return
         g.db = connect(database)
         token = session.get("token")
-        g.user = g.db.execute("""
-            SELECT u.username, u.role FROM sessions s JOIN users u USING(username)
-            WHERE s.token=? AND s.expires>?
-              AND (?=0 OR u.role='viewer')
-              AND NOT EXISTS (SELECT 1 FROM disabled_viewers d WHERE d.username=u.username)
-        """, (digest(token), time(), viewer_only)).fetchone() if token else None
+        g.user = g.db.execute("SELECT u.username, u.role " + ACTIVE_SESSION,
+                              (digest(token), time(), viewer_only)).fetchone() if token else None
         if request.method == "POST":
             supplied = request.form.get("csrf", "")
             expected = session.get("csrf", "")
@@ -198,7 +204,10 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False, 
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "no-referrer"
-        response.headers["Cache-Control"] = "no-store"
+        if request.endpoint in STATIC_ENDPOINTS and response.status_code in (200, 304):
+            response.headers["Cache-Control"] = "private, no-cache"
+        else:
+            response.headers["Cache-Control"] = "no-store"
         if secure:
             response.headers["Strict-Transport-Security"] = "max-age=31536000"
         return response
@@ -229,7 +238,7 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False, 
                 attempts = g.db.execute(
                     "SELECT count(*) FROM login_failures WHERE client=?", (client,)
                 ).fetchone()[0]
-                if attempts >= 8:
+                if attempts >= MAX_PASSWORD_ATTEMPTS:
                     error, status = "Too many attempts. Try again in 15 minutes.", 429
                 else:
                     user = g.db.execute("""
@@ -264,10 +273,63 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False, 
         session.clear()
         return redirect(url_for("login"))
 
+    def can_view_insight(tab):
+        return tab != "health" or g.user["role"] == "admin"
+
     @app.get("/")
     @require_login
     def dashboard():
-        return render_template("dashboard.html", csrf=session["csrf"], user=dict(g.user), insight_tabs=TABS)
+        visible_tabs = {key: label for key, label in TABS.items() if can_view_insight(key)}
+        return render_template("dashboard.html", csrf=session["csrf"], user=dict(g.user), insight_tabs=visible_tabs)
+
+    @app.route("/account/password", methods=["GET", "POST"])
+    @require_login
+    def change_password():
+        username = g.user["username"]
+        if request.method == "GET":
+            return render_template("password.html", csrf=session["csrf"], username=username,
+                                   password_min_length=MIN_PASSWORD_LENGTH, password_max_length=MAX_PASSWORD_LENGTH)
+
+        current_password = request.form.get("current_password", "")
+        password = request.form.get("password", "")
+        back = url_for("change_password")
+        if not MIN_PASSWORD_LENGTH <= len(password) <= MAX_PASSWORD_LENGTH or password != request.form.get("confirm_password"):
+            flash(f"Enter matching new passwords of {MIN_PASSWORD_LENGTH}–{MAX_PASSWORD_LENGTH} characters.", "error")
+            return redirect(back, code=303)
+
+        old_token = digest(session["token"])
+        attempts_key = "password:" + username
+        with g.db:
+            g.db.execute("BEGIN IMMEDIATE")
+            now = time()
+            current = g.db.execute("SELECT u.password, s.expires " + ACTIVE_SESSION,
+                                   (old_token, now, viewer_only)).fetchone()
+            if not current:
+                abort(403)
+            g.db.execute("DELETE FROM login_failures WHERE client=? AND time<?", (attempts_key, now - LOGIN_WINDOW))
+            attempts = g.db.execute("SELECT count(*) FROM login_failures WHERE client=?", (attempts_key,)).fetchone()[0]
+            if attempts >= MAX_PASSWORD_ATTEMPTS:
+                flash("Too many attempts. Try again in 15 minutes.", "error")
+                return redirect(back, code=303)
+            if len(current_password) > MAX_PASSWORD_LENGTH or not check_password_hash(current["password"], current_password):
+                g.db.execute("INSERT INTO login_failures VALUES (?, ?)", (attempts_key, now))
+                flash("Your current password is incorrect.", "error")
+                return redirect(back, code=303)
+            if password == current_password:
+                flash("Choose a new password that differs from your current password.", "error")
+                return redirect(back, code=303)
+            token = secrets.token_urlsafe(32)
+            g.db.execute("UPDATE users SET password=? WHERE username=?", (generate_password_hash(password), username))
+            g.db.execute("DELETE FROM sessions WHERE username=?", (username,))
+            g.db.execute("INSERT INTO sessions VALUES (?, ?, ?)", (digest(token), username, current["expires"]))
+            g.db.execute("DELETE FROM login_failures WHERE client=?", (attempts_key,))
+            audit(g.db, username, "password_changed")
+        with share_lock:
+            share_details.pop(old_token, None)
+        session.clear()
+        session.update(token=token, csrf=secrets.token_urlsafe(32))
+        flash("Password changed. Other sessions have been signed out.", "success")
+        return redirect(back, code=303)
 
     @app.get("/assets/veto-logo.png")
     def veto_logo():
@@ -375,7 +437,7 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False, 
     def dates():
         today = datetime.now(IST).date()
         available = [d.isoformat() for d in archive.dates() if d <= today]
-        return jsonify(dates=available, today=today.isoformat(), max_days=MAX_DAYS)
+        return jsonify(dates=available, today=today.isoformat())
 
     def selected_channels():
         selected = set(request.args.getlist("channel"))
@@ -389,8 +451,8 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False, 
             start, end = (date.fromisoformat(request.args[key]) for key in ("from", "to"))
         except (KeyError, ValueError):
             abort(400, description="Choose a valid start and end date.")
-        if not 0 <= (end - start).days < MAX_DAYS or end > now.date() or start.year < 2000:
-            abort(400, description=f"Choose up to {MAX_DAYS} days, ending no later than today IST.")
+        if end < start or end > now.date() or start.year < 2000:
+            abort(400, description="Choose a valid date range ending no later than today IST.")
         return start, end, selected_channels(), now
 
     def get_report(*, all_videos=False):
@@ -406,13 +468,22 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False, 
     @app.get("/api/insights/<tab>")
     @require_login
     def insight(tab):
-        if tab not in TABS:
+        if tab not in TABS and tab != "share":
             abort(404)
+        if not can_view_insight(tab):
+            abort(403)
         start, end, selected, now = report_selection()
-        params = {key: request.args.get(key, "")[:160] for key in ("search", "video", "video_channel")}
-        params["mode"] = "video" if request.args.get("mode") == "video" else "channel"
-        params["detail_only"] = tab == "videos" and request.args.get("detail_only") == "1"
+        params = {"mode": "video" if request.args.get("mode") == "video" else "channel"}
         return jsonify(insights.report(tab, start, end, selected, now, params))
+
+    @app.get("/api/insights/videos")
+    @require_login
+    def video_timeline():
+        start, end, selected, now = report_selection()
+        params = {key: request.args.get(key, "")[:160] for key in ("video", "video_channel")}
+        if not all(params.values()):
+            abort(400, description="Choose a video and a channel.")
+        return jsonify(insights.report("videos", start, end, selected, now, params))
 
     @app.get("/api/report")
     @require_login
@@ -420,16 +491,19 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False, 
         result, start, end, now = get_report(all_videos=request.args.get("catalog") == "all")
         points = result.pop("points")
         per_channel = result.pop("channel_minutes")
-        band = 1 if start == end else 5 if (end - start).days < 7 else 15
+        band = chart_band((end - start).days + 1)
         observed = [point for point in points if point[1] is not None]
         latest = observed[-1] if observed else None
         peak = max(observed, key=lambda entry: entry[1], default=None)
+        buckets = range(0, len(points), band)
         channel_series = {}
         for channel in result["channels"]:
             key = channel["key"]
-            minutes = per_channel[key]
-            channel_series[key] = [value for _, value, _ in
-                                   bucket_series([(stamp, minutes.get(stamp), 1) for stamp, _, _ in points], band)]
+            values = [per_channel[key].get(stamp) for stamp, _, _ in points]
+            channel_series[key] = values if band == 1 else [
+                max((value for value in values[start:start + band] if value is not None), default=None)
+                for start in buckets
+            ]
         result.update(
             trend=bucket_series(points, band), channel_series=channel_series, band=band,
             average_total=sum(value for _, value, _ in observed) / len(observed) if observed else None,
@@ -438,6 +512,8 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False, 
             peak_channels=peak[2] if peak else 0,
             peak_minute=peak[0].isoformat(timespec="minutes") if peak else None,
             observed_minutes=len(observed), total_minutes=len(points),
+            range_start=points[0][0].isoformat(timespec="minutes") if points else None,
+            range_end=points[-1][0].isoformat(timespec="minutes") if points else None,
             now=now.replace(tzinfo=None).isoformat(timespec="seconds"),
         )
         return jsonify(result)
@@ -446,18 +522,27 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False, 
     @require_login
     def export():
         result, start, end, _now = get_report()
-        buffer = io.StringIO(newline="")
-        writer = csv.writer(buffer)
-        keys = [channel["key"] for channel in result["channels"]]
         # Channel names originate from files and must remain text in spreadsheet software.
         labels = [channel["name"] for channel in result["channels"]]
         columns = ["'" + label if label.lstrip().startswith(("=", "+", "-", "@")) else label for label in labels]
-        writer.writerow(["minute_ist", "reported_concurrency", "channels_with_counts", *columns])
-        for stamp, count, coverage in result["points"]:
-            writer.writerow([stamp.isoformat(sep=" ", timespec="minutes"), count, coverage,
-                             *(result["channel_minutes"][key].get(stamp) for key in keys)])
+        series = [result["channel_minutes"][channel["key"]] for channel in result["channels"]]
+
+        def rows():
+            with io.StringIO(newline="") as buffer:
+                buffer.write("\ufeff")
+                writer = csv.writer(buffer)
+                writer.writerow(["minute_ist", "reported_concurrency", "channels_with_counts", *columns])
+                for stamp, count, coverage in result["points"]:
+                    writer.writerow([stamp.isoformat(sep=" ", timespec="minutes"), count, coverage,
+                                     *(values.get(stamp) for values in series)])
+                    if buffer.tell() >= 65536:
+                        yield buffer.getvalue()
+                        buffer.seek(0)
+                        buffer.truncate()
+                yield buffer.getvalue()
+
         return Response(
-            "\ufeff" + buffer.getvalue(), mimetype="text/csv",
+            rows(), mimetype="text/csv",
             headers={"Content-Disposition": f'attachment; filename="youtube_concurrency_{start}_to_{end}_IST.csv"'},
         )
 

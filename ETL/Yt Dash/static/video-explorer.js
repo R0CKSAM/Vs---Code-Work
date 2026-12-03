@@ -23,6 +23,7 @@
   let scope;
   let chosen;
   let request;
+  let finishDetailLoading;
   let plot;
   let expanded = false;
 
@@ -58,15 +59,16 @@
     more.hidden = visible === catalog.length;
   }
 
-  function setMessage(text, loading = false) {
+  function setMessage(text) {
     message.textContent = text;
     message.hidden = !text;
-    message.dataset.loading = String(loading);
   }
 
   function clearDetail() {
     request?.abort();
     request = null;
+    finishDetailLoading?.();
+    finishDetailLoading = null;
     plot?.destroy();
     plot = null;
     scrub.oninput = null;
@@ -84,6 +86,7 @@
     chosen = null;
     expanded = false;
     if (pane.open) pane.close();
+    renderLoading();
     workspace.classList.remove("has-video-detail");
     button?.setAttribute("aria-pressed", "false");
     if (restoreFocus) (button || list).focus();
@@ -103,7 +106,14 @@
       pane.scrollTop = scroll;
       window.scrollTo({top: pageScroll, behavior: "instant"});
     }
+    renderLoading();
     heading.focus({preventScroll: true});
+    if (!modal) {
+      const bounds = pane.getBoundingClientRect();
+      if (bounds.top < 0 || bounds.top + Math.min(240, bounds.height) > innerHeight) {
+        pane.scrollIntoView({block: "start"});
+      }
+    }
   }
 
   function openVideo(item, button) {
@@ -133,6 +143,18 @@
     if (!link.hidden) link.href = "https://www.youtube.com/watch?v=" + item.video;
   }
 
+  function setReadingTime(id, value) {
+    const time = el(id);
+    time.hidden = !value;
+    if (value) {
+      time.dateTime = value + "+05:30";
+      time.textContent = formatChartTime(value);
+    } else {
+      time.removeAttribute("datetime");
+      time.textContent = "";
+    }
+  }
+
   function drawDetail(result, hadChart) {
     const {detail, points, last_count: latest} = result;
     const selectedTime = hadChart && scrub.value !== scrub.max ? plot.data.labels[Number(scrub.value)] : null;
@@ -150,7 +172,8 @@
     }
     el("videoDetailPeak").textContent = format(detail.peak);
     el("videoDetailLatest").textContent = format(latest);
-    el("videoDetailLatestTime").textContent = result.last_reading ? stamp(result.last_reading) + " IST" : "";
+    setReadingTime("videoDetailPeakTime", detail.peak_at);
+    setReadingTime("videoDetailLatestTime", result.last_reading);
     const first = points.findIndex(point => point[1] != null);
     const last = points.findLastIndex(point => point[1] != null);
     const notice = [detail.band === 1 ? "One-minute samples" : "Peak minute in each " + detail.band + "-minute band", "IST"];
@@ -247,21 +270,26 @@
       },
     });
     const peak = values.reduce((best, count, index) => count != null && count > values[best] ? index : best, 0);
+    if (values[peak] !== detail.peak) {
+      el("videoChartNote").textContent += " · The card shows the highest individual reading. The chart groups readings by time.";
+    }
     scrub.oninput = () => showReading(Number(scrub.value), plot);
     jumpPeak.onclick = () => showReading(peak, plot);
     jumpLatest.onclick = () => showReading(range.length - 1, plot);
   }
 
   async function loadDetail(quiet = false) {
+    if (quiet && finishDetailLoading) return;
     const controller = new AbortController();
     const {item} = chosen;
     const params = new URLSearchParams({
-      from: scope.from, to: scope.to, video: item.video, video_channel: item.channel_key, detail_only: "1",
+      from: scope.from, to: scope.to, video: item.video, video_channel: item.channel_key,
     });
     for (const key of scope.channels) params.append("channel", key);
     if (!quiet) {
       clearDetail();
-      setMessage("Loading video concurrency…", true);
+      setMessage("");
+      finishDetailLoading = beginLoading("Loading video concurrency");
     } else {
       request?.abort();
     }
@@ -276,7 +304,11 @@
       setMessage(error.message + (quiet && plot ? " The last successful chart is still shown." : ""));
       retry.hidden = false;
     } finally {
-      if (request === controller) pane.removeAttribute("aria-busy");
+      if (request === controller) {
+        pane.removeAttribute("aria-busy");
+        finishDetailLoading?.();
+        finishDetailLoading = null;
+      }
     }
   }
 

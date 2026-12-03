@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="{{ url_for('calendar_library', kind='css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <script defer src="{{ url_for('chart_library') }}"></script>
+  <script defer src="{{ url_for('static', filename='vendor/echarts-6.1.0.simple.min.js') }}"></script>
   <script defer src="{{ url_for('calendar_library', kind='js') }}"></script>
   <script defer src="{{ url_for('static', filename='dashboard.js') }}"></script>
   <script defer src="{{ url_for('static', filename='video-explorer.js') }}"></script>
@@ -16,14 +17,6 @@
   <header class="topbar">
     <div class="shell topbar-inner">
       {% include "_brand.html" %}
-      <div class="account">
-        {% if user.role == 'admin' %}<a class="button manage-viewers-link" href="{{ url_for('viewers') }}">Manage viewers</a>{% endif %}
-        {% with account_email=user.username %}{% include "_account_initial.html" %}{% endwith %}
-        <form method="post" action="{{ url_for('logout') }}">
-          <input type="hidden" name="csrf" value="{{ csrf }}">
-          <button type="submit">Sign out</button>
-        </form>
-      </div>
       <section class="filter-panel" aria-label="Report filters">
         <div class="date-filter">
           <details id="datePicker">
@@ -52,63 +45,94 @@
             </div>
           </details>
         </div>
-        <label class="view-filter"><span class="filter-caption">View</span>
-          <select id="dashboardView">
-            <option value="overview">Overview</option>
-            {% for key, label in insight_tabs.items() %}
-            <option value="{{ key }}">{{ label }}</option>
-            {% endfor %}
-          </select>
-        </label>
         <div class="filter-actions">
           <button id="today" type="button">Today</button>
           <button id="apply" class="primary" type="button">Apply</button>
         </div>
       </section>
+      <details id="accountPicker" class="header-menu">
+        <summary class="account-initial" aria-label="Dashboard menu for {{ user.username }}"><span aria-hidden="true">{{ user.username[:1] | upper }}</span></summary>
+        <div class="picker-panel header-menu-panel">
+          <p class="account-menu-email">{{ user.username }}</p>
+          <a class="button" href="{{ url_for('change_password') }}">Change password</a>
+          <nav id="dashboardView" aria-labelledby="dashboardViewLabel">
+            <h2 id="dashboardViewLabel">Views</h2>
+            <button type="button" data-view="overview" aria-current="page">Overview</button>
+            {% for key, label in insight_tabs.items() %}
+            <button type="button" data-view="{{ key }}">{{ label }}</button>
+            {% endfor %}
+          </nav>
+          <a id="export" class="button" aria-disabled="true">Download CSV</a>
+          {% if user.role == 'admin' %}<a class="button manage-viewers-link" href="{{ url_for('viewers') }}">Manage viewers</a>{% endif %}
+          <form method="post" action="{{ url_for('logout') }}">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button type="submit">Sign out</button>
+          </form>
+        </div>
+      </details>
+      <div class="header-report">
+        <div class="filter-context" role="status">
+          <span id="reportSelection"></span>
+          <span id="filterPending"></span>
+        </div>
+        <div id="feedStatus" class="status" data-state="loading" role="status">Loading data</div>
+      </div>
     </div>
   </header>
   <main class="shell">
-    <div class="report-status">
-      <div class="filter-context" role="status">
-        <span id="reportSelection"></span>
-        <span id="filterPending"></span>
-      </div>
-      <div class="report-actions">
-        <div id="feedStatus" class="status" data-state="loading" role="status">Loading data</div>
-        <a id="export" class="button" aria-disabled="true">Download CSV</a>
-      </div>
-    </div>
     <p id="notice" class="notice" role="status" hidden></p>
 
     <div id="reportResults" class="overview-workspace" role="region" aria-label="YouTube audience overview" aria-busy="true" data-ready="false">
-    <div class="overview-main">
-    <div class="metrics" aria-label="Audience summary">
+    <div id="overviewMetrics" class="metrics" aria-label="Audience summary">
       <section class="metric featured"><h2>Live Concurrency</h2><strong id="latest">—</strong><small id="latestNote"></small></section>
       <section class="metric"><h2>Average Concurrency</h2><strong id="average">—</strong><small>Across minutes with reported counts</small></section>
       <section class="metric"><h2>Peak reported concurrency</h2><strong id="peak">—</strong><small id="peakNote"></small></section>
       <section class="metric"><h2>Current Live Videos</h2><strong id="videos">—</strong><small id="liveVideosNote">Checking current status</small></section>
     </div>
 
+    <div class="overview-analytics">
     <section class="panel chart-panel" aria-labelledby="chartHeading">
-      <div class="section-head">
-        <div><h2 id="chartHeading">Concurrency over time</h2><p id="chartNote">Reported viewers · IST</p></div>
-        <div class="segmented" aria-label="Chart breakdown">
-          <button id="combined" type="button" aria-pressed="false">Combined</button>
-          <button id="byChannel" type="button" aria-pressed="true">By channel</button>
+      <div id="overviewChart" class="overview-chart">
+        <div class="section-head">
+          <div><h2 id="chartHeading">Concurrency over time</h2><p id="chartNote">Reported viewers · IST</p></div>
+          <div class="chart-actions">
+            <button id="showAllChartChannels" type="button" aria-controls="chart chartLegend" aria-disabled="true">Show all channels</button>
+            <button id="expandOverviewChart" type="button" aria-controls="overviewChart" aria-expanded="false">Expand chart</button>
+          </div>
         </div>
+        <div class="chart-frame">
+          <div id="chart" class="overview-chart-plot" role="img" aria-label="Reported YouTube concurrency over time by channel"></div>
+          <span id="overviewHoverPoint" class="overview-hover-point" aria-hidden="true" hidden></span>
+          <div id="overviewHoverReadout" class="overview-hover-readout" hidden>
+            <span id="overviewHoverChannel"></span>
+            <strong id="overviewHoverViewers"></strong>
+            <small id="overviewHoverTime"></small>
+          </div>
+        </div>
+        <div class="chart-time-range" aria-label="Chart time range">
+          <span>Start <time id="chartStart"></time></span>
+          <span>End <time id="chartEnd"></time></span>
+        </div>
+        <div id="chartLegend" class="chart-legend" role="group" aria-label="Channel lines"></div>
       </div>
-      <div class="chart-frame"><canvas id="chart" role="img" aria-label="Reported YouTube concurrency over time"></canvas></div>
-      <div id="chartLegend" class="chart-legend"></div>
     </section>
 
-    <div class="tables">
-      <section class="panel" aria-labelledby="channelHeading">
+      <section id="channelBreakdown" class="panel channel-panel" aria-labelledby="channelHeading" hidden>
         <div class="section-head"><div><h2 id="channelHeading">Channel breakdown</h2><p>Latest sample times may differ. Averages use reported minutes per channel.</p></div></div>
         <div class="table-scroll" role="region" aria-labelledby="channelHeading" tabindex="0"><table>
           <thead><tr><th scope="col">Channel</th><th scope="col">Latest</th><th scope="col">Average</th><th scope="col">Peak</th><th scope="col">Sample IST</th></tr></thead>
           <tbody id="channels"></tbody>
         </table></div>
+        <section class="channel-share" aria-labelledby="channelShareHeading">
+          <h3 id="channelShareHeading">Channel share</h3>
+          <p id="channelShareStatus" role="status"></p>
+          <div id="channelShareFrame" class="channel-share-frame" hidden>
+            <canvas id="channelShareChart" role="img"></canvas>
+          </div>
+        </section>
       </section>
+    </div>
+    <div class="video-workspace">
       <section class="panel video-panel" aria-labelledby="videoHeading">
         <div class="section-head"><div><h2 id="videoHeading">Live videos</h2><p>Select a title to explore its timeline. Sorted by peak viewers.</p></div></div>
         <div id="videoList" class="table-scroll" role="region" aria-labelledby="videoHeading" tabindex="0"><table>
@@ -117,8 +141,6 @@
         </table></div>
         <div class="video-list-footer"><span id="videoListCount" role="status"></span><button id="moreVideos" type="button" hidden>Load more videos</button></div>
       </section>
-    </div>
-    </div>
     <dialog id="videoDetail" class="panel video-detail" aria-labelledby="videoDetailHeading">
       <div class="video-detail-toolbar">
         <p class="video-detail-label">Video concurrency</p>
@@ -136,14 +158,14 @@
         <button id="retryVideoDetail" type="button" hidden>Retry chart</button>
         <div id="videoDetailContent" hidden>
           <dl class="video-stat-grid">
-            <div><dt>Reported peak</dt><dd id="videoDetailPeak"></dd></div>
-            <div><dt>Latest count</dt><dd><span id="videoDetailLatest"></span><small id="videoDetailLatestTime"></small></dd></div>
+            <div><dt title="Highest viewer count YouTube reported in the selected dates">Most viewers at one time</dt><dd><span id="videoDetailPeak"></span><time id="videoDetailPeakTime" hidden></time></dd></div>
+            <div><dt>Latest reported viewer count</dt><dd><span id="videoDetailLatest"></span><time id="videoDetailLatestTime" hidden></time></dd></div>
           </dl>
           <div id="videoChartStage" class="video-chart-stage" hidden>
             <div class="video-chart-header">
               <output id="videoReading" for="videoScrub"><strong id="videoReadingValue"></strong><span id="videoReadingTime"></span></output>
               <div class="video-chart-actions" role="group" aria-label="Jump to a time">
-                <button id="videoJumpPeak" type="button">Chart peak</button>
+                <button id="videoJumpPeak" type="button" title="Jump to the highest point on the chart">Highest point</button>
                 <button id="videoJumpLatest" type="button">Latest</button>
               </div>
             </div>
@@ -159,12 +181,20 @@
       </div>
     </dialog>
     </div>
+    </div>
     <section id="insightResults" class="panel insight-panel" aria-labelledby="insightTitle" data-ready="false" hidden>
       <div class="section-head"><div><h2 id="insightTitle"></h2><p id="insightDescription"></p></div></div>
       <div id="insightControls" class="insight-controls"></div>
       <div id="insightBody" class="insight-body"></div>
     </section>
-    <footer>Combined concurrency sums reported counts within each minute. A person may appear in multiple streams. Missing samples remain blank in the CSV and appear as gaps in the chart.</footer>
+    <footer>Dashboard totals sum reported counts within each minute. A person may appear in multiple streams. Missing samples remain blank in the CSV and appear as gaps in the chart.</footer>
   </main>
+  <dialog id="overviewChartDialog" class="overview-chart-dialog" aria-labelledby="chartHeading"></dialog>
+  <div id="dashboardLoading" class="dashboard-loading" role="status">
+    <div class="dashboard-loading-card">
+      <span class="dashboard-spinner" aria-hidden="true"></span>
+      <span id="dashboardLoadingLabel">Loading dashboard</span>
+    </div>
+  </div>
 </body>
 </html>
