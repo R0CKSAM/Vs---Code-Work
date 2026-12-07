@@ -18,7 +18,7 @@ try{
  const navigate=async route=>{await call('Page.navigate',{url:base+route});};
  const capture=async name=>{const r=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});fs.writeFileSync(path.join(qa,name),Buffer.from(r.data,'base64'));};
  const fill=async(selector,values)=>evaluate(`(()=>{const f=document.querySelector(${JSON.stringify(selector)});for(const[k,v]of Object.entries(${JSON.stringify(values)}))f.elements[k].value=v;f.requestSubmit();})()`);
- const signIn=async(username,password)=>{await wait("document.readyState==='complete'&&typeof document.getElementById('login-form')?.onsubmit==='function'",'Login form');await fill('#login-form',{username,password});};
+ const signIn=async(email,password)=>{await wait("document.readyState==='complete'&&typeof document.getElementById('login-form')?.onsubmit==='function'",'Login form');await fill('#login-form',{email,password});};
  const view=async name=>{await evaluate(`document.querySelector('[data-view-link="${name}"]').click()`);await wait(`!document.getElementById('view-${name}').hidden`,'View '+name);};
  const csv=async id=>evaluate(`(async()=>{const click=HTMLAnchorElement.prototype.click,create=URL.createObjectURL;let blob,name;URL.createObjectURL=function(b){blob=b;return create.call(URL,b);};HTMLAnchorElement.prototype.click=function(){name=this.download;};try{document.getElementById('${id}').click();}finally{HTMLAnchorElement.prototype.click=click;URL.createObjectURL=create;}if(!blob)throw Error('CSV not created');const text=await blob.text();return {name,header:text.split(String.fromCharCode(13,10))[0],rows:text.split(String.fromCharCode(13,10)).length};})()`);
  await call('Page.enable');await call('Runtime.enable');await call('Emulation.setDeviceMetricsOverride',{width:1360,height:1100,deviceScaleFactor:1,mobile:false});
@@ -42,7 +42,7 @@ try{
  await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await sleep(250);result.mobile={overflow:await evaluate('document.documentElement.scrollWidth>innerWidth')};if(result.mobile.overflow)throw Error('Mobile layout overflow');await capture('dashboard-mobile.png');
  await call('Emulation.setDeviceMetricsOverride',{width:1360,height:1100,deviceScaleFactor:1,mobile:false});
  await navigate('/admin');await wait("document.querySelectorAll('#users-body tr').length>0",'Admin user list');await evaluate("document.getElementById('open-create').click()");
- await fill('#user-form',{name:'QA Temporary Viewer',username:credentials.viewer,password:credentials.viewer_password,role:'viewer'});
+ await fill('#user-form',{name:'QA Temporary Viewer',email:credentials.viewer,password:credentials.viewer_password,role:'viewer'});
  await wait("!document.getElementById('user-dialog').open&&!document.getElementById('admin-success').hidden",'Create user');
  await evaluate(`document.getElementById('user-search').value=${JSON.stringify(credentials.viewer)};document.getElementById('user-search').dispatchEvent(new Event('input'));document.querySelector('#users-body button').click()`);
  await wait("document.getElementById('user-dialog').open",'Manage user');await evaluate("document.querySelector('#user-form [name=active]').checked=false;document.getElementById('user-form').requestSubmit()");

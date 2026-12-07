@@ -8,20 +8,25 @@ when it was added; that app cannot bind 8000 simultaneously. No firewall rule
 was changed for the alias. Remote reachability is still unverified.
 To remove it, clear settings.lan_alias_ports, run tools/setup_lan.py and restart.
 ADMIN: /admin (administrator sign-in required)
-INITIAL ACCOUNT: admin. Read the temporary password in data/initial-admin.txt
-on this PC. It must be changed at first sign-in; delete that handoff file after
-changing it. It is excluded from Git and restricted to the Windows owner,
-Administrators and SYSTEM. No credentials are embedded in the extension/UI.
+ADMINISTRATOR EMAIL: smarth.sarin@vetostreaming.com. Use your existing password.
+The former admin login has been migrated; its password and permissions are preserved.
+Fresh installations receive a temporary password in data/initial-admin.txt on this
+PC and require a change at first sign-in. Delete that handoff after changing it.
+The file is excluded from Git and restricted to the Windows owner,
+Administrators and SYSTEM. No passwords are embedded in the extension/UI.
 
 USER MANAGEMENT
-Admin > Add user creates a Viewer or Admin with a temporary password. All new
-users must change their password. Manage lets admins change names/roles,
-disable/re-enable accounts and reset passwords. Disabling or changing role,
+Admin > Add user creates a Viewer or Admin using an email and temporary password.
+All new users must change their password. Manage lets admins change names,
+other users' email addresses/roles, disable/re-enable accounts and reset passwords.
+Email addresses are normalized to lowercase; duplicate/invalid addresses are rejected.
+This is local email/password authentication; it does not send email or use SSO.
+Changing email or role, disabling an account,
 resetting/changing password, and signing out revoke relevant server sessions.
 At least one active admin is required. No open self-registration exists.
 Passwords use Argon2id, sessions have a 30-minute idle / 12-hour absolute expiry,
 and mutations require same-origin requests plus a session CSRF token.
-Local recovery: venv Python + tools/manage_users.py --reset USERNAME (prompts
+Local recovery: venv Python + tools/manage_users.py --reset EMAIL (prompts
 privately for a new temporary password; never put passwords in command lines).
 
 LAN DEPLOYMENT - ONE ADMINISTRATOR STEP STILL REQUIRED

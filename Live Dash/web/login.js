@@ -4,7 +4,7 @@ const reasons={expired:'Your session ended. Please sign in again.',signedout:'Yo
 const message=reasons[new URLSearchParams(location.search).get('reason')];
 const note=document.getElementById('login-note');
 if(message){note.textContent=message;note.hidden=false;}
-const inputs=[form.elements.username,form.elements.password];
+const inputs=[form.elements.email,form.elements.password];
 function clearError(){
  notice.hidden=true;
  for(const input of inputs){input.removeAttribute('aria-invalid');input.removeAttribute('aria-describedby');}
@@ -26,9 +26,9 @@ form.onsubmit=async event=>{
  clearError();note.hidden=true;button.disabled=true;button.textContent='Signing in…';form.setAttribute('aria-busy','true');
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
  try{
-  const response=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:form.elements.username.value,password:form.elements.password.value}),signal:controller.signal});
+  const response=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:form.elements.email.value.trim(),password:form.elements.password.value}),signal:controller.signal});
   if(!response.ok){
-   if(response.status===401)showError('Check your details','Incorrect username or password. Please try again.',true);
+   if(response.status===401)showError('Check your details','Incorrect email or password. Please try again.',true);
    else if(response.status===429)showError('Too many attempts','Please wait 15 minutes before trying again.');
    else if(response.status===403)showError('Sign-in unavailable','Reload this page and try again.');
    else showError('Service unavailable','We couldn’t sign you in right now. Please try again shortly.');

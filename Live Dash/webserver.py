@@ -136,7 +136,7 @@ def create_app(root,store,pipeline,access,settings,offline=False):
 
     @app.post('/api/auth/login')
     def login():
-        data=body();token,identity=access.login(data.get('username'),data.get('password'),request.remote_addr)
+        data=body();token,identity=access.login(data.get('email'),data.get('password'),request.remote_addr)
         response=jsonify(identity)
         response.set_cookie(COOKIE,token,max_age=43200,httponly=True,secure=request.is_secure,samesite='Strict',path='/')
         return response
@@ -146,7 +146,7 @@ def create_app(root,store,pipeline,access,settings,offline=False):
 
     @app.post('/api/auth/logout')
     def logout():
-        access.logout(request.cookies[COOKIE],g.identity['user']['username'],request.remote_addr)
+        access.logout(request.cookies[COOKIE],g.identity['user']['email'],request.remote_addr)
         response=jsonify(ok=True);response.delete_cookie(COOKIE,path='/',secure=request.is_secure,httponly=True,samesite='Strict');return response
 
     @app.post('/api/auth/password')
@@ -159,16 +159,16 @@ def create_app(root,store,pipeline,access,settings,offline=False):
 
     @app.post('/api/admin/users')
     def add_user():
-        data=body();user_id=access.create(data.get('username'),data.get('name'),data.get('password'),data.get('role','viewer'),g.identity['user']['username'],request.remote_addr)
+        data=body();user_id=access.create(data.get('email'),data.get('name'),data.get('password'),data.get('role','viewer'),g.identity['user']['email'],request.remote_addr)
         return jsonify(ok=True,id=user_id),201
 
     @app.post('/api/admin/users/<int:user_id>')
     def edit_user(user_id):
-        access.update(user_id,body(),g.identity['user']['username'],request.remote_addr);return jsonify(ok=True)
+        access.update(user_id,body(),g.identity['user']['email'],request.remote_addr);return jsonify(ok=True)
 
     @app.post('/api/admin/users/<int:user_id>/password')
     def reset_user(user_id):
-        access.reset_password(user_id,body().get('password'),g.identity['user']['username'],request.remote_addr);return jsonify(ok=True)
+        access.reset_password(user_id,body().get('password'),g.identity['user']['email'],request.remote_addr);return jsonify(ok=True)
 
     @app.get('/api/admin/audit')
     def audit():return jsonify(events=access.history())

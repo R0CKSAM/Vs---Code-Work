@@ -22,10 +22,15 @@ def password_valid(value):
     return value
 
 
-def valid_username(value):
+def valid_email(value):
     value=str(value or '').strip().lower()
-    if not re.fullmatch(r'[a-z0-9][a-z0-9._@-]{2,63}',value):
-        raise AccessError('Username must be 3–64 letters, numbers, dots, @, underscores or hyphens.')
+    if len(value)>254 or value.count('@')!=1:
+        raise AccessError('Enter a valid email address.')
+    local,domain=value.split('@');labels=domain.split('.')
+    if (not 1<=len(local)<=64 or not re.fullmatch(r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]+",local)
+        or local.startswith('.') or local.endswith('.') or '..' in local or len(labels)<2
+        or any(not re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?',label) for label in labels)):
+        raise AccessError('Enter a valid email address.')
     return value
 
 
@@ -63,12 +68,13 @@ class AccessStore:
 
     def audit(self,actor,action,target='',ip=''):
         self.con.execute('INSERT INTO audit(at,actor,action,target,ip) VALUES (?,?,?,?,?)',
-                         [self.clock(),str(actor)[:64],action,str(target)[:64],str(ip)[:64]])
+                         [self.clock(),str(actor)[:254],action,str(target)[:254],str(ip)[:64]])
         self.con.execute('DELETE FROM audit WHERE id<(SELECT coalesce(max(id),0)-10000 FROM audit)')
 
     @staticmethod
     def public(row):
-        return {k:row[k] for k in ('id','username','name','role','active','must_change','created_at','last_login')}
+        # Retain the existing SQLite column to preserve account IDs and foreign keys.
+        return {'email':row['username'],**{k:row[k] for k in ('id','name','role','active','must_change','created_at','last_login')}}
 
     def users(self):
         with self.lock:return [self.public(r) for r in self.con.execute('SELECT * FROM users ORDER BY username')]
@@ -76,8 +82,8 @@ class AccessStore:
     def history(self):
         with self.lock:return [dict(r) for r in self.con.execute('SELECT at,actor,action,target,ip FROM audit ORDER BY id DESC LIMIT 100')]
 
-    def create(self,username,name,password,role='viewer',actor='local setup',ip='',must_change=True):
-        username=valid_username(username);name=str(name or '').strip()
+    def create(self,email,name,password,role='viewer',actor='local setup',ip='',must_change=True):
+        username=valid_email(email);name=str(name or '').strip()
         if not 1<=len(name)<=80:raise AccessError('Enter a display name of up to 80 characters.')
         if role not in ('admin','viewer'):raise AccessError('Choose Admin or Viewer.')
         encoded=PASSWORDS.hash(password_valid(password))
@@ -85,13 +91,13 @@ class AccessStore:
             try:
                 result=self.con.execute('INSERT INTO users(username,name,password_hash,role,must_change,created_at) VALUES (?,?,?,?,?,?)',
                                         [username,name,encoded,role,int(must_change),self.clock()])
-            except sqlite3.IntegrityError:raise AccessError('That username already exists.') from None
+            except sqlite3.IntegrityError:raise AccessError('That email address already has an account.') from None
             self.audit(actor,'user.created',username,ip)
             return result.lastrowid
 
-    def login(self,username,password,ip):
-        username=str(username or '').strip().lower()[:128];ip=str(ip)[:64];now=self.clock()
-        if not isinstance(password,str) or len(password)>128:raise AccessError('Incorrect username or password.',401)
+    def login(self,email,password,ip):
+        username=str(email or '').strip().lower()[:255];ip=str(ip)[:64];now=self.clock()
+        if not isinstance(password,str) or len(password)>128:raise AccessError('Incorrect email or password.',401)
         with self.lock:
             self.con.execute('DELETE FROM attempts WHERE at<?',[now-900])
             ip_count,user_count=self.con.execute('SELECT count(*) FILTER (WHERE ip=?),count(*) FILTER (WHERE username=?) FROM attempts',[ip,username]).fetchone()
@@ -99,9 +105,11 @@ class AccessStore:
             row=self.con.execute('SELECT * FROM users WHERE username=?',[username]).fetchone()
             try:valid=PASSWORDS.verify(row['password_hash'] if row else self.dummy,password)
             except (VerificationError,InvalidHashError):valid=False
-            if not row or not valid or not row['active']:
+            try:valid_email(username);valid_address=True
+            except AccessError:valid_address=False
+            if not row or not valid or not row['active'] or not valid_address:
                 self.con.execute('INSERT INTO attempts VALUES (?,?,?)',[ip,username,now]);self.audit(username,'login.failed','',ip)
-                raise AccessError('Incorrect username or password.',401)
+                raise AccessError('Incorrect email or password.',401)
             with self.transaction():
                 self.con.execute('DELETE FROM attempts WHERE username=?',[username])
                 self.con.execute('DELETE FROM sessions WHERE expires_at<=? OR last_seen<?',[now,now-1800])
@@ -133,13 +141,16 @@ class AccessStore:
             row=self.con.execute('SELECT * FROM users WHERE id=?',[user_id]).fetchone()
             if not row:raise AccessError('User not found.',404)
             role=changes.get('role',row['role']);active=changes.get('active',bool(row['active']));name=str(changes.get('name',row['name'])).strip()
+            email=valid_email(changes['email']) if 'email' in changes else row['username']
             if role not in ('viewer','admin') or not isinstance(active,bool) or not 1<=len(name)<=80:raise AccessError('Check the name, role and account status.')
             if row['role']=='admin' and row['active'] and (role!='admin' or not active):
                 count=self.con.execute("SELECT count(*) FROM users WHERE active=1 AND role='admin'").fetchone()[0]
                 if count<=1:raise AccessError('Keep at least one active administrator.')
-            self.con.execute('UPDATE users SET role=?,active=?,name=? WHERE id=?',[role,int(active),name,user_id])
-            if role!=row['role'] or active!=bool(row['active']):self.con.execute('DELETE FROM sessions WHERE user_id=?',[user_id])
-            self.audit(actor,'user.updated',row['username'],ip)
+            try:self.con.execute('UPDATE users SET role=?,active=?,name=?,username=? WHERE id=?',[role,int(active),name,email,user_id])
+            except sqlite3.IntegrityError:raise AccessError('That email address already has an account.') from None
+            if role!=row['role'] or active!=bool(row['active']) or email!=row['username']:self.con.execute('DELETE FROM sessions WHERE user_id=?',[user_id])
+            if email!=row['username']:self.audit(row['username'],'email.changed',email,ip)
+            self.audit(actor,'user.updated',email,ip)
 
     def reset_password(self,user_id,password,actor,ip=''):
         encoded=PASSWORDS.hash(password_valid(password))

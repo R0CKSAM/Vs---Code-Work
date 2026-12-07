@@ -9,7 +9,7 @@
 <div class="login-feedback login-feedback-error" id="login-error" role="alert" tabindex="-1" hidden><span class="login-feedback-icon" aria-hidden="true">!</span><div><strong id="login-error-title">Unable to sign in</strong><p id="login-error-message"></p></div></div>
 <p class="login-feedback login-feedback-note" id="login-note" role="status" hidden></p>
 <form method="post" id="login-form">
-<label for="login-username">Username<input id="login-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="64"></label>
+<label for="login-email">Email<input id="login-email" name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="254"></label>
 <label for="login-password">Password<span class="login-password-wrap"><input id="login-password" name="password" type="password" autocomplete="current-password" required maxlength="128"><button id="show-password" class="login-reveal" type="button" aria-label="Show password" aria-controls="login-password" aria-pressed="false">Show</button></span></label>
 <button class="login-submit" type="submit">Sign in</button>
 </form>

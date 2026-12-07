@@ -18,20 +18,22 @@ try{
  const navigate=async route=>{await call('Page.navigate',{url:base+route});};
  const capture=async name=>{const r=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});fs.writeFileSync(path.join(qa,name),Buffer.from(r.data,'base64'));};
  const fill=async(selector,values)=>evaluate(`(()=>{const f=document.querySelector(${JSON.stringify(selector)});for(const[k,v]of Object.entries(${JSON.stringify(values)}))f.elements[k].value=v;f.requestSubmit();})()`);
- const signIn=async(username,password)=>{await wait("document.readyState==='complete'&&typeof document.getElementById('login-form')?.onsubmit==='function'",'Login form');await fill('#login-form',{username,password});};
+ const signIn=async(email,password)=>{await wait("document.readyState==='complete'&&typeof document.getElementById('login-form')?.onsubmit==='function'",'Login form');await fill('#login-form',{email,password});};
  await call('Page.enable');await call('Runtime.enable');
  await call('Emulation.setDeviceMetricsOverride',{width:1360,height:960,deviceScaleFactor:1,mobile:false});
  await navigate('/login');await wait("typeof document.getElementById('login-form')?.onsubmit==='function'",'Login ready');
  await wait("document.querySelector('.login-veto-logo').complete&&document.querySelector('.login-veto-logo').naturalWidth>0",'Original Veto logo');await capture('login-veto-desktop.png');
  result.desktop=await evaluate(`({horizontalOverflow:document.documentElement.scrollWidth>innerWidth,method:document.getElementById('login-form').method,submitButtons:document.querySelectorAll('#login-form button[type=submit]').length,passwordHidden:document.getElementById('login-password').type==='password'})`);
  if(result.desktop.horizontalOverflow||result.desktop.method!=='post'||result.desktop.submitButtons!==1||!result.desktop.passwordHidden)throw Error('Login structure failed');
+ result.email=await evaluate("({type:document.getElementById('login-email').type,maxLength:document.getElementById('login-email').maxLength,autocomplete:document.getElementById('login-email').autocomplete,label:document.querySelector('label[for=login-email]').childNodes[0].textContent})");
+ if(result.email.type!=='email'||result.email.maxLength!==254||result.email.label!=='Email')throw Error('Email sign-in form failed');
  result.typography=await evaluate(`({brand:getComputedStyle(document.querySelector('.login-brand-line')).fontSize,heading:getComputedStyle(document.getElementById('login-title')).fontSize,submit:getComputedStyle(document.querySelector('.login-submit')).fontSize,helpRemoved:!document.body.textContent.includes('Need access?')})`);
  if(!result.typography.helpRemoved||result.typography.heading!=='54px')throw Error('Login typography or removed help failed');
  await evaluate("document.getElementById('login-password').value='Example text';document.getElementById('show-password').click()");
  if(!await evaluate("document.getElementById('login-password').type==='text'&&document.getElementById('show-password').getAttribute('aria-pressed')==='true'"))throw Error('Show password failed');
  await evaluate("document.getElementById('show-password').click()");
  if(!await evaluate("document.getElementById('login-password').type==='password'"))throw Error('Hide password failed');
- await fill('#login-form',{username:'login_ui_audit',password:'Invalid-example-password'});
+ await fill('#login-form',{email:'login_ui_audit@example.test',password:'Invalid-example-password'});
  await wait("!document.getElementById('login-error').hidden&&document.getElementById('login-form').getAttribute('aria-busy')==='false'",'Invalid credentials notice');
  result.invalidCredentials=await evaluate("document.getElementById('login-error').textContent");
  if(!await evaluate("document.activeElement.id==='login-error'&&document.getElementById('login-password').getAttribute('aria-invalid')==='true'"))throw Error('Accessible invalid credential state failed');
@@ -42,13 +44,13 @@ try{
  result.errorStates=[];
  for(const [kind,title]of [['429','Too many attempts'],['503','Service unavailable'],['403','Sign-in unavailable'],['malformed','Service unavailable'],['network','Can’t connect'],['timeout','Taking longer than expected']]){
   await evaluate(`window.fetch=async()=>{const kind=${JSON.stringify(kind)};if(kind==='network')throw new TypeError('Failed to fetch');if(kind==='timeout')throw new DOMException('Aborted','AbortError');return new Response(kind==='malformed'?'not json':'<html>internal details</html>',{status:kind==='malformed'?200:Number(kind)});}`);
-  await fill('#login-form',{username:'login_ui_audit',password:'Invalid-example-password'});
+  await fill('#login-form',{email:'login_ui_audit@example.test',password:'Invalid-example-password'});
   await wait(`!document.getElementById('login-error').hidden&&document.getElementById('login-form').getAttribute('aria-busy')==='false'&&document.getElementById('login-error-title').textContent===${JSON.stringify(title)}`,'Error state '+kind);
   if(!await evaluate("!document.querySelector('.login-submit').disabled&&!document.getElementById('login-error').textContent.includes('internal details')&&!document.getElementById('login-password').hasAttribute('aria-invalid')"))throw Error('Error recovery failed: '+kind);
   result.errorStates.push(kind);
  }
  await evaluate("window.qaCalls=0;window.fetch=()=>{window.qaCalls++;return new Promise(resolve=>window.qaRelease=()=>resolve(new Response('{}',{status:503})));}");
- await fill('#login-form',{username:'login_ui_audit',password:'Invalid-example-password'});
+ await fill('#login-form',{email:'login_ui_audit@example.test',password:'Invalid-example-password'});
  await evaluate("document.getElementById('login-form').requestSubmit()");
  if(!await evaluate("window.qaCalls===1&&document.querySelector('.login-submit').disabled&&document.getElementById('login-form').getAttribute('aria-busy')==='true'"))throw Error('Duplicate submit prevention failed');
  await evaluate('window.qaRelease()');await wait("document.getElementById('login-form').getAttribute('aria-busy')==='false'",'Pending request recovery');
@@ -64,7 +66,7 @@ try{
  if(result.mobile.horizontalOverflow||result.mobile.buttonHeight<44||!result.mobile.reducedMotion)throw Error('Mobile or reduced-motion failed');
  await capture('login-veto-mobile.png');
  await evaluate("window.qaOriginalFetch=window.fetch;window.fetch=async()=>new Response('{}',{status:401})");
- await fill('#login-form',{username:'login_ui_audit',password:'Invalid-example-password'});await wait("!document.getElementById('login-error').hidden",'Mobile error');
+ await fill('#login-form',{email:'login_ui_audit@example.test',password:'Invalid-example-password'});await wait("!document.getElementById('login-error').hidden",'Mobile error');
  if(await evaluate('document.documentElement.scrollWidth>innerWidth'))throw Error('Mobile error overflow');
  await capture('login-veto-error-mobile.png');await evaluate('window.fetch=window.qaOriginalFetch');
  await call('Emulation.setDeviceMetricsOverride',{width:320,height:640,deviceScaleFactor:1,mobile:true});
