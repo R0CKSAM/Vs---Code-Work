@@ -156,3 +156,46 @@ def calculate_series(con, start, end, filters, allowed, interval=60):
     peak = max(values, key=lambda p:p['users']) if values else None
     return {'points':points,'interval_seconds':interval,'from_ts':start,'to_ts_exclusive':end,
             'peak':peak,'definition':'Exact distinct non-empty client IPs per interval. Not additive across intervals.'}
+
+
+def calculate_channel_series(con,start,end,filters,allowed,interval=60,group_field='mapped_channel'):
+    if interval not in (60,300,900,3600):
+        raise ValueError('Choose a 1, 5, 15 or 60 minute interval.')
+    if group_field not in ('mapped_channel','channel_name'):
+        raise ValueError('Choose approved channel labels or app channel names.')
+    condition,params=filter_sql(filters,allowed)
+    group=quote(group_field)
+    label=f"coalesce(nullif({group},''),'Other')" if group_field=='mapped_channel' else f"nullif({group},'')"
+    rows=con.execute(f'''WITH scoped AS MATERIALIZED (
+        SELECT cast(floor((_ts+19800)/?)*?-19800 AS BIGINT) AS bucket,
+            {label} AS channel_label,nullif(cliIP,'') AS ip,
+            (ends_with(reqPath,'.ts') AND try_cast(statusCode AS INTEGER) IN (200,206)
+             AND regexp_matches(reqPath,'[-_][0-9]+\\.ts$')) AS eligible
+        FROM requests WHERE _ts>=? AND _ts<? {condition}
+      ) SELECT bucket,channel_label,count(DISTINCT ip),count(*) FILTER (WHERE eligible),count(*),
+          grouping(bucket) AS is_total,grouping(channel_label) AS is_grand
+      FROM scoped GROUP BY GROUPING SETS ((bucket,channel_label),(channel_label),())''',
+      [interval,interval,start,end,*params]).fetchall()
+    channels={};scope_requests=scope_users=scope_segments=unlabeled=0
+    for bucket,label,users,segments,requests,total,grand in rows:
+        if grand:
+            scope_requests=requests;scope_users=users;scope_segments=segments
+            continue
+        if label is None:
+            if total:unlabeled=requests
+            continue
+        item=channels.setdefault(label,{'name':label,'points':[],'total_users':0,
+                                        'total_minutes':0,'requests':0,'summed_interval_users':0})
+        if total:
+            item.update(total_users=users,total_minutes=round(segments/10,3),requests=requests)
+        else:
+            item['points'].append([int(bucket),users,round(segments/10,3),requests])
+            item['summed_interval_users']+=users
+    result=sorted(channels.values(),key=lambda item:(-item['requests'],item['name']))
+    for item in result:item['points'].sort(key=lambda p:p[0])
+    return {'channels':result,'interval_seconds':interval,'from_ts':start,'to_ts_exclusive':end,
+            'group_field':group_field,'scope_requests':scope_requests,'scope_users':scope_users,
+            'scope_playtime_minutes':round(scope_segments/10,3),'included_requests':scope_requests-unlabeled,
+            'excluded_missing_channel_requests':unlabeled,
+            'users_definition':'Exact distinct non-empty IPs per channel and interval; legend uniques span the selected range.',
+            'playtime_definition':'Numbered .ts requests with status 200/206, estimated at six seconds per request; values in minutes.'}

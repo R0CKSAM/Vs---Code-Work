@@ -21,7 +21,7 @@ import duckdb
 import orjson
 import pyarrow as pa
 
-from metrics import RAW_FIELDS, EXTRA_FIELDS, bounds, calculate, calculate_series, filter_sql, normalize, quote
+from metrics import RAW_FIELDS, EXTRA_FIELDS, bounds, calculate, calculate_series, calculate_channel_series, filter_sql, normalize, quote
 from source import connect, object_stamp, partitions
 from channels import DERIVED_FIELDS,current_mapper
 
@@ -235,6 +235,25 @@ class Store:
                 [start, time.time(), *params, search[:200]]).fetchall()
             return [{'value': value, 'requests': count} for value, count in rows]
 
+    def channel_series(self,filters,interval=60,window=0,group='mapped_channel',at=None,start=None):
+        self.roll_day()
+        if interval not in (60,300,900,3600):
+            raise ValueError('Choose a 1, 5, 15 or 60 minute interval.')
+        if window not in (0,3600,10800,21600):
+            raise ValueError('Choose today, last hour, last 3 hours or last 6 hours.')
+        if group not in ('mapped_channel','channel_name'):
+            raise ValueError('Choose approved channel labels or app channel names.')
+        day,midnight,end=self.query_range(at,start)
+        begin=max(midnight,math.floor((end-window+19800)/interval)*interval-19800) if window else midnight
+        with self.lock:
+            key=('channel_series',self.revision,end if at is not None else int(end//10),begin,interval,group,json.dumps(filters,sort_keys=True))
+            if key not in self.cache:
+                result=calculate_channel_series(self.con,begin,end,filters,self.fields,interval,group)
+                result.update(day=day,calculated_at=time.time(),revision=self.revision)
+                self.cache[key]=result
+                while len(self.cache)>32:self.cache.popitem(last=False)
+            return self.cache[key]
+
 
 class Pipeline:
     def __init__(self, store, settings):
@@ -444,6 +463,10 @@ def serve(settings, offline=False):
                 elif url.path == '/api/options':
                     self.send({'values': store.options(args.get('field',[''])[0],
                                                        args.get('search',[''])[0], filters)})
+                elif url.path == '/api/channel-series':
+                    self.send(store.channel_series(filters,int(args.get('interval',['60'])[0]),
+                        int(args.get('window',['0'])[0]),args.get('group',['mapped_channel'])[0],
+                        args.get('at',[None])[0],args.get('from',[None])[0]))
                 elif url.path == '/health':
                     self.send({'ok': True, 'service': 'Live Dash', 'pid': os.getpid()})
                 elif url.path == '/comparison':
@@ -452,9 +475,9 @@ def serve(settings, offline=False):
                         self.send(report.read_bytes(),content_type='text/html; charset=utf-8')
                     else:
                         self.send({'error':'No Grafana comparison snapshot is available yet.'},404)
-                elif url.path in ('/', '/app.js', '/chart.js', '/style.css'):
-                    name = {'/':'index.html', '/app.js':'app.js', '/chart.js':'chart.js', '/style.css':'style.css'}[url.path]
-                    mime = {'index.html':'text/html', 'app.js':'text/javascript', 'chart.js':'text/javascript', 'style.css':'text/css'}[name]
+                elif url.path in ('/', '/app.js', '/chart.js', '/channel-charts.js', '/style.css'):
+                    name = {'/':'index.html', '/app.js':'app.js', '/chart.js':'chart.js', '/channel-charts.js':'channel-charts.js', '/style.css':'style.css'}[url.path]
+                    mime = {'index.html':'text/html', 'app.js':'text/javascript', 'chart.js':'text/javascript', 'channel-charts.js':'text/javascript', 'style.css':'text/css'}[name]
                     self.send((ROOT / 'web' / name).read_bytes(), content_type=mime+'; charset=utf-8')
                 else:
                     self.send({'error':'Not found'},404)

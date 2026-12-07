@@ -74,6 +74,28 @@ Unique IPs are counted across the entire interval, not summed from minute counts
 The last five minutes are marked provisional because S3 delivery may lag. Initial
 backfill can also change older points. Hourly buckets align to IST midnight.
 
+CHANNEL CHARTS
+Use the Channel charts link at the top, or scroll below the nine cards:
+- Playtime by Channel: estimated minutes per bucket from eligible numbered TS
+  requests, status 200/206, six seconds per request. Legend totals sum minutes.
+- Total Users (Based on Uniq IP): exact distinct IPs per channel/bucket. Legend
+  totals deduplicate over the full selected range; they are not sums of points.
+  The same IP can appear under several channels.
+
+Both charts share Show/Interval/Channel labels controls and all main filters.
+Approved channel mappings is the default. App channel names uses only populated
+raw channel_name values, matching the saved Grafana panel's field condition.
+Grafana's extra enrichment is not recreated by that selection; the UI shows the
+number of requests excluded for missing app channel names.
+
+Click legend names to show/hide channels, Only to isolate one, Show all/Hide all
+to reset visibility, and Find a channel to search the legend. Hiding lines changes
+the view only. CSV exports every returned channel with both minutes and users.
+Hover/tap for interval values; keyboard arrows move the tooltip. Recent intervals
+are provisional. Missing intervals are gaps instead of invented observations.
+The two charts share one aggregate query against the existing database; source
+logs are not duplicated. The original combined IP chart stays available below.
+
 GRAFANA COMPARISON
 The dashboard's saved-comparison link opens http://127.0.0.1:8788/comparison.
 This is a dated, fixed-window snapshot with no filters, not a live Grafana feed.

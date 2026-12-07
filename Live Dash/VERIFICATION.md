@@ -37,3 +37,11 @@ The final graceful Stop/Start launcher check also passed. Saved progress resumed
 - Approximately 99.384% of requests in the checked window matched approved labels; the remaining 49,065 requests stayed Other.
 - All fifteen automated checks pass, including comparison with the shared candidate/resolve functions, full-ID matching, staging restrictions, migration, mapping-version changes, and unchanged raw channel_name.
 - Chrome tests passed for India TV filtering across the cards and graph, the existing HTTP filter, interval/range controls and mobile overflow.
+
+## Channel trend charts — 7 December 2026
+
+- Added Playtime by Channel and Total Users (Based on Uniq IP) as independent multi-line charts with shared range, bucket and label-source controls.
+- Grouped-query totals preserve exact distinct users per channel over the selected range. Minutes follow Grafana panel 34's six-second numbered-TS rule; app-name mode also uses its populated-channel condition. Approved-map mode is explicitly labeled separately.
+- Live query returned 48 approved channel groups and approximately 40,659 loaded channel/bucket points in about 1.56 seconds. Aggregated channel playtime summed exactly to the scoped eligible-segment estimate at that checkpoint.
+- All eighteen automated checks pass, including per-channel deduplication, five-minute resampling, missing app-name exclusions, global filters, empty results and invalid controls.
+- Chrome checks pass for both new charts, legend isolation/hiding/search, hover values, global channel filtering, range/interval controls, app-name mode, CSV content, and mobile overflow. CSV checking reads the generated Blob directly without relaxing the application's CSP.

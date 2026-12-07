@@ -83,7 +83,7 @@
    $('chart-error').hidden=false;$('chart-error').textContent='Graph unavailable: '+(error.name==='AbortError'?'request took too long.':error.message)+' Refresh to try again.';
   }finally{clearTimeout(timer);}
  }
- function invalidate(){generation++;if(controller)controller.abort();data=null;$('chart-tooltip').hidden=true;$('audience-chart').replaceChildren();$('chart-empty').hidden=false;$('chart-empty').textContent='Updating graph for your filters…';$('chart-rows').replaceChildren();$('chart-csv').disabled=true;$('chart-peak').textContent='Peak: —';$('chart-latest').textContent='Latest interval: —';}
+ function invalidate(nextFilters){if(nextFilters)filters=JSON.parse(JSON.stringify(nextFilters));generation++;if(controller)controller.abort();data=null;$('chart-tooltip').hidden=true;$('audience-chart').replaceChildren();$('chart-empty').hidden=false;$('chart-empty').textContent='Updating graph for your filters…';$('chart-rows').replaceChildren();$('chart-csv').disabled=true;$('chart-peak').textContent='Peak: —';$('chart-latest').textContent='Latest interval: —';}
  for(const id of ['chart-window','chart-interval'])$(id).onchange=()=>refresh(filters);
  $('chart-csv').onclick=()=>{
   if(!data)return;
