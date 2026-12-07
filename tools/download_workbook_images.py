@@ -98,6 +98,7 @@ def main():
     for sheet in workbook:
         rows = iter(sheet.values)
         header = [str(v or '').strip().lower() for v in next(rows, ())]
+        header = ['url' if name in {'image url', 'image_url'} else name for name in header]
         if not {'category_name', 'vod_key', 'url'} <= set(header):
             continue
         for number, values in enumerate(rows, 2):
