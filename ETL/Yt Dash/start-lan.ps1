@@ -63,7 +63,7 @@ try {
     $env:YT_DASH_TRUSTED_HOSTS = $Hostname
     $env:YT_DASH_SHARE_ORIGIN = $origin
     $backend = Start-Process -FilePath $python -WorkingDirectory $dashboard -WindowStyle Hidden -PassThru `
-        -ArgumentList @('-u', 'app.py', 'serve', '--port', "$BackendPort", '--https-cookie', '--viewer-only') `
+        -ArgumentList @('-u', ('"{0}"' -f (Join-Path $dashboard 'app.py')), 'serve', '--port', "$BackendPort", '--https-cookie', '--viewer-only') `
         -RedirectStandardOutput (Join-Path $runtime 'backend.out.log') -RedirectStandardError (Join-Path $runtime 'backend.err.log')
 } finally {
     $env:YT_DASH_TRUSTED_HOSTS = $previousHosts
