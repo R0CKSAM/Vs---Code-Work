@@ -1,0 +1,130 @@
+"""Testable Grafana KPI definitions, calculated with exact local distinct counts."""
+import datetime as dt
+import math
+import re
+from urllib.parse import parse_qs, unquote
+from zoneinfo import ZoneInfo
+
+IST = ZoneInfo('Asia/Kolkata')
+PARAMS = {
+    'device_id': 'device_id', 'session_id': 'session_id',
+    'channel_name': 'channel_name', 'channel': 'channel',
+    'content_title': 'content_title', 'content_type': 'content_type',
+    'category_name': 'category_name', 'app_platform': 'platform', 'app_device': 'device',
+}
+RAW_FIELDS = '''UA accLang arlid asn billingRegion breadcrumbs bytes cacheStatus cacheable city cliIP
+cmcd contentProtectionInfo cookie country cp customField deliveryFormat deliveryPolicyId
+deliveryPolicyReqStatus deliveryType dnsLookupTimeMSec downloadInitiated downloadTime
+downloadsCompleted edgeAttempts edgeIP edgeIPBinding errorCode ewExecutionInfo ewUsageInfo
+fileSizeBucket lastByte maxAgeSec mediaEncryption objSize overheadBytes prefetchMidgressHits
+proto queryStr range referer reqEndTimeMSec reqHost reqId reqMethod reqPath reqPort reqTimeSec
+rspContentLen rspContentType securityRules serverCountry startupError state statusCode streamId
+throughput timeToFirstByte tlsEarlyData tlsOverheadTimeMSec tlsVersion totalBytes transferTimeMSec
+turnAroundTimeMSec uncompressedSize version xForwardedFor'''.split()
+EXTRA_FIELDS = [*PARAMS, 'URL', 'stream_path']
+MASTER_NAMES = ['main.m3u8', 'satsangmaster.m3u8', 'sanskarmaster.m3u8',
+                'index.m3u8', 'shubhmaster.m3u8', 'playlist.m3u8', 'master.m3u8']
+KPI_KEYS = ['devices', 'sessions', 'ips', 'new_devices', 'returning_devices',
+            'ip_ua_sessions', 'views', 'hours', 'avg_minutes']
+
+
+def bounds(now=None):
+    moment = dt.datetime.fromtimestamp(now, IST) if now is not None else dt.datetime.now(IST)
+    start = moment.replace(hour=0, minute=0, second=0, microsecond=0)
+    return moment.date().isoformat(), start.timestamp(), (start + dt.timedelta(days=1)).timestamp()
+
+
+def quote(name):
+    return '"' + name.replace('"', '""') + '"'
+
+
+def normalize(record):
+    try:
+        stamp = float(record.get('reqTimeSec', ''))
+        if stamp > 10_000_000_000:
+            stamp /= 1000
+        if not math.isfinite(stamp) or stamp < 0:
+            return None
+    except (ValueError, TypeError, OverflowError):
+        return None
+    row = {k: ('' if v is None else str(v)) for k, v in record.items()
+           if re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{0,79}', k)}
+    raw = str(record.get('queryStr') or '')
+    if '=' not in raw and '%3d' in raw.casefold():
+        raw = unquote(raw)
+    query = {k.casefold(): v[0] for k, v in parse_qs(raw.lstrip('?'), keep_blank_values=True).items()}
+    for field, param in PARAMS.items():
+        value = str(record.get(field) or query.get(param, '')).strip()
+        row[field] = '' if value.casefold() in {'null', 'none', 'unknown', '-'} else value
+    row['URL'] = str(record.get('URL') or (str(record.get('reqHost') or '') +
+                    str(record.get('reqPath') or '') + ('?' + raw if raw else '')))
+    parts = [s for s in str(record.get('reqPath') or '').split('/') if s]
+    candidate = re.search(r'vglive-sk-\d+', str(record.get('reqPath') or ''))
+    row['stream_path'] = candidate[0] if candidate else next(
+        (s for s in parts[:-1] if s.casefold() not in {'v1', 'live', 'stream', 'hls', 'nntv', 'out'}), '')
+    row['_ts'] = stamp
+    return row
+
+
+def filter_sql(filters, allowed):
+    if not isinstance(filters, list) or len(filters) > 20:
+        raise ValueError('Use up to 20 filters.')
+    clauses, values = [], []
+    for item in filters:
+        if not isinstance(item, dict) or item.get('field') not in allowed:
+            raise ValueError('Choose an available field.')
+        field = quote(item['field'])
+        op, value = item.get('op', '='), str(item.get('value', ''))
+        if len(value) > 2048:
+            raise ValueError('Filter value is too long.')
+        if op in ('=', '!='):
+            clauses.append(f'coalesce({field}, \'\') {op} ?')
+            values.append(value)
+        elif op == 'contains':
+            clauses.append(f'contains(lower(coalesce({field}, \'\')), lower(?))')
+            values.append(value)
+        elif op in ('>', '>=', '<', '<='):
+            try:
+                number = float(value)
+                if not math.isfinite(number):
+                    raise ValueError()
+            except ValueError:
+                raise ValueError('Enter a finite number for a numeric filter.') from None
+            clauses.append(f'try_cast({field} AS DOUBLE) {op} ?')
+            values.append(number)
+        elif op in ('is empty', 'is not empty'):
+            clauses.append(f'coalesce({field}, \'\') {"=" if op == "is empty" else "!="} \'\'')
+        else:
+            raise ValueError('Unsupported filter operator.')
+    return (' AND ' + ' AND '.join(clauses) if clauses else ''), values
+
+
+def calculate(con, start, now, filters, allowed):
+    condition, params = filter_sql(filters, allowed)
+    master = ' OR '.join('contains("URL", ?)' for _ in MASTER_NAMES)
+    sql = f'''WITH scoped AS MATERIALIZED (
+      SELECT *, nullif(device_id, '') AS dev, nullif(session_id, '') AS sess,
+        nullif(cliIP, '') AS ip,
+        (ends_with(reqPath, '.ts') AND try_cast(statusCode AS INTEGER) IN (200,206)
+         AND regexp_matches(reqPath, '[-_][0-9]+\\.ts$')) AS eligible,
+        ({master}) AS master
+      FROM requests WHERE _ts >= ? AND _ts <= ? {condition}
+    ), ids AS (
+      SELECT dev, count(DISTINCT sess) AS n FROM scoped WHERE dev IS NOT NULL GROUP BY dev
+    ) SELECT
+      count(DISTINCT dev), count(DISTINCT sess), count(DISTINCT ip),
+      (SELECT count(*) FROM ids WHERE n = 1),
+      (SELECT count(*) FROM ids WHERE n > 1),
+      count(DISTINCT (cliIP, UA)) FILTER (WHERE ip IS NOT NULL),
+      count(*) FILTER (WHERE master),
+      round(count(*) FILTER (WHERE eligible)*6/3600.0, 2),
+      round(count(*) FILTER (WHERE eligible AND coalesce(channel_name,'') != '')*6/60.0 /
+        nullif(count(DISTINCT ip) FILTER (WHERE eligible AND coalesce(channel_name,'') != ''),0),2),
+      count(*), max(_ts), count(*) FILTER (WHERE dev IS NOT NULL),
+      count(*) FILTER (WHERE eligible),
+      count(*) FILTER (WHERE eligible AND coalesce(channel_name,'') != '')
+      FROM scoped'''
+    row = con.execute(sql, [*MASTER_NAMES, start, now, *params]).fetchone()
+    return {**dict(zip(KPI_KEYS, row[:9])), 'matched_requests': row[9],
+            'latest_request': row[10], 'requests_with_device_id': row[11],
+            'eligible_segments': row[12], 'segments_with_channel_name': row[13]}

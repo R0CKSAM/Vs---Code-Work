@@ -1,0 +1,79 @@
+LIVE DASH — TODAY'S STREAM METRICS
+
+Open: http://127.0.0.1:8788
+Start: double-click Open Live Dash.lnk, or run:
+  powershell -NoProfile -ExecutionPolicy Bypass -File "D:\Vs - Code Work\Live Dash\manage.ps1" -Action Start
+Stop: the same command with -Action Stop
+Status: the same command with -Action Status
+
+The background Python process keeps working when you switch tabs or minimize
+Chrome. Keep this PC awake, online, and connected to S3. Closing the page does
+not stop ingestion. Auto-refresh off pauses the screen only.
+
+SCOPE AND DATA
+- Today in Asia/Kolkata, from midnight to now, across all STREAM hosts/channels.
+- S3 read-only access via your existing rclone remote. No passwords copied here.
+- settings.json controls port, scan interval, worker counts, and memory budget.
+- S3 is scanned again 30 seconds after the previous scan finishes. Newest known
+  files are processed first; the initial backfill may take substantial time.
+- Both intersecting UTC date folders are scanned so 00:00–05:30 IST is included.
+- A file ledger and request details share an atomic DuckDB transaction. Completed
+  files are not downloaded twice. Changed S3 objects replace their previous rows.
+- File errors retry automatically. Parse failures and incomplete scans are shown.
+- Completed scan/backlog does not guarantee S3 delivery coverage against Grafana.
+  CDN delivery delays or a different feed can still cause differences.
+- At midnight IST yesterday's local request rows are removed. The database can
+  reuse its allocated disk space; its physical file need not shrink immediately.
+- Original S3 logs are not changed. This is a today-only local store, not a new
+  permanent historical lake. Raw gz streams are not saved as duplicate downloads.
+- Runtime data, scratch, logs, tests, UI and configuration are all in this folder.
+  Python packages and the existing rclone credential configuration are reused.
+
+FILTERS
+All observed raw fields are retained as strings and offered in the field menu.
+Common filters appear first. App query parameters are decoded into separate
+device/session/channel/content/platform fields. New raw fields are added as seen.
+Filters combine with AND. Operators: is, is not, contains (case-insensitive),
+numeric comparisons, is empty, is not empty. Suggestions show top 100 values;
+type any value for large identity/path fields. All nine KPIs use the same scope.
+stream_path is a conservative URL path ID, not an invented channel name.
+There is no external GeoIP / ISP / UA decoding lookup bundled into this version.
+Grafana-only enrichment fields not present in raw logs are not invented.
+
+NINE KPI CONTRACTS
+1 Devices: exact distinct non-empty device_id.
+2 App sessions: exact distinct non-empty session_id.
+3 IP users: exact distinct non-empty cliIP. IPs are not verified people.
+4 New devices: devices with exactly one distinct non-empty session_id today.
+5 Returning devices: devices with more than one distinct session_id today.
+  These follow the saved Grafana panels' session-based definition, not lifetime
+  new/returning-user cohorts. Devices with no session are in neither group.
+6 IP+UA sessions: exact distinct (cliIP, UA) pairs; a proxy, not timed sessions.
+7 Views: URL contains main.m3u8, satsangmaster.m3u8, sanskarmaster.m3u8,
+  index.m3u8, shubhmaster.m3u8, playlist.m3u8 or master.m3u8; all HTTP statuses.
+8 Hours: count numbered .ts paths ending in -digits.ts or _digits.ts, with status
+  200/206, times 6 / 3600, rounded to 2 decimal places.
+9 Average minutes: same eligible TS subset, additionally requiring channel_name
+  from the source/query string; count * 6 / 60 / distinct IPs in that subset.
+  No denominator => N/A, never an invented zero.
+
+Compared with Grafana: local uniques are exact. Grafana uses approximate uniq()
+in several cards. We exclude blank / null / placeholder app IDs rather than
+counting a blank device; Hydrolix's transformation/missing-value rules may differ.
+The saved Grafana channel_name enrichment has not been supplied, so the average
+uses only actual channel_name values, and the UI shows their coverage. It may
+differ if Grafana derives extra channel names. No parity claim is made.
+Watch time is estimated segment traffic; retries and seeks can inflate it.
+Example values from the request are never hard-coded.
+
+INSTALL / RUN FROM A TERMINAL
+  "D:\Vs - Code Work\venv\Scripts\python.exe" -m pip install -r "D:\Vs - Code Work\Live Dash\requirements.txt"
+  "D:\Vs - Code Work\venv\Scripts\python.exe" "D:\Vs - Code Work\Live Dash\app.py"
+  Use Ctrl+C for graceful shutdown. Abrupt shutdown is recovered by DuckDB WAL.
+
+TESTS
+  "D:\Vs - Code Work\venv\Scripts\python.exe" "D:\Vs - Code Work\Live Dash\tests\test_pipeline.py"
+
+Only localhost can access the HTTP service. No external fonts/CDNs, browser login,
+Graph/Grafana credentials, or website cookies are required. Do not expose this
+local service to the internet; it is not a multi-user authenticated product.
