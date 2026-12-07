@@ -1,18 +1,17 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f5f5fc"><title>Sign in · STREAM</title><link rel="stylesheet" href="/style.css"><script src="/login.js" defer></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fffaf3"><title>Sign in · Veto Stream Live</title><link rel="stylesheet" href="/style.css"><script src="/login.js" defer></script></head>
 <body class="login-screen">
-<div class="login-atmosphere" aria-hidden="true"><div class="login-aura"></div><div class="login-grid"></div></div>
+<div class="login-art-frame" aria-hidden="true"><div class="login-play-art"><div class="login-play-center"><svg viewBox="0 0 180 180" fill="none"><defs><linearGradient id="veto-play-gradient" x1="0" y1="0" x2="180" y2="180" gradientUnits="userSpaceOnUse"><stop stop-color="#ff7109"></stop><stop offset="1" stop-color="#ff4e00"></stop></linearGradient></defs><path d="M43 29C43 17 56 10 66 16L157 68C170 76 170 94 157 102L66 154C56 160 43 153 43 141Z" fill="url(#veto-play-gradient)"></path></svg></div></div></div>
 <main class="login-shell">
 <section class="login-card" aria-labelledby="login-title">
-<a class="login-brand" href="/login" aria-label="STREAM by Veto Streaming"><span class="login-mark" aria-hidden="true">V</span><span><strong>STREAM</strong><small>by Veto Streaming</small></span></a>
-<div class="login-intro"><h1 id="login-title">Welcome back.</h1><p>A fresh perspective on your streaming day.</p></div>
-<div class="error" id="login-error" role="alert" hidden></div><p class="success-note" id="login-note" role="status" hidden></p>
+<a class="login-brand" href="/login" aria-label="Veto Stream Live"><img class="login-veto-logo" src="/veto-logo.png" alt="Veto" width="1920" height="713"><span class="login-brand-line">STREAM LIVE</span></a>
+<div class="login-intro"><h1 id="login-title">Sign in</h1></div>
+<div class="login-feedback login-feedback-error" id="login-error" role="alert" tabindex="-1" hidden><span class="login-feedback-icon" aria-hidden="true">!</span><div><strong id="login-error-title">Unable to sign in</strong><p id="login-error-message"></p></div></div>
+<p class="login-feedback login-feedback-note" id="login-note" role="status" hidden></p>
 <form method="post" id="login-form">
-<label for="login-username">Username<input id="login-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="64" placeholder="Your username"></label>
-<label for="login-password">Password<span class="login-password-wrap"><input id="login-password" name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="Your password"><button id="show-password" class="login-reveal" type="button" aria-label="Show password" aria-controls="login-password" aria-pressed="false">Show</button></span></label>
+<label for="login-username">Username<input id="login-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="64"></label>
+<label for="login-password">Password<span class="login-password-wrap"><input id="login-password" name="password" type="password" autocomplete="current-password" required maxlength="128"><button id="show-password" class="login-reveal" type="button" aria-label="Show password" aria-controls="login-password" aria-pressed="false">Show</button></span></label>
 <button class="login-submit" type="submit">Sign in</button>
 </form>
-<p class="login-private"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path><path d="M12 14v3"></path></svg>Your private team workspace</p>
 </section>
-<p class="login-help">Need access? Contact your administrator.</p>
 </main></body></html>

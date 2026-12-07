@@ -27,6 +27,8 @@
   $('client-meta').textContent=format(totals.unique_cliip)+' overall distinct cliIP · '+time(data.from_ts)+'–'+time(data.to_ts_exclusive)+' IST · '+format(totals.requests)+' matching requests';
   const matched=totals.requests?((totals.lookup_matched_requests/totals.requests)*100).toFixed(1)+'%':'N/A';
   $('client-coverage').textContent='Reported User Agent coverage: '+coverage+'. Local ETL lookup matches '+matched+' of matching requests. Labels use '+data.classification.source+'. '+(data.classification.warning||'New UAs fall back to the existing rules; no decoding API is called.');
+  $('client-info-summary').textContent='UA coverage '+coverage+' · Data notes';
+  if(data.classification.warning)$('client-info').open=true;
   $('client-trends').dataset.filtercount=String(filters.length);$('client-trends').dataset.window=$('client-window').value;
   $('client-export').disabled=!totals.requests;
  }

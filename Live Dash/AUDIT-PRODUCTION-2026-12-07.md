@@ -75,3 +75,10 @@ The last command prompts privately for a replacement temporary password. Never p
 Read the Raj project launchers and LAN guides: Media Reporting uses 8000, Background Remover 6805, and the MFA demo uses Vite 5173 with a Worker backend on 8787. None was listening on this host during inspection. No enabled explicit-port rules matching those application ports were found in the readable rules; the old named Media Reporting/Background Remover rules were absent. The active Domain profile reports BlockInbound/AllowOutbound. Rules scoped to Windows services or Store packages are not reusable Caddy permissions.
 
 At the user's request to try an older port without changing the firewall, added an HTTPS alias on 8000 after confirming it was free. Both 8000 and 8789 pass local certificate validation and redirect anonymous requests to sign-in; anonymous analytics returns 401. No firewall policy was modified. Remote reachability of either address remains unverified pending a second-device test. Port 8000 is occupied by this alias until removed; Raj's Media Reporting app cannot use the same port simultaneously. Evidence: data/lan_port_audit.json. LAN Access/Test Connection.ps1 performs a read-only client connectivity check.
+
+
+## Follow-up: Networks view
+
+Added ISP/provider and ASN breakdowns with exact distinct cliIP counts, shared dashboard filters, time ranges, provider/ASN grouping, ranked bars, search, detail table and CSV. The existing ETL provider reference is copied locally and loaded once; no network lookups are performed while browsing. Missing/unmapped ASNs remain visible. Provider names describe ASN owners, which may be ISPs, hosting networks or CDNs; registration country is not viewer location.
+
+The automated suite now has 49 passing checks. A fixed-window live check matched the existing KPI total exactly (9,769 IPs over 9,731,853 requests); provider names resolved for 99.99% of requests. Counts per provider/ASN are non-additive; no device IDs are used for these counts. Deployment gates in the original verdict still apply.

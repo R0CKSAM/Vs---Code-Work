@@ -24,6 +24,7 @@ from source import connect, object_stamp, partitions
 from channels import DERIVED_FIELDS,current_mapper
 from geo import calculate_geo
 from clients import calculate_clients
+from networks import calculate_networks
 
 ROOT = Path(__file__).resolve().parent
 LOG = logging.getLogger('live-dash')
@@ -285,6 +286,20 @@ class Store:
                 result=calculate_clients(self.con,begin,end,filters,self.fields)
                 result.update(day=day,calculated_at=time.time(),revision=self.revision)
                 self.cache[key]=result
+                while len(self.cache)>32:self.cache.popitem(last=False)
+            return self.cache[key]
+
+
+    def networks(self,filters,group='provider',window=0,at=None,start=None):
+        self.roll_day()
+        if group not in ('provider','asn'):raise ValueError('Choose ISP / provider or ASN.')
+        if window not in (0,3600,10800,21600):raise ValueError('Choose today, last hour, last 3 hours or last 6 hours.')
+        day,midnight,end=self.query_range(at,start);begin=max(midnight,end-window) if window else midnight
+        with self.lock:
+            key=('networks',self.revision,end if at is not None else int(end//10),begin,group,json.dumps(filters,sort_keys=True))
+            if key not in self.cache:
+                result=calculate_networks(self.con,begin,end,filters,self.fields,group)
+                result.update(day=day,calculated_at=time.time(),revision=self.revision);self.cache[key]=result
                 while len(self.cache)>32:self.cache.popitem(last=False)
             return self.cache[key]
 

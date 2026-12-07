@@ -25,7 +25,7 @@ def backup(root=ROOT):
             if check.execute('PRAGMA integrity_check').fetchone()[0]!='ok':raise ValueError('Account backup failed integrity validation.')
             accounts=check.execute('SELECT count(*) FROM users').fetchone()[0]
         files={'data/access.sqlite':snapshot}
-        for relative in ['settings.json','channel_mapping.json','client_ua_rules.json','data/reference/ua_lookup.parquet','data/lan/Caddyfile']:
+        for relative in ['settings.json','channel_mapping.json','client_ua_rules.json','data/reference/ua_lookup.parquet','data/reference/asn_lookup.json','data/lan/Caddyfile']:
             path=root/relative
             if path.exists():files[relative]=path
         authority=root/'data'/'lan'/'caddy-data'/'pki'/'authorities'/'local'

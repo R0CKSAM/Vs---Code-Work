@@ -92,3 +92,38 @@ The final graceful Stop/Start launcher check also passed. Saved progress resumed
 - Added an accessible Show/Hide password button and explicit loading state. Sign-in still uses JSON POST and the native form remains POST if JavaScript is unavailable. Motion is disabled for reduced-motion preferences and small screens.
 - Focused Chrome checks passed real HTTPS sign-in, invalid-credential feedback, password visibility, desktop layout, 390px and 320px layouts, 50px button target and reduced-motion handling, with zero runtime exceptions. Temporary audit accounts were removed.
 - Evidence: data/browser-qa/login-result.json, login-gradient-desktop.png and login-gradient-mobile.png. Reusable check: tests/login-check.mjs with the protected fixture created by tests/prepare_browser_qa.py.
+
+
+## ISP / ASN networks view - 7 December 2026
+
+- Added a Networks view with provider/ASN grouping, ranked distinct-cliIP bars, time ranges, top/search controls, hover/keyboard values, detail table, CSV and all main dashboard filters. The view loads only when selected.
+- Provider names, network types and registration countries come from a validated 1,011,826-byte local snapshot of the existing ETL ASN cache: 8,958 valid ASN records, including 8,933 named providers. Runtime reads local memory; no API calls/shared writes/network-drive reads are needed for chart refresh.
+- Normalizes AS prefixes, leading zeros and URL-encoded numeric values. Missing/invalid/zero ASNs and valid-unmapped ASNs remain explicit. Provider grouping unions its ASNs before exact IP deduplication; the overall distinct-IP count is calculated independently.
+- 49 automated checks pass. Added coverage for cross-provider IP overlap, multiple ASNs per provider, all-status counts, missing app IDs, missing IP/ASN values, empty scopes, filters, reference validation/atomic replacement, absent-reference fallback and invalid controls. Anonymous network API access is rejected.
+- Native aggregation over 200,000 synthetic requests passed in 0.707 seconds. Live fixed-window query matched 9,769 exact IPs and 9,731,853 requests against the unchanged KPI endpoint; it returned 498 ASNs, 477 named providers and 99.99% resolved request coverage in 2.937 seconds. See data/network_verification.json.
+- Browser evidence is recorded in data/browser-qa/network-result.json and network-desktop/mobile.png. Provider/ASN controls, search/no-match state, table, CSV, global channel filtering and responsive navigation are exercised. Existing auth and hosting deployment gates remain unchanged.
+
+
+## Veto Stream Live login reference - 7 December 2026
+
+- Matched the supplied white/navy/orange reference: original Veto PNG, STREAM LIVE wordmark, left-aligned compact form, orange submit action and a large decorative orange play graphic. Mobile uses a small cropped corner motif without overlapping the form.
+- Copied C:/Users/Intern/Downloads/veto-logo.png byte-for-byte into web/veto-logo.png. It is served anonymously as image/png from an explicit static allowlist; no external asset dependency was introduced.
+- All 16 access/web/backup checks passed, including public PNG delivery and protected data APIs. Focused Chrome checks passed valid/invalid sign-in, POST forms, Show/Hide, desktop and 390px/320px layouts, 52px submit target and zero runtime errors. Temporary test accounts were removed.
+- Evidence: data/browser-qa/login-result.json, login-veto-desktop.png and login-veto-mobile.png. The app and HTTPS proxy were restarted successfully; ingestion progress was retained.
+
+
+## Compact dashboard layout - 7 December 2026
+
+- Dashboard content now uses the available width (up to 2240 CSS pixels), with smaller headings/padding, a compact status row and filters closed by default. Active filter chips remain visible and removable outside the closed filter panel. Errors automatically expand status details.
+- Moved repeated explanations into accessible data-note disclosures while keeping selected GEO/UA/provider coverage in their summary. Primary chart controls remain visible; full definitions, freshness and processing details are still available.
+- Nine KPIs use two rows on wide screens; channel charts share a row at >=1600px. GEO/client panels retain responsive layouts. Login and admin page styling are excluded from the compact dashboard selectors.
+- Measured at 1920x900: GEO's first chart moved from y=944.92 to y=375.50 (569.42 pixels / 60% less space above charts). Both GEO panels end at y=761.50 and the page fits the 900px viewport. Content width increased from 1420 to 1920px.
+- Chrome passed shared filter add/remove, chips visible with filters closed, expanded status/data notes, all view rendering, wide channel layout, 1366px laptop layout, 390px and 320px responsive layouts and 44px mobile controls, with zero runtime exceptions. No analytics definitions changed.
+- Evidence: data/browser-qa/layout-baseline.json, layout-result.json and compact-*.png. Reusable tests/layout-check.mjs compares against the baseline. Temporary QA accounts and sessions were removed.
+
+## Sign-in typography and feedback - 7 December 2026
+
+- Removed the access-help footer. Matched the latest supplied reference with a 250px original logo, centered 28px STREAM LIVE wordmark, bold 54px heading, 22px field labels and 30px submit label. Removed the redundant play icon beside the wordmark. Smaller screens use a 210px logo, 23px wordmark, 46px heading, 20px labels and 58px submit target.
+- Login errors use a warm orange notice, clear heading, navy explanation and accessible focus. Incorrect credentials mark the fields; editing clears stale errors. Session notices use a neutral navy treatment. Server errors, request limits, malformed replies, connection failures and timeouts show actionable text without exposing raw server details. Duplicate submissions are blocked while a request is pending.
+- Focused Chrome checks passed real invalid/valid sign-in, Show/Hide, simulated 401/403/429/503, malformed replies, network/timeout recovery, duplicate submission prevention, session expiry notice and 390px/320px layouts. No runtime exceptions; temporary QA accounts and sessions removed.
+- Evidence: data/browser-qa/login-result.json and login-veto-error-desktop/mobile.png.

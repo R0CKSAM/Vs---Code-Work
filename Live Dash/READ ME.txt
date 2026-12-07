@@ -56,12 +56,36 @@ restore access.sqlite with no stale access.sqlite-wal/-shm, matching CA files,
 configs/references, then Start. Never restore credentials from an untrusted ZIP.
 
 UI / PERFORMANCE
-Overview, Channels, Geography, Platforms & OS, and Data status are separate views.
+The dashboard uses a compact, wide layout. Filters and processing details start
+closed; click Filters or Details to expand. Applied filter chips remain outside
+the closed panel. Coverage summaries are visible; full explanations are under
+Data notes. On wide screens the channel charts share a row and KPIs use two rows.
+Overview, Channels, Geography, Platforms & OS, Networks, and Data status are separate views.
 Only the selected view's charts load/refresh. Main filters apply to every view;
-mobile starts with Filters collapsed. Brief server snapshots reuse identical
+Filters start collapsed on all screen sizes; applied chips stay visible. Brief server snapshots reuse identical
 queries across viewers. Pause auto-refresh affects the screen, not ingestion.
 Raw cookie/query-string/URL/referrer values are not offered as filters or value
 suggestions because they may contain credentials. Other observed filters remain.
+
+
+NETWORKS / ISP / ASN
+Open the Networks tab or /#networks. Choose ISP/provider or ASN grouping,
+Today/1h/3h/6h, and Top 10/20/50. Main dashboard filters apply. Search filters
+this view only. Download CSV includes every group for the selected range,
+including rows outside the top chart/search. View network totals shows the table.
+Counts are exact distinct non-empty cliIP, across all matching HTTP statuses.
+Provider groups combine their ASNs before deduplicating IPs. The overall count
+is separately deduplicated: adding category counts can overcount the audience.
+ASN 0, empty/invalid ASNs remain ASN not reported / Unknown ASN. Valid but
+unmapped ASNs retain their number as Provider not decoded. Provider names may
+represent ISPs, hosting networks or CDNs. Registration country is network-owner
+metadata, not viewer geolocation. No ISP name is inferred from an IP address.
+The 1 MB local reference in data/reference/asn_lookup.json is loaded once from
+an existing ETL cache snapshot. No Z: access or API calls occur during refresh.
+To update provider names after an ETL refresh:
+  "D:\Vs - Code Work\venv\Scripts\python.exe" "D:\Vs - Code Work\Live Dash\tools\sync_asn_lookup.py"
+Then Stop/Start Live Dash. Shared files and the original request columns are
+not changed. The local ASN snapshot is included in workspace backups.
 
 READINESS
 See AUDIT-PRODUCTION-2026-12-07.md for evidence and remaining deployment gates.

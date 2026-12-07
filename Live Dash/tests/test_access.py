@@ -114,7 +114,10 @@ class WebChecks(unittest.TestCase):
 
     def test_anonymous_and_viewer_authorization(self):
         self.assertEqual(self.client.get('/').status_code,303)
-        for path in ('/api/status','/api/metrics','/api/clients','/api/options?field=UA','/api/admin/users','/comparison'):
+        logo=self.client.get('/veto-logo.png')
+        self.assertEqual(logo.status_code,200);self.assertEqual(logo.mimetype,'image/png')
+        self.assertTrue(logo.data.startswith(b'\x89PNG\r\n\x1a\n'))
+        for path in ('/api/status','/api/metrics','/api/clients','/api/networks','/api/options?field=UA','/api/admin/users','/comparison'):
             self.assertIn(self.client.get(path).status_code,(401,303))
         self.login('viewer');self.assertEqual(self.client.get('/').status_code,200)
         self.assertEqual(self.client.get('/api/metrics').status_code,200)

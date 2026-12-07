@@ -22,9 +22,11 @@ try{
  await call('Page.enable');await call('Runtime.enable');
  await call('Emulation.setDeviceMetricsOverride',{width:1360,height:960,deviceScaleFactor:1,mobile:false});
  await navigate('/login');await wait("typeof document.getElementById('login-form')?.onsubmit==='function'",'Login ready');
- await capture('login-gradient-desktop.png');
+ await wait("document.querySelector('.login-veto-logo').complete&&document.querySelector('.login-veto-logo').naturalWidth>0",'Original Veto logo');await capture('login-veto-desktop.png');
  result.desktop=await evaluate(`({horizontalOverflow:document.documentElement.scrollWidth>innerWidth,method:document.getElementById('login-form').method,submitButtons:document.querySelectorAll('#login-form button[type=submit]').length,passwordHidden:document.getElementById('login-password').type==='password'})`);
  if(result.desktop.horizontalOverflow||result.desktop.method!=='post'||result.desktop.submitButtons!==1||!result.desktop.passwordHidden)throw Error('Login structure failed');
+ result.typography=await evaluate(`({brand:getComputedStyle(document.querySelector('.login-brand-line')).fontSize,heading:getComputedStyle(document.getElementById('login-title')).fontSize,submit:getComputedStyle(document.querySelector('.login-submit')).fontSize,helpRemoved:!document.body.textContent.includes('Need access?')})`);
+ if(!result.typography.helpRemoved||result.typography.heading!=='54px')throw Error('Login typography or removed help failed');
  await evaluate("document.getElementById('login-password').value='Example text';document.getElementById('show-password').click()");
  if(!await evaluate("document.getElementById('login-password').type==='text'&&document.getElementById('show-password').getAttribute('aria-pressed')==='true'"))throw Error('Show password failed');
  await evaluate("document.getElementById('show-password').click()");
@@ -32,6 +34,25 @@ try{
  await fill('#login-form',{username:'login_ui_audit',password:'Invalid-example-password'});
  await wait("!document.getElementById('login-error').hidden&&document.getElementById('login-form').getAttribute('aria-busy')==='false'",'Invalid credentials notice');
  result.invalidCredentials=await evaluate("document.getElementById('login-error').textContent");
+ if(!await evaluate("document.activeElement.id==='login-error'&&document.getElementById('login-password').getAttribute('aria-invalid')==='true'"))throw Error('Accessible invalid credential state failed');
+ await capture('login-veto-error-desktop.png');
+ await evaluate("document.getElementById('login-password').dispatchEvent(new Event('input',{bubbles:true}))");
+ if(!await evaluate("document.getElementById('login-error').hidden&&!document.getElementById('login-password').hasAttribute('aria-invalid')"))throw Error('Stale error did not clear');
+ await evaluate("window.qaOriginalFetch=window.fetch");
+ result.errorStates=[];
+ for(const [kind,title]of [['429','Too many attempts'],['503','Service unavailable'],['403','Sign-in unavailable'],['malformed','Service unavailable'],['network','Can’t connect'],['timeout','Taking longer than expected']]){
+  await evaluate(`window.fetch=async()=>{const kind=${JSON.stringify(kind)};if(kind==='network')throw new TypeError('Failed to fetch');if(kind==='timeout')throw new DOMException('Aborted','AbortError');return new Response(kind==='malformed'?'not json':'<html>internal details</html>',{status:kind==='malformed'?200:Number(kind)});}`);
+  await fill('#login-form',{username:'login_ui_audit',password:'Invalid-example-password'});
+  await wait(`!document.getElementById('login-error').hidden&&document.getElementById('login-form').getAttribute('aria-busy')==='false'&&document.getElementById('login-error-title').textContent===${JSON.stringify(title)}`,'Error state '+kind);
+  if(!await evaluate("!document.querySelector('.login-submit').disabled&&!document.getElementById('login-error').textContent.includes('internal details')&&!document.getElementById('login-password').hasAttribute('aria-invalid')"))throw Error('Error recovery failed: '+kind);
+  result.errorStates.push(kind);
+ }
+ await evaluate("window.qaCalls=0;window.fetch=()=>{window.qaCalls++;return new Promise(resolve=>window.qaRelease=()=>resolve(new Response('{}',{status:503})));}");
+ await fill('#login-form',{username:'login_ui_audit',password:'Invalid-example-password'});
+ await evaluate("document.getElementById('login-form').requestSubmit()");
+ if(!await evaluate("window.qaCalls===1&&document.querySelector('.login-submit').disabled&&document.getElementById('login-form').getAttribute('aria-busy')==='true'"))throw Error('Duplicate submit prevention failed');
+ await evaluate('window.qaRelease()');await wait("document.getElementById('login-form').getAttribute('aria-busy')==='false'",'Pending request recovery');
+ await evaluate('window.fetch=window.qaOriginalFetch');result.duplicateSubmitPrevented=true;
  await signIn(credentials.admin,credentials.password);
  await wait("location.pathname==='/'&&document.querySelectorAll('.card').length===9",'Successful sign in');
  result.validSignIn=true;
@@ -39,11 +60,17 @@ try{
  await navigate('/login');await wait("typeof document.getElementById('login-form')?.onsubmit==='function'",'Login after logout');
  await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});await sleep(150);
- result.mobile=await evaluate(`({horizontalOverflow:document.documentElement.scrollWidth>innerWidth,buttonHeight:document.querySelector('.login-submit').getBoundingClientRect().height,reducedMotion:getComputedStyle(document.querySelector('.login-aura')).animationName==='none'})`);
+ result.mobile=await evaluate(`({horizontalOverflow:document.documentElement.scrollWidth>innerWidth,buttonHeight:document.querySelector('.login-submit').getBoundingClientRect().height,reducedMotion:getComputedStyle(document.querySelector('.login-play-art')).animationName==='none'})`);
  if(result.mobile.horizontalOverflow||result.mobile.buttonHeight<44||!result.mobile.reducedMotion)throw Error('Mobile or reduced-motion failed');
- await capture('login-gradient-mobile.png');
+ await capture('login-veto-mobile.png');
+ await evaluate("window.qaOriginalFetch=window.fetch;window.fetch=async()=>new Response('{}',{status:401})");
+ await fill('#login-form',{username:'login_ui_audit',password:'Invalid-example-password'});await wait("!document.getElementById('login-error').hidden",'Mobile error');
+ if(await evaluate('document.documentElement.scrollWidth>innerWidth'))throw Error('Mobile error overflow');
+ await capture('login-veto-error-mobile.png');await evaluate('window.fetch=window.qaOriginalFetch');
  await call('Emulation.setDeviceMetricsOverride',{width:320,height:640,deviceScaleFactor:1,mobile:true});
  if(await evaluate('document.documentElement.scrollWidth>innerWidth'))throw Error('Narrow layout overflows');
+ await navigate('/login?reason=expired');await wait("!document.getElementById('login-note')?.hidden&&typeof document.getElementById('login-form')?.onsubmit==='function'",'Session expiry notice');
+ if(!await evaluate("document.getElementById('login-note').textContent.includes('session ended')&&document.getElementById('login-error').hidden"))throw Error('Session note failed');result.sessionNote=true;
  if(runtimeErrors.length)throw Error('Browser exceptions: '+JSON.stringify(runtimeErrors));
  result.runtimeErrors=runtimeErrors;result.checked_at=new Date().toISOString();fs.writeFileSync(path.join(qa,'login-result.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));
 }finally{

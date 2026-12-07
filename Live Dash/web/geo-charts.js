@@ -61,6 +61,7 @@
   const coverage=level=>n?format((1-missing[level]/n)*100,1)+'%':'N/A';
   $('geo-meta').textContent=data.level.charAt(0).toUpperCase()+data.level.slice(1)+' grouping · '+time(data.from_ts)+'–'+time(data.to_ts_exclusive)+' IST · '+format(n)+' HTTP 200/206 requests · '+format(data.locations.length)+' locations';
   $('geo-coverage').textContent='Reported location coverage: country '+coverage('country')+' · state '+coverage('state')+' · city '+coverage('city')+'. Missing fields remain visible as Unknown / not reported. No external GeoIP lookup is applied.';
+  $('geo-info-summary').textContent=data.level.charAt(0).toUpperCase()+data.level.slice(1)+' coverage '+coverage(data.level)+' · Data notes';
   $('geo-trends').dataset.filtercount=String(filters.length);$('geo-trends').dataset.level=data.level;
   $('geo-export').disabled=!data.locations.length;drawPlaytime();drawUsers();renderTable();
  }
