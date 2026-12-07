@@ -160,6 +160,24 @@ INSTALL / RUN FROM A TERMINAL
   Use Ctrl+C for graceful shutdown. Abrupt shutdown is recovered by DuckDB WAL.
 
 TESTS
+  Platform / OS insights count distinct non-empty cliIP, rather than device_id.
+  A compact local ETL reference in data/reference/ua_lookup.parquet is loaded
+  once per process. Normalized UAs match its SHA-256 keys; results are cached.
+  Explicit Grafana platform signatures stay in priority. Other platforms use
+  ETL brand/model when available; OS uses medium/high-confidence ETL labels,
+  preserving explicit FireOS signatures. Low-confidence and inconsistent
+  device_type labels are not promoted. Missing/new UAs use the Grafana fallback.
+  No network lookup/API or shared-file access occurs during chart refreshes.
+  Missing UA stays Unknown UA; unlabeled categories stay Others. All HTTP
+  statuses are included unless a main filter restricts them. One IP may occur
+  in several categories; the overall total is calculated separately. Existing
+  nine KPI definitions remain. ETL categories can differ from Grafana groups.
+
+  Refresh the local reference after ETL updates it, then restart Live Dash:
+    "D:\Vs - Code Work\venv\Scripts\python.exe" "D:\Vs - Code Work\Live Dash\tools\sync_ua_lookup.py"
+  This reads the shared lookup only and atomically replaces the local copy.
+  If the local copy is unavailable, chart coverage reports the fallback.
+
   "D:\Vs - Code Work\venv\Scripts\python.exe" "D:\Vs - Code Work\Live Dash\tests\test_pipeline.py"
   "D:\Vs - Code Work\venv\Scripts\python.exe" -m unittest discover -s "D:\Vs - Code Work\Live Dash\tests" -p "test_*.py" -v
 

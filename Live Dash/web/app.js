@@ -78,7 +78,7 @@ async function refresh(){
   const m=await api('/api/metrics',{filters:snapshot});const s=await api('/api/status');
   if(serial!==requestSerial||snapshot!==JSON.stringify(filters))return;
   renderStatus(s,m);
-  await Promise.all([window.LiveDashChart.refresh(filters,m.to_ts_exclusive),window.ChannelCharts.refresh(filters,m.to_ts_exclusive),window.GeoCharts.refresh(filters,m.to_ts_exclusive)]);
+  await Promise.all([window.LiveDashChart.refresh(filters,m.to_ts_exclusive),window.ChannelCharts.refresh(filters,m.to_ts_exclusive),window.GeoCharts.refresh(filters,m.to_ts_exclusive),window.ClientCharts.refresh(filters,m.to_ts_exclusive)]);
  }catch(e){
   showError((e.name==='AbortError'?'Loading took too long. Try refreshing again.':e.message)+ ' Displayed values, if any, are from the last successful refresh.');
   $('state').textContent='Could not refresh · displayed values may be old';$('dot').className='status-dot bad';document.body.classList.add('stale');
@@ -100,6 +100,7 @@ function filtersChanged(){
  window.LiveDashChart.invalidate(filters);
  window.ChannelCharts.invalidate(filters);
  window.GeoCharts.invalidate(filters);
+ window.ClientCharts.invalidate(filters);
  renderChips();showError('');for(const [key] of definitions)$(key).textContent='…';refresh();loadOptions();
 }
 async function loadOptions(){

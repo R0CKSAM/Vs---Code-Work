@@ -1,0 +1,132 @@
+{
+  "dashboard_version": 309,
+  "panels": {
+    "platform": 58,
+    "os": 55
+  },
+  "default_label": "Others",
+  "missing_label": "Unknown UA",
+  "normalization": "URL-decode once; case-sensitive Grafana LIKE rules",
+  "rules": {
+    "platform": [
+      {
+        "condition": "UA LIKE '%AFT%'",
+        "label": "Amazon Fire TV"
+      },
+      {
+        "condition": "UA LIKE '%BRAVIA%'",
+        "label": "Sony BRAVIA"
+      },
+      {
+        "condition": "UA LIKE '%MiTV%' OR UA LIKE '%MIBOX%' OR UA LIKE '%R3G%' OR UA LIKE '%R4G%' OR UA LIKE '%R4 Build%'",
+        "label": "Xiaomi Mi TV"
+      },
+      {
+        "condition": "UA LIKE '%HiSmartTV%' OR UA LIKE '%hi352%'",
+        "label": "Hisense Smart TV"
+      },
+      {
+        "condition": "UA LIKE '%PANASONIC%'",
+        "label": "Panasonic TV"
+      },
+      {
+        "condition": "UA LIKE '%VU TV%' OR UA LIKE '%VU 4K%'",
+        "label": "VU TV"
+      },
+      {
+        "condition": "UA LIKE '%Toshiba%'",
+        "label": "Toshiba TV"
+      },
+      {
+        "condition": "UA LIKE '%Sharp%' OR UA LIKE '%SW-%' OR UA LIKE '%SWTV%'",
+        "label": "Sharp TV"
+      },
+      {
+        "condition": "UA LIKE '%Y Series%'",
+        "label": "TCL TV"
+      },
+      {
+        "condition": "UA LIKE '%UnionTV%'",
+        "label": "Union TV"
+      },
+      {
+        "condition": "UA LIKE '%Web0S%' OR UA LIKE '%WebAppManager%'",
+        "label": "LG Smart TV"
+      },
+      {
+        "condition": "UA LIKE '%Apple TV%'",
+        "label": "Apple TV"
+      },
+      {
+        "condition": "UA LIKE '%iPhone%' OR UA LIKE '%iPad%'",
+        "label": "iPhone/iPad"
+      },
+      {
+        "condition": "UA LIKE '%Tizen%'",
+        "label": "Samsung Smart TV"
+      },
+      {
+        "condition": "UA LIKE '%Haier MatrixTV%'",
+        "label": "Haier MatrixTV"
+      },
+      {
+        "condition": "UA LIKE '%Stream TV%'",
+        "label": "Stream TV"
+      },
+      {
+        "condition": "UA LIKE '%Tata Sky Binge%'",
+        "label": "Tata Sky Binge"
+      },
+      {
+        "condition": "UA LIKE '%NSTV%'",
+        "label": "NSTV"
+      },
+      {
+        "condition": "UA LIKE '%SANSUI TV%'",
+        "label": "SANSUI TV"
+      },
+      {
+        "condition": "UA LIKE '%AI PONT%'",
+        "label": "AI PONT TV"
+      },
+      {
+        "condition": "UA LIKE '%BeyondTV%'",
+        "label": "Beyond TV"
+      },
+      {
+        "condition": "UA LIKE '%XStream-Smart-Box%'",
+        "label": "Airtel XStream Box"
+      },
+      {
+        "condition": "UA LIKE '%ExoPlayer%'",
+        "label": "ExoPlayer-Android"
+      }
+    ],
+    "os": [
+      {
+        "condition": "UA LIKE '%Web0S%' OR UA LIKE '%WebOS%'",
+        "label": "webOS"
+      },
+      {
+        "condition": "UA LIKE '%Apple TV%'",
+        "label": "Apple TV"
+      },
+      {
+        "condition": "UA LIKE '%iPhone%' OR UA LIKE '%iPad%' \n             OR UA LIKE '%CPU OS%like Mac OS X%'",
+        "label": "iOS"
+      },
+      {
+        "condition": "UA LIKE '%Macintosh%' OR UA LIKE '%Mac OS X%'",
+        "label": "macOS"
+      },
+      {
+        "condition": "(UA LIKE '%Android%' OR UA LIKE '%Dalvik%') \n             AND UA LIKE '%AFT%'",
+        "label": "FireOS"
+      },
+      {
+        "condition": "(UA LIKE '%Android%' OR UA LIKE '%Dalvik%') \n             AND UA NOT LIKE '%AFT%'",
+        "label": "Android"
+      }
+    ]
+  }
+}

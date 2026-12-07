@@ -54,3 +54,22 @@ The final graceful Stop/Start launcher check also passed. Saved progress resumed
 - Five geo checks cover request eligibility, missing fields, URL decoding, identical city names in different states, overlapping regional IPs, empty results and invalid controls. All 23 automated checks pass.
 - Live queries returned 94 state groups, 40 country groups and 126 city groups in approximately 2.4–2.8 seconds at the measured checkpoint. Country coverage was 100%, state about 99.3% and city about 51.2% of HTTP 200/206 requests.
 - Chrome checks passed for donut/bar rendering, hover details, country/city grouping, range/top controls, global channel filter, table data, CSV and mobile layout. The existing cards and channel graphs also passed their regression checks.
+
+## Platform and OS cliIP charts — 7 December 2026
+
+- Added Unique Client IP by Platform and Unique Client IP by OS. Both use exact distinct non-empty cliIP, including requests without device IDs and all matching HTTP statuses. Original nine KPIs are unchanged.
+- Classification uses the actual saved Grafana v309 ordered platform/OS rules (panels 58/55), URL-decoded once. Missing UA is explicit; unmatched values remain Others. UA categories are inferred from reported strings, not verified hardware identities.
+- A distinct-UA lookup and Arrow join avoids wide per-request classification expressions. A 200,000-row synthetic aggregation passed in 0.534 seconds, including IP overlap across categories.
+- All 26 automated tests pass, covering ordered rule precedence, case sensitivity, decoding, missing UA/IPs, all-status scope, absent device IDs, per-category IP overlap, filters, empty results and invalid ranges.
+- Live fixed-window check: 8,445 distinct IPs across 8,510,616 requests, exactly matching the existing unique-IP KPI and request total for the same cutoff (15 minutes behind live to avoid changing recent arrivals between calls). Query took 1.212 seconds; ingestion stayed active.
+- Chrome checks pass for 22 platform and 7 OS groups, main channel filtering, independent last-hour range, both CSV dimensions and mobile overflow. The existing nine cards, time series, channel/GEO charts and controls also passed regression checks. Evidence: data/client_chart_verification.json and data/browser-qa/result.json.
+
+## Local ETL UA enrichment — 7 December 2026
+
+- Added a compact 4,750,595-byte local reference containing all 136,641 ETL UA hashes, compiled from the existing shared lookup without API calls or shared writes. Stored in data/reference/ua_lookup.parquet; schema metadata records source SHA-256, sync time and adapter version.
+- Runtime loads the local reference once, caches normalized-UA classification and joins one small distinct-UA table to requests. Chart requests do not touch Z: or call a decoding API. Manual sync validates the entire new reference before atomic replacement; restart loads it.
+- Original explicit platform signatures retain priority. Medium/high-confidence brand/model labels enrich unmatched platforms, and OS labels use the lookup with FireOS precedence preserved. The inconsistent ETL device_type field is deliberately unused. ETL normalization exactly matches five-pass unquote_plus, whitespace collapse and UTF-8 SHA-256.
+- All 28 automated checks pass, including nested encodings/plus signs, missing reference fallback, cached use after reference removal, explicit FireOS precedence, new/missing UAs and rejection of low-confidence enrichment. Existing aggregation/filter checks continue to pass.
+- Measured reference initialization: 0.968 seconds once; first 100 classifications 2.8 ms; 10,000 cached classifications about 1 ms. Warm synthetic aggregation over 200,000 rows took 0.042 seconds. These are measured local timings, not guaranteed end-to-end refresh times.
+- Live fixed-window check: 8,651 exact cliIPs across 8,777,413 requests matched the unchanged KPI/query totals. The lookup matched 8,772,667 requests (99.946%); remaining UAs fell back to the existing rules. Full API query measured 2.31 seconds including startup/other live requests. Evidence: data/ua_lookup_audit/live_verification.json and performance.json.
+- Final Chrome run passed with 130 platform and 15 OS categories. Lookup coverage text, global filters, range changes, CSV exports and mobile layout passed; all nine cards and the existing channel/GEO/time-series controls also passed. Evidence: data/browser-qa/result.json.

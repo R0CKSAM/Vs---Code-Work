@@ -10,7 +10,7 @@ const chrome=spawn('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
  '--disable-background-networking','--disable-extensions','--remote-debugging-port=0',
  '--user-data-dir='+profile,'about:blank'],{windowsHide:true,stdio:'ignore'});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-let ws;const pending=new Map();let serial=0;
+let ws;const pending=new Map(),runtimeErrors=[];let serial=0;
 try{
  let port;
  for(let i=0;i<100;i++){try{port=Number(fs.readFileSync(path.join(profile,'DevToolsActivePort'),'utf8').split('\n')[0]);break;}catch{}await sleep(100);}
@@ -18,7 +18,7 @@ try{
  const pages=await (await fetch('http://127.0.0.1:'+port+'/json')).json();
  ws=new WebSocket(pages.find(p=>p.type==='page').webSocketDebuggerUrl);
  await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
- ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&pending.has(m.id)){const p=pending.get(m.id);pending.delete(m.id);m.error?p.reject(Error(m.error.message)):p.resolve(m.result);}};
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.method==='Runtime.exceptionThrown')runtimeErrors.push(m.params.exceptionDetails);if(m.id&&pending.has(m.id)){const p=pending.get(m.id);pending.delete(m.id);m.error?p.reject(Error(m.error.message)):p.resolve(m.result);}};
  const call=(method,params={})=>new Promise((resolve,reject)=>{const id=++serial;pending.set(id,{resolve,reject});ws.send(JSON.stringify({id,method,params}));});
  const evaluate=async expression=>{const r=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.text);return r.result.value;};
  await call('Page.enable');await call('Runtime.enable');
@@ -27,11 +27,14 @@ try{
  for(let i=0;i<100;i++){if(await evaluate("document.getElementById('matched')?.textContent.includes('matching requests')"))break;await sleep(200);}
  for(let i=0;i<100;i++){if(await evaluate("document.getElementById('chart-peak')?.textContent.includes('unique IPs')"))break;await sleep(200);}
  const initial=await evaluate(`({cards:document.querySelectorAll('.card').length,fields:document.getElementById('field').options.length,error:!document.getElementById('error').hidden,matched:document.getElementById('matched').textContent,overflow:document.documentElement.scrollWidth>innerWidth,graph:document.querySelectorAll('#audience-chart .chart-line').length,graphRows:document.querySelectorAll('#chart-rows tr').length,graphError:!document.getElementById('chart-error').hidden})`);
- if(initial.cards!==9||initial.fields<70||initial.error||initial.overflow)throw Error('Initial UI failed: '+JSON.stringify(initial));
+ if(initial.cards!==9||initial.fields<70||initial.error||initial.overflow)throw Error('Initial UI failed: '+JSON.stringify({initial,runtimeErrors}));
  if(!initial.graph||!initial.graphRows||initial.graphError)throw Error('Graph failed: '+JSON.stringify(initial));
  for(let i=0;i<100;i++){if(await evaluate("document.querySelectorAll('#channel-trend-panels .multi-line').length>2&&!document.body.classList.contains('busy')"))break;await sleep(200);}
  const multiInitial=await evaluate(`({panels:document.querySelectorAll('#channel-trend-panels .multi-panel').length,playtime:document.querySelectorAll('#playtime-panel .multi-line').length,users:document.querySelectorAll('#channel-users-panel .multi-line').length,error:!document.getElementById('channel-series-error').hidden})`);
  if(multiInitial.panels!==2||!multiInitial.playtime||!multiInitial.users||multiInitial.error)throw Error('Channel graphs failed: '+JSON.stringify(multiInitial));
+ const clientsInitial=await evaluate(`({platformBars:document.querySelectorAll('#platform-ips-chart rect').length,osBars:document.querySelectorAll('#os-ips-chart rect').length,error:!document.getElementById('client-error').hidden,meta:document.getElementById('client-meta').textContent,coverage:document.getElementById('client-coverage').textContent})`);
+ if(!clientsInitial.platformBars||!clientsInitial.osBars||clientsInitial.error||!clientsInitial.meta.includes('cliIP'))throw Error('Client charts failed: '+JSON.stringify(clientsInitial));
+ if(!clientsInitial.coverage.includes('Local ETL lookup matches')||clientsInitial.coverage.includes('NaN'))throw Error('ETL lookup coverage failed: '+JSON.stringify(clientsInitial));
  const geoInitial=await evaluate(`({level:document.getElementById('geo-trends').dataset.level,slices:document.querySelectorAll('#geo-playtime-chart circle').length,bars:document.querySelectorAll('#geo-users-chart rect').length,error:!document.getElementById('geo-error').hidden,coverage:document.getElementById('geo-coverage').textContent})`);
  if(geoInitial.level!=='state'||geoInitial.slices<2||!geoInitial.bars||geoInitial.error)throw Error('GEO charts failed: '+JSON.stringify(geoInitial));
  await evaluate(`document.querySelectorAll('#geo-playtime-chart circle')[1].dispatchEvent(new PointerEvent('pointerenter'))`);
@@ -52,6 +55,7 @@ try{
  let channelFilter;
  for(let i=0;i<100;i++){channelFilter=await evaluate(`({busy:document.body.classList.contains('busy'),chip:document.getElementById('chips').textContent,scope:document.getElementById('scope').textContent,error:!document.getElementById('error').hidden,graphFilters:document.getElementById('audience-panel').dataset.filtercount})`);if(!channelFilter.busy&&channelFilter.graphFilters==='1'&&channelFilter.scope.includes('1 active filter'))break;await sleep(200);}
  if(channelFilter.busy||channelFilter.error||!channelFilter.chip.includes(selectedChannel))throw Error('Channel filter failed: '+JSON.stringify(channelFilter));
+ if(!await evaluate("document.getElementById('client-trends').dataset.filtercount==='1'&&document.getElementById('client-error').hidden"))throw Error('Client charts ignored global filter');
  if(!await evaluate("document.getElementById('channel-trend-panels').dataset.filtercount==='1'&&document.getElementById('playtime-panel').dataset.visible==='1'&&document.getElementById('channel-users-panel').dataset.visible==='1'"))throw Error('Global channel filter did not scope the new graphs');
  if(!await evaluate("document.getElementById('geo-trends').dataset.filtercount==='1'&&document.getElementById('geo-error').hidden"))throw Error('Global filters did not scope GEO charts');
  await evaluate(`document.getElementById('clear').click()`);
@@ -90,13 +94,19 @@ try{
  if(!geoControls.bars||geoControls.bars>20||!geoControls.tableRows||geoControls.error)throw Error('GEO controls failed: '+JSON.stringify(geoControls));
  const geoCsv=await evaluate(`(async()=>{const click=HTMLAnchorElement.prototype.click,create=URL.createObjectURL;let blob,name;URL.createObjectURL=function(b){blob=b;return create.call(URL,b);};HTMLAnchorElement.prototype.click=function(){name=this.download;};try{document.getElementById('geo-export').click();}finally{HTMLAnchorElement.prototype.click=click;URL.createObjectURL=create;}if(!blob)throw Error('GEO CSV not created');const text=await blob.text();return {name,header:text.split('\\r\\n')[0],lines:text.split('\\r\\n').length};})()`);
  if(!geoCsv.header.includes('unique_client_ips')||geoCsv.lines<2)throw Error('GEO CSV failed');
+ await evaluate(`document.getElementById('client-window').value='3600';document.getElementById('client-window').dispatchEvent(new Event('change'))`);
+ for(let i=0;i<150;i++){if(await evaluate("document.getElementById('client-trends').dataset.window==='3600'&&document.querySelectorAll('#platform-ips-chart rect').length>0"))break;await sleep(200);}
+ const clientControls=await evaluate(`({window:document.getElementById('client-trends').dataset.window,filterCount:document.getElementById('client-trends').dataset.filtercount,error:!document.getElementById('client-error').hidden})`);
+ if(clientControls.window!=='3600'||clientControls.filterCount!=='1'||clientControls.error)throw Error('Client range/filter failed: '+JSON.stringify(clientControls));
+ const clientCsv=await evaluate(`(async()=>{const click=HTMLAnchorElement.prototype.click,create=URL.createObjectURL;let blob,name;URL.createObjectURL=function(b){blob=b;return create.call(URL,b);};HTMLAnchorElement.prototype.click=function(){name=this.download;};try{document.getElementById('client-export').click();}finally{HTMLAnchorElement.prototype.click=click;URL.createObjectURL=create;}if(!blob)throw Error('Client CSV not created');const text=await blob.text();return {name,header:text.split('\\r\\n')[0],platform:text.includes('"platform"'),os:text.includes('"os"')};})()`);
+ if(!clientCsv.header.includes('unique_cliip')||!clientCsv.platform||!clientCsv.os)throw Error('Client CSV failed');
  await evaluate(`document.getElementById('clear').click()`);
  await sleep(500);
  await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  const mobile=await evaluate(`({overflow:document.documentElement.scrollWidth>innerWidth,cards:document.querySelectorAll('.card').length})`);
  if(mobile.overflow)throw Error('Mobile layout overflows');
  await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:true}).then(r=>fs.writeFileSync(path.join(qa,'dashboard-mobile.png'),Buffer.from(r.data,'base64')));
- const result={initial,multiInitial,geoInitial,channelFilter,filtered,graphControls,multiControls,csvCheck,geoControls,geoCsv,mobile,checked_at:new Date().toISOString()};
+ const result={initial,multiInitial,geoInitial,clientsInitial,channelFilter,filtered,graphControls,multiControls,csvCheck,geoControls,geoCsv,clientControls,clientCsv,mobile,checked_at:new Date().toISOString()};
  fs.writeFileSync(path.join(qa,'result.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));
 }finally{
  if(ws)ws.close();
