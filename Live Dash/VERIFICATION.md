@@ -20,3 +20,11 @@ Initial scan discovered approximately 702,000 files across both UTC folders inte
 Differences from Grafana are explained in the UI and READ ME.txt: local exact distincts, missing identifier handling, source coverage, and unavailable Hydrolix enrichment. Watch time uses the six-second numbered-TS estimate; it is not measured playback telemetry.
 
 The final graceful Stop/Start launcher check also passed. Saved progress resumed, and all eight automated checks passed again after the final changes.
+
+## Update — 7 December 2026
+
+- Added an interactive unique-IP time series with common filters, today / 1h / 3h / 6h ranges, 1 / 5 / 15 / 60 minute buckets, tooltips, keyboard selection, data table and CSV download.
+- Added tests proving that resampling deduplicates IPs across a whole bucket, leaves absent buckets unknown, validates comparison windows, and aligns hourly buckets to IST. All ten automated checks pass.
+- Chrome desktop/mobile checks passed for graph rendering, filtering, interval/range changes and page overflow.
+- Queried the authenticated Grafana org 743/dashboard version 309 with no filters. Evidence includes a fixed-window KPI comparison and fifteen minute-level request/IP comparisons. The saved report explicitly documents mismatches, source backlog and missing channel-name enrichment.
+- Fixed the stop launcher to recognize the existing relative-path launch command. Graceful restart retained completed-file progress.

@@ -108,7 +108,7 @@ def calculate(con, start, now, filters, allowed):
         (ends_with(reqPath, '.ts') AND try_cast(statusCode AS INTEGER) IN (200,206)
          AND regexp_matches(reqPath, '[-_][0-9]+\\.ts$')) AS eligible,
         ({master}) AS master
-      FROM requests WHERE _ts >= ? AND _ts <= ? {condition}
+      FROM requests WHERE _ts >= ? AND _ts < ? {condition}
     ), ids AS (
       SELECT dev, count(DISTINCT sess) AS n FROM scoped WHERE dev IS NOT NULL GROUP BY dev
     ) SELECT
@@ -128,3 +128,26 @@ def calculate(con, start, now, filters, allowed):
     return {**dict(zip(KPI_KEYS, row[:9])), 'matched_requests': row[9],
             'latest_request': row[10], 'requests_with_device_id': row[11],
             'eligible_segments': row[12], 'segments_with_channel_name': row[13]}
+
+
+def calculate_series(con, start, end, filters, allowed, interval=60):
+    if interval not in (60, 300, 900, 3600):
+        raise ValueError('Choose a 1, 5, 15 or 60 minute interval.')
+    condition, params = filter_sql(filters, allowed)
+    offset = 19800  # Align hour buckets to IST rather than UTC's half-hour offset.
+    rows = con.execute(f'''SELECT cast(floor((_ts + ?) / ?) * ? - ? AS BIGINT) AS bucket,
+        count(DISTINCT nullif(cliIP,'')) AS users, count(*) AS requests
+        FROM requests WHERE _ts >= ? AND _ts < ? {condition}
+        GROUP BY bucket ORDER BY bucket''',
+        [offset, interval, interval, offset, start, end, *params]).fetchall()
+    lookup = {int(bucket):(int(users),int(requests)) for bucket, users, requests in rows}
+    first = int((start+offset) // interval) * interval-offset
+    points = []
+    for bucket in range(first, int(math.ceil((end+offset) / interval))*interval-offset, interval):
+        users, requests = lookup.get(bucket, (None,0))
+        points.append({'time':bucket,'users':users,'requests':requests,
+                       'partial':bucket < start or bucket+interval > end})
+    values = [p for p in points if p['users'] is not None]
+    peak = max(values, key=lambda p:p['users']) if values else None
+    return {'points':points,'interval_seconds':interval,'from_ts':start,'to_ts_exclusive':end,
+            'peak':peak,'definition':'Exact distinct non-empty client IPs per interval. Not additive across intervals.'}

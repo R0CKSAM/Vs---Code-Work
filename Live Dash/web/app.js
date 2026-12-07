@@ -65,6 +65,9 @@ function renderStatus(s,m){
   node.append(document.createTextNode(!s.current_requests&&!s.backfill_complete?'—':m[key]===null?'N/A':fmt(m[key],key==='hours'||key==='avg_minutes'?2:0)));
   if(unit&&m.matched_requests>0&&m[key]!==null){const span=document.createElement('span');span.className='unit';span.textContent=unit;node.append(span);}
  }
+ const averageNote=$('avg_minutes').parentElement.querySelector('.note');
+ averageNote.textContent=m.eligible_segments?'Channel-name coverage: '+fmt(m.segments_with_channel_name/m.eligible_segments*100,2)+'% of eligible segments':'No eligible channel segments loaded';
+ averageNote.title='The average uses only segments with channel_name. Grafana may populate this field through additional enrichment.';
  document.body.classList.remove('stale');lastData=m;
 }
 async function refresh(){
@@ -74,6 +77,7 @@ async function refresh(){
   const m=await api('/api/metrics',{filters:snapshot});const s=await api('/api/status');
   if(serial!==requestSerial||snapshot!==JSON.stringify(filters))return;
   renderStatus(s,m);
+  await window.LiveDashChart.refresh(filters,m.to_ts_exclusive);
  }catch(e){
   showError((e.name==='AbortError'?'Loading took too long. Try refreshing again.':e.message)+ ' Displayed values, if any, are from the last successful refresh.');
   $('state').textContent='Could not refresh · displayed values may be old';$('dot').className='status-dot bad';document.body.classList.add('stale');
@@ -92,6 +96,7 @@ function renderChips(){
  });
 }
 function filtersChanged(){
+ window.LiveDashChart.invalidate();
  renderChips();showError('');for(const [key] of definitions)$(key).textContent='…';refresh();loadOptions();
 }
 async function loadOptions(){

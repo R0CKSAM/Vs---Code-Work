@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT))
 from app import Store, Pipeline
 from metrics import bounds, normalize
 from source import partitions
+from metrics import calculate_series
 
 SETTINGS = {'memory_limit':'256MB','threads':1,'download_workers':2}
 
@@ -110,6 +111,32 @@ class PipelineChecks(unittest.TestCase):
         pipeline=Pipeline(self.store,SETTINGS);pipeline.client=Client();pipeline.bucket='fake'
         result=pipeline.fetch(('three.gz','x',1))
         self.assertEqual((len(result[3]),result[4],result[5],result[6]),(1,1,1,''))
+
+    def test_time_series_deduplicates_whole_bucket_and_keeps_gaps(self):
+        start=bounds()[1]+600
+        self.store.con.execute('UPDATE requests SET _ts=?',[start+1])
+        extra=record(start+61,'A','s1','1','ua1','/x/chunk-6.ts')
+        extra['_file']='series.gz'
+        self.store.discover([{'key':'series.gz','etag':'a','size':100,'stamp':start+61,'partition_day':bounds()[0]}])
+        self.store.publish([('series.gz','a',1,[extra],0,0,'')])
+        minute=calculate_series(self.store.con,start-60,start+120,[],self.store.fields,60)
+        self.assertEqual([p['users'] for p in minute['points']],[None,4,1])
+        five=calculate_series(self.store.con,start,start+300,[],self.store.fields,300)
+        self.assertEqual(five['points'][0]['users'],4)
+        self.assertNotEqual(five['points'][0]['users'],sum(p['users'] or 0 for p in minute['points']))
+        filtered=calculate_series(self.store.con,start,start+90,[{'field':'statusCode','op':'=','value':'500'}],self.store.fields,60)
+        self.assertEqual([p['users'] for p in filtered['points']],[1,None])
+        self.assertTrue(filtered['points'][-1]['partial'])
+        hourly=calculate_series(self.store.con,bounds()[1],bounds()[1]+3600,[],self.store.fields,3600)
+        self.assertEqual(hourly['points'][0]['time'],bounds()[1])
+
+    def test_comparison_window_and_series_validation(self):
+        m=self.store.metrics([],at=self.now-1)
+        self.assertEqual(m['matched_requests'],0)
+        for kwargs in ({'at':time.time()+600},{'start':bounds()[1]-1}):
+            with self.assertRaises(ValueError):self.store.metrics([],**kwargs)
+        with self.assertRaises(ValueError):self.store.series([],interval=0,window=3600)
+        with self.assertRaises(ValueError):self.store.series([],window=99)
 
 
 if __name__=='__main__': unittest.main(verbosity=2)

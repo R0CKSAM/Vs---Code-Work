@@ -40,6 +40,25 @@ stream_path is a conservative URL path ID, not an invented channel name.
 There is no external GeoIP / ISP / UA decoding lookup bundled into this version.
 Grafana-only enrichment fields not present in raw logs are not invented.
 
+TIME-SERIES GRAPH
+Below the nine cards: Total Users (Based on Uniq IP) - Time Series.
+Select Today / Last hour / Last 3 hours / Last 6 hours, and 1 / 5 / 15 / 60 minute
+intervals. The cards keep their whole-today range. All field filters apply to the
+graph as well. Hover or use left/right arrows for interval values. CSV and an
+accessible data table contain the actual counts; unpopulated intervals stay blank.
+Unique IPs are counted across the entire interval, not summed from minute counts.
+The last five minutes are marked provisional because S3 delivery may lag. Initial
+backfill can also change older points. Hourly buckets align to IST midnight.
+
+GRAFANA COMPARISON
+The dashboard's saved-comparison link opens http://127.0.0.1:8788/comparison.
+This is a dated, fixed-window snapshot with no filters, not a live Grafana feed.
+JSON, CSV and Excel evidence are in data/comparison. The comparison excludes blank
+app IDs and uses exact unique counts in both sources. Native Grafana blank-ID /
+approximate-count behavior is noted separately. Never label differing counts as
+matching. IP+UA sessions and channel-name-dependent average watch time still need
+reconciliation. Original S3 files and other ETL pipelines are unchanged.
+
 NINE KPI CONTRACTS
 1 Devices: exact distinct non-empty device_id.
 2 App sessions: exact distinct non-empty session_id.

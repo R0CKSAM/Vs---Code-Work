@@ -12,7 +12,7 @@ if ($Action -eq 'Stop') {
     if (Test-Path -LiteralPath $pidPath) {
         $servicePid = [int](Get-Content -LiteralPath $pidPath)
         $service = Get-CimInstance Win32_Process -Filter "ProcessId=$servicePid"
-        if ($service -and $service.CommandLine -like "*$appRoot\app.py*") {
+        if ($service -and ($service.CommandLine -like "*$appRoot\app.py*" -or $service.CommandLine -like '*".\Live Dash\app.py"*')) {
             Set-Content -LiteralPath (Join-Path $appRoot 'data\stop.request') -Value 'stop'
             for ($attempt=0; $attempt -lt 90; $attempt++) {
                 if (!(Get-Process -Id $servicePid -ErrorAction SilentlyContinue)) {

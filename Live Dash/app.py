@@ -6,6 +6,7 @@ import gzip
 import io
 import json
 import logging
+import math
 import os
 import re
 import signal
@@ -20,7 +21,7 @@ import duckdb
 import orjson
 import pyarrow as pa
 
-from metrics import RAW_FIELDS, EXTRA_FIELDS, bounds, calculate, filter_sql, normalize, quote
+from metrics import RAW_FIELDS, EXTRA_FIELDS, bounds, calculate, calculate_series, filter_sql, normalize, quote
 from source import connect, object_stamp, partitions
 
 ROOT = Path(__file__).resolve().parent
@@ -150,17 +151,43 @@ class Store:
                 'SELECT count(*) FROM requests WHERE _ts>=? AND _ts<=?', [start,time.time()]).fetchone()[0]
             return result
 
-    def metrics(self, filters):
-        self.roll_day()
+    def query_range(self, at=None, start=None):
         now = time.time()
-        day, start, _ = bounds(now)
+        day, midnight, _ = bounds(now)
+        end = now if at is None else float(at)
+        begin = midnight if start is None else float(start)
+        if not (midnight <= begin < end <= now):
+            raise ValueError('Choose a time window within today in IST, ending no later than now.')
+        return day, begin, end
+
+    def metrics(self, filters, at=None, start=None):
+        self.roll_day()
+        day, start, now = self.query_range(at, start)
         with self.lock:
-            key = (self.revision, int(now // 10), json.dumps(filters, sort_keys=True))
+            key = ('metrics',self.revision, now if at is not None else int(now // 10), start, json.dumps(filters, sort_keys=True))
             if key not in self.cache:
                 result = calculate(self.con, start, now, filters, self.fields)
-                result.update(day=day, calculated_at=now, revision=self.revision)
+                result.update(day=day, calculated_at=time.time(), from_ts=start, to_ts_exclusive=now, revision=self.revision)
                 self.cache[key] = result
                 while len(self.cache) > 32:
+                    self.cache.popitem(last=False)
+            return self.cache[key]
+
+    def series(self, filters, interval=60, window=0, at=None, start=None):
+        self.roll_day()
+        if interval not in (60,300,900,3600):
+            raise ValueError('Choose a 1, 5, 15 or 60 minute interval.')
+        day, midnight, end = self.query_range(at, start)
+        if window not in (0, 3600, 10800, 21600):
+            raise ValueError('Choose today, last hour, last 3 hours or last 6 hours.')
+        begin = max(midnight, math.floor((end-window+19800)/interval)*interval-19800) if window else midnight
+        with self.lock:
+            key = ('series',self.revision,end if at is not None else int(end//10),begin,interval,json.dumps(filters,sort_keys=True))
+            if key not in self.cache:
+                result = calculate_series(self.con,begin,end,filters,self.fields,interval)
+                result.update(day=day,calculated_at=time.time(),revision=self.revision)
+                self.cache[key]=result
+                while len(self.cache)>32:
                     self.cache.popitem(last=False)
             return self.cache[key]
 
@@ -380,15 +407,24 @@ def serve(settings, offline=False):
                         status['last_scan'] >= bounds()[1] and not status['ingest_error'])
                     self.send(status)
                 elif url.path == '/api/metrics':
-                    self.send(store.metrics(filters))
+                    self.send(store.metrics(filters,args.get('at',[None])[0],args.get('from',[None])[0]))
+                elif url.path == '/api/series':
+                    self.send(store.series(filters,int(args.get('interval',['60'])[0]),
+                        int(args.get('window',['0'])[0]),args.get('at',[None])[0],args.get('from',[None])[0]))
                 elif url.path == '/api/options':
                     self.send({'values': store.options(args.get('field',[''])[0],
                                                        args.get('search',[''])[0], filters)})
                 elif url.path == '/health':
                     self.send({'ok': True, 'service': 'Live Dash', 'pid': os.getpid()})
-                elif url.path in ('/', '/app.js', '/style.css'):
-                    name = {'/':'index.html', '/app.js':'app.js', '/style.css':'style.css'}[url.path]
-                    mime = {'index.html':'text/html', 'app.js':'text/javascript', 'style.css':'text/css'}[name]
+                elif url.path == '/comparison':
+                    report = ROOT / 'data' / 'comparison' / 'comparison.html'
+                    if report.exists():
+                        self.send(report.read_bytes(),content_type='text/html; charset=utf-8')
+                    else:
+                        self.send({'error':'No Grafana comparison snapshot is available yet.'},404)
+                elif url.path in ('/', '/app.js', '/chart.js', '/style.css'):
+                    name = {'/':'index.html', '/app.js':'app.js', '/chart.js':'chart.js', '/style.css':'style.css'}[url.path]
+                    mime = {'index.html':'text/html', 'app.js':'text/javascript', 'chart.js':'text/javascript', 'style.css':'text/css'}[name]
                     self.send((ROOT / 'web' / name).read_bytes(), content_type=mime+'; charset=utf-8')
                 else:
                     self.send({'error':'Not found'},404)
