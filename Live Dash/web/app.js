@@ -80,6 +80,7 @@ function renderStatus(s,m){
 }
 async function refresh(){
  if(busy)return;busy=true;document.body.classList.add('busy');$('refresh').disabled=true;
+ const finishLoading=DashboardLoading.begin('Updating your dashboard');
  const serial=++requestSerial, snapshot=JSON.stringify(filters);
  try{
   const m=await api('/api/metrics',{filters:snapshot});const s=await api('/api/status');
@@ -90,7 +91,7 @@ async function refresh(){
   showError((e.name==='AbortError'?'Loading took too long. Try refreshing again.':e.message)+ ' Displayed values, if any, are from the last successful refresh.');
   $('state').textContent='Could not refresh · displayed values may be old';$('dot').className='status-dot bad';document.body.classList.add('stale');
  }finally{
-  busy=false;document.body.classList.remove('busy');$('refresh').disabled=false;
+  busy=false;document.body.classList.remove('busy');$('refresh').disabled=false;finishLoading();
   if(snapshot!==JSON.stringify(filters))refresh();
  }
 }
@@ -100,6 +101,7 @@ async function refreshView(end){
  if(charts[selected])await charts[selected].refresh(filters,end);
 }
 function selectView(name){
+ ChartHover.hideAll();
  if(!viewNames[name])name='overview';activeView=name;
  for(const panel of document.querySelectorAll('[data-view]'))panel.hidden=panel.dataset.view!==name;
  for(const button of document.querySelectorAll('[data-view-link]')){const selected=button.dataset.viewLink===name;button.setAttribute('aria-selected',String(selected));button.tabIndex=selected?0:-1;}
@@ -170,4 +172,8 @@ $('refresh').onclick=refresh;
 $('auto').onclick=()=>{running=!running;$('auto').textContent=running?'Auto-refresh on':'Auto-refresh paused';$('auto').setAttribute('aria-pressed',String(running));if(running)refresh();else if(lastData)$('updated').textContent='Calculated: '+clock(lastData.calculated_at)+' · auto-refresh paused';};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&running)refresh();});
 timer=setInterval(()=>{if(running&&!document.hidden)refresh();},30000);
-Session.ready.then(()=>{$('filter-panel').open=false;selectView(location.hash.slice(1));refresh();}).catch(()=>{});
+const finishOpening=DashboardLoading.begin('Opening your dashboard');
+Session.ready.then(async()=>{$('filter-panel').open=false;selectView(location.hash.slice(1));await refresh();}).catch(()=>{
+ showError('Could not connect to your dashboard. Check your connection and reload this page.');
+ $('state').textContent='Could not open dashboard';$('dot').className='status-dot bad';
+}).finally(finishOpening);

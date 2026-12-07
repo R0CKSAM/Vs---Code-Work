@@ -6,7 +6,7 @@
  const node=(tag,attrs={},text)=>{const el=document.createElementNS(ns,tag);for(const[k,v]of Object.entries(attrs))el.setAttribute(k,String(v));if(text!==undefined)el.textContent=text;return el;};
  let data=null,filters=[],generation=0,controller=null;
  function selected(){const term=$('network-search').value.trim().toLowerCase();return data.groups.filter(row=>!term||[row.name,...row.providers,...row.asns.map(n=>'AS'+n)].some(value=>value.toLowerCase().includes(term)));}
- function hideTip(){$('network-tooltip').hidden=true;}
+ function hideTip(){ChartHover.hide($('network-tooltip'));}
  function draw(){
   if(!data)return;const rows=selected(),top=rows.filter(row=>row.unique_cliip>0).slice(0,Number($('network-top').value)),svg=$('network-chart');
   const width=Math.max(260,$('network-bars').clientWidth),height=Math.max(80,top.length*48+8),maximum=top[0]?.unique_cliip||1;
@@ -16,8 +16,7 @@
    const y=i*48+7,limit=Math.max(12,Math.floor((width-110)/7.2)),label=row.name.length>limit?row.name.slice(0,limit-1)+'…':row.name;
    svg.append(node('text',{x:2,y:y+12,class:'geo-bar-label'},label),node('text',{x:width-5,y:y+12,'text-anchor':'end',class:'geo-bar-value'},format(row.unique_cliip)));
    const bar=node('rect',{x:3,y:y+23,width:Math.max(2,row.unique_cliip/maximum*(width-9)),height:11,rx:3,fill:row.name.includes('not decoded')||row.name.includes('not reported')||row.name==='Unknown ASN'?'#8795a7':'#356aaf',tabindex:0,role:'img','aria-label':row.name+': '+format(row.unique_cliip)+' unique cliIPs'});
-   const tip=()=>{const el=$('network-tooltip');el.textContent=row.name+' · '+format(row.unique_cliip)+' distinct cliIP · '+format(row.requests)+' requests';el.hidden=false;};
-   bar.addEventListener('pointerenter',tip);bar.addEventListener('focus',tip);bar.addEventListener('blur',hideTip);bar.append(node('title',{},row.name+': '+format(row.unique_cliip)+' distinct cliIP'));svg.append(bar);
+   svg.append(bar);ChartHover.bar(svg,bar,$('network-tooltip'),{title:row.name,value:format(row.unique_cliip),label:'Distinct client IPs',rows:[{label:'Requests',value:format(row.requests)},{label:'ASN',value:row.asns.map(n=>'AS'+n).join(', ')||'Not reported'}]});
   });
   $('network-empty').hidden=top.length>0;
   $('network-chart-title').textContent='Unique Client IP by '+(data.group==='asn'?'ASN':'ISP / Provider');
@@ -47,13 +46,14 @@
   $('network-export').disabled=!data.groups.length;draw();
  }
  async function refresh(nextFilters,end){
+  const finishLoading=DashboardLoading.begin('Loading network insights');
   filters=JSON.parse(JSON.stringify(nextFilters));const current=++generation;controller?.abort();const active=controller=new AbortController(),timer=setTimeout(()=>active.abort(),60000);$('network-error').hidden=true;
   try{
    const args={filters:JSON.stringify(filters),group:$('network-group').value,window:$('network-window').value};if(end)args.at=String(end);
    const response=await fetch('/api/networks?'+new URLSearchParams(args),{signal:active.signal}),result=await response.json();if(!response.ok)throw Error(result.error||'Could not load network data.');
    if(current!==generation)return;data=result;render();
   }catch(error){if(current!==generation)return;$('network-error').hidden=false;$('network-error').textContent='Network insights could not refresh. '+(error.name==='AbortError'?'The request timed out.':error.message)+' Use Refresh now to retry. Any displayed values are from the last successful refresh.';}
-  finally{clearTimeout(timer);}
+  finally{clearTimeout(timer);finishLoading();}
  }
  function invalidate(nextFilters){
   if(nextFilters)filters=JSON.parse(JSON.stringify(nextFilters));generation++;controller?.abort();data=null;hideTip();$('network-chart').replaceChildren();$('network-table-body').replaceChildren();$('network-export').disabled=true;

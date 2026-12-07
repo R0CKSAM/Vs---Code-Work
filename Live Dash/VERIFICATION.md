@@ -127,3 +127,17 @@ The final graceful Stop/Start launcher check also passed. Saved progress resumed
 - Login errors use a warm orange notice, clear heading, navy explanation and accessible focus. Incorrect credentials mark the fields; editing clears stale errors. Session notices use a neutral navy treatment. Server errors, request limits, malformed replies, connection failures and timeouts show actionable text without exposing raw server details. Duplicate submissions are blocked while a request is pending.
 - Focused Chrome checks passed real invalid/valid sign-in, Show/Hide, simulated 401/403/429/503, malformed replies, network/timeout recovery, duplicate submission prevention, session expiry notice and 390px/320px layouts. No runtime exceptions; temporary QA accounts and sessions removed.
 - Evidence: data/browser-qa/login-result.json and login-veto-error-desktop/mobile.png.
+
+## Dashboard loading feedback - 7 December 2026
+
+- Added a navy/orange orbit indicator, contextual loading label and faded dashboard for startup, full refreshes and independent chart controls. Suggestions retain their inline feedback. Short requests avoid flashing the indicator; visible loading feedback stays for at least 250ms. The overlay leaves navigation usable, announces status to assistive technology and respects reduced-motion preferences.
+- Each operation releases its own loading token in finally. Superseded chart requests cannot hide a newer request's indicator. Errors and timeouts clear the fade and leave retry controls available. Initial account verification now has a 15-second timeout and startup connection failures show an actionable message.
+- Chrome checks passed all chart views and filters, desktop/laptop/mobile layouts, held-request fading and accessibility, failure cleanup, overlapping/aborted requests, successful chart completion, timeout cleanup and mobile reduced-motion feedback. Login checks also passed after the shared auth change, with zero runtime exceptions. Temporary QA users and sessions were removed.
+- Evidence: data/browser-qa/layout-result.json, loading-desktop.png and loading-mobile.png. Analytics definitions and ingestion are unchanged.
+
+## Graph hover and number readability - 7 December 2026
+
+- Replaced full-width graph hover strips with compact white/navy/orange inspection cards: large exact values, explicit units, aligned secondary counts, complete labels and provisional/missing-data notices. Cards stay within the viewport and render labels as text.
+- Audience inspection adds a selected-point marker and two crosshairs, with mouse, touch, arrow keys, Home/End and Escape support. Channel inspection emphasizes the nearest series while fading others; legend hover/focus highlights its line. GEO, platform, OS and network bars have full-row hover targets, exact-value cards and keyboard focus feedback. Donut slices and their legend rows highlight together. KPI and table hover states improve contrast without changing calculations.
+- Focused Chrome checks passed exact tooltip values against the rendered chart table/bar labels, mouse inspection, keyboard navigation, Escape, mobile bounds, touch retention/outside dismissal, channel legend emphasis, linked donut focus, all chart views and literal handling of untrusted labels. Zero runtime exceptions. Temporary QA accounts and sessions were removed.
+- Evidence: data/browser-qa/hover-result.json and hover-overview-desktop/mobile.png, hover-channels-desktop.png. Reusable check: tests/hover-check.mjs.

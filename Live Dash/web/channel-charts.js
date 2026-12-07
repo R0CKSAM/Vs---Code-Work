@@ -20,12 +20,19 @@
   $('channel-trend-panels').append(section);
   const panel={...spec,section,plot:section.querySelector('.multi-plot'),svg:section.querySelector('svg'),tooltip:section.querySelector('.multi-tooltip'),empty:section.querySelector('.multi-empty'),body:section.querySelector('tbody'),hidden:new Set(),search:'',bucket:0};
   panels.set(spec.id,panel);
+  panel.tooltip.id=spec.id+'-tooltip';panel.svg.setAttribute('aria-describedby',panel.tooltip.id);
+  panel.svg.addEventListener('focus',()=>panel.showFocused?.());
+  panel.svg.addEventListener('blur',()=>ChartHover.hide(panel.tooltip));
   section.querySelector('.show-all').onclick=()=>{panel.hidden.clear();renderLegend(panel);draw(panel);};
   section.querySelector('.hide-all').onclick=()=>{for(const c of data?.channels||[])panel.hidden.add(c.name);renderLegend(panel);draw(panel);};
   section.querySelector('.legend-search').oninput=event=>{panel.search=event.target.value;renderLegend(panel);};
   new ResizeObserver(()=>draw(panel)).observe(panel.plot);
  }
  const shown=panel=>(data?.channels||[]).filter(c=>!panel.hidden.has(c.name));
+ function highlight(panel,name){
+  panel.svg.classList.toggle('has-highlight',!!name);
+  for(const path of panel.svg.querySelectorAll('[data-channel]'))path.classList.toggle('series-active',path.getAttribute('data-channel')===name);
+ }
  function renderLegend(panel){
   if(!data)return;
   panel.body.replaceChildren();
@@ -41,6 +48,8 @@
    const only=document.createElement('button');only.className='legend-only';only.textContent='Only';only.setAttribute('aria-label','Show only '+channel.name+' in '+panel.title);
    only.onclick=()=>{panel.hidden=new Set(data.channels.filter(c=>c.name!==channel.name).map(c=>c.name));renderLegend(panel);draw(panel);};actionCell.append(only);
    row.className=panel.hidden.has(channel.name)?'channel-hidden':'';row.append(nameCell,totalCell,actionCell);panel.body.append(row);
+   row.onpointerenter=()=>highlight(panel,channel.name);row.onpointerleave=()=>highlight(panel,null);
+   row.addEventListener('focusin',()=>highlight(panel,channel.name));row.addEventListener('focusout',()=>highlight(panel,null));
   }
   const visible=shown(panel).length;panel.section.querySelector('.multi-count').textContent=visible+' / '+data.channels.length+' channels visible';
   panel.section.dataset.visible=String(visible);
@@ -53,6 +62,7 @@
   const step=maximum?Math.pow(10,Math.floor(Math.log10(maximum/4||1))):1;
   const ceiling=Math.max(panel.id==='playtime'?0.4:4,Math.ceil(maximum/(step*4))*step*4);
   const x=t=>left+(t-start)/span*w,y=value=>top+h-value/ceiling*h;
+  ChartHover.hide(panel.tooltip);highlight(panel,null);panel.svg.setAttribute('data-chart-hover-target','');
   panel.svg.setAttribute('viewBox',`0 0 ${width} ${height}`);panel.svg.replaceChildren();
   panel.svg.append(svgNode('title',{},panel.title),svgNode('desc',{},'One line per channel. Use the legend buttons to show, hide or isolate channels. Times are IST. Data for the newest five minutes is provisional.'));
   panel.svg.append(svgNode('rect',{x:x(Math.max(start,end-300)),y:top,width:x(end)-x(Math.max(start,end-300)),height:h,class:'chart-provisional-band'}));
@@ -77,26 +87,26 @@
     panel.svg.append(svgNode('path',{d:line,stroke,class:'multi-line','data-channel':channel.name}));paths++;
    }
   }
-  const cursor=svgNode('line',{x1:left,x2:left,y1:top,y2:top+h,class:'chart-cursor'});panel.svg.append(cursor);
+  const cursor=svgNode('line',{x1:left,x2:left,y1:top,y2:top+h,class:'chart-cursor'}),marker=svgNode('circle',{r:5,class:'chart-selected-point'});panel.svg.append(cursor,marker);
   panel.empty.hidden=visible.length>0&&visible.some(c=>c.points.length);
   panel.empty.textContent=data.channels.length===0?'No channel data in this range. Check filters or channel-label source.':visible.length===0?'All channels are hidden. Choose Show all.':'No matching channel intervals loaded.';
   panel.section.dataset.paths=String(paths);panel.section.dataset.filtercount=String(filters.length);
-  function showTip(stamp){
+  function showTip(stamp,pointerY){
    const bucket=Math.max(Math.floor((start+19800)/data.interval_seconds)*data.interval_seconds-19800,Math.min(Math.floor((end-0.001+19800)/data.interval_seconds)*data.interval_seconds-19800,Math.floor((stamp+19800)/data.interval_seconds)*data.interval_seconds-19800));
    panel.bucket=bucket;cursor.setAttribute('x1',String(Math.max(left,x(bucket))));cursor.setAttribute('x2',cursor.getAttribute('x1'));
    const values=visible.map(channel=>({channel,point:channel.lookup.get(bucket)})).filter(v=>v.point).sort((a,b)=>b.point[panel.column]-a.point[panel.column]);
-   panel.tooltip.replaceChildren();const title=document.createElement('b');title.textContent=time(bucket)+'–'+time(bucket+data.interval_seconds)+' IST'+(bucket+data.interval_seconds>end-300?' · provisional':'');panel.tooltip.append(title);
-   for(const {channel,point}of values.slice(0,10)){
-    const row=document.createElement('div');row.className='tooltip-channel';const label=document.createElement('span');label.textContent=channel.name;const value=document.createElement('strong');value.textContent=format(point[panel.column],panel.id==='playtime')+' '+panel.unit;row.append(label,value);panel.tooltip.append(row);
-   }
-   if(!values.length){const text=document.createElement('p');text.textContent='No matching local requests loaded for this interval.';panel.tooltip.append(text);}
-   if(values.length>10){const text=document.createElement('small');text.textContent='Top 10 of '+values.length+' channels. Isolate a channel in the legend for its values.';panel.tooltip.append(text);}
-   panel.tooltip.hidden=false;
+   const nearest=pointerY===undefined?values[0]:values.reduce((best,item)=>!best||Math.abs(y(item.point[panel.column])-pointerY)<Math.abs(y(best.point[panel.column])-pointerY)?item:best,null);
+   highlight(panel,nearest?.channel.name);panel.svg.dataset.inspecting='true';
+   const px=Math.max(left,x(bucket)),py=nearest?y(nearest.point[panel.column]):top;
+   marker.setAttribute('cx',px);marker.setAttribute('cy',py);marker.style.display=nearest?'':'none';
+   panel.tooltip._clearHighlight=()=>{highlight(panel,null);delete panel.svg.dataset.inspecting;};
+   ChartHover.show(panel.tooltip,{title:time(bucket)+'–'+time(bucket+data.interval_seconds)+' IST',value:nearest?format(nearest.point[panel.column],panel.id==='playtime')+' '+panel.unit:'Not loaded',label:nearest?.channel.name||'No matching local requests',color:nearest?color(nearest.channel.name):undefined,rows:values.filter(item=>item!==nearest).slice(0,3).map(({channel,point})=>({label:channel.name,value:format(point[panel.column],panel.id==='playtime')+' '+panel.unit,color:color(channel.name)})),note:(bucket+data.interval_seconds>end-300?'Provisional · recent logs still arriving. ':'')+(values.length>4?'Showing the nearest series and 3 others. Use the legend to isolate a channel.':'')},ChartHover.point(panel.svg,px,py));
   }
-  panel.svg.onpointermove=event=>{const rect=panel.svg.getBoundingClientRect();showTip(start+(((event.clientX-rect.left)/rect.width*width)-left)/w*span);};
+  panel.svg.onpointermove=event=>{const rect=panel.svg.getBoundingClientRect();showTip(start+(((event.clientX-rect.left)/rect.width*width)-left)/w*span,(event.clientY-rect.top)/rect.height*height);};
   panel.svg.onpointerdown=panel.svg.onpointermove;
-  panel.plot.onpointerleave=()=>{panel.tooltip.hidden=true;};
-  panel.svg.onkeydown=event=>{if(event.key==='Escape')panel.tooltip.hidden=true;else if(['ArrowLeft','ArrowRight'].includes(event.key)){event.preventDefault();showTip((panel.bucket||start)+(event.key==='ArrowRight'?1:-1)*data.interval_seconds);}};
+  panel.plot.onpointerleave=event=>{if(event.pointerType!=='touch')ChartHover.hide(panel.tooltip);};panel.svg.onblur=()=>ChartHover.hide(panel.tooltip);
+  panel.svg.onkeydown=event=>{if(event.key==='Escape')ChartHover.hide(panel.tooltip);else if(['ArrowLeft','ArrowRight','Home','End'].includes(event.key)){event.preventDefault();showTip(event.key==='Home'?start:event.key==='End'?end-1:(panel.bucket||start)+(event.key==='ArrowRight'?1:-1)*data.interval_seconds);}};
+  panel.showFocused=()=>showTip(panel.bucket||start);
  }
  function render(){
   for(const c of data.channels)c.lookup=new Map(c.points.map(p=>[p[0],p]));
@@ -107,6 +117,7 @@
   $('channel-export').disabled=!data.channels.length;
  }
  async function refresh(nextFilters,end){
+  const finishLoading=DashboardLoading.begin('Loading channel performance');
   filters=JSON.parse(JSON.stringify(nextFilters));const current=++generation;
   if(controller)controller.abort();const activeController=controller=new AbortController(),timer=setTimeout(()=>activeController.abort(),60000);
   $('channel-series-error').hidden=true;
@@ -116,7 +127,7 @@
    if(!response.ok)throw Error(result.error||'Channel data could not be loaded.');
    if(current!==generation)return;data=result;render();
   }catch(error){if(current!==generation)return;$('channel-series-error').hidden=false;$('channel-series-error').textContent='Channel charts could not refresh. '+(error.name==='AbortError'?'The request timed out.':error.message)+' Use Refresh now to retry. Displayed data may be from the previous successful refresh.';}
-  finally{clearTimeout(timer);}
+  finally{clearTimeout(timer);finishLoading();}
  }
  function invalidate(nextFilters){if(nextFilters)filters=JSON.parse(JSON.stringify(nextFilters));generation++;controller?.abort();data=null;$('channel-export').disabled=true;for(const p of panels.values()){p.svg.replaceChildren();p.body.replaceChildren();p.tooltip.hidden=true;p.empty.hidden=false;p.empty.textContent='Updating channel charts…';p.section.querySelector('.multi-count').textContent='';}}
  for(const id of ['channel-window','channel-interval','channel-group'])$(id).onchange=()=>{invalidate();refresh(filters);};

@@ -1,0 +1,72 @@
+import {spawn,execFileSync} from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+const root=path.dirname(path.dirname(fileURLToPath(import.meta.url))),qa=path.join(root,'data','browser-qa');
+const credentials=JSON.parse(fs.readFileSync(path.join(qa,'credentials.json'),'utf8'));
+const base=process.env.LIVE_DASH_QA_URL||'https://192.168.50.134:8789';
+const profile=path.join(qa,'profile-'+Date.now()),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const chrome=spawn('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',['--headless=new','--disable-gpu','--no-first-run','--no-default-browser-check','--disable-background-networking','--disable-extensions','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{windowsHide:true,stdio:'ignore'});
+let ws,serial=0;const pending=new Map(),runtimeErrors=[],result={base};
+try{
+ let port;for(let i=0;i<100;i++){try{port=Number(fs.readFileSync(path.join(profile,'DevToolsActivePort'),'utf8').split('\n')[0]);break;}catch{}await sleep(100);}if(!port)throw Error('Chrome did not start');
+ const pages=await(await fetch('http://127.0.0.1:'+port+'/json')).json();ws=new WebSocket(pages.find(p=>p.type==='page').webSocketDebuggerUrl);await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.method==='Runtime.exceptionThrown')runtimeErrors.push(m.params.exceptionDetails.text+': '+(m.params.exceptionDetails.exception?.description||''));if(m.id&&pending.has(m.id)){const p=pending.get(m.id);pending.delete(m.id);m.error?p.reject(Error(m.error.message)):p.resolve(m.result);}};
+ const call=(method,params={})=>new Promise((resolve,reject)=>{const id=++serial;pending.set(id,{resolve,reject});ws.send(JSON.stringify({id,method,params}));});
+ const evaluate=async expression=>{const r=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;};
+ const wait=async(expression,label,ms=45000)=>{const end=Date.now()+ms;while(Date.now()<end){if(await evaluate(expression))return;await sleep(150);}throw Error(label+' timed out. '+await evaluate(`JSON.stringify({url:location.origin+location.pathname,error:document.querySelector('.error:not([hidden])')?.textContent,state:document.readyState})`));};
+ const navigate=async route=>{await call('Page.navigate',{url:base+route});};
+ const capture=async name=>{await wait("!document.body.classList.contains('is-loading')",'Loading indicator finished');const r=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});fs.writeFileSync(path.join(qa,name),Buffer.from(r.data,'base64'));};
+ const fill=async(selector,values)=>evaluate(`(()=>{const f=document.querySelector(${JSON.stringify(selector)});for(const[k,v]of Object.entries(${JSON.stringify(values)}))f.elements[k].value=v;f.requestSubmit();})()`);
+ const signIn=async(username,password)=>{await wait("document.readyState==='complete'&&typeof document.getElementById('login-form')?.onsubmit==='function'",'Login form');await fill('#login-form',{username,password});};
+ const view=async name=>{await evaluate(`document.querySelector('[data-view-link="${name}"]').click()`);await wait(`!document.getElementById('view-${name}').hidden`,'View '+name);};
+ const csv=async id=>evaluate(`(async()=>{const click=HTMLAnchorElement.prototype.click,create=URL.createObjectURL;let blob,name;URL.createObjectURL=function(b){blob=b;return create.call(URL,b);};HTMLAnchorElement.prototype.click=function(){name=this.download;};try{document.getElementById('${id}').click();}finally{HTMLAnchorElement.prototype.click=click;URL.createObjectURL=create;}if(!blob)throw Error('CSV not created');const text=await blob.text();return {name,header:text.split(String.fromCharCode(13,10))[0],rows:text.split(String.fromCharCode(13,10)).length};})()`);
+ await call('Page.enable');await call('Runtime.enable');await call('Emulation.setFocusEmulationEnabled',{enabled:true});
+ await call('Emulation.setDeviceMetricsOverride',{width:1366,height:900,deviceScaleFactor:1,mobile:false});
+ await navigate('/');await signIn(credentials.admin,credentials.password);
+ await wait("document.querySelectorAll('.card').length===9&&!document.body.classList.contains('busy')&&!document.body.classList.contains('is-loading')",'Overview ready');
+ await evaluate("document.getElementById('auto').click();document.getElementById('audience-panel').scrollIntoView({block:'center'})");await sleep(200);
+ await evaluate("document.getElementById('audience-chart').focus();document.getElementById('audience-chart').dispatchEvent(new KeyboardEvent('keydown',{key:'Home',bubbles:true}))");
+ await wait("!document.getElementById('chart-tooltip').hidden",'Keyboard tooltip');
+ result.overview=await evaluate(`(()=>{const el=document.getElementById('chart-tooltip'),r=el.getBoundingClientRect();return {value:el.querySelector('.tooltip-value').textContent,expected:document.querySelector('#chart-rows tr td:nth-child(2)').textContent,width:r.width,left:r.left,right:r.right,marker:getComputedStyle(document.getElementById('chart-selected-point')).opacity,rows:el.querySelectorAll('.tooltip-metric').length};})()`);
+ if(result.overview.value!==result.overview.expected||result.overview.width>305||result.overview.left<0||result.overview.right>1366||result.overview.marker!=='1')throw Error('Overview hover values or bounds failed: '+JSON.stringify(result.overview));
+ await capture('hover-overview-desktop.png');
+ await evaluate("document.getElementById('audience-chart').dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true}))");
+ if(!await evaluate("document.getElementById('chart-tooltip').querySelector('.tooltip-value').textContent===document.querySelector('#chart-rows tr:last-child td:nth-child(2)').textContent"))throw Error('End key values incorrect');
+ await evaluate("document.getElementById('audience-chart').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
+ if(!await evaluate("document.getElementById('chart-tooltip').hidden&&!document.getElementById('audience-chart').dataset.inspecting"))throw Error('Escape did not clear inspection');
+ const pointer=await evaluate("(()=>{const r=document.getElementById('audience-chart').getBoundingClientRect();return {x:r.left+r.width*.8,y:r.top+r.height*.5};})()");
+ await call('Input.dispatchMouseEvent',{type:'mouseMoved',...pointer});await wait("!document.getElementById('chart-tooltip').hidden",'Mouse inspection');
+ await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await sleep(200);
+ await evaluate("document.getElementById('audience-chart').scrollIntoView({block:'center'})");await sleep(200);
+ await evaluate("document.getElementById('audience-chart').focus();document.getElementById('audience-chart').dispatchEvent(new KeyboardEvent('keydown',{key:'Home',bubbles:true}))");
+ result.mobile=await evaluate("(()=>{const r=document.getElementById('chart-tooltip').getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,overflow:document.documentElement.scrollWidth>innerWidth};})()");
+ if(result.mobile.left<0||result.mobile.right>390||result.mobile.top<0||result.mobile.bottom>844||result.mobile.overflow)throw Error('Mobile tooltip outside viewport');await capture('hover-overview-mobile.png');
+ const touch=await evaluate("(()=>{const r=document.getElementById('audience-chart').getBoundingClientRect();return {x:r.left+r.width*.6,y:r.top+r.height*.5};})()");
+ await call('Emulation.setTouchEmulationEnabled',{enabled:true});await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[touch]});await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ if(!await evaluate("!document.getElementById('chart-tooltip').hidden"))throw Error('Touch did not retain tooltip');result.mobile.touch=true;
+ await evaluate("document.querySelector('h1').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'touch'}))");if(!await evaluate("document.getElementById('chart-tooltip').hidden"))throw Error('Touch outside did not dismiss');
+ await call('Emulation.setDeviceMetricsOverride',{width:1920,height:900,deviceScaleFactor:1,mobile:false});await view('channels');
+ await wait("document.querySelectorAll('#playtime-panel .multi-line').length>0&&!document.body.classList.contains('is-loading')",'Channels');
+ await evaluate("window.scrollTo(0,0);document.querySelector('#playtime-panel .legend-toggle').focus()");
+ if(!await evaluate("document.querySelector('#playtime-panel svg').classList.contains('has-highlight')&&document.querySelectorAll('#playtime-panel .series-active').length>0"))throw Error('Legend line highlight failed');
+ await evaluate("document.querySelector('#playtime-panel svg').focus();document.querySelector('#playtime-panel svg').dispatchEvent(new KeyboardEvent('keydown',{key:'Home',bubbles:true}))");
+ await wait("!document.querySelector('#playtime-panel .multi-tooltip').hidden",'Channel tooltip');
+ result.channels=await evaluate("({rows:document.querySelectorAll('#playtime-panel .tooltip-metric').length,width:document.querySelector('#playtime-panel .multi-tooltip').getBoundingClientRect().width,highlight:document.querySelectorAll('#playtime-panel .series-active').length>0})");
+ if(result.channels.rows>3||result.channels.width>305||!result.channels.highlight)throw Error('Channel hover layout failed: '+JSON.stringify(result.channels));await capture('hover-channels-desktop.png');
+ for(const [name,chart,panel]of [['geo','geo-users-chart','geo-users-panel'],['clients','platform-ips-chart','platform-ips-panel'],['networks','network-chart','network-panel']]){
+  await view(name);await wait(`document.querySelectorAll('#${chart} [data-bar]').length>0&&!document.body.classList.contains('is-loading')`,'Bars '+name);
+  await evaluate(`document.querySelector('#${chart} [data-bar]').focus()`);
+  await wait(`!document.querySelector('#${panel} .geo-card-tooltip').hidden`,'Focus tooltip '+name);
+  const check=await evaluate(`(()=>{const el=document.querySelector('#${panel} .geo-card-tooltip'),bar=document.querySelector('#${chart} [data-bar]');return {actual:el.querySelector('.tooltip-value').textContent,expected:bar.parentNode.querySelector('.geo-bar-value').textContent,highlight:bar.parentNode.classList.contains('is-highlighted'),width:el.getBoundingClientRect().width};})()`);
+  if(check.actual!==check.expected||!check.highlight||check.width>305)throw Error('Bar exact value mismatch: '+name+JSON.stringify(check));result[name]=check;
+  if(name==='geo'){
+   await evaluate("document.querySelector('#geo-playtime-chart circle[tabindex]').focus()");await wait("!document.querySelector('#geo-playtime-panel .geo-card-tooltip').hidden",'Donut tooltip');
+   if(!await evaluate("document.querySelector('#geo-playtime-legend .is-highlighted')!==null"))throw Error('Donut legend link failed');
+  }
+ }
+ await evaluate("ChartHover.show(document.getElementById('network-tooltip'),{title:'<img src=x onerror=alert(1)>',value:'0',label:'Exact value'},{clientX:1900,clientY:890})");
+ if(!await evaluate("document.getElementById('network-tooltip').querySelector('img')===null&&document.querySelector('#network-tooltip .tooltip-title').textContent.startsWith('<img')"))throw Error('Tooltip did not render untrusted label as text');result.safeLabels=true;
+ await evaluate("(async()=>{await Session.api('/api/auth/logout',{method:'POST',body:'{}'});})()");
+ if(runtimeErrors.length)throw Error('Runtime exceptions: '+JSON.stringify(runtimeErrors));result.runtimeErrors=runtimeErrors;result.checked_at=new Date().toISOString();fs.writeFileSync(path.join(qa,'hover-result.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));
+}finally{if(ws)ws.close();if(chrome.pid){try{execFileSync('taskkill',['/PID',String(chrome.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});}catch{}}}

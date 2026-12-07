@@ -1,4 +1,65 @@
 'use strict';
+// Shared dashboard feedback; each request releases only its own loading token.
+(()=>{
+ const overlay=document.getElementById('dashboard-loading'),main=document.querySelector('.dashboard-shell');
+ if(!overlay||!main)return;
+ const pending=new Map();let showTimer,hideTimer,shownAt=0;
+ const title=document.getElementById('loading-title');
+ function hide(){overlay.hidden=true;document.body.classList.remove('is-loading');shownAt=0;}
+ function begin(message='Updating your dashboard'){
+  const token=Symbol();pending.set(token,message);clearTimeout(hideTimer);
+  title.textContent=message;main.setAttribute('aria-busy','true');
+  if(overlay.hidden&&!showTimer)showTimer=setTimeout(()=>{
+   showTimer=null;if(!pending.size)return;
+   shownAt=performance.now();overlay.hidden=false;document.body.classList.add('is-loading');
+  },120);
+  return ()=>{
+   if(!pending.delete(token))return;
+   if(pending.size){title.textContent=[...pending.values()].at(-1);return;}
+   main.setAttribute('aria-busy','false');clearTimeout(showTimer);showTimer=null;
+   hideTimer=setTimeout(hide,Math.max(0,250-(performance.now()-shownAt)));
+  };
+ }
+ window.DashboardLoading={begin};
+})();
+(()=>{
+ let serial=0;const visible=new Set();
+ const text=(tag,className,value)=>{const el=document.createElement(tag);el.className=className;el.textContent=value;return el;};
+ function hide(el){el.hidden=true;visible.delete(el);el._clearHighlight?.();}
+ function show(el,details,anchor){
+  el.classList.add('insight-tooltip');el.setAttribute('role','tooltip');el.replaceChildren();
+  el.append(text('div','tooltip-title',details.title));
+  if(details.value!==undefined){const hero=text('div','tooltip-value',details.value);if(details.color)hero.style.color=details.color;el.append(hero,text('div','tooltip-unit',details.label||''));}
+  for(const row of details.rows||[]){const line=document.createElement('div');line.className='tooltip-metric';const label=text('span','tooltip-label',row.label);if(row.color){const swatch=document.createElement('i');swatch.style.backgroundColor=row.color;label.prepend(swatch);}line.append(label,text('strong','',row.value));el.append(line);}
+  if(details.note)el.append(text('p','tooltip-note',details.note));
+  el.hidden=false;visible.add(el);
+  const bounds=anchor?.getBoundingClientRect?.(),x=anchor?.clientX??bounds?.right??innerWidth/2,y=anchor?.clientY??bounds?.top??120;
+  const box=el.getBoundingClientRect(),left=Math.max(12,Math.min(innerWidth-box.width-12,x+18));
+  const preferred=y-box.height-18,top=preferred>=12?preferred:y+20;
+  el.style.setProperty('left',left+'px');el.style.setProperty('top',Math.max(12,Math.min(innerHeight-box.height-12,top))+'px');
+ }
+ function bind(target,el,details,highlight,focusTarget=target){
+  if(!el.id)el.id='insight-tooltip-'+(++serial);
+  target.setAttribute('data-chart-hover-target','');focusTarget.setAttribute('aria-describedby',el.id);
+  const activate=event=>{el._clearHighlight?.();el._clearHighlight=()=>{target.classList.remove('is-highlighted');highlight?.(false);};target.classList.add('is-highlighted');highlight?.(true);show(el,details,event.type==='focus'?target:event);};
+  target.addEventListener('pointerenter',activate);target.addEventListener('pointerdown',activate);focusTarget.addEventListener('focus',activate);
+  target.addEventListener('pointerleave',event=>{if(event.pointerType!=='touch'&&document.activeElement!==focusTarget)hide(el);});focusTarget.addEventListener('blur',()=>hide(el));
+  focusTarget.addEventListener('keydown',event=>{if(event.key==='Escape')hide(el);});
+ }
+ function bar(svg,rect,el,details){
+  const group=document.createElementNS(svg.namespaceURI,'g');group.setAttribute('class','chart-bar-row');
+  const value=rect.previousElementSibling,label=value?.previousElementSibling;
+  const hit=document.createElementNS(svg.namespaceURI,'rect');
+  for(const [key,val]of Object.entries({x:0,y:Number(rect.getAttribute('y'))-23,width:svg.viewBox.baseVal.width,height:44,fill:'transparent',class:'chart-bar-hit'}))hit.setAttribute(key,val);
+  rect.setAttribute('data-bar','');rect.querySelector('title')?.remove();group.append(hit,label,value,rect);svg.append(group);bind(group,el,details,null,rect);
+ }
+ const hideAll=()=>{for(const el of visible)hide(el);};
+ document.addEventListener('pointerdown',event=>{if(!event.target.closest('[data-chart-hover-target]'))hideAll();});
+ document.addEventListener('keydown',event=>{if(event.key==='Escape')hideAll();});
+ window.addEventListener('scroll',hideAll,true);window.addEventListener('resize',hideAll);
+ const point=(svg,x,y)=>{const matrix=svg.getScreenCTM();const p=matrix?new DOMPoint(x,y).matrixTransform(matrix):{x:0,y:0};return {clientX:p.x,clientY:p.y};};
+ window.ChartHover={show,hide,hideAll,bind,bar,point};
+})();
 (()=>{
  let identity=null;const nativeFetch=window.fetch.bind(window);
  window.fetch=async(...args)=>{
@@ -19,7 +80,10 @@
   const result=await response.json();if(!response.ok)throw Error(result.error||'The request could not finish.');return result;
  }
  const ready=(async()=>{
-  const response=await nativeFetch('/api/auth/me');if(!response.ok){location.replace('/login');throw Error('Sign-in required.');}
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+  let response;
+  try{response=await nativeFetch('/api/auth/me',{signal:controller.signal});}finally{clearTimeout(timer);}
+  if(!response.ok){location.replace('/login');throw Error('Sign-in required.');}
   identity=await response.json();
   if(identity.user.must_change&&location.pathname!=='/account'){location.replace('/account');throw Error('Password change required.');}
   for(const el of document.querySelectorAll('[data-account-name]'))el.textContent=identity.user.name;

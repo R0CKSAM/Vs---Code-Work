@@ -16,7 +16,7 @@ try{
  const evaluate=async expression=>{const r=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;};
  const wait=async(expression,label,ms=45000)=>{const end=Date.now()+ms;while(Date.now()<end){if(await evaluate(expression))return;await sleep(150);}throw Error(label+' timed out. '+await evaluate(`JSON.stringify({url:location.origin+location.pathname,error:document.querySelector('.error:not([hidden])')?.textContent,state:document.readyState})`));};
  const navigate=async route=>{await call('Page.navigate',{url:base+route});};
- const capture=async name=>{const r=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});fs.writeFileSync(path.join(qa,name),Buffer.from(r.data,'base64'));};
+ const capture=async name=>{await wait("!document.body.classList.contains('is-loading')",'Loading indicator finished');const r=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});fs.writeFileSync(path.join(qa,name),Buffer.from(r.data,'base64'));};
  const fill=async(selector,values)=>evaluate(`(()=>{const f=document.querySelector(${JSON.stringify(selector)});for(const[k,v]of Object.entries(${JSON.stringify(values)}))f.elements[k].value=v;f.requestSubmit();})()`);
  const signIn=async(username,password)=>{await wait("document.readyState==='complete'&&typeof document.getElementById('login-form')?.onsubmit==='function'",'Login form');await fill('#login-form',{username,password});};
  const view=async name=>{await evaluate(`document.querySelector('[data-view-link="${name}"]').click()`);await wait(`!document.getElementById('view-${name}').hidden`,'View '+name);};
@@ -58,6 +58,31 @@ try{
  if(result.mobile.overflow||!result.mobile.filterClosed||result.mobile.controlHeight<44)throw Error('Mobile layout failed: '+JSON.stringify(result.mobile));await capture('compact-geo-mobile.png');
  await evaluate("document.getElementById('filter-panel').open=true");if(await evaluate('document.documentElement.scrollWidth>innerWidth'))throw Error('Expanded mobile filters overflow');
  await call('Emulation.setDeviceMetricsOverride',{width:320,height:640,deviceScaleFactor:1,mobile:true});await sleep(150);if(await evaluate('document.documentElement.scrollWidth>innerWidth'))throw Error('320px layout overflow');
+ // Hold requests to verify the real refresh lifecycle, including overlapping chart requests.
+ await call('Emulation.setDeviceMetricsOverride',{width:1366,height:900,deviceScaleFactor:1,mobile:false});
+ await evaluate("(async()=>{document.getElementById('filter-panel').open=false;window.qaGeo=await (await fetch('/api/geo?level=state&window=0&filters=%5B%5D')).json();window.qaBaseFetch=window.fetch;window.qaHoldPath='/api/metrics';window.qaPending=[];window.fetch=(url,options={})=>String(url).startsWith(window.qaHoldPath)?new Promise((resolve,reject)=>{window.qaPending.push({resolve,reject});options.signal?.addEventListener('abort',()=>reject(new DOMException('Aborted','AbortError')),{once:true});}):window.qaBaseFetch(url,options);})()");
+ await evaluate("document.getElementById('refresh').click()");await wait("document.body.classList.contains('is-loading')&&Number(getComputedStyle(document.querySelector('main')).opacity)<.5",'Main loading animation and fade');
+ result.loading=await evaluate("({dimmed:Number(getComputedStyle(document.querySelector('main')).opacity)<.5,busy:document.querySelector('main').getAttribute('aria-busy'),announced:document.getElementById('dashboard-loading').getAttribute('role')==='status',nonBlocking:getComputedStyle(document.getElementById('dashboard-loading')).pointerEvents==='none',refreshDisabled:document.getElementById('refresh').disabled})");
+ if(!result.loading.dimmed||result.loading.busy!=='true'||!result.loading.announced||!result.loading.nonBlocking||!result.loading.refreshDisabled)throw Error('Main loading feedback failed: '+JSON.stringify(result.loading));
+ {const shot=await call('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(qa,'loading-desktop.png'),Buffer.from(shot.data,'base64'));}
+ await evaluate("window.qaPending[0].resolve(new Response(JSON.stringify({error:'Temporary test outage'}),{status:503,headers:{'Content-Type':'application/json'}}))");
+ await wait("!document.body.classList.contains('is-loading')&&!document.body.classList.contains('busy')&&document.querySelector('main').getAttribute('aria-busy')==='false'",'Failure clears loading');
+ if(!await evaluate("!document.getElementById('error').hidden&&!document.getElementById('refresh').disabled"))throw Error('Refresh recovery unavailable');
+ result.loading.mainErrorCleared=true;
+ await evaluate("window.qaHoldPath='/api/geo';window.qaPending=[];window.qaFirst=GeoCharts.refresh([]);void 0");await wait("document.body.classList.contains('is-loading')",'Chart loading');
+ await evaluate("window.qaSecond=GeoCharts.refresh([]);void 0");await wait('window.qaPending.length===2','Overlapping chart requests');await sleep(100);
+ if(!await evaluate("document.body.classList.contains('is-loading')&&document.querySelector('main').getAttribute('aria-busy')==='true'"))throw Error('Old aborted request hid new loading state');
+ await evaluate("(async()=>{window.qaPending[1].resolve(new Response(JSON.stringify(window.qaGeo),{headers:{'Content-Type':'application/json'}}));await window.qaSecond;})()");
+ await wait("!document.body.classList.contains('is-loading')&&document.getElementById('geo-error').hidden",'Latest chart success clears loading');result.loading.overlapAndSuccess=true;
+ await evaluate("(async()=>{window.fetch=async()=>{throw new DOMException('Timed out','AbortError')};await GeoCharts.refresh([]);})()");
+ await wait("!document.body.classList.contains('is-loading')&&document.querySelector('main').getAttribute('aria-busy')==='false'&&!document.getElementById('geo-error').hidden",'Timeout clears loading');result.loading.timeoutCleared=true;
+ await evaluate("window.qaPending=[];window.fetch=()=>new Promise(resolve=>window.qaPending.push({resolve}));window.qaMobile=GeoCharts.refresh([]);void 0");
+ await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+ await wait("document.body.classList.contains('is-loading')",'Mobile loading');
+ if(!await evaluate("getComputedStyle(document.querySelector('.loading-orbit')).animationName==='none'&&document.documentElement.scrollWidth===innerWidth"))throw Error('Reduced-motion or mobile loading failed');
+ {const shot=await call('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(qa,'loading-mobile.png'),Buffer.from(shot.data,'base64'));}
+ await evaluate("(async()=>{window.qaPending[0].resolve(new Response('{}',{status:503,headers:{'Content-Type':'application/json'}}));await window.qaMobile;window.fetch=window.qaBaseFetch;})()");
+ await wait("!document.body.classList.contains('is-loading')",'Mobile loading released');result.loading.reducedMotionAndMobile=true;
  await evaluate("(async()=>{await Session.api('/api/auth/logout',{method:'POST',body:'{}'});})()");
  if(runtimeErrors.length)throw Error('Runtime exceptions: '+JSON.stringify(runtimeErrors));
  result.runtimeErrors=runtimeErrors;result.checked_at=new Date().toISOString();fs.writeFileSync(path.join(qa,'layout-result.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));

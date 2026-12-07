@@ -6,8 +6,7 @@
  const svgNode=(tag,attrs={},text)=>{const el=document.createElementNS(ns,tag);for(const [k,v]of Object.entries(attrs))el.setAttribute(k,String(v));if(text!==undefined)el.textContent=text;return el;};
  let data=null,filters=[],generation=0,controller=null;
  function color(label){if(label.startsWith('Remaining'))return '#8795a7';let hash=0;for(const c of label)hash=(hash*31+c.codePointAt(0))>>>0;return `hsl(${hash%360} 64% 37%)`;}
- function hideTips(){for(const el of document.querySelectorAll('.geo-card-tooltip'))el.hidden=true;}
- function tooltip(text,id){hideTips();const el=$(id).querySelector('.geo-card-tooltip');el.textContent=text;el.hidden=false;}
+ function hideTips(){for(const el of document.querySelectorAll('.geo-card-tooltip'))ChartHover.hide(el);}
  function drawPlaytime(){
   const svg=$('geo-playtime-chart');svg.replaceChildren();svg.setAttribute('viewBox','0 0 250 250');
   const all=data.locations.filter(r=>r.playtime_minutes>0).sort((a,b)=>b.playtime_minutes-a.playtime_minutes||a.name.localeCompare(b.name));
@@ -19,11 +18,12 @@
   for(const region of selected){
    const share=total?region.value/total:0,stroke=color(region.name);
    const circle=svgNode('circle',{cx:125,cy:125,r:84,fill:'none',stroke,'stroke-width':31,'stroke-dasharray':`${share*circumference} ${circumference}`,'stroke-dashoffset':-offset*circumference,transform:'rotate(-90 125 125)',tabindex:0,role:'img','aria-label':region.name+': '+format(region.value,1)+' minutes'});
-   const tip=()=>tooltip(region.name+' · '+format(region.value,1)+' estimated minutes · '+format(share*100,1)+'% of geo playtime','geo-playtime-panel');
-   circle.onpointerenter=tip;circle.onfocus=tip;circle.append(svgNode('title',{},region.name+': '+format(region.value,1)+' minutes'));svg.append(circle);offset+=share;
+   svg.append(circle);offset+=share;
    const row=document.createElement('tr'),name=document.createElement('td'),value=document.createElement('td'),percent=document.createElement('td');
    const swatch=document.createElement('span');swatch.className='geo-swatch';swatch.style.backgroundColor=stroke;
-   const label=document.createElement('span');label.textContent=region.name;name.append(swatch,label);value.textContent=format(region.value,1);percent.textContent=format(share*100,1)+'%';row.append(name,value,percent);row.tabIndex=0;row.onpointerenter=tip;row.onfocus=tip;$('geo-playtime-legend').append(row);
+   const label=document.createElement('span');label.textContent=region.name;name.append(swatch,label);value.textContent=format(region.value,1);percent.textContent=format(share*100,1)+'%';row.append(name,value,percent);row.tabIndex=0;$('geo-playtime-legend').append(row);
+   const details={title:region.name,value:format(region.value,1),label:'Estimated playtime minutes',rows:[{label:'Share of GEO playtime',value:format(share*100,1)+'%'}]},tip=$('geo-playtime-panel').querySelector('.geo-card-tooltip');
+   ChartHover.bind(circle,tip,details,active=>row.classList.toggle('is-highlighted',active));ChartHover.bind(row,tip,details,active=>circle.classList.toggle('is-highlighted',active));
   }
   svg.append(svgNode('text',{x:125,y:124,'text-anchor':'middle',class:'geo-donut-value'},format(total,0)),svgNode('text',{x:125,y:146,'text-anchor':'middle',class:'geo-donut-unit'},'estimated minutes'));
   $('geo-playtime-empty').hidden=total>0;
@@ -42,7 +42,7 @@
    const y=i*48+7,label=region.name.length>(width-100)/7?region.name.slice(0,Math.max(12,Math.floor((width-100)/7)-1))+'…':region.name;
    svg.append(svgNode('text',{x:2,y:y+12,class:'geo-bar-label'},label),svgNode('text',{x:width-5,y:y+12,'text-anchor':'end',class:'geo-bar-value'},format(region.unique_ips)));
    const rect=svgNode('rect',{x:3,y:y+23,width:Math.max(2,region.unique_ips/maximum*(width-9)),height:11,rx:3,fill:color(region.name),tabindex:0,role:'img','aria-label':region.name+': '+format(region.unique_ips)+' unique IPs'});
-   const tip=()=>tooltip(region.name+' · '+format(region.unique_ips)+' unique IPs · '+format(region.successful_requests)+' HTTP 200/206 requests','geo-users-panel');rect.onpointerenter=tip;rect.onfocus=tip;rect.append(svgNode('title',{},region.name+': '+format(region.unique_ips)+' unique IPs'));svg.append(rect);
+   svg.append(rect);ChartHover.bar(svg,rect,$('geo-users-panel').querySelector('.geo-card-tooltip'),{title:region.name,value:format(region.unique_ips),label:'Unique client IPs',rows:[{label:'HTTP 200/206 requests',value:format(region.successful_requests)}]});
   });
   $('geo-users-total').textContent=format(data.totals.unique_ips)+' overall unique IPs';
   $('geo-users-empty').hidden=selected.length>0;
@@ -66,6 +66,7 @@
   $('geo-export').disabled=!data.locations.length;drawPlaytime();drawUsers();renderTable();
  }
  async function refresh(nextFilters,end){
+  const finishLoading=DashboardLoading.begin('Loading geography insights');
   filters=JSON.parse(JSON.stringify(nextFilters));const current=++generation;
   controller?.abort();const activeController=controller=new AbortController(),timer=setTimeout(()=>activeController.abort(),60000);
   $('geo-error').hidden=true;
@@ -74,7 +75,7 @@
    const response=await fetch('/api/geo?'+new URLSearchParams(args),{signal:activeController.signal}),result=await response.json();if(!response.ok)throw Error(result.error||'Could not load geography data.');
    if(current!==generation)return;data=result;render();
   }catch(error){if(current!==generation)return;$('geo-error').hidden=false;$('geo-error').textContent='Geo charts could not refresh. '+(error.name==='AbortError'?'Request timed out.':error.message)+' Use Refresh now to retry. Any displayed values are from the last successful refresh.';}
-  finally{clearTimeout(timer);}
+  finally{clearTimeout(timer);finishLoading();}
  }
  function invalidate(nextFilters){
   if(nextFilters)filters=JSON.parse(JSON.stringify(nextFilters));generation++;controller?.abort();data=null;
