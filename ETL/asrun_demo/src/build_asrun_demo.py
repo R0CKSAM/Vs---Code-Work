@@ -221,11 +221,11 @@ def configure_logging(verbose: bool) -> None:
     )
 
 
-def timed_step(label: str, function: Any, *args: Any) -> Any:
+def timed_step(label: str, function: Any, *args: Any, **kwargs: Any) -> Any:
     """Run one pipeline step and log elapsed time when verbose mode is enabled."""
     started = perf_counter()
     LOGGER.info("Starting %s", label)
-    result = function(*args)
+    result = function(*args, **kwargs)
     LOGGER.info("Completed %s in %.2f seconds", label, perf_counter() - started)
     return result
 
@@ -2045,8 +2045,15 @@ def build_payload(
     amagi: dict[str, Any],
     fct: dict[str, Any] | None = None,
     nct: dict[str, Any] | None = None,
+    *,
+    defer_youtube_records: bool = False,
 ) -> dict[str, Any]:
     """Assemble the complete dashboard payload before it is split into sidecars."""
+    def youtube_records(frame: pd.DataFrame, columns: list[str]) -> pd.DataFrame | list[dict[str, Any]]:
+        if defer_youtube_records and not frame.empty:
+            return frame.loc[:, columns]
+        return records(frame, columns)
+
     if fct is None:
         fct = fct_result(
             empty_fct_events(),
@@ -2277,7 +2284,7 @@ def build_payload(
             "full_start": youtube["full_start"],
             "full_end": youtube["full_end"],
             "channels": youtube.get("channels", []),
-            "collector_minute": records(
+            "collector_minute": youtube_records(
                 youtube["collector_minute"],
                 [
                     "timestamp_ist",
@@ -2286,7 +2293,7 @@ def build_payload(
                     "collector_status",
                 ],
             ),
-            "minute": records(
+            "minute": youtube_records(
                 youtube["minute"],
                 [
                     "timestamp_ist",
@@ -2297,7 +2304,7 @@ def build_payload(
                     "peak_video_concurrent",
                 ],
             ),
-            "video_daily": records(
+            "video_daily": youtube_records(
                 youtube["video_daily"],
                 [
                     "log_date",
@@ -2310,7 +2317,7 @@ def build_payload(
                     "live_minutes",
                 ],
             ),
-            "video_5min": records(
+            "video_5min": youtube_records(
                 youtube["video_5min"],
                 [
                     "bucket_ist",
@@ -2322,7 +2329,7 @@ def build_payload(
                     "peak_concurrent_viewers",
                 ],
             ),
-            "video_minute": records(
+            "video_minute": youtube_records(
                 youtube["video_minute"],
                 # Titles repeat per minute; resolve them from video_daily in browser instead.
                 [
@@ -2370,12 +2377,19 @@ def dashboard_row_date(row: dict[str, Any]) -> str:
 def dashboard_partition_dates(name: str, chunk: Any) -> list[str]:
     """List every date represented by a partitioned source chunk."""
     if name in {"viewer", "amagi"}:
-        rows = chunk
-    elif name == "youtube":
-        rows = [row for key in YOUTUBE_PAYLOAD_ARRAYS for row in chunk[key]]
-    else:
-        return []
-    return sorted({date for row in rows if (date := dashboard_row_date(row))})
+        return sorted({date for row in chunk if (date := dashboard_row_date(row))})
+    dates = set()
+    if name == "youtube":
+        for key in YOUTUBE_PAYLOAD_ARRAYS:
+            data = chunk[key]
+            if isinstance(data, pd.DataFrame):
+                dates.update(
+                    day for day in data["log_date"].unique()
+                    if isinstance(day, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", day)
+                )
+            else:
+                dates.update(day for row in data if (day := dashboard_row_date(row)))
+    return sorted(dates)
 
 
 def split_dashboard_payload(
@@ -2446,6 +2460,7 @@ def write_dashboard_sidecars(chunks: dict[str, Any]) -> dict[str, Path]:
             partition_dir = OUTPUT_DIR / config["directory"]
             partition_dir.mkdir(parents=True, exist_ok=True)
             partitions: dict[str, Any] = {}
+            by_date: dict[str, tuple[pd.DataFrame, dict]] = {}
             if name in {"viewer", "amagi"}:
                 for row in chunks[name]:
                     date = dashboard_row_date(row)
@@ -2453,7 +2468,11 @@ def write_dashboard_sidecars(chunks: dict[str, Any]) -> dict[str, Path]:
                         partitions.setdefault(date, []).append(row)
             else:
                 for key in YOUTUBE_PAYLOAD_ARRAYS:
-                    for row in chunks[name][key]:
+                    data = chunks[name][key]
+                    if isinstance(data, pd.DataFrame):
+                        by_date[key] = (data, data.groupby("log_date", sort=False).indices)
+                        continue
+                    for row in data:
                         date = dashboard_row_date(row)
                         if not date:
                             continue
@@ -2461,7 +2480,14 @@ def write_dashboard_sidecars(chunks: dict[str, Any]) -> dict[str, Path]:
                             date,
                             {array: [] for array in YOUTUBE_PAYLOAD_ARRAYS},
                         )[key].append(row)
-            for date, value in sorted(partitions.items()):
+            for date in dashboard_partition_dates(name, chunks[name]):
+                if name == "youtube":
+                    value = partitions.get(date, {key: [] for key in YOUTUBE_PAYLOAD_ARRAYS})
+                    for key, (frame, indices) in by_date.items():
+                        if date in indices:
+                            value[key] = records(frame.take(indices[date]), list(frame.columns))
+                else:
+                    value = partitions[date]
                 write_dashboard_partition(
                     partition_dir / f"{config['prefix']}_{date}.js",
                     config["global"],
@@ -8690,6 +8716,7 @@ def main() -> None:
         amagi,
         fct,
         nct,
+        defer_youtube_records=True,
     )
     payload['unavailable_viewer_days'] = [dict(source=s, date=d) for s, d in sorted(unavailable_days)]
     core_payload, source_chunks = split_dashboard_payload(payload)

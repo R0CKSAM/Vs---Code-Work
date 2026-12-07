@@ -705,6 +705,26 @@ def test_write_dashboard_sidecars_isolates_daily_viewer_and_youtube_rows(
     assert (tmp_path / "asrun_fct_event_data.js").exists()
 
 
+def test_youtube_sidecars_can_write_dataframes_by_date(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(asrun, "OUTPUT_DIR", tmp_path)
+    video_rows = pd.DataFrame([
+        {"log_date": "2026-12-03", "timestamp_ist": pd.Timestamp("2026-12-03T12:01"), "concurrent_viewers": 25},
+        {"log_date": "2026-12-04", "timestamp_ist": pd.Timestamp("2026-12-04T12:01"), "concurrent_viewers": 0},
+    ])
+    youtube = {key: [] for key in asrun.YOUTUBE_PAYLOAD_ARRAYS}
+    youtube["video_minute"] = video_rows
+    youtube["minute"] = [{"log_date": "2026-12-03", "total_concurrent_viewers": 25}]
+    assert asrun.dashboard_partition_dates("youtube", youtube) == ["2026-12-03", "2026-12-04"]
+
+    asrun.write_dashboard_sidecars({"viewer": [], "amagi": [], "fct": [], "youtube": youtube})
+
+    for day in ("2026-12-03", "2026-12-04"):
+        script = (tmp_path / f"data/youtube/youtube_{day}.js").read_text(encoding="utf-8")
+        payload = json.loads(script.split(f'[{json.dumps(day)}]=', 1)[1].removesuffix(";"))
+        assert payload["video_minute"] == asrun.records(video_rows[video_rows["log_date"].eq(day)], list(video_rows.columns))
+        assert payload["minute"] == [row for row in youtube["minute"] if row["log_date"] == day]
+
+
 def test_delivery_filters_are_bidirectional_and_empty_multiselects_stay_empty(
     tmp_path: Path, monkeypatch
 ) -> None:
