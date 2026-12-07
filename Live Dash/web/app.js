@@ -17,6 +17,8 @@ const labels = {mapped_channel:'Channel · approved mapping',channel_candidate:'
  device_id:'Device ID',session_id:'Session ID',UA:'User Agent',content_title:'Content title',category_name:'Category',
  content_type:'Content type',reqPath:'Request path',cacheStatus:'Cache status'};
 let filters=[], fieldsLoaded=false, running=true, busy=false, requestSerial=0, optionSerial=0, timer, optionTimer, lastData=null;
+let activeView='overview';
+const viewNames={overview:['Today’s audience.','The numbers that matter, from midnight to now.'],channels:['Channel performance.','Compare playtime and audience across your channels.'],geo:['Where people watch.','Explore reported countries, states and cities.'],clients:['How people watch.','Distinct client IPs by platform and operating system.'],pipeline:['Your data status.','Check freshness, coverage and how the numbers are calculated.']};
 const fmt = (v, decimal=0) => new Intl.NumberFormat('en-IN',{maximumFractionDigits:decimal}).format(v);
 const clock = ts => ts ? new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(ts*1000))+' IST' : '—';
 for(const [key,title,definition,unit,note] of definitions){
@@ -68,6 +70,9 @@ function renderStatus(s,m){
  }
  const averageNote=$('avg_minutes').parentElement.querySelector('.note');
  averageNote.textContent=m.eligible_segments?'Channel-name coverage: '+fmt(m.segments_with_channel_name/m.eligible_segments*100,2)+'% of eligible segments':'No eligible channel segments loaded';
+ const limited=m.eligible_segments>0&&m.segments_with_channel_name/m.eligible_segments<.95;
+ $('avg_minutes').parentElement.classList.toggle('data-limited',limited);averageNote.classList.toggle('data-warning',limited);
+ if(limited)averageNote.textContent='Limited coverage: '+fmt(m.segments_with_channel_name/m.eligible_segments*100,2)+'% of eligible segments. This average describes that subset.';
  averageNote.title='The average uses only segments with channel_name. Grafana may populate this field through additional enrichment.';
  document.body.classList.remove('stale');lastData=m;
 }
@@ -78,7 +83,7 @@ async function refresh(){
   const m=await api('/api/metrics',{filters:snapshot});const s=await api('/api/status');
   if(serial!==requestSerial||snapshot!==JSON.stringify(filters))return;
   renderStatus(s,m);
-  await Promise.all([window.LiveDashChart.refresh(filters,m.to_ts_exclusive),window.ChannelCharts.refresh(filters,m.to_ts_exclusive),window.GeoCharts.refresh(filters,m.to_ts_exclusive),window.ClientCharts.refresh(filters,m.to_ts_exclusive)]);
+  await refreshView(m.to_ts_exclusive);
  }catch(e){
   showError((e.name==='AbortError'?'Loading took too long. Try refreshing again.':e.message)+ ' Displayed values, if any, are from the last successful refresh.');
   $('state').textContent='Could not refresh · displayed values may be old';$('dot').className='status-dot bad';document.body.classList.add('stale');
@@ -87,8 +92,28 @@ async function refresh(){
   if(snapshot!==JSON.stringify(filters))refresh();
  }
 }
+async function refreshView(end){
+ const charts={overview:window.LiveDashChart,channels:window.ChannelCharts,geo:window.GeoCharts,clients:window.ClientCharts};
+ const selected=activeView;
+ if(charts[selected])await charts[selected].refresh(filters,end);
+}
+function selectView(name){
+ if(!viewNames[name])name='overview';activeView=name;
+ for(const panel of document.querySelectorAll('[data-view]'))panel.hidden=panel.dataset.view!==name;
+ for(const button of document.querySelectorAll('[data-view-link]')){const selected=button.dataset.viewLink===name;button.setAttribute('aria-selected',String(selected));button.tabIndex=selected?0:-1;}
+ $('view-title').textContent=viewNames[name][0];$('view-description').textContent=viewNames[name][1];
+ history.replaceState(null,'','#'+name);
+ if(lastData)refreshView(lastData.to_ts_exclusive);
+}
+for(const button of document.querySelectorAll('[data-view-link]'))button.onclick=()=>selectView(button.dataset.viewLink);
+document.querySelector('.view-nav').onkeydown=event=>{
+ if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+ const buttons=[...document.querySelectorAll('[data-view-link]')],index=buttons.indexOf(document.activeElement);if(index<0)return;
+ event.preventDefault();const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:(index+(event.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length;buttons[next].focus();buttons[next].click();
+};
 function renderChips(){
  $('chips').replaceChildren();$('clear').disabled=filters.length===0;
+ $('filter-count').textContent=filters.length?filters.length+' active':'All data';
  filters.forEach((f,i)=>{
   const chip=document.createElement('span');chip.className='chip';
   const text=document.createElement('span');text.textContent=(labels[f.field]||f.field)+' '+f.op+(f.op.includes('empty')?'':' '+f.value);
@@ -134,4 +159,4 @@ $('refresh').onclick=refresh;
 $('auto').onclick=()=>{running=!running;$('auto').textContent=running?'Auto-refresh on':'Auto-refresh paused';$('auto').setAttribute('aria-pressed',String(running));if(running)refresh();else if(lastData)$('updated').textContent='Calculated: '+clock(lastData.calculated_at)+' · auto-refresh paused';};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&running)refresh();});
 timer=setInterval(()=>{if(running&&!document.hidden)refresh();},30000);
-refresh();
+Session.ready.then(()=>{if(matchMedia('(max-width:680px)').matches)$('filter-panel').open=false;selectView(location.hash.slice(1));refresh();}).catch(()=>{});

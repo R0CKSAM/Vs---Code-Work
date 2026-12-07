@@ -6,5 +6,13 @@
   "download_workers": 16,
   "listing_workers": 4,
   "memory_limit": "3GB",
-  "threads": 2
+  "threads": 2,
+  "allowed_hosts": [
+    "192.168.50.134"
+  ],
+  "allowed_networks": [
+    "192.168.50.0/24"
+  ],
+  "lan_port": 8789,
+  "lan_enabled": true
 }

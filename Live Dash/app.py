@@ -13,9 +13,7 @@ import signal
 import threading
 import time
 from collections import OrderedDict
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
 
 import duckdb
 import orjson
@@ -452,85 +450,16 @@ def serve(settings, offline=False):
     pipeline = Pipeline(store, settings)
     port = settings['port']
 
-    class Handler(BaseHTTPRequestHandler):
-        def log_message(self, *_):
-            pass
-
-        def send(self, payload, code=200, content_type='application/json; charset=utf-8'):
-            raw = payload if isinstance(payload, bytes) else orjson.dumps(payload)
-            self.send_response(code)
-            self.send_header('Content-Type', content_type)
-            self.send_header('Content-Length', str(len(raw)))
-            self.send_header('Cache-Control', 'no-store')
-            self.send_header('X-Content-Type-Options', 'nosniff')
-            self.send_header('Referrer-Policy', 'no-referrer')
-            self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
-            self.end_headers()
-            try:
-                self.wfile.write(raw)
-            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
-                pass
-
-        def do_GET(self):
-            if self.headers.get('Host') not in {f'127.0.0.1:{port}', f'localhost:{port}'}:
-                self.send({'error': 'Local access only'}, 403)
-                return
-            if self.headers.get('Origin') not in {None, f'http://127.0.0.1:{port}', f'http://localhost:{port}'}:
-                self.send({'error': 'Cross-origin requests are not allowed'}, 403)
-                return
-            url = urlsplit(self.path)
-            args = parse_qs(url.query)
-            try:
-                filters = json.loads(args.get('filters', ['[]'])[0])
-                if url.path == '/api/status':
-                    status = {**pipeline.status(), **store.status(), 'day': bounds()[0],
-                              'server_time': time.time(), 'fields': store.fields,
-                              'refresh_seconds': settings['refresh_seconds'], 'offline': offline,
-                              'channel_mapping':store.mapper.metadata()}
-                    status['backfill_complete'] = (status['last_scan_ok'] is True and
-                        status['pending_files'] == 0 and status['rejected_rows'] == 0 and
-                        status['last_scan'] >= bounds()[1] and not status['ingest_error'])
-                    self.send(status)
-                elif url.path == '/api/metrics':
-                    self.send(store.metrics(filters,args.get('at',[None])[0],args.get('from',[None])[0]))
-                elif url.path == '/api/series':
-                    self.send(store.series(filters,int(args.get('interval',['60'])[0]),
-                        int(args.get('window',['0'])[0]),args.get('at',[None])[0],args.get('from',[None])[0]))
-                elif url.path == '/api/options':
-                    self.send({'values': store.options(args.get('field',[''])[0],
-                                                       args.get('search',[''])[0], filters)})
-                elif url.path == '/api/channel-series':
-                    self.send(store.channel_series(filters,int(args.get('interval',['60'])[0]),
-                        int(args.get('window',['0'])[0]),args.get('group',['mapped_channel'])[0],
-                        args.get('at',[None])[0],args.get('from',[None])[0]))
-                elif url.path == '/api/geo':
-                    self.send(store.geo(filters,args.get('level',['state'])[0],int(args.get('window',['0'])[0]),
-                        args.get('at',[None])[0],args.get('from',[None])[0]))
-                elif url.path == '/api/clients':
-                    self.send(store.clients(filters,int(args.get('window',['0'])[0]),
-                        args.get('at',[None])[0],args.get('from',[None])[0]))
-                elif url.path == '/health':
-                    self.send({'ok': True, 'service': 'Live Dash', 'pid': os.getpid()})
-                elif url.path == '/comparison':
-                    report = ROOT / 'data' / 'comparison' / 'comparison.html'
-                    if report.exists():
-                        self.send(report.read_bytes(),content_type='text/html; charset=utf-8')
-                    else:
-                        self.send({'error':'No Grafana comparison snapshot is available yet.'},404)
-                elif url.path in ('/', '/app.js', '/chart.js', '/channel-charts.js', '/geo-charts.js', '/client-charts.js', '/style.css'):
-                    name = {'/':'index.html', '/app.js':'app.js', '/chart.js':'chart.js', '/channel-charts.js':'channel-charts.js', '/geo-charts.js':'geo-charts.js', '/client-charts.js':'client-charts.js', '/style.css':'style.css'}[url.path]
-                    mime = {'index.html':'text/html', 'app.js':'text/javascript', 'chart.js':'text/javascript', 'channel-charts.js':'text/javascript', 'geo-charts.js':'text/javascript', 'client-charts.js':'text/javascript', 'style.css':'text/css'}[name]
-                    self.send((ROOT / 'web' / name).read_bytes(), content_type=mime+'; charset=utf-8')
-                else:
-                    self.send({'error':'Not found'},404)
-            except (ValueError, TypeError, json.JSONDecodeError) as exc:
-                self.send({'error':str(exc)},400)
-            except Exception:
-                LOG.exception('Request failed')
-                self.send({'error':'Could not load data. See logs/live-dash.log and retry.'},500)
-
-    server = ThreadingHTTPServer(('127.0.0.1', port), Handler)
-    server.daemon_threads = True
+    from access import AccessStore
+    from webserver import create_app
+    from waitress import create_server
+    access=AccessStore(ROOT/'data'/'access.sqlite')
+    web=create_app(ROOT,store,pipeline,access,settings,offline)
+    server=create_server(web,host='127.0.0.1',port=port,threads=8,connection_limit=64,
+        channel_timeout=30,max_request_body_size=16384,max_request_header_size=16384,
+        trusted_proxy='127.0.0.1',trusted_proxy_count=1,
+        trusted_proxy_headers={'x-forwarded-for','x-forwarded-proto'},clear_untrusted_proxy_headers=True,
+        expose_tracebacks=False,ident='STREAM')
     threads = []
     if not offline:
         for method in (pipeline.discover, pipeline.ingest):
@@ -540,9 +469,16 @@ def serve(settings, offline=False):
     LOG.info('Serving http://127.0.0.1:%s (today in IST)', port)
     print(f'Live Dash: http://127.0.0.1:{port}', flush=True)
 
+    shutdown_started=threading.Event()
     def stop(*_):
+        if shutdown_started.is_set():return
+        shutdown_started.set()
         pipeline.stop.set()
-        threading.Thread(target=server.shutdown, daemon=True).start()
+        def finish_http():
+            server.close()
+            server.task_dispatcher.shutdown(timeout=20)
+            for channel in list(server._map.values()):channel.close()
+        threading.Thread(target=finish_http, daemon=True).start()
 
     signal.signal(signal.SIGINT, stop)
     signal.signal(signal.SIGTERM, stop)
@@ -554,17 +490,18 @@ def serve(settings, offline=False):
                 break
     threading.Thread(target=watch_stop, daemon=True).start()
     try:
-        server.serve_forever(poll_interval=0.5)
+        server.run()
     finally:
         pipeline.stop.set()
-        server.server_close()
+        server.close()
         for thread in threads:
             thread.join(timeout=40)
         # Threads are daemonized; don't close a connection still in use.
-        if not any(thread.is_alive() for thread in threads):
+        if not any(thread.is_alive() for thread in threads) and not server.task_dispatcher.threads:
             with store.lock:
                 store.con.execute('CHECKPOINT')
                 store.con.close()
+            access.close()
         (ROOT / 'data' / 'server.pid').unlink(missing_ok=True)
 
 

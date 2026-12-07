@@ -1,0 +1,11 @@
+STREAM LAN access
+
+1. Ask the workspace administrator for your own account.
+2. On a Windows client, run Install Certificate.ps1 once for your Windows account.
+   Only trust this certificate bundle received directly from your server administrator.
+3. Open https://192.168.50.134:8789/ and sign in.
+4. Replace the temporary password on first sign-in.
+
+Other operating systems: import STREAM-LAN-Root.crt as a trusted root using your organization's certificate policy. No private key is included here.
+If the site does not open, ask IT to run Enable LAN Firewall.ps1 on the server and verify network access.
+Server IP must stay 192.168.50.134; update server settings/proxy/certificate bundle if it changes.

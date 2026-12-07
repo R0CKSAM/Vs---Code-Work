@@ -1,3 +1,73 @@
+STREAM TEAM WORKSPACE - LAN deployment update, 7 December 2026
+
+LOCAL: http://127.0.0.1:8788/login
+LAN HTTPS: https://192.168.50.134:8789/
+ADMIN: /admin (administrator sign-in required)
+INITIAL ACCOUNT: admin. Read the temporary password in data/initial-admin.txt
+on this PC. It must be changed at first sign-in; delete that handoff file after
+changing it. It is excluded from Git and restricted to the Windows owner,
+Administrators and SYSTEM. No credentials are embedded in the extension/UI.
+
+USER MANAGEMENT
+Admin > Add user creates a Viewer or Admin with a temporary password. All new
+users must change their password. Manage lets admins change names/roles,
+disable/re-enable accounts and reset passwords. Disabling or changing role,
+resetting/changing password, and signing out revoke relevant server sessions.
+At least one active admin is required. No open self-registration exists.
+Passwords use Argon2id, sessions have a 30-minute idle / 12-hour absolute expiry,
+and mutations require same-origin requests plus a session CSRF token.
+Local recovery: venv Python + tools/manage_users.py --reset USERNAME (prompts
+privately for a new temporary password; never put passwords in command lines).
+
+LAN DEPLOYMENT - ONE ADMINISTRATOR STEP STILL REQUIRED
+This account cannot add Windows firewall rules. On this server, an administrator
+must run Enable LAN Firewall.ps1. It allows only the HTTPS proxy program/port,
+Domain/Private profiles and local-subnet traffic. The app also restricts clients
+to configured networks (currently 192.168.50.0/24); it is not an internet service.
+Give each client the public LAN Access folder. Run Install Certificate.ps1 once
+for that Windows user, then open the LAN URL and sign in. No CA private key is
+included in that bundle. The current host's Windows user already trusts the CA.
+Reserve the host IP. If it changes, update settings.allowed_hosts/networks,
+run tools/setup_lan.py, restart, and update the client URL/bundle.
+Other-device access has not yet been verified; complete the firewall step and
+test one real client before broad rollout.
+
+START / STOP / BACKUP
+manage.ps1 -Action Start starts Waitress on loopback and Caddy HTTPS on 8789.
+manage.ps1 -Action Stop stops both gracefully. -Action Status needs no password
+and shows health/addresses only. Data APIs always require sign-in, even locally.
+Install Startup.ps1 has installed a shortcut for this Windows user's next login.
+Keep this host awake, signed in and connected. This is NOT a Windows service and
+does not promise recovery after crashes or unattended boot before user login.
+For 24/7 service, IT must provision an appropriate service account/host and S3
+credential access. It must not expose the loopback backend directly to the LAN.
+Run tools/backup_access.py with workspace Python after account/reference changes.
+It makes a verified SQLite account snapshot, configs, local references and CA
+backup in data/backups. Plaintext handoff passwords and today's request DB are
+excluded. Backups contain private CA keys; keep them private. This is a local
+backup only: arrange an approved off-host backup for disk-failure recovery.
+To restore: Stop both processes; verify the trusted backup's manifest checksums;
+restore access.sqlite with no stale access.sqlite-wal/-shm, matching CA files,
+configs/references, then Start. Never restore credentials from an untrusted ZIP.
+
+UI / PERFORMANCE
+Overview, Channels, Geography, Platforms & OS, and Data status are separate views.
+Only the selected view's charts load/refresh. Main filters apply to every view;
+mobile starts with Filters collapsed. Brief server snapshots reuse identical
+queries across viewers. Pause auto-refresh affects the screen, not ingestion.
+Raw cookie/query-string/URL/referrer values are not offered as filters or value
+suggestions because they may contain credentials. Other observed filters remain.
+
+READINESS
+See AUDIT-PRODUCTION-2026-12-07.md for evidence and remaining deployment gates.
+44 automated tests, browser HTTPS/admin/viewer flows and an 8-reader check passed.
+All nine KPI formulas remain unchanged. The watch-time average card is flagged
+when channel-name coverage is poor. It describes a subset, and full Grafana
+business-metric parity remains unverified. Do not label it a verified all-user
+average or interpret today's session groups as lifetime returning-user cohorts.
+
+DETAILED ANALYTICS REFERENCE (existing metric definitions follow)
+
 LIVE DASH — TODAY'S STREAM METRICS
 
 Open: http://127.0.0.1:8788
@@ -37,7 +107,7 @@ Filters combine with AND. Operators: is, is not, contains (case-insensitive),
 numeric comparisons, is empty, is not empty. Suggestions show top 100 values;
 type any value for large identity/path fields. All nine KPIs use the same scope.
 stream_path is a conservative URL path ID, not an invented channel name.
-There is no external GeoIP / ISP / UA decoding lookup bundled into this version.
+A local ETL UA reference enriches platform/OS labels. No GeoIP or ISP lookup is applied.
 Grafana-only enrichment fields not present in raw logs are not invented.
 
 APPROVED CHANNEL TAGS
@@ -181,6 +251,6 @@ TESTS
   "D:\Vs - Code Work\venv\Scripts\python.exe" "D:\Vs - Code Work\Live Dash\tests\test_pipeline.py"
   "D:\Vs - Code Work\venv\Scripts\python.exe" -m unittest discover -s "D:\Vs - Code Work\Live Dash\tests" -p "test_*.py" -v
 
-Only localhost can access the HTTP service. No external fonts/CDNs, browser login,
-Graph/Grafana credentials, or website cookies are required. Do not expose this
-local service to the internet; it is not a multi-user authenticated product.
+Access is limited to authenticated users on the configured LAN or loopback.
+There are no external fonts/CDNs or required Grafana website cookies.
+Keep the service private; see the deployment update above for the LAN setup.

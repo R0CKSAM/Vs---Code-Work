@@ -3,3 +3,6 @@ logs/
 __pycache__/
 tests/__pycache__/
 *.lock
+LAN Access/*.crt
+LAN Access/*.url
+LAN Access/connection.json

@@ -73,3 +73,14 @@ The final graceful Stop/Start launcher check also passed. Saved progress resumed
 - Measured reference initialization: 0.968 seconds once; first 100 classifications 2.8 ms; 10,000 cached classifications about 1 ms. Warm synthetic aggregation over 200,000 rows took 0.042 seconds. These are measured local timings, not guaranteed end-to-end refresh times.
 - Live fixed-window check: 8,651 exact cliIPs across 8,777,413 requests matched the unchanged KPI/query totals. The lookup matched 8,772,667 requests (99.946%); remaining UAs fell back to the existing rules. Full API query measured 2.31 seconds including startup/other live requests. Evidence: data/ua_lookup_audit/live_verification.json and performance.json.
 - Final Chrome run passed with 130 platform and 15 OS categories. Lookup coverage text, global filters, range changes, CSV exports and mobile layout passed; all nine cards and the existing channel/GEO/time-series controls also passed. Evidence: data/browser-qa/result.json.
+
+
+## LAN workspace, accounts and UI audit - 7 December 2026
+
+- Replaced the prototype listener with authenticated Flask/Waitress on loopback and checksum-verified Caddy HTTPS on port 8789. Added Viewer/Admin accounts, forced temporary-password changes, revocable sessions, CSRF/origin/network/host enforcement, password throttling and transactional last-admin protection.
+- Added administration UI for user creation, names/roles, disable/enable, password reset and access activity. Runtime/auth/CA/log files have private Windows ACLs. Account forms use POST even without JavaScript; proxy logs omit request URLs. Password hashes use Argon2id.
+- Cleaned the dashboard into five views with lazy chart loads, shared filters, responsive navigation, a collapsed mobile filter panel and explicit limited-coverage marking for the watch-time average. Existing nine formulas are unchanged.
+- 44 automated tests pass. Chrome over actual trusted HTTPS passed login/password-change/admin/viewer flows, chart/filter/CSV interactions and mobile layout, with zero runtime exceptions. Eight simultaneous authenticated readers shared the same result in 2.27 seconds. Artifacts are in data/browser-qa and data/lan_load_check.json.
+- Checked 24 resolved Python dependencies with OSV; updated urllib3 to 2.8.0 and rechecked with zero known findings. Exact versions are in requirements-lock.txt.
+- Graceful restart succeeded; ingestion resumed. Generated a verified local account/config/reference/CA backup with the single real initial administrator; temporary QA accounts/sessions were removed and their audit history retained. Current-user startup is installed; it is not a Windows service.
+- Full production sign-off is pending the administrator firewall rule, client trust plus a second-device test, initial administrator password change and the operational hosting/off-host-backup arrangements. See AUDIT-PRODUCTION-2026-12-07.md for scope, evidence and limitations.
