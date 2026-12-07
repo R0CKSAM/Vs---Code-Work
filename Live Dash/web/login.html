@@ -1,3 +1,18 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in · STREAM</title><link rel="stylesheet" href="/style.css"><script src="/login.js" defer></script></head>
-<body class="auth-body"><main class="auth-card"><a class="brand auth-brand" href="/login"><span class="brand-mark">V</span><span><strong>STREAM</strong><span class="eyebrow">VETO STREAMING ANALYTICS</span></span></a><p class="eyebrow">YOUR TEAM’S LIVE VIEW</p><h1>Welcome back.</h1><p class="sub">Sign in to see today’s audience and channel performance.</p><div class="error" id="login-error" role="alert" hidden></div><p class="success-note" id="login-note" role="status" hidden></p>
-<form method="post" id="login-form"><label>Username<input name="username" autocomplete="username" required maxlength="64" autofocus></label><label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label><label class="check-row"><input id="show-password" type="checkbox">Show password</label><button type="submit">Sign in</button></form><p class="small">Need access or a password reset? Contact your STREAM administrator.</p><p class="auth-footer">Private team workspace · Today’s data, in IST</p></main></body></html>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f5f5fc"><title>Sign in · STREAM</title><link rel="stylesheet" href="/style.css"><script src="/login.js" defer></script></head>
+<body class="login-screen">
+<div class="login-atmosphere" aria-hidden="true"><div class="login-aura"></div><div class="login-grid"></div></div>
+<main class="login-shell">
+<section class="login-card" aria-labelledby="login-title">
+<a class="login-brand" href="/login" aria-label="STREAM by Veto Streaming"><span class="login-mark" aria-hidden="true">V</span><span><strong>STREAM</strong><small>by Veto Streaming</small></span></a>
+<div class="login-intro"><h1 id="login-title">Welcome back.</h1><p>A fresh perspective on your streaming day.</p></div>
+<div class="error" id="login-error" role="alert" hidden></div><p class="success-note" id="login-note" role="status" hidden></p>
+<form method="post" id="login-form">
+<label for="login-username">Username<input id="login-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="64" placeholder="Your username"></label>
+<label for="login-password">Password<span class="login-password-wrap"><input id="login-password" name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="Your password"><button id="show-password" class="login-reveal" type="button" aria-label="Show password" aria-controls="login-password" aria-pressed="false">Show</button></span></label>
+<button class="login-submit" type="submit">Sign in</button>
+</form>
+<p class="login-private"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path><path d="M12 14v3"></path></svg>Your private team workspace</p>
+</section>
+<p class="login-help">Need access? Contact your administrator.</p>
+</main></body></html>

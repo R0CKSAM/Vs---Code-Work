@@ -2,6 +2,11 @@ STREAM TEAM WORKSPACE - LAN deployment update, 7 December 2026
 
 LOCAL: http://127.0.0.1:8788/login
 LAN HTTPS: https://192.168.50.134:8789/
+ALTERNATE HTTPS TEST ADDRESS: https://192.168.50.134:8000/
+Port 8000 is now a protected Caddy alias. Raj's Media Reporting app was not running
+when it was added; that app cannot bind 8000 simultaneously. No firewall rule
+was changed for the alias. Remote reachability is still unverified.
+To remove it, clear settings.lan_alias_ports, run tools/setup_lan.py and restart.
 ADMIN: /admin (administrator sign-in required)
 INITIAL ACCOUNT: admin. Read the temporary password in data/initial-admin.txt
 on this PC. It must be changed at first sign-in; delete that handoff file after

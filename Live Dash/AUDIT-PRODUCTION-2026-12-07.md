@@ -68,3 +68,10 @@ Run from PowerShell using the quoted paths:
 ```
 
 The last command prompts privately for a replacement temporary password. Never pass passwords as shell arguments.
+
+
+## Follow-up: existing Raj/MFA ports
+
+Read the Raj project launchers and LAN guides: Media Reporting uses 8000, Background Remover 6805, and the MFA demo uses Vite 5173 with a Worker backend on 8787. None was listening on this host during inspection. No enabled explicit-port rules matching those application ports were found in the readable rules; the old named Media Reporting/Background Remover rules were absent. The active Domain profile reports BlockInbound/AllowOutbound. Rules scoped to Windows services or Store packages are not reusable Caddy permissions.
+
+At the user's request to try an older port without changing the firewall, added an HTTPS alias on 8000 after confirming it was free. Both 8000 and 8789 pass local certificate validation and redirect anonymous requests to sign-in; anonymous analytics returns 401. No firewall policy was modified. Remote reachability of either address remains unverified pending a second-device test. Port 8000 is occupied by this alias until removed; Raj's Media Reporting app cannot use the same port simultaneously. Evidence: data/lan_port_audit.json. LAN Access/Test Connection.ps1 performs a read-only client connectivity check.

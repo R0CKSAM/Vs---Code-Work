@@ -1,0 +1,51 @@
+import {spawn,execFileSync} from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+const root=path.dirname(path.dirname(fileURLToPath(import.meta.url))),qa=path.join(root,'data','browser-qa');
+const credentials=JSON.parse(fs.readFileSync(path.join(qa,'credentials.json'),'utf8'));
+const base=process.env.LIVE_DASH_QA_URL||'https://192.168.50.134:8789';
+const profile=path.join(qa,'profile-'+Date.now()),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const chrome=spawn('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',['--headless=new','--disable-gpu','--no-first-run','--no-default-browser-check','--disable-background-networking','--disable-extensions','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{windowsHide:true,stdio:'ignore'});
+let ws,serial=0;const pending=new Map(),runtimeErrors=[],result={base};
+try{
+ let port;for(let i=0;i<100;i++){try{port=Number(fs.readFileSync(path.join(profile,'DevToolsActivePort'),'utf8').split('\n')[0]);break;}catch{}await sleep(100);}if(!port)throw Error('Chrome did not start');
+ const pages=await(await fetch('http://127.0.0.1:'+port+'/json')).json();ws=new WebSocket(pages.find(p=>p.type==='page').webSocketDebuggerUrl);await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.method==='Runtime.exceptionThrown')runtimeErrors.push(m.params.exceptionDetails.text+': '+(m.params.exceptionDetails.exception?.description||''));if(m.id&&pending.has(m.id)){const p=pending.get(m.id);pending.delete(m.id);m.error?p.reject(Error(m.error.message)):p.resolve(m.result);}};
+ const call=(method,params={})=>new Promise((resolve,reject)=>{const id=++serial;pending.set(id,{resolve,reject});ws.send(JSON.stringify({id,method,params}));});
+ const evaluate=async expression=>{const r=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;};
+ const wait=async(expression,label,ms=45000)=>{const end=Date.now()+ms;while(Date.now()<end){if(await evaluate(expression))return;await sleep(150);}throw Error(label+' timed out. '+await evaluate(`JSON.stringify({url:location.origin+location.pathname,error:document.querySelector('.error:not([hidden])')?.textContent,state:document.readyState})`));};
+ const navigate=async route=>{await call('Page.navigate',{url:base+route});};
+ const capture=async name=>{const r=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});fs.writeFileSync(path.join(qa,name),Buffer.from(r.data,'base64'));};
+ const fill=async(selector,values)=>evaluate(`(()=>{const f=document.querySelector(${JSON.stringify(selector)});for(const[k,v]of Object.entries(${JSON.stringify(values)}))f.elements[k].value=v;f.requestSubmit();})()`);
+ const signIn=async(username,password)=>{await wait("document.readyState==='complete'&&typeof document.getElementById('login-form')?.onsubmit==='function'",'Login form');await fill('#login-form',{username,password});};
+ await call('Page.enable');await call('Runtime.enable');
+ await call('Emulation.setDeviceMetricsOverride',{width:1360,height:960,deviceScaleFactor:1,mobile:false});
+ await navigate('/login');await wait("typeof document.getElementById('login-form')?.onsubmit==='function'",'Login ready');
+ await capture('login-gradient-desktop.png');
+ result.desktop=await evaluate(`({horizontalOverflow:document.documentElement.scrollWidth>innerWidth,method:document.getElementById('login-form').method,submitButtons:document.querySelectorAll('#login-form button[type=submit]').length,passwordHidden:document.getElementById('login-password').type==='password'})`);
+ if(result.desktop.horizontalOverflow||result.desktop.method!=='post'||result.desktop.submitButtons!==1||!result.desktop.passwordHidden)throw Error('Login structure failed');
+ await evaluate("document.getElementById('login-password').value='Example text';document.getElementById('show-password').click()");
+ if(!await evaluate("document.getElementById('login-password').type==='text'&&document.getElementById('show-password').getAttribute('aria-pressed')==='true'"))throw Error('Show password failed');
+ await evaluate("document.getElementById('show-password').click()");
+ if(!await evaluate("document.getElementById('login-password').type==='password'"))throw Error('Hide password failed');
+ await fill('#login-form',{username:'login_ui_audit',password:'Invalid-example-password'});
+ await wait("!document.getElementById('login-error').hidden&&document.getElementById('login-form').getAttribute('aria-busy')==='false'",'Invalid credentials notice');
+ result.invalidCredentials=await evaluate("document.getElementById('login-error').textContent");
+ await signIn(credentials.admin,credentials.password);
+ await wait("location.pathname==='/'&&document.querySelectorAll('.card').length===9",'Successful sign in');
+ result.validSignIn=true;
+ await evaluate("(async()=>{await Session.ready;await Session.api('/api/auth/logout',{method:'POST',body:'{}'});})()");
+ await navigate('/login');await wait("typeof document.getElementById('login-form')?.onsubmit==='function'",'Login after logout');
+ await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+ await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});await sleep(150);
+ result.mobile=await evaluate(`({horizontalOverflow:document.documentElement.scrollWidth>innerWidth,buttonHeight:document.querySelector('.login-submit').getBoundingClientRect().height,reducedMotion:getComputedStyle(document.querySelector('.login-aura')).animationName==='none'})`);
+ if(result.mobile.horizontalOverflow||result.mobile.buttonHeight<44||!result.mobile.reducedMotion)throw Error('Mobile or reduced-motion failed');
+ await capture('login-gradient-mobile.png');
+ await call('Emulation.setDeviceMetricsOverride',{width:320,height:640,deviceScaleFactor:1,mobile:true});
+ if(await evaluate('document.documentElement.scrollWidth>innerWidth'))throw Error('Narrow layout overflows');
+ if(runtimeErrors.length)throw Error('Browser exceptions: '+JSON.stringify(runtimeErrors));
+ result.runtimeErrors=runtimeErrors;result.checked_at=new Date().toISOString();fs.writeFileSync(path.join(qa,'login-result.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));
+}finally{
+ if(ws)ws.close();if(chrome.pid){try{execFileSync('taskkill',['/PID',String(chrome.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});}catch{}}
+}

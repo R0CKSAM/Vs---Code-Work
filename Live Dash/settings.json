@@ -14,5 +14,8 @@
     "192.168.50.0/24"
   ],
   "lan_port": 8789,
-  "lan_enabled": true
+  "lan_enabled": true,
+  "lan_alias_ports": [
+    8000
+  ]
 }

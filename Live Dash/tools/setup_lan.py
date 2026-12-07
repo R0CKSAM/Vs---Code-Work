@@ -37,7 +37,11 @@ if __name__=='__main__':
              'binary_sha256':hashlib.sha256(executable).hexdigest()},indent=2),encoding='utf-8')
     hosts=list(dict.fromkeys([*settings['allowed_hosts'],'127.0.0.1','localhost']))
     if not all(re.fullmatch(r'[a-zA-Z0-9.-]+',host) for host in hosts):raise SystemExit('Invalid configured LAN hostname.')
-    port=int(settings.get('lan_port',8789));sites=', '.join('https://'+host+':'+str(port) for host in hosts)
+    port=int(settings.get('lan_port',8789))
+    ports=list(dict.fromkeys([port,*map(int,settings.get('lan_alias_ports',[]))]))
+    if any(not 1024<=number<=65535 or number in {int(settings['port']),20199} for number in ports):
+        raise SystemExit('Choose unused HTTPS ports from 1024 to 65535, excluding backend/admin ports.')
+    sites=', '.join('https://'+host+':'+str(number) for number in ports for host in hosts)
     storage=(folder/'caddy-data').as_posix();log=(ROOT/'logs'/'lan-access.json').as_posix()
     networks=' '.join(settings['allowed_networks'])
     text=f'''{{

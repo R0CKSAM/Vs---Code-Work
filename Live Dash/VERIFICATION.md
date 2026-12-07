@@ -84,3 +84,11 @@ The final graceful Stop/Start launcher check also passed. Saved progress resumed
 - Checked 24 resolved Python dependencies with OSV; updated urllib3 to 2.8.0 and rechecked with zero known findings. Exact versions are in requirements-lock.txt.
 - Graceful restart succeeded; ingestion resumed. Generated a verified local account/config/reference/CA backup with the single real initial administrator; temporary QA accounts/sessions were removed and their audit history retained. Current-user startup is installed; it is not a Windows service.
 - Full production sign-off is pending the administrator firewall rule, client trust plus a second-device test, initial administrator password change and the operational hosting/off-host-backup arrangements. See AUDIT-PRODUCTION-2026-12-07.md for scope, evidence and limitations.
+
+
+## Minimal gradient sign-in - 7 December 2026
+
+- Rebuilt the login page with a blue/lilac/coral aurora, a compact frosted card, two labeled fields and a gradient sign-in button. Styling is scoped to login; account/admin screens retain their existing layout.
+- Added an accessible Show/Hide password button and explicit loading state. Sign-in still uses JSON POST and the native form remains POST if JavaScript is unavailable. Motion is disabled for reduced-motion preferences and small screens.
+- Focused Chrome checks passed real HTTPS sign-in, invalid-credential feedback, password visibility, desktop layout, 390px and 320px layouts, 50px button target and reduced-motion handling, with zero runtime exceptions. Temporary audit accounts were removed.
+- Evidence: data/browser-qa/login-result.json, login-gradient-desktop.png and login-gradient-mobile.png. Reusable check: tests/login-check.mjs with the protected fixture created by tests/prepare_browser_qa.py.
