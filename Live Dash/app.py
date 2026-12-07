@@ -24,6 +24,7 @@ import pyarrow as pa
 from metrics import RAW_FIELDS, EXTRA_FIELDS, bounds, calculate, calculate_series, calculate_channel_series, filter_sql, normalize, quote
 from source import connect, object_stamp, partitions
 from channels import DERIVED_FIELDS,current_mapper
+from geo import calculate_geo
 
 ROOT = Path(__file__).resolve().parent
 LOG = logging.getLogger('live-dash')
@@ -255,6 +256,24 @@ class Store:
             return self.cache[key]
 
 
+    def geo(self,filters,level='state',window=0,at=None,start=None):
+        self.roll_day()
+        if level not in ('country','state','city'):
+            raise ValueError('Choose country, state or city.')
+        if window not in (0,3600,10800,21600):
+            raise ValueError('Choose today, last hour, last 3 hours or last 6 hours.')
+        day,midnight,end=self.query_range(at,start)
+        begin=max(midnight,end-window) if window else midnight
+        with self.lock:
+            key=('geo',self.revision,end if at is not None else int(end//10),begin,level,json.dumps(filters,sort_keys=True))
+            if key not in self.cache:
+                result=calculate_geo(self.con,begin,end,filters,self.fields,level)
+                result.update(day=day,calculated_at=time.time(),revision=self.revision)
+                self.cache[key]=result
+                while len(self.cache)>32:self.cache.popitem(last=False)
+            return self.cache[key]
+
+
 class Pipeline:
     def __init__(self, store, settings):
         self.store, self.settings = store, settings
@@ -467,6 +486,9 @@ def serve(settings, offline=False):
                     self.send(store.channel_series(filters,int(args.get('interval',['60'])[0]),
                         int(args.get('window',['0'])[0]),args.get('group',['mapped_channel'])[0],
                         args.get('at',[None])[0],args.get('from',[None])[0]))
+                elif url.path == '/api/geo':
+                    self.send(store.geo(filters,args.get('level',['state'])[0],int(args.get('window',['0'])[0]),
+                        args.get('at',[None])[0],args.get('from',[None])[0]))
                 elif url.path == '/health':
                     self.send({'ok': True, 'service': 'Live Dash', 'pid': os.getpid()})
                 elif url.path == '/comparison':
@@ -475,9 +497,9 @@ def serve(settings, offline=False):
                         self.send(report.read_bytes(),content_type='text/html; charset=utf-8')
                     else:
                         self.send({'error':'No Grafana comparison snapshot is available yet.'},404)
-                elif url.path in ('/', '/app.js', '/chart.js', '/channel-charts.js', '/style.css'):
-                    name = {'/':'index.html', '/app.js':'app.js', '/chart.js':'chart.js', '/channel-charts.js':'channel-charts.js', '/style.css':'style.css'}[url.path]
-                    mime = {'index.html':'text/html', 'app.js':'text/javascript', 'chart.js':'text/javascript', 'channel-charts.js':'text/javascript', 'style.css':'text/css'}[name]
+                elif url.path in ('/', '/app.js', '/chart.js', '/channel-charts.js', '/geo-charts.js', '/style.css'):
+                    name = {'/':'index.html', '/app.js':'app.js', '/chart.js':'chart.js', '/channel-charts.js':'channel-charts.js', '/geo-charts.js':'geo-charts.js', '/style.css':'style.css'}[url.path]
+                    mime = {'index.html':'text/html', 'app.js':'text/javascript', 'chart.js':'text/javascript', 'channel-charts.js':'text/javascript', 'geo-charts.js':'text/javascript', 'style.css':'text/css'}[name]
                     self.send((ROOT / 'web' / name).read_bytes(), content_type=mime+'; charset=utf-8')
                 else:
                     self.send({'error':'Not found'},404)

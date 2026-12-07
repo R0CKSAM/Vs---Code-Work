@@ -32,6 +32,10 @@ try{
  for(let i=0;i<100;i++){if(await evaluate("document.querySelectorAll('#channel-trend-panels .multi-line').length>2&&!document.body.classList.contains('busy')"))break;await sleep(200);}
  const multiInitial=await evaluate(`({panels:document.querySelectorAll('#channel-trend-panels .multi-panel').length,playtime:document.querySelectorAll('#playtime-panel .multi-line').length,users:document.querySelectorAll('#channel-users-panel .multi-line').length,error:!document.getElementById('channel-series-error').hidden})`);
  if(multiInitial.panels!==2||!multiInitial.playtime||!multiInitial.users||multiInitial.error)throw Error('Channel graphs failed: '+JSON.stringify(multiInitial));
+ const geoInitial=await evaluate(`({level:document.getElementById('geo-trends').dataset.level,slices:document.querySelectorAll('#geo-playtime-chart circle').length,bars:document.querySelectorAll('#geo-users-chart rect').length,error:!document.getElementById('geo-error').hidden,coverage:document.getElementById('geo-coverage').textContent})`);
+ if(geoInitial.level!=='state'||geoInitial.slices<2||!geoInitial.bars||geoInitial.error)throw Error('GEO charts failed: '+JSON.stringify(geoInitial));
+ await evaluate(`document.querySelectorAll('#geo-playtime-chart circle')[1].dispatchEvent(new PointerEvent('pointerenter'))`);
+ if(!await evaluate("!document.querySelector('#geo-playtime-panel .geo-card-tooltip').hidden&&document.querySelector('#geo-playtime-panel .geo-card-tooltip').textContent.includes('minutes')"))throw Error('GEO tooltip failed');
  await evaluate(`document.querySelector('#playtime-panel .legend-only').click()`);
  if(!await evaluate("document.getElementById('playtime-panel').dataset.visible==='1'"))throw Error('Channel isolation failed');
  await evaluate(`document.querySelector('#playtime-panel .hide-all').click()`);
@@ -49,6 +53,7 @@ try{
  for(let i=0;i<100;i++){channelFilter=await evaluate(`({busy:document.body.classList.contains('busy'),chip:document.getElementById('chips').textContent,scope:document.getElementById('scope').textContent,error:!document.getElementById('error').hidden,graphFilters:document.getElementById('audience-panel').dataset.filtercount})`);if(!channelFilter.busy&&channelFilter.graphFilters==='1'&&channelFilter.scope.includes('1 active filter'))break;await sleep(200);}
  if(channelFilter.busy||channelFilter.error||!channelFilter.chip.includes(selectedChannel))throw Error('Channel filter failed: '+JSON.stringify(channelFilter));
  if(!await evaluate("document.getElementById('channel-trend-panels').dataset.filtercount==='1'&&document.getElementById('playtime-panel').dataset.visible==='1'&&document.getElementById('channel-users-panel').dataset.visible==='1'"))throw Error('Global channel filter did not scope the new graphs');
+ if(!await evaluate("document.getElementById('geo-trends').dataset.filtercount==='1'&&document.getElementById('geo-error').hidden"))throw Error('Global filters did not scope GEO charts');
  await evaluate(`document.getElementById('clear').click()`);
  for(let i=0;i<100;i++){if(await evaluate("!document.body.classList.contains('busy')&&document.getElementById('audience-panel').dataset.filtercount==='0'"))break;await sleep(200);}
  await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:true}).then(r=>fs.writeFileSync(path.join(qa,'dashboard-desktop.png'),Buffer.from(r.data,'base64')));
@@ -73,13 +78,25 @@ try{
  for(let i=0;i<100;i++){if(await evaluate("document.getElementById('channel-series-meta').textContent.startsWith('Approved channel mappings')&&document.querySelectorAll('#channel-users-panel .multi-line').length>0"))break;await sleep(200);}
  const csvCheck=await evaluate(`(async()=>{const click=HTMLAnchorElement.prototype.click,create=URL.createObjectURL;let blob,name;URL.createObjectURL=function(value){blob=value;return create.call(URL,value);};HTMLAnchorElement.prototype.click=function(){name=this.download;};try{document.getElementById('channel-export').click();}finally{HTMLAnchorElement.prototype.click=click;URL.createObjectURL=create;}if(!blob)throw Error('CSV not created');const text=await blob.text();return {name,header:text.split('\\r\\n')[0],lines:text.split('\\r\\n').length};})()`);
  if(!csvCheck.header.includes('estimated_playtime_minutes')||csvCheck.lines<2)throw Error('Channel CSV failed');
+ await evaluate(`document.getElementById('geo-level').value='country';document.getElementById('geo-level').dispatchEvent(new Event('change'))`);
+ for(let i=0;i<100;i++){if(await evaluate("document.getElementById('geo-trends').dataset.level==='country'&&document.querySelectorAll('#geo-playtime-chart circle').length>1"))break;await sleep(200);}
+ if(!await evaluate("document.getElementById('geo-trends').dataset.level==='country'&&document.getElementById('geo-error').hidden"))throw Error('Country grouping failed');
+ await evaluate(`document.getElementById('geo-level').value='city';document.getElementById('geo-window').value='3600';document.getElementById('geo-level').dispatchEvent(new Event('change'))`);
+ for(let i=0;i<100;i++){if(await evaluate("document.getElementById('geo-trends').dataset.level==='city'&&document.querySelectorAll('#geo-users-chart rect').length>0"))break;await sleep(200);}
+ if(!await evaluate("document.getElementById('geo-trends').dataset.level==='city'&&document.getElementById('geo-error').hidden"))throw Error('City grouping failed');
+ await evaluate(`document.getElementById('geo-top').value='20';document.getElementById('geo-top').dispatchEvent(new Event('change'));document.getElementById('geo-details').open=true`);
+ await sleep(150);
+ const geoControls=await evaluate(`({meta:document.getElementById('geo-meta').textContent,bars:document.querySelectorAll('#geo-users-chart rect').length,tableRows:document.querySelectorAll('#geo-table-body tr').length,error:!document.getElementById('geo-error').hidden})`);
+ if(!geoControls.bars||geoControls.bars>20||!geoControls.tableRows||geoControls.error)throw Error('GEO controls failed: '+JSON.stringify(geoControls));
+ const geoCsv=await evaluate(`(async()=>{const click=HTMLAnchorElement.prototype.click,create=URL.createObjectURL;let blob,name;URL.createObjectURL=function(b){blob=b;return create.call(URL,b);};HTMLAnchorElement.prototype.click=function(){name=this.download;};try{document.getElementById('geo-export').click();}finally{HTMLAnchorElement.prototype.click=click;URL.createObjectURL=create;}if(!blob)throw Error('GEO CSV not created');const text=await blob.text();return {name,header:text.split('\\r\\n')[0],lines:text.split('\\r\\n').length};})()`);
+ if(!geoCsv.header.includes('unique_client_ips')||geoCsv.lines<2)throw Error('GEO CSV failed');
  await evaluate(`document.getElementById('clear').click()`);
  await sleep(500);
  await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  const mobile=await evaluate(`({overflow:document.documentElement.scrollWidth>innerWidth,cards:document.querySelectorAll('.card').length})`);
  if(mobile.overflow)throw Error('Mobile layout overflows');
  await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:true}).then(r=>fs.writeFileSync(path.join(qa,'dashboard-mobile.png'),Buffer.from(r.data,'base64')));
- const result={initial,multiInitial,channelFilter,filtered,graphControls,multiControls,csvCheck,mobile,checked_at:new Date().toISOString()};
+ const result={initial,multiInitial,geoInitial,channelFilter,filtered,graphControls,multiControls,csvCheck,geoControls,geoCsv,mobile,checked_at:new Date().toISOString()};
  fs.writeFileSync(path.join(qa,'result.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));
 }finally{
  if(ws)ws.close();

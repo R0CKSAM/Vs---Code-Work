@@ -105,6 +105,29 @@ approximate-count behavior is noted separately. Never label differing counts as
 matching. IP+UA sessions and channel-name-dependent average watch time still need
 reconciliation. Original S3 files and other ETL pipelines are unchanged.
 
+GEO CHARTS
+Use GEO charts at the top, or http://127.0.0.1:8788/#geo-trends-title.
+- Playtime by GEO is a donut with estimated minutes and location shares.
+  It follows saved Grafana panel 20: numbered .ts paths, HTTP 200/206,
+  six seconds per request, non-empty raw state. Minutes are displayed correctly
+  even though the saved SQL alias calls this quantity playtime_hours.
+- Unique Client IP by Geo uses ranked bars. Counts follow panel 53's HTTP
+  200/206 condition, with exact non-empty IP distincts per location.
+  The overall count is deduplicated separately, since one IP can appear in
+  multiple locations. Summing regional user counts does not give overall users.
+
+Group by country, state or city; state and city retain country/state context.
+Select today / last hour / last 3 hours / last 6 hours and top 10/20/50 locations.
+The main filters apply to both charts. The playtime donut combines remaining
+locations into one additive slice. IP bars show the selected top locations;
+no invented sum of remaining unique users is used. CSV exports all groups.
+View GEO totals provides the data table (first 1,000 rows if a larger result).
+
+Location fields are URL-decoded through a small distinct-location lookup.
+Different encoded spellings of a location are merged before counting unique IPs.
+Missing/placeholder fields display Unknown / not reported, and coverage is shown.
+No external GeoIP service or guessed location is used. Original facts stay intact.
+
 NINE KPI CONTRACTS
 1 Devices: exact distinct non-empty device_id.
 2 App sessions: exact distinct non-empty session_id.

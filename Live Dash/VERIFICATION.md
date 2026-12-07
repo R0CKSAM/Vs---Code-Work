@@ -45,3 +45,12 @@ The final graceful Stop/Start launcher check also passed. Saved progress resumed
 - Live query returned 48 approved channel groups and approximately 40,659 loaded channel/bucket points in about 1.56 seconds. Aggregated channel playtime summed exactly to the scoped eligible-segment estimate at that checkpoint.
 - All eighteen automated checks pass, including per-channel deduplication, five-minute resampling, missing app-name exclusions, global filters, empty results and invalid controls.
 - Chrome checks pass for both new charts, legend isolation/hiding/search, hover values, global channel filtering, range/interval controls, app-name mode, CSV content, and mobile overflow. CSV checking reads the generated Blob directly without relaxing the application's CSP.
+
+## GEO charts — 7 December 2026
+
+- Added Playtime by GEO (donut) and Unique Client IP by Geo (ranked bars), with country/state/city grouping, top-location controls, independent range, shared main filters, data table and CSV.
+- Geo eligibility follows saved Grafana panels 20/53. Playtime is in minutes, with numbered TS/status/state rules. IPs use HTTP 200/206. Missing locations stay explicit; city/state labels retain hierarchy.
+- Encoded location variants are normalized through a distinct-location lookup before grouping; no raw data is changed and unique IPs are deduplicated over merged spellings.
+- Five geo checks cover request eligibility, missing fields, URL decoding, identical city names in different states, overlapping regional IPs, empty results and invalid controls. All 23 automated checks pass.
+- Live queries returned 94 state groups, 40 country groups and 126 city groups in approximately 2.4–2.8 seconds at the measured checkpoint. Country coverage was 100%, state about 99.3% and city about 51.2% of HTTP 200/206 requests.
+- Chrome checks passed for donut/bar rendering, hover details, country/city grouping, range/top controls, global channel filter, table data, CSV and mobile layout. The existing cards and channel graphs also passed their regression checks.
