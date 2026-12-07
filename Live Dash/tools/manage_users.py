@@ -36,7 +36,7 @@ if __name__=='__main__':
         else:
             user=next((u for u in access.users() if u['email']==args.reset.strip().lower()),None)
             if not user:raise SystemExit('Account not found.')
-            password=getpass.getpass('New temporary password (12–128 characters): ')
+            password=getpass.getpass('New temporary password (8–128 characters): ')
             if password!=getpass.getpass('Repeat password: '):raise SystemExit('Passwords did not match.')
             access.reset_password(user['id'],password,'local recovery')
             print('Password reset; existing sessions revoked. Password change required at next sign-in.')

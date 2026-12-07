@@ -17,6 +17,19 @@ const labels = {mapped_channel:'Channel · approved mapping',channel_candidate:'
  device_id:'Device ID',session_id:'Session ID',UA:'User Agent',content_title:'Content title',category_name:'Category',
  content_type:'Content type',reqPath:'Request path',cacheStatus:'Cache status'};
 let filters=[], fieldsLoaded=false, running=true, busy=false, requestSerial=0, optionSerial=0, timer, optionTimer, lastData=null;
+const refreshChoices=[15,30,60,120,300];let refreshSeconds=30,sessionReady=false;
+try{const saved=Number(localStorage.getItem('stream-refresh-seconds'));if(refreshChoices.includes(saved))refreshSeconds=saved;}catch{}
+const refreshIntervalLabel=()=>refreshSeconds<60?refreshSeconds+' seconds':refreshSeconds/60+' minute'+(refreshSeconds>60?'s':'');
+function renderRefreshControls(){
+ $('auto').textContent=running?'Auto-refresh on':'Auto-refresh off';$('auto').setAttribute('aria-pressed',String(running));
+ $('auto').title=running?'Updates data every '+refreshIntervalLabel()+'. Click to pause.':'Updates paused. Click to resume every '+refreshIntervalLabel()+'.';
+ $('refresh-interval').value=String(refreshSeconds);
+ if(lastData)$('updated').textContent='Calculated: '+clock(lastData.calculated_at)+(running?' · refresh every '+refreshIntervalLabel():' · auto-refresh paused');
+}
+function scheduleRefresh(){
+ clearInterval(timer);timer=null;
+ if(running&&sessionReady&&!document.hidden)timer=setInterval(()=>{if(running&&!document.hidden)refresh();},refreshSeconds*1000);
+}
 let activeView='overview';
 const viewNames={overview:['Today’s audience.','The numbers that matter, from midnight to now.'],channels:['Channel performance.','Compare playtime and audience across your channels.'],geo:['Where people watch.','Explore reported countries, states and cities.'],clients:['How people watch.','Distinct client IPs by platform and operating system.'],networks:['The networks behind your audience.','Explore ISPs, network providers and autonomous systems.'],pipeline:['Your data status.','Check freshness, coverage and how the numbers are calculated.']};
 const fmt = (v, decimal=0) => new Intl.NumberFormat('en-IN',{maximumFractionDigits:decimal}).format(v);
@@ -57,7 +70,6 @@ function renderStatus(s,m){
  if(failed)$('pipeline-status').open=true;
  $('progress').textContent=`${fmt(s.processed_files)} / ${fmt(s.discovered_files)} files processed · ${fmt(s.pending_files)} pending${s.listing?' · scanning S3…':''}${s.failed_files?' · '+fmt(s.failed_files)+' need retry':''}${s.rejected_rows?' · '+fmt(s.rejected_rows)+' invalid rows':''}. ${s.backfill_complete?'All files from the last completed scan processed.':'Initial / late-file totals may be partial.'}`;
  $('watermark').textContent='Latest request: '+clock(m.latest_request)+(lag!==null?' · '+fmt(Math.max(0,lag/60),1)+' min behind':'');
- $('updated').textContent='Calculated: '+clock(m.calculated_at)+(running?' · refresh every 30s':' · auto-refresh paused');
  $('scope').textContent='Today · '+s.day+' · 00:00 IST to now'+(filters.length?' · '+filters.length+' active filter'+(filters.length>1?'s':''):' · All channels');
  $('matched').textContent=fmt(m.matched_requests)+' matching requests';
  $('tagging-note').textContent=m.mapped_channel_requests!==undefined?'Channel tags: '+fmt(m.mapped_channel_requests)+' mapped requests · '+fmt(m.unmapped_channel_requests)+' Other / unmapped. Approved labels group the cards and graph; app channel_name stays separate.':'Channel labels will appear after the service update.';
@@ -76,7 +88,7 @@ function renderStatus(s,m){
  $('avg_minutes').parentElement.classList.toggle('data-limited',limited);averageNote.classList.toggle('data-warning',limited);
  if(limited)averageNote.textContent='Limited coverage: '+fmt(m.segments_with_channel_name/m.eligible_segments*100,2)+'% of eligible segments. This average describes that subset.';
  averageNote.title='The average uses only segments with channel_name. Grafana may populate this field through additional enrichment.';
- document.body.classList.remove('stale');lastData=m;
+ document.body.classList.remove('stale');lastData=m;renderRefreshControls();
 }
 async function refresh(){
  if(busy)return;busy=true;document.body.classList.add('busy');$('refresh').disabled=true;
@@ -169,11 +181,16 @@ $('field').onchange=()=>{$('value').value='';loadOptions();};
 $('op').onchange=()=>{$('value').disabled=$('op').value.includes('empty');};
 $('clear').onclick=()=>{filters=[];filtersChanged();};
 $('refresh').onclick=refresh;
-$('auto').onclick=()=>{running=!running;$('auto').textContent=running?'Auto-refresh on':'Auto-refresh paused';$('auto').setAttribute('aria-pressed',String(running));if(running)refresh();else if(lastData)$('updated').textContent='Calculated: '+clock(lastData.calculated_at)+' · auto-refresh paused';};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&running)refresh();});
-timer=setInterval(()=>{if(running&&!document.hidden)refresh();},30000);
+$('auto').onclick=()=>{running=!running;renderRefreshControls();scheduleRefresh();if(running&&sessionReady)refresh();};
+$('refresh-interval').onchange=()=>{
+ const selected=Number($('refresh-interval').value);if(!refreshChoices.includes(selected))return;
+ refreshSeconds=selected;try{localStorage.setItem('stream-refresh-seconds',String(selected));}catch{}
+ renderRefreshControls();scheduleRefresh();
+};
+document.addEventListener('visibilitychange',()=>{scheduleRefresh();if(!document.hidden&&running&&sessionReady)refresh();});
+renderRefreshControls();
 const finishOpening=DashboardLoading.begin('Opening your dashboard');
-Session.ready.then(async()=>{$('filter-panel').open=false;selectView(location.hash.slice(1));await refresh();}).catch(()=>{
+Session.ready.then(async()=>{sessionReady=true;scheduleRefresh();selectView(location.hash.slice(1));await refresh();}).catch(()=>{
  showError('Could not connect to your dashboard. Check your connection and reload this page.');
  $('state').textContent='Could not open dashboard';$('dot').className='status-dot bad';
 }).finally(finishOpening);

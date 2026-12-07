@@ -26,10 +26,13 @@ try{
  await navigate('/');await signIn(credentials.admin,credentials.password);
  await wait("document.querySelectorAll('.card').length===9&&document.getElementById('matched').textContent.includes('matching requests')&&!document.body.classList.contains('busy')",'Overview');await evaluate("document.getElementById('auto').click()");
  result.overview=await evaluate(`({cards:document.querySelectorAll('.card').length,gridHeight:document.getElementById('kpis').getBoundingClientRect().height,graphTop:document.getElementById('audience-panel').getBoundingClientRect().top+scrollY,overflow:document.documentElement.scrollWidth>innerWidth})`);
- if(result.overview.cards!==9||result.overview.gridHeight>340||result.overview.overflow)throw Error('Overview density failed: '+JSON.stringify(result.overview));await capture('compact-overview-desktop.png');
+ if(result.overview.cards!==9||result.overview.gridHeight>420||result.overview.overflow)throw Error('Overview density failed: '+JSON.stringify(result.overview));await capture('compact-overview-desktop.png');
  await view('geo');await wait("document.querySelectorAll('#geo-users-chart rect').length>0&&document.getElementById('geo-trends').dataset.level==='state'",'GEO');
+ result.controls=await evaluate("(()=>{const f=document.getElementById('filter-panel').getBoundingClientRect(),s=document.getElementById('pipeline-status').getBoundingClientRect();return {filterLeft:f.left,statusLeft:s.left,sameRow:Math.abs(f.top-s.top)<2,open:document.getElementById('filter-panel').open,inputsVisible:document.getElementById('value').getBoundingClientRect().height>0};})()");
+ if(!result.controls.open||!result.controls.sameRow||result.controls.filterLeft>=result.controls.statusLeft||!result.controls.inputsVisible)throw Error('Filter/status order or default state failed');
+
  result.geo=await evaluate(`({viewport:[innerWidth,innerHeight],chartTop:document.getElementById('geo-playtime-panel').getBoundingClientRect().top+scrollY,chartBottom:document.getElementById('geo-playtime-panel').getBoundingClientRect().bottom+scrollY,pageHeight:document.documentElement.scrollHeight,contentWidth:document.querySelector('main').getBoundingClientRect().width,filterOpen:document.getElementById('filter-panel').open,statusOpen:document.getElementById('pipeline-status').open,coverage:document.getElementById('geo-info-summary').textContent,overflow:document.documentElement.scrollWidth>innerWidth})`);
- if(result.geo.chartTop>400||result.geo.filterOpen||result.geo.statusOpen||result.geo.overflow)throw Error('GEO compact layout failed: '+JSON.stringify(result.geo));
+ if(result.geo.chartTop>550||!result.geo.filterOpen||result.geo.statusOpen||result.geo.overflow)throw Error('GEO compact layout failed: '+JSON.stringify(result.geo));
  const baseline=JSON.parse(fs.readFileSync(path.join(qa,'layout-baseline.json'),'utf8'));result.reductionPixels=baseline.chartTop-result.geo.chartTop;result.reductionPercent=Math.round(100*result.reductionPixels/baseline.chartTop);
  await capture('compact-geo-desktop.png');
  await evaluate("document.getElementById('geo-info').open=true;document.getElementById('pipeline-status').open=true");
@@ -53,9 +56,10 @@ try{
  await call('Emulation.setDeviceMetricsOverride',{width:1366,height:768,deviceScaleFactor:1,mobile:false});await sleep(200);
  result.laptop=await evaluate(`({overflow:document.documentElement.scrollWidth>innerWidth,chartTop:document.getElementById('geo-playtime-panel').getBoundingClientRect().top+scrollY})`);
  if(result.laptop.overflow||result.laptop.chartTop>470)throw Error('Laptop layout failed');await capture('compact-geo-laptop.png');
+ await evaluate("document.getElementById('filter-panel').open=true");
  await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await sleep(200);
- result.mobile=await evaluate(`({overflow:document.documentElement.scrollWidth>innerWidth,filterClosed:!document.getElementById('filter-panel').open,controlHeight:document.getElementById('geo-level').getBoundingClientRect().height})`);
- if(result.mobile.overflow||!result.mobile.filterClosed||result.mobile.controlHeight<44)throw Error('Mobile layout failed: '+JSON.stringify(result.mobile));await capture('compact-geo-mobile.png');
+ result.mobile=await evaluate(`({overflow:document.documentElement.scrollWidth>innerWidth,filterOpen:document.getElementById('filter-panel').open,controlHeight:document.getElementById('geo-level').getBoundingClientRect().height})`);
+ if(result.mobile.overflow||!result.mobile.filterOpen||result.mobile.controlHeight<44)throw Error('Mobile layout failed: '+JSON.stringify(result.mobile));await capture('compact-geo-mobile.png');
  await evaluate("document.getElementById('filter-panel').open=true");if(await evaluate('document.documentElement.scrollWidth>innerWidth'))throw Error('Expanded mobile filters overflow');
  await call('Emulation.setDeviceMetricsOverride',{width:320,height:640,deviceScaleFactor:1,mobile:true});await sleep(150);if(await evaluate('document.documentElement.scrollWidth>innerWidth'))throw Error('320px layout overflow');
  // Hold requests to verify the real refresh lifecycle, including overlapping chart requests.

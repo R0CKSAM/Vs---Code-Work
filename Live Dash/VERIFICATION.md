@@ -148,3 +148,20 @@ The final graceful Stop/Start launcher check also passed. Saved progress resumed
 - Migrated account ID 1 from the legacy admin login to smarth.sarin@vetostreaming.com after creating a verified account/configuration backup. Compared all stored account fields: password hash, role, status and password-change flag were preserved. Account database integrity passed. Local bootstrap/recovery tools now use email. This remains server-managed email/password authentication, without email verification or SSO.
 - All 19 access/web/backup tests passed, including email aliases, invalid/duplicate/long addresses, email-change rollback, session revocation and legacy migration. Live Chrome tests passed email sign-in, error states, user creation, disabling/enabling, password reset/change, audit history, viewer restrictions, chart/CSV functions and mobile layout. Zero runtime exceptions. Temporary accounts/sessions removed; only the configured administrator remains.
 - Service restarted successfully with persisted dashboard data. Evidence: data/email-login-migration.json, data/browser-qa/login-result.json and result.json. Backup: data/backups/workspace_20261207_131432_036741.zip.
+
+## Auto-refresh controls - 7 December 2026
+
+- Auto-refresh starts enabled with a 30-second default. Added an adjacent Every selector for 15/30 seconds and 1/2/5 minutes, with the interval remembered locally in the browser. Green/on and red/off styling includes a state dot, explicit text and aria-pressed. Refresh now is navy blue. Controls retain 44px targets on mobile.
+- Timer replacement is immediate when the interval changes; pausing clears it, resuming refreshes immediately, hidden tabs stop polling and returning refreshes data. Requests retain the existing overlap guard. The displayed calculated-at note uses the selected interval. S3 ingestion remains independent.
+- Chrome observed a real automatic metrics refresh after 30,019ms, without page navigation. Pause blocked subsequent timer work, manual refresh worked while paused, interval changes left one timer, preference survived navigation and 390px/320px layouts passed. Zero runtime exceptions; temporary accounts removed.
+- Evidence: data/browser-qa/refresh-result.json, refresh-active/paused-desktop.png and refresh-mobile.png. Test: tests/refresh-check.mjs.
+
+## Eight-character password minimum - 7 December 2026
+
+- Reduced the minimum for account creation, password changes, admin resets and local recovery to 8 characters. Maximum remains 128; browser validation and messages match server policy. Existing account passwords are preserved.
+- All 20 access/web/backup tests passed, including acceptance of 8/128 characters and rejection of 7/129 across password operations. Live Chrome completed account creation, reset, mandatory change and sign-in using isolated eight-character test passwords, plus existing dashboard/role checks, with zero runtime exceptions. Temporary accounts removed. Service restarted successfully and ingestion progress retained.
+
+## Filters first, open by default - 7 December 2026
+
+- Moved the filter bar before today's ingestion status in the document and desktop layout. Filters open by default; the status card occupies the right column with expandable Details. Below 1150px they stack with filters first. Narrow filter controls wrap without horizontal overflow. Applied chips remain available when Filters is manually collapsed.
+- Chrome passed default-open and left/right placement checks, applying/removing filters, status and data-note disclosures, all chart views, desktop/laptop/390px/320px layouts, and the existing loading/error/overlap checks. Zero runtime exceptions. Temporary QA accounts removed. Evidence: data/browser-qa/layout-result.json and compact-*.png.

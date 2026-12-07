@@ -26,6 +26,7 @@ resetting/changing password, and signing out revoke relevant server sessions.
 At least one active admin is required. No open self-registration exists.
 Passwords use Argon2id, sessions have a 30-minute idle / 12-hour absolute expiry,
 and mutations require same-origin requests plus a session CSRF token.
+New and reset passwords must contain 8 to 128 characters.
 Local recovery: venv Python + tools/manage_users.py --reset EMAIL (prompts
 privately for a new temporary password; never put passwords in command lines).
 
@@ -61,14 +62,19 @@ restore access.sqlite with no stale access.sqlite-wal/-shm, matching CA files,
 configs/references, then Start. Never restore credentials from an untrusted ZIP.
 
 UI / PERFORMANCE
-The dashboard uses a compact, wide layout. Filters and processing details start
-closed; click Filters or Details to expand. Applied filter chips remain outside
-the closed panel. Coverage summaries are visible; full explanations are under
+The dashboard uses a compact, wide layout. Filters open by default on the left;
+today's processing status sits on the right, with Details available to expand.
+On smaller screens, filters appear first and status follows below. Applied filter
+chips stay visible even when Filters is collapsed. Coverage summaries are visible; full explanations are under
 Data notes. On wide screens the channel charts share a row and KPIs use two rows.
 Overview, Channels, Geography, Platforms & OS, Networks, and Data status are separate views.
 Only the selected view's charts load/refresh. Main filters apply to every view;
-Filters start collapsed on all screen sizes; applied chips stay visible. Brief server snapshots reuse identical
+Filters start expanded on all screen sizes; applied chips stay visible. Brief server snapshots reuse identical
 queries across viewers. Pause auto-refresh affects the screen, not ingestion.
+Auto-refresh starts ON, every 30 seconds by default. Change the adjacent Every
+selector to 15 sec, 30 sec, 1 min, 2 min or 5 min; this browser remembers the
+selected interval. Green means ON; red means OFF. Refresh now stays available
+while paused. Hidden tabs stop screen polling and refresh when reopened.
 Raw cookie/query-string/URL/referrer values are not offered as filters or value
 suggestions because they may contain credentials. Other observed filters remain.
 

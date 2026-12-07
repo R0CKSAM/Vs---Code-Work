@@ -1,0 +1,56 @@
+import {spawn,execFileSync} from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+const root=path.dirname(path.dirname(fileURLToPath(import.meta.url))),qa=path.join(root,'data','browser-qa');
+const credentials=JSON.parse(fs.readFileSync(path.join(qa,'credentials.json'),'utf8'));
+const base=process.env.LIVE_DASH_QA_URL||'https://192.168.50.134:8789';
+const profile=path.join(qa,'profile-'+Date.now()),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const chrome=spawn('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',['--headless=new','--disable-gpu','--no-first-run','--no-default-browser-check','--disable-background-networking','--disable-extensions','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{windowsHide:true,stdio:'ignore'});
+let ws,serial=0;const pending=new Map(),runtimeErrors=[],result={base};
+try{
+ let port;for(let i=0;i<100;i++){try{port=Number(fs.readFileSync(path.join(profile,'DevToolsActivePort'),'utf8').split('\n')[0]);break;}catch{}await sleep(100);}if(!port)throw Error('Chrome did not start');
+ const pages=await(await fetch('http://127.0.0.1:'+port+'/json')).json();ws=new WebSocket(pages.find(p=>p.type==='page').webSocketDebuggerUrl);await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.method==='Runtime.exceptionThrown')runtimeErrors.push(m.params.exceptionDetails.text+': '+(m.params.exceptionDetails.exception?.description||''));if(m.id&&pending.has(m.id)){const p=pending.get(m.id);pending.delete(m.id);m.error?p.reject(Error(m.error.message)):p.resolve(m.result);}};
+ const call=(method,params={})=>new Promise((resolve,reject)=>{const id=++serial;pending.set(id,{resolve,reject});ws.send(JSON.stringify({id,method,params}));});
+ const evaluate=async expression=>{const r=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;};
+ const wait=async(expression,label,ms=45000)=>{const end=Date.now()+ms;while(Date.now()<end){if(await evaluate(expression))return;await sleep(150);}throw Error(label+' timed out. '+await evaluate(`JSON.stringify({url:location.origin+location.pathname,error:document.querySelector('.error:not([hidden])')?.textContent,state:document.readyState})`));};
+ const navigate=async route=>{await call('Page.navigate',{url:base+route});};
+ const capture=async name=>{await wait("!document.body.classList.contains('is-loading')",'Loading indicator finished');const r=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});fs.writeFileSync(path.join(qa,name),Buffer.from(r.data,'base64'));};
+ const fill=async(selector,values)=>evaluate(`(()=>{const f=document.querySelector(${JSON.stringify(selector)});for(const[k,v]of Object.entries(${JSON.stringify(values)}))f.elements[k].value=v;f.requestSubmit();})()`);
+ const signIn=async(email,password)=>{await wait("document.readyState==='complete'&&typeof document.getElementById('login-form')?.onsubmit==='function'",'Login form');await fill('#login-form',{email,password});};
+ const view=async name=>{await evaluate(`document.querySelector('[data-view-link="${name}"]').click()`);await wait(`!document.getElementById('view-${name}').hidden`,'View '+name);};
+ const csv=async id=>evaluate(`(async()=>{const click=HTMLAnchorElement.prototype.click,create=URL.createObjectURL;let blob,name;URL.createObjectURL=function(b){blob=b;return create.call(URL,b);};HTMLAnchorElement.prototype.click=function(){name=this.download;};try{document.getElementById('${id}').click();}finally{HTMLAnchorElement.prototype.click=click;URL.createObjectURL=create;}if(!blob)throw Error('CSV not created');const text=await blob.text();return {name,header:text.split(String.fromCharCode(13,10))[0],rows:text.split(String.fromCharCode(13,10)).length};})()`);
+ await call('Page.enable');await call('Runtime.enable');await call('Emulation.setFocusEmulationEnabled',{enabled:true});
+ await call('Page.addScriptToEvaluateOnNewDocument',{source:`(()=>{window.qaTimers=[];window.qaMetricTimes=[];const schedule=window.setInterval.bind(window),clear=window.clearInterval.bind(window),request=window.fetch.bind(window);window.setInterval=(fn,delay,...args)=>{const id=schedule(fn,delay,...args);window.qaTimers.push({id,fn,delay,active:true});return id;};window.clearInterval=id=>{const timer=window.qaTimers.find(t=>t.id===id);if(timer)timer.active=false;clear(id);};window.fetch=(url,...args)=>{if(String(url).startsWith('/api/metrics'))window.qaMetricTimes.push(performance.now());return request(url,...args);};})();`});
+ await call('Emulation.setDeviceMetricsOverride',{width:1920,height:900,deviceScaleFactor:1,mobile:false});
+ await navigate('/');await signIn(credentials.admin,credentials.password);
+ await wait("document.querySelectorAll('.card').length===9&&!document.body.classList.contains('busy')&&!document.body.classList.contains('is-loading')",'Initial dashboard');
+ result.initial=await evaluate("({on:document.getElementById('auto').getAttribute('aria-pressed'),interval:document.getElementById('refresh-interval').value,color:getComputedStyle(document.getElementById('auto')).color,active:window.qaTimers.filter(t=>t.active).map(t=>t.delay)})");
+ if(result.initial.on!=='true'||result.initial.interval!=='30'||result.initial.color!=='rgb(23, 102, 61)'||JSON.stringify(result.initial.active)!=='[30000]')throw Error('Default refresh state failed: '+JSON.stringify(result.initial));
+ await evaluate("window.qaSentinel=true");await wait('window.qaMetricTimes.length>=2','Actual 30-second automatic refresh',40000);
+ result.actualTickMs=await evaluate('window.qaMetricTimes[1]-window.qaMetricTimes[0]');
+ if(result.actualTickMs<25000||result.actualTickMs>35000||!await evaluate('window.qaSentinel===true'))throw Error('30-second data refresh timing failed');
+ await wait("!document.body.classList.contains('busy')&&!document.body.classList.contains('is-loading')",'Automatic refresh finished');
+ await evaluate("document.getElementById('auto').click();window.qaBeforePause=window.qaMetricTimes.length;window.qaTimers.at(-1).fn()");await sleep(200);
+ result.paused=await evaluate("({off:document.getElementById('auto').getAttribute('aria-pressed'),color:getComputedStyle(document.getElementById('auto')).color,active:window.qaTimers.filter(t=>t.active).length,unchanged:window.qaMetricTimes.length===window.qaBeforePause})");
+ if(result.paused.off!=='false'||result.paused.color!=='rgb(161, 46, 41)'||result.paused.active!==0||!result.paused.unchanged)throw Error('Paused state failed');
+ await capture('refresh-paused-desktop.png');
+ await evaluate("document.getElementById('refresh').click()");await wait("window.qaMetricTimes.length===window.qaBeforePause+1&&!document.body.classList.contains('busy')",'Manual refresh while paused');result.manualWhilePaused=true;
+ await evaluate("document.getElementById('refresh-interval').value='15';document.getElementById('refresh-interval').dispatchEvent(new Event('change'));document.getElementById('auto').click()");
+ await wait("!document.body.classList.contains('busy')&&!document.body.classList.contains('is-loading')",'Resume');
+ if(!await evaluate("window.qaTimers.filter(t=>t.active).length===1&&window.qaTimers.filter(t=>t.active)[0].delay===15000&&document.getElementById('updated').textContent.includes('15 seconds')"))throw Error('Changed interval did not apply');result.intervalChange=true;
+ await evaluate("document.getElementById('refresh-interval').value='60';document.getElementById('refresh-interval').dispatchEvent(new Event('change'))");
+ if(!await evaluate("window.qaTimers.filter(t=>t.active).length===1&&window.qaTimers.filter(t=>t.active)[0].delay===60000"))throw Error('Interval switch leaked a timer');
+ await navigate('/');await wait("document.querySelectorAll('.card').length===9&&!document.body.classList.contains('busy')&&!document.body.classList.contains('is-loading')",'Saved interval reload');
+ if(!await evaluate("document.getElementById('refresh-interval').value==='60'&&document.getElementById('auto').getAttribute('aria-pressed')==='true'"))throw Error('Saved interval failed');result.remembered=true;
+ await capture('refresh-active-desktop.png');
+ for(const width of [390,320]){
+  await call('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:true});await sleep(200);
+  if(!await evaluate("document.documentElement.scrollWidth===innerWidth&&document.getElementById('refresh-interval').getBoundingClientRect().height>=44"))throw Error('Mobile refresh layout failed: '+width);
+  if(width===390)await capture('refresh-mobile.png');
+ }
+ result.mobile=true;
+ await evaluate("(async()=>{await Session.api('/api/auth/logout',{method:'POST',body:'{}'});})()");
+ if(runtimeErrors.length)throw Error('Runtime exceptions: '+JSON.stringify(runtimeErrors));result.runtimeErrors=runtimeErrors;result.checked_at=new Date().toISOString();fs.writeFileSync(path.join(qa,'refresh-result.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));
+}finally{if(ws)ws.close();if(chrome.pid){try{execFileSync('taskkill',['/PID',String(chrome.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});}catch{}}}

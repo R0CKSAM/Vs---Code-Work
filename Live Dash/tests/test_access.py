@@ -125,6 +125,20 @@ class AccessChecks(unittest.TestCase):
         identity=self.access.login('smarth.sarin@vetostreaming.com',PASSWORD,'127.0.0.1')[1]
         self.assertEqual(identity['user']['id'],self.admin);self.assertEqual(identity['user']['role'],'admin')
 
+    def test_eight_character_password_create_reset_and_change(self):
+        user_id=self.access.create('eight@example.test','Eight characters','Abcd1234')
+        self.assertEqual(self.access.login('eight@example.test','Abcd1234','127.0.0.1')[1]['user']['id'],user_id)
+        self.access.reset_password(user_id,'Reset123','owner@example.test')
+        self.assertTrue(self.access.login('eight@example.test','Reset123','127.0.0.1')[1]['user']['must_change'])
+        self.access.change_password(user_id,'Reset123','Final123')
+        self.assertFalse(self.access.login('eight@example.test','Final123','127.0.0.1')[1]['user']['must_change'])
+        for invalid in ['1234567','x'*129]:
+            with self.assertRaises(AccessError):self.access.create('invalid@example.test','Invalid',invalid)
+            with self.assertRaises(AccessError):self.access.reset_password(user_id,invalid,'owner@example.test')
+            with self.assertRaises(AccessError):self.access.change_password(user_id,'Final123',invalid)
+        self.access.reset_password(user_id,'x'*128,'owner@example.test')
+        self.assertEqual(self.access.login('eight@example.test','x'*128,'127.0.0.1')[1]['user']['id'],user_id)
+
 
 class WebChecks(unittest.TestCase):
     def setUp(self):

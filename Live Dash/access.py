@@ -17,8 +17,8 @@ class AccessError(ValueError):
 
 
 def password_valid(value):
-    if not isinstance(value,str) or not 12<=len(value)<=128:
-        raise AccessError('Use a password with 12 to 128 characters.')
+    if not isinstance(value,str) or not 8<=len(value)<=128:
+        raise AccessError('Use a password with 8 to 128 characters.')
     return value
 
 

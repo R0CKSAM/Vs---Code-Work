@@ -24,8 +24,8 @@ if __name__=='__main__':
             file.unlink()
         if not args.cleanup:
             credentials={'admin':'audit_'+secrets.token_hex(4)+'@example.test','password':secrets.token_urlsafe(24),
-                         'viewer':'audit_'+secrets.token_hex(4)+'@example.test','viewer_password':secrets.token_urlsafe(24),
-                         'viewer_reset':secrets.token_urlsafe(24),'viewer_final':secrets.token_urlsafe(24)}
+                         'viewer':'audit_'+secrets.token_hex(4)+'@example.test','viewer_password':secrets.token_hex(4),
+                         'viewer_reset':secrets.token_hex(4),'viewer_final':secrets.token_hex(4)}
             access.create(credentials['admin'],'QA Audit Administrator',credentials['password'],'admin',actor='automated audit',must_change=False)
             file.write_text(json.dumps(credentials),encoding='utf-8');print('Temporary audit accounts prepared; passwords stay in the protected fixture file.')
         else:print('Temporary audit accounts and sessions removed; audit history retained.')
