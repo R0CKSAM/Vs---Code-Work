@@ -28,3 +28,12 @@ The final graceful Stop/Start launcher check also passed. Saved progress resumed
 - Chrome desktop/mobile checks passed for graph rendering, filtering, interval/range changes and page overflow.
 - Queried the authenticated Grafana org 743/dashboard version 309 with no filters. Evidence includes a fixed-window KPI comparison and fifteen minute-level request/IP comparisons. The saved report explicitly documents mismatches, source backlog and missing channel-name enrichment.
 - Fixed the stop launcher to recognize the existing relative-path launch command. Graceful restart retained completed-file progress.
+
+## Approved channel tagging — 7 December 2026
+
+- Imported 10 host rules, 6 host/path rules and 61 full-path rules from the user-provided shared profile. Source SHA-256 is recorded in channel_mapping.json and was verified unchanged after deployment.
+- Added mapped_channel, channel_candidate and channel_tag_source. New requests are tagged at ingestion; existing requests were tagged in a transaction using 108 distinct host/path pairs. The live migration took 4.91 seconds without S3 redownloads.
+- All nine KPI values were identical in the fixed-window before/after comparison. The live request count increased by two while ingestion continued; this is recorded separately in data/channel_mapping_verification.json. Only derived tag columns are modified by migration.
+- Approximately 99.384% of requests in the checked window matched approved labels; the remaining 49,065 requests stayed Other.
+- All fifteen automated checks pass, including comparison with the shared candidate/resolve functions, full-ID matching, staging restrictions, migration, mapping-version changes, and unchanged raw channel_name.
+- Chrome tests passed for India TV filtering across the cards and graph, the existing HTTP filter, interval/range controls and mobile overflow.

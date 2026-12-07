@@ -23,6 +23,7 @@ import pyarrow as pa
 
 from metrics import RAW_FIELDS, EXTRA_FIELDS, bounds, calculate, calculate_series, filter_sql, normalize, quote
 from source import connect, object_stamp, partitions
+from channels import DERIVED_FIELDS,current_mapper
 
 ROOT = Path(__file__).resolve().parent
 LOG = logging.getLogger('live-dash')
@@ -49,6 +50,34 @@ class Store:
         self.cache = OrderedDict()
         self.day = ''
         self.roll_day()
+        self.enrich_channels()
+
+    def enrich_channels(self):
+        self.mapper=current_mapper()
+        self.mapper.install_sql(self.con)
+        added=False
+        for name in DERIVED_FIELDS:
+            if name not in self.fields:
+                self.con.execute('ALTER TABLE requests ADD COLUMN '+quote(name)+' VARCHAR')
+                self.fields.append(name);added=True
+        self.con.execute('''CREATE TABLE IF NOT EXISTS enrichment_state (
+            name VARCHAR PRIMARY KEY, version VARCHAR, updated_at DOUBLE)''')
+        previous=self.con.execute("SELECT version FROM enrichment_state WHERE name='channel_tags'").fetchone()
+        if not added and previous and previous[0]==self.mapper.version:
+            return
+        started=time.time()
+        LOG.info('Applying approved channel mappings to existing requests; no S3 download required')
+        self.con.execute('BEGIN TRANSACTION')
+        try:
+            # Resolve each distinct host/path pair once, then use a small hash join.
+            dimensions=self.mapper.apply_existing(self.con)
+            self.con.execute('''INSERT INTO enrichment_state VALUES ('channel_tags',?,?)
+                ON CONFLICT(name) DO UPDATE SET version=excluded.version,updated_at=excluded.updated_at''',
+                [self.mapper.version,time.time()])
+            self.con.execute('COMMIT')
+        except Exception:
+            self.con.execute('ROLLBACK');raise
+        LOG.info('Channel tags ready in %.2fs (%s host/path pairs)',time.time()-started,dimensions)
 
     def roll_day(self):
         day, start, _ = bounds()
@@ -401,7 +430,8 @@ def serve(settings, offline=False):
                 if url.path == '/api/status':
                     status = {**pipeline.status(), **store.status(), 'day': bounds()[0],
                               'server_time': time.time(), 'fields': store.fields,
-                              'refresh_seconds': settings['refresh_seconds'], 'offline': offline}
+                              'refresh_seconds': settings['refresh_seconds'], 'offline': offline,
+                              'channel_mapping':store.mapper.metadata()}
                     status['backfill_complete'] = (status['last_scan_ok'] is True and
                         status['pending_files'] == 0 and status['rejected_rows'] == 0 and
                         status['last_scan'] >= bounds()[1] and not status['ingest_error'])

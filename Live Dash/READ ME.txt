@@ -40,6 +40,30 @@ stream_path is a conservative URL path ID, not an invented channel name.
 There is no external GeoIP / ISP / UA decoding lookup bundled into this version.
 Grafana-only enrichment fields not present in raw logs are not invented.
 
+APPROVED CHANNEL TAGS
+Choose "Channel - approved mapping" (mapped_channel) in the Field menu, select
+India TV or another label, then Apply filter. It scopes all nine cards and the
+time-series graph. Unknown streams stay Other; channel_tag_source=unmapped also
+selects them. channel_candidate shows the full parsed stream/path identity.
+
+channel_mapping.json is a local snapshot of HOST_MAP, HOST_CANDIDATE_MAP, PATH_MAP
+and SKIP_PATH_SEGMENTS from Z:\Vs - Code Work\ETL\src\profile\vglive_core.py.
+Precedence follows resolve_channel(): host+path, host, path, then Other. Exact
+full stream IDs and staging-host restrictions are preserved. No prefix guessing
+or automatic query-name fallback is applied. The dashboard works from its local
+snapshot when Z: is unavailable. The shared profile script is never modified.
+
+To refresh approved dictionaries after editing the source mapping:
+  "D:\Vs - Code Work\venv\Scripts\python.exe" "D:\Vs - Code Work\Live Dash\tools\sync_channels.py"
+Then Stop and Start Live Dash. Changed mapping versions retag loaded requests
+transactionally without redownloading files or resetting file progress. Source
+hash and rule counts are returned in /api/status. Changes to the shared candidate
+parsing function itself require updating this adapter and rerunning its tests.
+
+Mapped labels are separate from raw channel_name. The original ninth KPI still
+uses actual populated channel_name values; these tags do not assert Grafana
+enrichment parity or silently change that formula.
+
 TIME-SERIES GRAPH
 Below the nine cards: Total Users (Based on Uniq IP) - Time Series.
 Select Today / Last hour / Last 3 hours / Last 6 hours, and 1 / 5 / 15 / 60 minute
@@ -92,6 +116,7 @@ INSTALL / RUN FROM A TERMINAL
 
 TESTS
   "D:\Vs - Code Work\venv\Scripts\python.exe" "D:\Vs - Code Work\Live Dash\tests\test_pipeline.py"
+  "D:\Vs - Code Work\venv\Scripts\python.exe" -m unittest discover -s "D:\Vs - Code Work\Live Dash\tests" -p "test_*.py" -v
 
 Only localhost can access the HTTP service. No external fonts/CDNs, browser login,
 Graph/Grafana credentials, or website cookies are required. Do not expose this

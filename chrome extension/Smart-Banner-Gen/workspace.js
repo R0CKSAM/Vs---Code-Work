@@ -1,4 +1,5 @@
 import {SIZES,sizeFolder,stem,isSource,promptFor,correctionPrompt,MAX_CORRECTIONS} from './core.mjs';
+import {nextJob,completionMessage,skipCurrent,retrySkipped} from './queue.mjs';
 const $=id=>document.getElementById(id);
 let root=null,active=false,busy=false,looping=false,state={jobs:[],pending:null,tabId:null,status:'idle',message:'Choose an image folder to begin.'};
 const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('smart-banner-gen',1);r.onupgradeneeded=()=>r.result.createObjectStore('data');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
@@ -7,15 +8,23 @@ function read(key){return new Promise((resolve,reject)=>{const r=db.transaction(
 async function persist(){await store('state',state);render();}
 function render(){
   const done=state.jobs.filter(j=>['saved','existing'].includes(j.status)).length;
-  $('progress').max=state.jobs.length||1;$('progress').value=done;
-  $('status').textContent=`${state.status.toUpperCase()} · ${done} / ${state.jobs.length} formats ready`;
+  const skipped=state.jobs.filter(j=>j.status==='skipped').length;
+  $('progress').max=state.jobs.length||1;$('progress').value=done+skipped;
+  $('status').textContent=`${state.status.toUpperCase()} · ${done+skipped} / ${state.jobs.length} processed · ${done} ready${skipped?' · '+skipped+' skipped':''}`;
   $('detail').textContent=state.message||'';
   $('folderName').textContent=root?.name||'No folder selected';
   for(const id of ['folder','scan','landscape','portrait','direction','tab','limit']) $(id).disabled=active||busy||looping;
   $('start').disabled=active||busy||looping||!state.jobs.length;
-  $('retry').disabled=active||looping||!state.pending;
+  $('retry').disabled=active||busy||looping||!state.pending;
   $('pause').disabled=!active;
   $('expand').disabled=busy||!root;
+  const current=nextJob(state.jobs);
+  $('skipCurrent').textContent=current?`${current.category||root?.name||''} / ${current.name} · ${sizeFolder(current)}`:'No unfinished images.';
+  $('skip').disabled=active||busy||looping||!current;
+  $('skipScope').disabled=active||busy||looping||!current;
+  $('skipReason').disabled=active||busy||looping||!current;
+  $('retrySkipped').disabled=active||busy||looping||!!state.pending||!skipped;
+  $('retrySkipped').textContent=`Retry skipped${skipped?' ('+skipped+')':''}`;
   $('queue').replaceChildren(...state.jobs.slice(0,250).map(j=>{const div=document.createElement('div');div.className='job';const b=document.createElement('b');b.textContent=j.status;div.append(b,document.createTextNode(`${j.category||root?.name||''} / ${j.name} → ${sizeFolder(j)}${j.note?' · '+j.note:''}`));return div;}));
   if(state.jobs.length>250){const p=document.createElement('p');p.textContent=`Showing first 250 of ${state.jobs.length} formats. Save history for the complete list.`;$('queue').append(p);}
 }
@@ -71,8 +80,8 @@ async function fetchCandidate(url){
   }
 }
 async function step(){
-  const j=state.jobs.find(x=>!['saved','existing'].includes(x.status));
-  if(!j){state.status='complete';state.message='All formats are saved. Review text, faces and branding before publishing.';active=false;return;}
+  const j=nextJob(state.jobs);
+  if(!j){state.status='complete';state.message=completionMessage(state.jobs);active=false;return;}
   if(await outputExists(j)){j.status='existing';state.pending=null;return;}
   if(!state.pending){
     const source=await sourceFile(j),d=await dimensions(source);
@@ -151,6 +160,11 @@ async function run(){
   } finally {looping=false;render();}
 }
 function action(id,fn){$(id).addEventListener('click',async()=>{clearError();try{await fn();}catch(e){showError(e);}});}
+async function launchQueue(){
+  state.status='running';active=true;
+  try{await persist();}catch(e){active=false;state.status='paused';render();throw e;}
+  run().catch(async e=>{active=false;state.status='paused';showError(e);await persist();});
+}
 action('folder',async()=>{const picked=await showDirectoryPicker({mode:'readwrite',id:'smart-banner-images'});if(state.jobs.length&&!confirm('Selecting a folder resets this workspace queue. Existing images remain untouched. Continue?'))return;root=picked;state={jobs:[],pending:null,status:'idle',message:'Folder selected. Scan to build the queue.'};await store('root',root);await persist();});
 action('refresh',tabs);
 action('expand',async()=>{
@@ -178,7 +192,11 @@ action('expand',async()=>{
   }finally{busy=false;render();}
 });
 action('scan',async()=>{
-  await folderAccess();if(state.pending&&!confirm('A job is pending. Rescanning forgets its checkpoint and could cause a duplicate generation. Continue only after reviewing ChatGPT.'))return;
+  await folderAccess();
+  const resetNotes=[];
+  if(state.pending)resetNotes.push('A job is pending. Rescanning forgets its checkpoint and could cause a duplicate generation.');
+  if(state.jobs.some(j=>j.status==='skipped'))resetNotes.push('Rescanning clears the skipped entries and can queue those images again. Add all remaining images keeps the skip history.');
+  if(resetNotes.length&&!confirm(resetNotes.join('\n')+'\nContinue only after reviewing the queue and ChatGPT.'))return;
   const sizes=SIZES.filter(s=>s.w===1920?$('landscape').checked:$('portrait').checked);if(!sizes.length)throw Error('Choose at least one output format.');
   busy=true;render();try{
     const sources=[];
@@ -197,11 +215,47 @@ action('start',async()=>{
   await folderAccess();state.tabId=Number($('tab').value);if(!state.tabId)throw Error('Choose the dedicated ChatGPT tab.');
   const check=await rpc('BANNER_CHECK');if(!check.ready)throw Error('Open and sign into ChatGPT first.');
   if(!state.pending&&(!check.clean||!check.idle))throw Error('Use an idle conversation with no unsent draft or attachment.');
-  if(check.version!=='1.1.2')throw Error('Reload this ChatGPT tab to activate Smart Banner Gen 1.1.2 before starting.');
-  state.direction=$('direction').value;state.status='running';
-  if(state.pending){state.pending.started=Date.now();if(check.draftToken===state.pending.token)state.pending.resumedDraft=false;}active=true;await persist();run().catch(async e=>{active=false;state.status='paused';showError(e);await persist();});
+  if(check.version!=='1.2.0')throw Error('Reload this ChatGPT tab to activate Smart Banner Gen 1.2.0 before starting.');
+  state.direction=$('direction').value;
+  if(state.pending){state.pending.started=Date.now();if(check.draftToken===state.pending.token)state.pending.resumedDraft=false;}
+  await launchQueue();
 });
 action('pause',async()=>{active=false;state.status='paused';state.message='Pause requested. An in-progress file save may finish; generated responses stay available for Resume.';await rpc('BANNER_CANCEL').catch(()=>{});await persist();});
+
+action('skip',async()=>{
+  if(active||busy||looping)throw Error('Pause first and wait for the current local step to finish.');
+  busy=true;render();let continueRun=false;
+  try{
+    await navigator.locks.request('smart-banner-generation',{ifAvailable:true},async lock=>{
+      if(!lock)throw Error('Another Smart Banner Gen workspace is running. Pause it before skipping.');
+      const proposal=skipCurrent(state,{scope:$('skipScope').value,reason:$('skipReason').value});
+      // Persist the skip before dropping the live checkpoint or sending another prompt.
+      await store('state',proposal);state=proposal;$('skipReason').value='';render();
+      if(!nextJob(state.jobs))return;
+      try{
+        await folderAccess();
+        const check=await rpc('BANNER_CHECK');
+        if(check.version!=='1.2.0')throw Error('Reload the ChatGPT tab to activate Smart Banner Gen 1.2.0.');
+        if(!check.ready||!check.clean||!check.idle||check.working){
+          state.message+=' Queue paused: wait for ChatGPT to finish, clear any unsent draft/attachment, then choose Start / Resume.';
+        }else continueRun=true;
+      }catch(e){state.message+=' Queue paused. '+e.message;}
+      await persist();
+    });
+  }finally{busy=false;render();}
+  if(continueRun)await launchQueue();
+});
+
+action('retrySkipped',async()=>{
+  if(active||busy||looping)throw Error('Pause before retrying skipped images.');
+  busy=true;render();
+  try{
+    await navigator.locks.request('smart-banner-generation',{ifAvailable:true},async lock=>{
+      if(!lock)throw Error('Another Smart Banner Gen workspace is running. Pause it first.');
+      const proposal=retrySkipped(state);await store('state',proposal);state=proposal;render();
+    });
+  }finally{busy=false;render();}
+});
 action('retry',async()=>{await folderAccess();const r=await rpc('BANNER_POLL',state.pending);if(r.found)throw Error('This job was submitted. Use Resume to retrieve it; it will not be sent again.');const check=await rpc('BANNER_CHECK');if(!check.clean||!check.idle||check.working)throw Error('First review and clear the unsent draft/attachment in ChatGPT.');if(state.pending.followup)state.pending.needsSend=true;else{const job=state.jobs.find(j=>j.id===state.pending.jobId);job.status='queued';state.pending=null;}state.message='Unsent checkpoint reset. Start when ready.';await persist();});
 action('report',async()=>{await folderAccess();await write(root,`Smart_Banner_history_${Date.now()}.json`,new Blob([JSON.stringify({at:new Date().toISOString(),...state},null,2)],{type:'application/json'}));state.message='History saved in the selected folder.';render();});
 root=await read('root')||null;state=await read('state')||state;

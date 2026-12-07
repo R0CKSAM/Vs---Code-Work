@@ -4,6 +4,7 @@ import math
 import re
 from urllib.parse import parse_qs, unquote
 from zoneinfo import ZoneInfo
+from channels import DERIVED_FIELDS,current_mapper
 
 IST = ZoneInfo('Asia/Kolkata')
 PARAMS = {
@@ -21,7 +22,7 @@ proto queryStr range referer reqEndTimeMSec reqHost reqId reqMethod reqPath reqP
 rspContentLen rspContentType securityRules serverCountry startupError state statusCode streamId
 throughput timeToFirstByte tlsEarlyData tlsOverheadTimeMSec tlsVersion totalBytes transferTimeMSec
 turnAroundTimeMSec uncompressedSize version xForwardedFor'''.split()
-EXTRA_FIELDS = [*PARAMS, 'URL', 'stream_path']
+EXTRA_FIELDS = [*PARAMS, 'URL', 'stream_path', *DERIVED_FIELDS]
 MASTER_NAMES = ['main.m3u8', 'satsangmaster.m3u8', 'sanskarmaster.m3u8',
                 'index.m3u8', 'shubhmaster.m3u8', 'playlist.m3u8', 'master.m3u8']
 KPI_KEYS = ['devices', 'sessions', 'ips', 'new_devices', 'returning_devices',
@@ -62,6 +63,7 @@ def normalize(record):
     candidate = re.search(r'vglive-sk-\d+', str(record.get('reqPath') or ''))
     row['stream_path'] = candidate[0] if candidate else next(
         (s for s in parts[:-1] if s.casefold() not in {'v1', 'live', 'stream', 'hls', 'nntv', 'out'}), '')
+    row.update(current_mapper().tags(row.get('reqHost',''),row.get('reqPath','')))
     row['_ts'] = stamp
     return row
 
@@ -122,12 +124,15 @@ def calculate(con, start, now, filters, allowed):
         nullif(count(DISTINCT ip) FILTER (WHERE eligible AND coalesce(channel_name,'') != ''),0),2),
       count(*), max(_ts), count(*) FILTER (WHERE dev IS NOT NULL),
       count(*) FILTER (WHERE eligible),
-      count(*) FILTER (WHERE eligible AND coalesce(channel_name,'') != '')
+      count(*) FILTER (WHERE eligible AND coalesce(channel_name,'') != ''),
+      count(*) FILTER (WHERE coalesce(mapped_channel,'Other') != 'Other'),
+      count(*) FILTER (WHERE coalesce(mapped_channel,'Other') = 'Other')
       FROM scoped'''
     row = con.execute(sql, [*MASTER_NAMES, start, now, *params]).fetchone()
     return {**dict(zip(KPI_KEYS, row[:9])), 'matched_requests': row[9],
             'latest_request': row[10], 'requests_with_device_id': row[11],
-            'eligible_segments': row[12], 'segments_with_channel_name': row[13]}
+            'eligible_segments': row[12], 'segments_with_channel_name': row[13],
+            'mapped_channel_requests': row[14], 'unmapped_channel_requests': row[15]}
 
 
 def calculate_series(con, start, end, filters, allowed, interval=60):

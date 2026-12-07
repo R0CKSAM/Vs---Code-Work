@@ -1,4 +1,12 @@
-SMART BANNER GEN 1.1.2
+SMART BANNER GEN 1.2.0
+
+SKIP UPDATE VERIFIED — 7 DECEMBER 2026
+Ten core/queue/download checks pass. Chrome fixture checks pass for format/image
+skip, continuation, dirty/busy composer handling, retained submitted checkpoints,
+retry history, workspace reload persistence, mobile layout, and completed-file
+preservation. Existing generation, exact-file correction limits, download capture,
+upload recovery, duplicate prevention and conversation-change checks also pass.
+The live running queue was not reloaded or changed during these checks.
 
 INSTALL
 1. Open chrome://extensions and enable Developer mode.
@@ -56,6 +64,32 @@ locked network, manual sleep, shutdown, tab discard or browser closure.
 Do not type or run another queue in the selected conversation during generation.
 Pause stops further submissions. An ongoing generation or local save may finish.
 Resume checks the same checkpoint; uncertain prompts are never blindly resent.
+
+SKIP A DIFFICULT IMAGE (1.2.0)
+1. Pause the queue and wait for its current local upload/download/save step to end.
+2. In "ChatGPT stuck on an image?", choose all remaining formats for this image,
+   or only the current format. Optionally type a reason.
+3. Choose Skip and continue. Completed images stay unchanged. The skipped jobs,
+   reason, timestamp, and any submitted checkpoint are retained in queue history.
+4. If ChatGPT is idle with an empty composer, the next queued image starts. If
+   ChatGPT is generating, uploading, disconnected, or has an unsent draft, the
+   queue stays paused. Finish/stop that response, clear the draft if needed, and
+   choose Start / Resume. Skipping does not stop a server-side ChatGPT generation.
+5. Retry skipped requeues skipped formats, preserving their history. It is
+   available when paused/finished with no current pending checkpoint. It never
+   automatically retries a skipped request or treats a skipped file as saved.
+
+Skipped entries survive workspace/browser reload and Add all remaining images.
+Save history includes them. Scan and prepare queue rebuilds the queue and warns
+before dropping skipped entries. Skipping makes no changes to image files or bin.
+Progress shows processed, ready, and skipped counts separately.
+
+TO LOAD THIS UPDATE
+Wait for the current response/save to settle and Pause. Reload Smart Banner Gen
+at chrome://extensions, then refresh its workspace and the selected ChatGPT tab.
+Keep the same extension installation/folder so its IndexedDB queue is retained.
+Use Start / Resume or the new skip controls to continue the saved queue.
+
 If a job was never sent, inspect/clear the unsent composer, then choose Retry an
 unsent job. Submitted jobs cannot be retried through that button.
 After a workspace/browser restart, explicitly Resume; it never auto-starts.
@@ -86,7 +120,9 @@ Tests do not certify future ChatGPT website compatibility or artwork quality.
 
 Run tests with Node 22+:
 node --test tests/core.test.mjs
+node --test tests/queue.test.mjs tests/download.test.mjs
 node tests/browser-check.mjs
+node tests/browser-check.mjs --skip-only
 The browser test uses installed Windows Chrome in a separate temporary profile.
 
 LIVE CHECK (27 November 2026)

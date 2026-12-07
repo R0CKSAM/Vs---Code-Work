@@ -11,7 +11,7 @@ const definitions = [
  ['hours','Total Session Duration','Estimated from 6-second TS requests','hours','Eligible numbered segments · HTTP 200 / 206'],
  ['avg_minutes','Avg Watch Time per User','Unique IP · eligible channel segments','minutes','Uses IPs with eligible channel-name segments']
 ];
-const labels = {reqHost:'Host / CDN domain',stream_path:'Stream / path ID',channel_name:'Channel name · app parameter',
+const labels = {mapped_channel:'Channel · approved mapping',channel_candidate:'Channel path candidate',channel_tag_source:'Channel tag matched by',reqHost:'Host / CDN domain',stream_path:'Stream / path ID',channel_name:'Channel name · app parameter',
  channel:'Channel · app parameter',country:'Country',state:'State',city:'City',statusCode:'HTTP status',
  app_platform:'Platform · app parameter',app_device:'Device · app parameter',cp:'CP code',asn:'ASN',
  device_id:'Device ID',session_id:'Session ID',UA:'User Agent',content_title:'Content title',category_name:'Category',
@@ -38,7 +38,7 @@ function renderStatus(s,m){
  $('today').textContent=new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',year:'numeric'}).format(new Date(s.server_time*1000))+' · IST';
  if(!fieldsLoaded){
   const select=$('field');select.replaceChildren();
-  const order=['reqHost','stream_path','channel_name','country','state','city','statusCode','app_platform','app_device','cp','asn'];
+  const order=['mapped_channel','reqHost','channel_candidate','stream_path','channel_name','country','state','city','statusCode','app_platform','app_device','cp','asn'];
   for(const field of [...order.filter(f=>s.fields.includes(f)),...s.fields.filter(f=>!order.includes(f)).sort()]){
    const opt=document.createElement('option');opt.value=field;opt.textContent=labels[field]||field;select.append(opt);
   }fieldsLoaded=true;loadOptions();
@@ -56,6 +56,7 @@ function renderStatus(s,m){
  $('updated').textContent='Calculated: '+clock(m.calculated_at)+(running?' · refresh every 30s':' · auto-refresh paused');
  $('scope').textContent='Today · '+s.day+' · 00:00 IST to now'+(filters.length?' · '+filters.length+' active filter'+(filters.length>1?'s':''):' · All channels');
  $('matched').textContent=fmt(m.matched_requests)+' matching requests';
+ $('tagging-note').textContent=m.mapped_channel_requests!==undefined?'Channel tags: '+fmt(m.mapped_channel_requests)+' mapped requests · '+fmt(m.unmapped_channel_requests)+' Other / unmapped. Approved labels group the cards and graph; app channel_name stays separate.':'Channel labels will appear after the service update.';
  $('channel-quality').textContent=`App device IDs on ${fmt(m.requests_with_device_id)} / ${fmt(m.matched_requests)} requests. Of ${fmt(m.eligible_segments)} eligible TS requests, ${fmt(m.segments_with_channel_name)} have channel_name. Empty channel names are not inferred from a host or path for the watch-time average.`;
  $('diagnostics').textContent=`Last complete S3 scan: ${clock(s.last_scan)}${s.last_scan_seconds?' ('+fmt(s.last_scan_seconds,1)+' seconds)':''}. ${fmt(s.outside_today_rows)} out-of-day rows ignored. ${fmt(s.rejected_rows)} invalid rows. ${fmt(s.failed_files)} file errors awaiting automatic retry.`;
  const messages=[s.scan_error,s.ingest_error,s.failed_files?'Some files failed to load and will retry automatically. Totals may be incomplete.':'',s.rejected_rows?'Some log rows could not be parsed. See logs/live-dash.log.':''].filter(Boolean);

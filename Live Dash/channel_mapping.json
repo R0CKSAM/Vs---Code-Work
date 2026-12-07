@@ -1,0 +1,120 @@
+{
+  "source_file": "Z:\\Vs - Code Work\\ETL\\src\\profile\\vglive_core.py",
+  "source_sha256": "fe5c243329cdc65870ccc65d2cfb894cd07cbc5399afc76312c60db50b9f3987",
+  "synced_at_utc": "2026-12-07T09:27:42.618653+00:00",
+  "host_map": {
+    "veto-vod.akamaized.net": "Veto VOD",
+    "ndtvprofit-veto.akamaized.net": "NDTV Profit",
+    "ndtvprofit-veto.akamaized-staging.net": "NDTV Profit",
+    "manorama-veto.akamaized.net": "Manorama",
+    "b4u-veto-m.akamaized.net": "B4U Movies",
+    "b4u-veto-music.akamaized.net": "B4U Music",
+    "b4u-veto-kadak.akamaized.net": "B4U Kadak",
+    "b4u-veto.akamaized.net": "B4U Bhojpuri",
+    "vetocricket.akamaized.net": "Veto Cricket Live",
+    "bmasala-live.akamaized.net": "Bollywood Masala"
+  },
+  "path_map": {
+    "f98c8ae68a354ab59a4e28e3dd700d4f": "Davis Cup (f98c8)",
+    "3b9668eaa10546528bc10dc0fbaf23bd": "Davis Cup (3b966)",
+    "bf34b69777604be0bc28ef9cb0136175": "Davis Cup (bf34b)",
+    "d1ff5a8a65014ff9b5bac219e1cf7d52": "Davis Cup (d1ff5)",
+    "a9b4ff0235174bab8c5ddae2123bff72": "Davis Cup (a9b4f)",
+    "834dd92ceaae4da3b254facc10ef79cf": "Davis Cup (834dd)",
+    "vglive-sk-238731": "NDTV Marathi",
+    "vglive-sk-639201": "IndiaTV Cricket",
+    "vglive-sk-834057": "Ndtv India",
+    "vglive-sk-274906": "India TV",
+    "vglive-sk-385006": "India TV Yoga",
+    "vglive-sk-479089": "India TV SpeedNews",
+    "vglive-sk-912213": "India TV Adalat",
+    "vglive-sk-699286": "India TV Yoga",
+    "vglive-sk-494434": "NDTV Rajasthan",
+    "vglive-sk-618504": "NDTV Madhya Pradesh",
+    "vglive-sk-722277": "NDTV 24x7",
+    "speednews": "India TV SpeedNews",
+    "rimo": "India TV SpeedNews",
+    "yrfmusic": "YRF Music",
+    "sagamusic": "SAGA Music",
+    "sikhratnavali": "Sikh Ratnavali",
+    "sagaharyanvi": "Saga Music Haryanvi",
+    "epic_tv": "Epic TV",
+    "epic_bharat": "Epic Bharat",
+    "epic_bhojpuri": "Epic Bhojpuri",
+    "epic_kids": "Epic Kids",
+    "epic_music": "Epic Music",
+    "national": "NewsNation",
+    "nnup": "NewsNation UP/UK",
+    "nnmp": "NewsNation MP/CH",
+    "nnbrjh": "NewsNation BR/JH",
+    "nnpunj": "NewsNation Punjab",
+    "sanskar": "Sanskaar TV",
+    "sanskaartv": "Sanskaar TV",
+    "satsang": "Satsangh TV",
+    "satsanghtv": "Satsangh TV",
+    "shubh": "Shubh TV",
+    "shubhtv": "Shubh TV",
+    "9xm": "9XM",
+    "9xjalwa": "9XM Jalwa",
+    "9xm_jalwa": "9XM Jalwa",
+    "9x_jalwa": "9XM Jalwa",
+    "9xtashan": "9XM Tashan",
+    "9xm_tashan": "9XM Tashan",
+    "9x_tashan": "9XM Tashan",
+    "9xjhakaas": "9XM Jhakaas",
+    "9xm_jhakaas": "9XM Jhakaas",
+    "9x_jhakaas": "9XM Jhakaas",
+    "gtcnews": "GTC News",
+    "gtc_news": "GTC News",
+    "gtcpunjabi": "GTC Punjabi",
+    "gtc_punjabi": "GTC Punjabi",
+    "punjabshort": "Punjabi Shorts",
+    "punjabi_shorts": "Punjabi Shorts",
+    "b4umo001": "B4U Movies",
+    "b4um001": "B4U Music",
+    "b4ua001": "B4U Kadak",
+    "b4u_bhojpuri": "B4U Bhojpuri",
+    "bollywoodmasala": "Bollywood Masala",
+    "vetocricketlive": "Veto Cricket Live"
+  },
+  "host_candidate_map": [
+    {
+      "host": "tennis-vod.akamaized.net",
+      "candidate": "693ac32e6ca0d700028320f5",
+      "label": "Davis VOD (693ac)"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch01",
+      "label": "Weightlifting (dreamboat-ch01)"
+    },
+    {
+      "host": "vetostreams.akamaized.net",
+      "candidate": "indiatv",
+      "label": "India TV"
+    },
+    {
+      "host": "vetostreams.akamaized.net:443",
+      "candidate": "indiatv",
+      "label": "India TV"
+    },
+    {
+      "host": "vetostreams.akamaized.net",
+      "candidate": "upgovlive",
+      "label": "UP Government Live"
+    },
+    {
+      "host": "vetostreams.akamaized.net",
+      "candidate": "ukgovlive",
+      "label": "UK Government Live"
+    }
+  ],
+  "skip_path_segments": [
+    "",
+    "hls",
+    "live",
+    "nntv",
+    "stream",
+    "v1"
+  ]
+}
