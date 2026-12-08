@@ -51,6 +51,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .primary:hover { background: linear-gradient(120deg, #6030a8, #442a96); }
 #apply[data-pending] { background: linear-gradient(120deg, #206e4f, #146347); }
 #apply[data-pending]:hover { background: linear-gradient(120deg, #195b40, #104e39); }
+#apply:disabled { opacity: .55; cursor: default; }
 .button { display: inline-flex; text-decoration: none; }
 [aria-disabled="true"] { opacity: .55; cursor: default; }
 .shell { width: min(100% - 3rem, 1500px); margin-inline: auto; }

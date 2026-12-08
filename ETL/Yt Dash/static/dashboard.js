@@ -25,7 +25,8 @@ const channelColors = new Map([
 const fallbackColors = ["#6834b5", "#08745c", "#2364a6", "#a34d00", "#a5316e", "#617328", "#975796", "#a13f3b"];
 const liveRefreshSpanMs = 30 * 86400000;
 const groupedBarDays = 7;
-const selected = new Set(["indiatv"]);
+// The API uses an omitted channel filter for all channels. An empty set is an unapplied draft.
+let selected = new Set(["indiatv"]);
 const hiddenSeries = new Set();
 const chartChannelReset = el("showAllChartChannels");
 const overviewChart = el("overviewChart");
@@ -202,18 +203,12 @@ function updatePicker() {
     const swatch = document.createElement("span");
     input.type = "checkbox";
     input.value = key;
-    input.checked = !selected.size || selected.has(key);
+    input.checked = selected === null || selected.has(key);
     input.addEventListener("change", () => {
-      if (!input.checked && (selected.size || options.length) === 1) {
-        input.checked = true;
-        el("channelSelectionCount").textContent = "Keep one channel selected";
-        return;
-      }
-      if (!input.checked && !selected.size) {
-        for (const [channel] of options) selected.add(channel);
-      }
+      if (selected === null) selected = new Set(options.map(([channel]) => channel));
       if (input.checked) selected.add(key);
       else selected.delete(key);
+      if (options.every(([channel]) => selected.has(channel))) selected = null;
       updateSummary();
       updateFilterContext();
     });
@@ -229,11 +224,14 @@ function updatePicker() {
 }
 
 function updateSummary() {
-  const label = selected.size === 1 ? options.find(([key]) => selected.has(key))?.[1] : null;
-  el("channelSummary").textContent = label || (selected.size ? number.format(selected.size) + " selected" : "All channels");
-  const count = selected.size ? options.filter(([key]) => selected.has(key)).length : options.length;
+  const all = selected === null;
+  const count = all ? options.length : options.filter(([key]) => selected.has(key)).length;
+  const label = !all && selected.size === 1 ? options.find(([key]) => selected.has(key))?.[1] : null;
+  el("channelSummary").textContent = label || (all ? "All channels" : count ? number.format(count) + " selected" : "No channels selected");
   el("channelSelectionCount").textContent = options.length ? `${format(count)} of ${format(options.length)} selected` : "";
-  el("selectAllChannels").setAttribute("aria-disabled", String(!options.length || !selected.size));
+  const toggle = el("selectAllChannels");
+  toggle.textContent = all ? "Clear all" : "Select all";
+  toggle.setAttribute("aria-disabled", String(!options.length));
 }
 
 function updateFilterContext() {
@@ -246,10 +244,12 @@ function updateFilterContext() {
   } else {
     el("reportSelection").textContent = "";
   }
+  const noChannels = selected?.size === 0;
   const pending = active && (draftRange.from !== active.from || draftRange.to !== active.to ||
-    selected.size !== active.channels.length || active.channels.some(key => !selected.has(key)));
-  el("apply").toggleAttribute("data-pending", Boolean(pending));
-  el("filterPending").textContent = pending ? "Changes ready to apply" : "";
+    (selected?.size ?? 0) !== active.channels.length || active.channels.some(key => !selected?.has(key)));
+  el("apply").disabled = noChannels;
+  el("apply").toggleAttribute("data-pending", Boolean(pending && !noChannels));
+  el("filterPending").textContent = noChannels ? "Select at least one channel" : pending ? "Changes ready to apply" : "";
 }
 
 function tableRow(body, values) {
@@ -761,14 +761,14 @@ async function load(quiet = false) {
 }
 
 function apply(closePickers = true) {
-  if (!draftRange) return;
+  if (!draftRange || selected?.size === 0) return;
   const {from, to} = draftRange;
   const delta = (Date.parse(to) - Date.parse(from)) / 86400000;
   if (!(delta >= 0 && to <= calendar.today)) {
     notice("Choose a valid date range ending no later than today IST.");
     return;
   }
-  active = {...draftRange, channels: [...selected]};
+  active = {...draftRange, channels: selected === null ? [] : [...selected]};
   if (closePickers) for (const picker of filterPickers) picker.open = false;
   updateFilterContext();
   load();
@@ -880,9 +880,9 @@ chartChannelReset.addEventListener("click", () => {
   chartChannelReset.setAttribute("aria-disabled", "true");
 });
 el("selectAllChannels").addEventListener("click", () => {
-  if (!options.length || !selected.size) return;
-  selected.clear();
-  for (const input of el("channelOptions").querySelectorAll("input")) input.checked = true;
+  if (!options.length) return;
+  selected = selected === null ? new Set() : null;
+  for (const input of el("channelOptions").querySelectorAll("input")) input.checked = selected === null;
   updateSummary();
   updateFilterContext();
 });
