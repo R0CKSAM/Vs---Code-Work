@@ -1,5 +1,5 @@
 import {SIZES,sizeFolder,stem,isSource,promptFor,correctionPrompt,MAX_CORRECTIONS} from './core.mjs';
-import {nextJob,completionMessage,skipCurrent,retrySkipped} from './queue.mjs';
+import {nextJob,completionMessage,skipCurrent,retrySkipped,resolveChatTab} from './queue.mjs';
 const $=id=>document.getElementById(id);
 let root=null,active=false,busy=false,looping=false,state={jobs:[],pending:null,tabId:null,status:'idle',message:'Choose an image folder to begin.'};
 const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('smart-banner-gen',1);r.onupgradeneeded=()=>r.result.createObjectStore('data');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
@@ -30,6 +30,38 @@ function render(){
 }
 function showError(e){$('error').hidden=false;$('error').textContent=e.message||String(e);}
 function clearError(){$('error').hidden=true;}
+async function desktopMessage(message){
+  let timer;
+  try{return await Promise.race([chrome.runtime.sendMessage(message),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Desktop alert service did not respond.')),5000);})]);}
+  finally{clearTimeout(timer);}
+}
+async function announce(kind,detail=''){
+  const job=nextJob(state.jobs),ready=state.jobs.filter(j=>['saved','existing'].includes(j.status)).length,skipped=state.jobs.filter(j=>j.status==='skipped').length;
+  try{
+    const tab=await chrome.tabs.getCurrent?.();
+    const result=await desktopMessage({type:'BANNER_NOTIFY',kind,detail,
+      job:job?`${job.category||root?.name||''} / ${job.name} (${job.w} x ${job.h})`:'',
+      ready,skipped,total:state.jobs.length,workspaceTabId:tab?.id,
+      eventKey:[kind,state.runId||'setup',state.pending?.token||job?.id||'finished',detail].join(':')});
+    if(!result?.ok)throw Error(result?.error||'Desktop alert could not be shown.');
+    if(result.shown)$('alertStatus').textContent=kind==='test'?'Test alert sent. Click it to return here.':'Desktop alert sent. Click it to return here.';
+  }catch(error){$('alertStatus').textContent=error.message;$('alertStatus').classList.add('alert-warning');}
+}
+async function refreshDesktopAlerts(){
+  try{
+    const result=await desktopMessage({type:'BANNER_ALERT_STATUS'});
+    if(!result?.ok)throw Error(result?.error||'Desktop alerts are unavailable. Reload the extension.');
+    $('desktopAlerts').checked=result.enabled!==false;
+    $('alertStatus').textContent=result.enabled===false?'Desktop alerts are off.':result.permission==='granted'?'Desktop alerts on. Click an alert to return here. Windows must allow Chrome notification banners; Do not disturb can hide them.':'Allow Smart Banner Gen notifications in Chrome/Windows settings, then test the alert.';
+    $('alertStatus').classList.toggle('alert-warning',result.permission!==undefined&&result.permission!=='granted');
+  }catch(error){$('alertStatus').textContent=error.message;$('alertStatus').classList.add('alert-warning');}
+}
+async function pauseWithError(error){
+  active=false;state.status='paused';state.lastError=error.message||String(error);
+  state.message='Paused safely. The current job is retained.';showError(error);
+  try{await persist();}catch(saveError){showError(Error(state.lastError+' Queue checkpoint could not be saved: '+saveError.message));}
+  await announce('error',state.lastError);
+}
 async function folderAccess(){if(!root) throw Error('Choose your image folder first.');if(await root.queryPermission({mode:'readwrite'})!=='granted'&&await root.requestPermission({mode:'readwrite'})!=='granted')throw Error('Folder write permission is needed to save outputs.');}
 async function categoryHandle(j){return j.category?root.getDirectoryHandle(j.category):root;}
 async function sourceFile(j){return (await (await categoryHandle(j)).getFileHandle(j.name)).getFile();}
@@ -67,7 +99,7 @@ async function saveOutput(j,blob){
     return {status:'saved',note:'ChatGPT/source exact dimensions verified; no local resizing'};
   } finally {bitmap.close();}
 }
-async function tabs(){const selected=state.tabId||Number($('tab').value);const options=(await chrome.tabs.query({})).filter(t=>/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(t.url||''));$('tab').replaceChildren(new Option('Choose a dedicated ChatGPT conversation',''),...options.map(t=>new Option(t.title||t.url,t.id)));if(options.some(t=>t.id===selected))$('tab').value=selected;}
+async function tabs(){const selected=state.tabId||Number($('tab').value);const options=(await chrome.tabs.query({})).filter(t=>/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(t.url||''));$('tab').replaceChildren(new Option('Choose a dedicated ChatGPT conversation',''),...options.map(t=>new Option(t.title||t.url,t.id)));const recovered=resolveChatTab(options,selected,state.pending?.path);if(recovered){$('tab').value=recovered.id;state.tabId=recovered.id;}}
 async function rpc(type,payload={}){let r;try{r=await chrome.tabs.sendMessage(state.tabId,{type,...payload});}catch{throw Error('Cannot reach the selected ChatGPT tab. Reload it after installing the extension, then choose it again.');}if(!r?.ok)throw Error(r?.error||'ChatGPT did not respond.');return r;}
 async function dataUrl(blob){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob);});}
 async function fetchCandidate(url){
@@ -153,18 +185,27 @@ async function run(){
   await navigator.locks.request('smart-banner-generation',{ifAvailable:true},async lock=>{
     if(!lock)throw Error('Smart Banner Gen is already running in another workspace.');
     await chrome.runtime.sendMessage({type:'POWER',on:true});
-    try{while(active){await step();await persist();if(active)await new Promise(r=>setTimeout(r,5000));}}
-    catch(e){active=false;state.status='paused';state.message='Paused safely. The current job is retained.';showError(e);await persist();}
+    try{while(active){await step();await persist();if(state.status==='complete')await announce('complete');if(active)await new Promise(r=>setTimeout(r,5000));}}
+    catch(e){await pauseWithError(e);}
     finally{active=false;await chrome.runtime.sendMessage({type:'POWER',on:false});render();}
   });
   } finally {looping=false;render();}
 }
-function action(id,fn){$(id).addEventListener('click',async()=>{clearError();try{await fn();}catch(e){showError(e);}});}
+function action(id,fn){$(id).addEventListener('click',async()=>{clearError();try{await fn();}catch(e){showError(e);if(id==='start')await announce('error',e.message||String(e));}});}
 async function launchQueue(){
-  state.status='running';active=true;
-  try{await persist();}catch(e){active=false;state.status='paused';render();throw e;}
-  run().catch(async e=>{active=false;state.status='paused';showError(e);await persist();});
+  state.status='running';state.runId=crypto.randomUUID();state.message=state.pending?'Resuming the saved job; checking ChatGPT and existing files.':'Starting the next queued image.';delete state.lastError;active=true;
+  desktopMessage({type:'BANNER_ALERT_CLEAR'}).catch(()=>{});
+  try{await persist();}catch(e){await pauseWithError(e);return;}
+  run().catch(pauseWithError);
 }
+
+action('testAlert',async()=>{$('testAlert').disabled=true;try{await announce('test');}finally{$('testAlert').disabled=false;}});
+$('desktopAlerts').addEventListener('change',async()=>{
+  const checkbox=$('desktopAlerts');checkbox.disabled=true;
+  try{const result=await desktopMessage({type:'BANNER_ALERT_SETTINGS',enabled:checkbox.checked});if(!result?.ok)throw Error(result?.error||'Could not save desktop alerts.');await refreshDesktopAlerts();}
+  catch(e){checkbox.checked=!checkbox.checked;$('alertStatus').textContent=e.message;}
+  finally{checkbox.disabled=false;}
+});
 action('folder',async()=>{const picked=await showDirectoryPicker({mode:'readwrite',id:'smart-banner-images'});if(state.jobs.length&&!confirm('Selecting a folder resets this workspace queue. Existing images remain untouched. Continue?'))return;root=picked;state={jobs:[],pending:null,status:'idle',message:'Folder selected. Scan to build the queue.'};await store('root',root);await persist();});
 action('refresh',tabs);
 action('expand',async()=>{
@@ -215,7 +256,7 @@ action('start',async()=>{
   await folderAccess();state.tabId=Number($('tab').value);if(!state.tabId)throw Error('Choose the dedicated ChatGPT tab.');
   const check=await rpc('BANNER_CHECK');if(!check.ready)throw Error('Open and sign into ChatGPT first.');
   if(!state.pending&&(!check.clean||!check.idle))throw Error('Use an idle conversation with no unsent draft or attachment.');
-  if(check.version!=='1.2.0')throw Error('Reload this ChatGPT tab to activate Smart Banner Gen 1.2.0 before starting.');
+  if(check.version!=='1.3.1')throw Error('Reload this ChatGPT tab to activate Smart Banner Gen 1.3.1 before starting.');
   state.direction=$('direction').value;
   if(state.pending){state.pending.started=Date.now();if(check.draftToken===state.pending.token)state.pending.resumedDraft=false;}
   await launchQueue();
@@ -231,11 +272,11 @@ action('skip',async()=>{
       const proposal=skipCurrent(state,{scope:$('skipScope').value,reason:$('skipReason').value});
       // Persist the skip before dropping the live checkpoint or sending another prompt.
       await store('state',proposal);state=proposal;$('skipReason').value='';render();
-      if(!nextJob(state.jobs))return;
+      if(!nextJob(state.jobs)){await announce('complete');return;}
       try{
         await folderAccess();
         const check=await rpc('BANNER_CHECK');
-        if(check.version!=='1.2.0')throw Error('Reload the ChatGPT tab to activate Smart Banner Gen 1.2.0.');
+        if(check.version!=='1.3.1')throw Error('Reload the ChatGPT tab to activate Smart Banner Gen 1.3.1.');
         if(!check.ready||!check.clean||!check.idle||check.working){
           state.message+=' Queue paused: wait for ChatGPT to finish, clear any unsent draft/attachment, then choose Start / Resume.';
         }else continueRun=true;
@@ -263,3 +304,5 @@ if(state.status==='running'){state.status='paused';state.message='Workspace reop
 $('direction').value=state.direction||'';
 if(root)$('permission').textContent='Folder remembered. Chrome may ask for access again when you resume.';
 await tabs();render();
+if(state.status==='paused'&&state.lastError)showError(Error(state.lastError));
+refreshDesktopAlerts();

@@ -1,6 +1,14 @@
 const settledStatuses = new Set(['saved', 'existing', 'skipped']);
 export const isSettled = job => settledStatuses.has(job.status);
 export const nextJob = jobs => jobs.find(job => !isSettled(job));
+export function resolveChatTab(tabs,preferredId,path){
+  const matchesPath=tab=>{try{return new URL(tab.url).pathname===path;}catch{return false;}};
+  const preferred=tabs.find(tab=>tab.id===preferredId&&(!path||matchesPath(tab)));
+  if(preferred)return preferred;
+  if(!path)return null;
+  const matches=tabs.filter(matchesPath);
+  return matches.length===1?matches[0]:null;
+}
 export function completionMessage(jobs) {
   const skipped = jobs.filter(j => j.status === 'skipped').length;
   return skipped

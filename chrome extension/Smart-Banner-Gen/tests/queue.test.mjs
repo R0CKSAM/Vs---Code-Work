@@ -51,3 +51,13 @@ test('checkpoint mismatches and retrying during a pending job are rejected',()=>
  const complete={jobs:[{status:'saved'}],pending:null};assert.throws(()=>skipCurrent(complete),/no pending image/);
  assert.throws(()=>skipCurrent(fixture(),{scope:'everything'}),/Choose/);
 });
+
+
+test('restored Chrome tab is matched by saved conversation path without guessing',async()=>{
+ const {resolveChatTab}=await import('../queue.mjs');
+ const tabs=[{id:10,url:'https://chatgpt.com/c/other'},{id:20,url:'https://chatgpt.com/c/saved'}];
+ assert.equal(resolveChatTab(tabs,999,'/c/saved').id,20);
+ assert.equal(resolveChatTab(tabs,10,'/c/saved').id,20);
+ assert.equal(resolveChatTab([...tabs,{id:30,url:'https://chatgpt.com/c/saved'}],999,'/c/saved'),null);
+ assert.equal(resolveChatTab(tabs,999,undefined),null);
+});

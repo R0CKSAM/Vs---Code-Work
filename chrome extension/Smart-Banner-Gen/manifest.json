@@ -1,11 +1,42 @@
 {
   "manifest_version": 3,
   "name": "Smart Banner Gen",
-  "version": "1.2.0",
+  "version": "1.3.1",
   "description": "Reference-led thumbnail redesign queue with exact-size local PNG outputs.",
-  "permissions": ["storage", "tabs", "unlimitedStorage", "power", "scripting"],
-  "host_permissions": ["https://chatgpt.com/*", "https://chat.openai.com/*", "https://*.oaiusercontent.com/*", "https://*.oaistatic.com/*", "https://*.blob.core.windows.net/*"],
-  "background": {"service_worker": "background.js"},
-  "action": {"default_title": "Open Smart Banner Gen"},
-  "content_scripts": [{"matches": ["https://chatgpt.com/*", "https://chat.openai.com/*"], "js": ["content.js"], "run_at": "document_idle"}]
+  "permissions": [
+    "storage",
+    "tabs",
+    "unlimitedStorage",
+    "power",
+    "scripting",
+    "notifications"
+  ],
+  "host_permissions": [
+    "https://chatgpt.com/*",
+    "https://chat.openai.com/*",
+    "https://*.oaiusercontent.com/*",
+    "https://*.oaistatic.com/*",
+    "https://*.blob.core.windows.net/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Open Smart Banner Gen"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://chat.openai.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "icons": {
+    "128": "notification-icon.png"
+  }
 }

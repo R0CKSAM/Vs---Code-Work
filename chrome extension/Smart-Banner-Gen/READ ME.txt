@@ -1,4 +1,4 @@
-SMART BANNER GEN 1.2.0
+SMART BANNER GEN 1.3.1
 
 SKIP UPDATE VERIFIED — 7 DECEMBER 2026
 Ten core/queue/download checks pass. Chrome fixture checks pass for format/image
@@ -161,3 +161,55 @@ model setting or guarantee of facial/logo fidelity.
 A revised landscape sample was visually reviewed and verified: 1920 x 1080 PNG,
 4162059 bytes. It is a newly generated complete thumbnail, rather than source
 photo cards. Whole-folder queue restarted; the revised sample is skipped.
+
+
+DESKTOP ATTENTION ALERTS (1.3.0 - 8 DECEMBER 2026)
+Desktop alerts are on by default. The Generate and save section has an on/off
+checkbox and Test desktop alert button. This uses Chrome's notifications permission.
+
+- Queue completed: a desktop banner reports ready and skipped format counts.
+- Blocking error: a banner identifies the current image/size and the reason the
+  queue paused. The checkpoint is retained; an error never counts as completion.
+- Manual Pause does not raise an error alert. Individual successful images do not
+  generate banners. Repeated reports of the same stopping error are suppressed.
+- Click the notification or its Open Smart Banner Gen button to restore the
+  workspace. Alerts do not automatically take focus away from your other apps.
+- Chrome's taskbar entry requests attention; the extension icon shows red ! for
+  an error or green DONE for completion. Opening the workspace through the alert
+  or toolbar, or resuming, clears the badge/banner.
+- The checkbox setting and last alert receipt are in chrome.storage.local, separate
+  from the queue. Notification failures never turn a successful image into an error
+  or cause a resubmission. Blocked alerts show guidance in the workspace; the badge
+  still indicates the event.
+- Chrome must remain running. Windows notification/banner settings and Do not
+  disturb can suppress banners or sounds. requireInteraction requests a persistent
+  banner, but the operating system ultimately controls presentation.
+
+16 core/queue/download/notification checks passed. Chrome fixtures verified actual
+workspace completion/error alert events, retained paused checkpoints, explicit test,
+settings and mobile bounds, plus the existing skip/continuation recovery checks.
+A real Windows desktop test banner was observed from the updated installed extension.
+The existing 452-format queue and 13 ready outputs were preserved across installation.
+
+Run notification checks:
+node --test tests/notifications.test.mjs
+node tests/browser-check.mjs --alerts-only
+
+Chrome session recovery: when Chrome restores a conversation under a new tab ID,
+Refresh tabs matches the saved pending conversation path only if there is one
+unambiguous match. A reused tab ID pointing at another conversation is rejected.
+No matching tab or multiple matching tabs requires your explicit selection.
+
+
+COMPOSER FALSE-POSITIVE FIX (1.3.1 - 8 DECEMBER 2026)
+ChatGPT may put an inert/aria-hidden suggested request and a zero-size
+ProseMirror-separator IMG inside an empty composer. These are editor widgets,
+not an unsent user request or uploaded reference. The automation previously
+counted them as a draft/attachment and paused before uploading the next image.
+The reader now ignores those widgets in a detached copy, preserving the actual
+editor DOM. Visible, non-zero-size uploaded images still count as attachments;
+real user drafts are still protected. Upload readiness still requires a loaded
+reference image. Resume displays a fresh checking message rather than old pause text.
+16 unit checks passed. Real Chrome fixture checks verify the inert-widget/zero-size
+case, successful upload with those widgets, preservation of actual drafts, and
+protection of visible attachments, alongside the existing content-script recovery checks.

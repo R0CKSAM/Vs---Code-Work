@@ -1,9 +1,28 @@
 (() => {
   if(window.__smartBannerGen) return; window.__smartBannerGen=true;
   const all=(s,r=document)=>[...r.querySelectorAll(s)];
-  const visible=e=>!!e?.getClientRects().length;
+  const visible=e=>{
+    if(!e||e.closest('[inert],[aria-hidden="true"]'))return false;
+    const box=e.getBoundingClientRect(),style=getComputedStyle(e);
+    return box.width>0&&box.height>0&&style.display!=='none'&&style.visibility!=='hidden'&&style.visibility!=='collapse';
+  };
   const editor=()=>all('#prompt-textarea,[contenteditable="true"][role="textbox"],textarea').find(visible);
-  const text=e=>(e?.value??e?.innerText??'').trim();
+  const text=e=>{
+    if(!e)return '';
+    if(e.value!==undefined)return e.value.trim();
+    if(!e.matches('[contenteditable="true"],#prompt-textarea'))return (e.innerText??e.textContent??'').trim();
+    // ChatGPT can insert an inert suggestion widget into an otherwise empty
+    // ProseMirror paragraph. innerText includes that suggestion on some builds.
+    // Read a detached copy; never remove or edit the user's actual draft here.
+    const copy=e.cloneNode(true);
+    for(const widget of copy.querySelectorAll('[inert],[aria-hidden="true"],.ProseMirror-widget,.ProseMirror-separator'))widget.remove();
+    for(const br of copy.querySelectorAll('br'))br.replaceWith(document.createTextNode('\n'));
+    for(const block of copy.querySelectorAll('p,div,li,pre')){
+      block.prepend(document.createTextNode('\n'));
+      block.append(document.createTextNode('\n'));
+    }
+    return (copy.textContent||'').trim();
+  };
   const scope=e=>e?.closest('form')||e?.closest('[data-testid="composer"]')||e?.parentElement?.parentElement?.parentElement;
   const idle=()=>!all('button').some(b=>visible(b)&&/^(stop|stop generating|stop response)$/i.test(b.getAttribute('aria-label')||'')||visible(b)&&/play snake while your image is generating/i.test(b.getAttribute('aria-label')||''));
   const roleSelector=role=>`[data-message-author-role="${role}"],[data-chatgpt-search-unit-key$=":${role}"]`;
@@ -21,7 +40,7 @@
     const e=editor(),s=scope(e);
     if(!e||!s) throw Error('ChatGPT composer not found. Sign in and reload this conversation.');
     if(!idle()) throw Error('ChatGPT is still generating. Wait for it to finish.');
-    if(text(e)||all('img',s).length) throw Error('The composer contains a draft or attachment. Review and clear it before retrying.');
+    if(text(e)||all('img',s).some(visible)) throw Error('The composer contains a draft or attachment. Review and clear it before retrying.');
     return e;
   }
   async function run(m) {
@@ -123,7 +142,7 @@
       if(m.type==='BANNER_POLL') return poll(m);
       if(m.type==='BANNER_ASSET') return {dataUrl:await asset(m.url)};
       if(m.type==='BANNER_CANCEL'){cancelled=true;return {};}
-      return {version:'1.2.0',draftLength:text(editor()).length,attachments:editor()?all('img',scope(editor())).filter(visible).length:0,draftToken:/Smart Banner Gen job ([a-zA-Z0-9-]+)/.exec(text(editor()))?.[1]||'',ready:!!editor(),clean:!!editor()&&!text(editor())&&!all('img',scope(editor())).length,idle:idle(),working};
+      return {version:'1.3.1',draftLength:text(editor()).length,attachments:editor()?all('img',scope(editor())).filter(visible).length:0,draftToken:/Smart Banner Gen job ([a-zA-Z0-9-]+)/.exec(text(editor()))?.[1]||'',ready:!!editor(),clean:!!editor()&&!text(editor())&&!all('img',scope(editor())).some(visible),idle:idle(),working};
     })().then(result=>reply({ok:true,...result}),error=>reply({ok:false,error:error.message}));return true;
   });
 })();
