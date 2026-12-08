@@ -42,6 +42,8 @@ let options = [];
 let calendar;
 let rangeCalendar;
 let draftRange;
+let pickerPreset = null;
+let pickerLastMinutes = null;
 let loadingCalendar = false;
 let active;
 let displayed;
@@ -236,18 +238,20 @@ function updateSummary() {
 
 function updateFilterContext() {
   if (displayed) {
-    const {from, to, channels} = displayed;
-    const date = from === to ? from : from + " to " + to;
+    const {channels} = displayed;
     const names = channels.map(key => options.find(option => option[0] === key)?.[1] || key);
     const scope = names.length === 0 ? "All channels" : names.length <= 2 ? names.join(", ") : names.length + " selected channels";
-    el("reportSelection").textContent = "Showing " + date + " IST · " + scope;
+    el("reportSelection").textContent = "Showing " + rangeLabel(displayed) + " IST · " + scope;
   } else {
     el("reportSelection").textContent = "";
   }
   const noChannels = selected?.size === 0;
   const pending = active && (draftRange.from !== active.from || draftRange.to !== active.to ||
+    draftRange.fromTime !== active.fromTime || draftRange.toTime !== active.toTime ||
+    draftRange.lastMinutes !== active.lastMinutes ||
     (selected?.size ?? 0) !== active.channels.length || active.channels.some(key => !selected?.has(key)));
   el("apply").disabled = noChannels;
+  el("applyDateRange").disabled = noChannels;
   el("apply").toggleAttribute("data-pending", Boolean(pending && !noChannels));
   el("filterPending").textContent = noChannels ? "Select at least one channel" : pending ? "Changes ready to apply" : "";
 }
@@ -433,11 +437,13 @@ function clockLabel(minute) {
 
 function paintChart(data) {
   hideOverviewReading();
-  const {from, to} = displayed;
+  const {from, to, fromTime, toTime, lastMinutes} = displayed;
   const singleDay = from === to;
-  const dateKey = from + "/" + to;
+  const fullDay = wholeDays(displayed);
+  const dateKey = from + "/" + to + "/" + (lastMinutes || fromTime + "/" + toTime);
   if (overviewDateKey !== dateKey) {
-    overviewView = singleDay ? "timeline" : "daily";
+    const briefWindow = !fullDay && Date.parse(to + "T" + toTime + "Z") - Date.parse(from + "T" + fromTime + "Z") < 86400000;
+    overviewView = singleDay || briefWindow ? "timeline" : "daily";
     overviewMeasure = "average";
     overviewDateKey = dateKey;
   }
@@ -456,11 +462,12 @@ function paintChart(data) {
 
   const note = timeline ? (data.band === 1 ? "One-minute samples · IST" : "Peak minute in each " + data.band + "-minute band · IST") :
     (peak ? "Highest reported minute" : "Average across reported minutes") + (hourly ? " by IST hour across selected dates" : " per IST day");
-  el("chartNote").textContent = note + (!timeline && to === calendar.today ? " · Today is partial" : "");
+  el("chartNote").textContent = note + (to === calendar.today && fullDay ? " · Today is partial" : "");
   overviewPlot.setAttribute("aria-label", "YouTube concurrency by channel. " + note);
 
-  const padding = timeline && singleDay ? Array(Math.max(0, 1440 - data.trend.length)).fill(null) : [];
-  overviewTimes = timeline ? (singleDay ? Array.from({length: 1440}, (_, i) => from + "T" + clockLabel(i)) : data.trend.map(point => point[0])) :
+  const padToDay = timeline && singleDay && fullDay;
+  const padding = padToDay ? Array(Math.max(0, 1440 - data.trend.length)).fill(null) : [];
+  overviewTimes = timeline ? (padToDay ? Array.from({length: 1440}, (_, i) => from + "T" + clockLabel(i)) : data.trend.map(point => point[0])) :
     (hourly ? Array.from({length: 24}, (_, hour) => clockLabel(hour * 60)) : data.summary_dates);
   overviewUsesBars = overviewView === "daily" && overviewTimes.length <= groupedBarDays;
   overviewLines = data.channels.map(({key, name}) => {
@@ -471,16 +478,19 @@ function paintChart(data) {
   });
 
   const chartStart = timeline ? data.range_start : from;
-  const chartEnd = timeline ? (singleDay ? to + "T23:59" : data.range_end) : to;
+  const chartEnd = timeline ? (padToDay ? to + "T23:59" : data.range_end) : to;
+  const labelTime = timeline || !fullDay;
   for (const [id, value] of [["chartStart", chartStart], ["chartEnd", chartEnd]]) {
     const time = el(id);
-    time.textContent = timeline ? formatChartTime(value) : statusDate.format(new Date(value));
-    if (value) time.dateTime = timeline ? value + "+05:30" : value;
+    const boundary = !timeline && labelTime ? value + "T" + (id === "chartStart" ? fromTime : toTime) : value;
+    time.textContent = labelTime ? formatChartTime(boundary) : statusDate.format(new Date(boundary));
+    if (boundary) time.dateTime = labelTime ? boundary + "+05:30" : boundary;
     else time.removeAttribute("datetime");
   }
   const legend = el("chartLegend");
   const focusedSeries = legend.contains(document.activeElement) ? document.activeElement.dataset.series : null;
   legend.replaceChildren();
+  chartChannelReset.hidden = overviewLines.length < 2;
   chartChannelReset.setAttribute("aria-disabled", "true");
   if (!window.echarts) {
     legend.textContent = "Chart unavailable. The tables and CSV are available.";
@@ -596,7 +606,7 @@ function paintReportContext(data) {
   if (!through) status("No data available for this selection", "warning");
   else {
     const age = (Date.parse(data.now + "+05:30") - Date.parse(through + "+05:30")) / 60000;
-    const state = active.to === calendar.today ? (age < 5 ? "live" : "warning") : "";
+    const state = includesLiveMinute(displayed, data.now) ? (age < 5 ? "live" : "warning") : "";
     status("Data through " + statusDate.format(new Date(through.slice(0, 10))) + ", " + through.slice(11, 16) + " IST", state);
   }
 }
@@ -639,7 +649,9 @@ function scheduleRefresh(callback) {
 }
 
 function refreshesAutomatically() {
-  return active.to === calendar.today && Date.parse(active.to) - Date.parse(active.from) <= liveRefreshSpanMs;
+  return Boolean(active.lastMinutes || (active.to === calendar.today &&
+    (active.preset || includesLiveMinute(active, istMinute())) &&
+    Date.parse(active.to) - Date.parse(active.from) <= liveRefreshSpanMs));
 }
 
 async function refreshLiveVideos(params, request) {
@@ -661,8 +673,7 @@ async function refreshLiveVideos(params, request) {
   }
   if (!request.signal.aborted && !refreshesAutomatically()) {
     liveVideosTimer = scheduleRefresh(() => {
-      const endOfSelection = Date.parse(active.to + "T00:00:00+05:30") + 86400000;
-      if (Date.now() >= endOfSelection) load(true);
+      if (!includesLiveMinute(active, istMinute())) load(true);
       else refreshLiveVideos(params, request);
     });
   }
@@ -676,8 +687,7 @@ async function load(quiet = false) {
   controller?.abort();
   const request = new AbortController();
   controller = request;
-  const params = new URLSearchParams({from: active.from, to: active.to});
-  for (const key of active.channels) params.append("channel", key);
+  const params = reportParameters(active, true);
   const insight = window.ytInsights?.selected() || null;
   const panel = el(insight ? "insightResults" : "reportResults");
   const endpoint = insight ? "/api/insights/" + insight : "/api/report";
@@ -685,9 +695,10 @@ async function load(quiet = false) {
   else params.set("catalog", "all");
   const reportKey = endpoint + "?" + params;
   const previous = displayed?.key === reportKey;
+  const retainReport = panel.dataset.ready === "true" && displayed?.endpoint === endpoint;
   const foreground = !quiet || !previous;
   const loading = foreground ? beginLoading() : null;
-  if (!previous) {
+  if (!previous && !retainReport) {
     window.ytVideoExplorer.reset();
     displayed = null;
     panel.dataset.ready = "false";
@@ -699,7 +710,7 @@ async function load(quiet = false) {
     status("Loading report", "loading");
     panel.setAttribute("aria-busy", "true");
     notice("");
-    if (!previous) {
+    if (!previous && !retainReport) {
       el("export").removeAttribute("href");
       el("export").setAttribute("aria-disabled", "true");
     }
@@ -717,39 +728,43 @@ async function load(quiet = false) {
         if (draftRange.preset === active.preset && draftRange.to === previous) {
           stageDateRange(from, today, true, active.preset);
         } else {
-          updateDatePresets();
+          updateTodayShortcut();
         }
         active = {...active, from, to: today};
         return load(true);
       }
-      updateDatePresets();
+      updateTodayShortcut();
     }
-    displayed = {...active, key: reportKey};
+    if (!previous && retainReport && !insight) {
+      window.ytVideoExplorer.reset();
+      el("videos").textContent = format(null);
+    }
+    displayed = {...active, ...result.selection, key: reportKey, endpoint};
     paintReportContext(result);
     panel.dataset.ready = "true";
     if (insight) window.ytInsights.paint(insight, result);
     else {
-      const historical = displayed.to < today;
+      const historical = !includesLiveMinute(displayed, result.now);
       paint(result, historical);
-      params.delete("catalog");
+      const displayedParams = reportParameters(displayed);
       const channelParams = new URLSearchParams();
       for (const channel of result.channels) channelParams.append("channel", channel.key);
       if (!previous || result.channels.length < 2) clearChannelShare();
       if (result.channels.length > 1) {
-        const shareParams = new URLSearchParams(params);
+        const shareParams = new URLSearchParams(displayedParams);
         if (!shareParams.has("channel")) {
           for (const key of channelParams.getAll("channel")) shareParams.append("channel", key);
         }
         refreshChannelShare(shareParams, request);
       }
       if (!historical) refreshLiveVideos(channelParams, request);
-      el("export").href = "/api/export?" + params;
+      el("export").href = "/api/export?" + displayedParams;
       el("export").removeAttribute("aria-disabled");
     }
   } catch (error) {
     if (controller === request && error.name !== "AbortError") {
       status("Report unavailable", "warning");
-      notice(error.message + (previous ? " The last successful report is still shown." : ""));
+      notice(error.message + (retainReport ? " The previous report is still shown. Use Apply to retry." : ""));
     }
   } finally {
     loading?.finish();
@@ -764,7 +779,7 @@ function apply(closePickers = true) {
   if (!draftRange || selected?.size === 0) return;
   const {from, to} = draftRange;
   const delta = (Date.parse(to) - Date.parse(from)) / 86400000;
-  if (!(delta >= 0 && to <= calendar.today)) {
+  if (!(delta >= 0 && (draftRange.lastMinutes || to <= calendar.today))) {
     notice("Choose a valid date range ending no later than today IST.");
     return;
   }
@@ -780,19 +795,49 @@ function datePresetStart(days) {
   return start < earliest ? earliest : start;
 }
 
-function updateDatePresets() {
-  for (const button of datePresetButtons) {
-    button.hidden = draftRange.to === calendar.today && draftRange.from === datePresetStart(Number(button.dataset.datePreset));
-  }
+function istMinute(timestamp = Date.now()) {
+  return new Date(timestamp + 330 * 60000).toISOString().slice(0, 16);
 }
 
-function stageDateRange(from, to, syncCalendar = true, preset = null) {
-  draftRange = {from, to, preset};
+function wholeDays({fromTime, toTime}) {
+  return fromTime === "00:00" && toTime === "23:59";
+}
+
+function includesLiveMinute(range, now) {
+  const minute = now.slice(0, 16);
+  return range.from + "T" + range.fromTime <= minute && minute <= range.to + "T" + range.toTime;
+}
+
+function rangeLabel(range) {
+  const {from, to, fromTime, toTime} = range;
+  const end = statusDate.format(new Date(to));
+  const start = (from.slice(0, 4) === to.slice(0, 4) ? shortDate : statusDate).format(new Date(from));
+  if (wholeDays(range)) return from === to ? end : start + " – " + end;
+  return from === to ? end + " · " + fromTime + "–" + toTime : start + " " + fromTime + " – " + end + " " + toTime;
+}
+
+function reportParameters(range, rolling = false) {
+  const params = new URLSearchParams({from: range.from, to: range.to});
+  if (rolling && range.lastMinutes) params.set("last_minutes", range.lastMinutes);
+  else if (!wholeDays(range)) {
+    params.set("from_time", range.fromTime);
+    params.set("to_time", range.toTime);
+  }
+  for (const key of range.channels) params.append("channel", key);
+  return params;
+}
+
+function updateTodayShortcut() {
+  todayShortcut.hidden = !draftRange.lastMinutes && wholeDays(draftRange) &&
+    draftRange.from === calendar.today && draftRange.to === calendar.today;
+}
+
+function stageDateRange(from, to, syncCalendar = true, preset = null, fromTime = "00:00", toTime = "23:59", lastMinutes = null) {
+  draftRange = {from, to, preset, fromTime, toTime, lastMinutes};
   if (syncCalendar) rangeCalendar.setDate([from, to], false);
-  const endLabel = statusDate.format(new Date(to));
-  const startLabel = (from.slice(0, 4) === to.slice(0, 4) ? shortDate : statusDate).format(new Date(from));
-  el("dateRangeValue").textContent = from === to ? endLabel : startLabel + " – " + endLabel;
-  updateDatePresets();
+  const quick = lastMinutes && datePicker.querySelector(`[data-quick-minutes="${lastMinutes}"]`);
+  el("dateRangeValue").textContent = quick ? quick.textContent : rangeLabel(draftRange);
+  updateTodayShortcut();
   updateFilterContext();
 }
 
@@ -813,14 +858,20 @@ async function initialize() {
       maxDate: calendar.today,
       onChange(dates, _text, picker) {
         if (dates.length) {
-          stageDateRange(picker.formatDate(dates[0], "Y-m-d"), picker.formatDate(dates.at(-1), "Y-m-d"), false);
+          showPickerDates(picker.formatDate(dates[0], "Y-m-d"), picker.formatDate(dates.at(-1), "Y-m-d"));
+          markQuickRange();
           requestAnimationFrame(() => positionFilterMenu(el("datePicker")));
         }
       },
       onMonthChange: () => requestAnimationFrame(() => positionFilterMenu(el("datePicker"))),
       onYearChange: () => requestAnimationFrame(() => positionFilterMenu(el("datePicker"))),
+      onDayCreate(_dates, _value, _picker, day) {
+        day.setAttribute("role", "button");
+        const disabled = day.matches(".flatpickr-disabled, .notAllowed");
+        if (disabled) day.setAttribute("aria-disabled", "true");
+        else day.setAttribute("aria-pressed", String(day.classList.contains("selected")));
+      },
     });
-    el("dateRangeHint").textContent = "Pick a day or select a start and end date.";
     stageDateRange(calendar.today, calendar.today, true, 1);
     apply(false);
   } catch (error) {
@@ -886,24 +937,140 @@ el("selectAllChannels").addEventListener("click", () => {
   updateSummary();
   updateFilterContext();
 });
-el("apply").addEventListener("click", () => draftRange ? apply() : initialize());
 const datePicker = el("datePicker");
-const datePresetButtons = document.querySelectorAll("[data-date-preset]");
+const todayShortcut = el("todayShortcut");
 const filterPickers = [datePicker, el("channelPicker"), el("accountPicker")];
 const dateClose = el("closeDatePicker");
+const quickRanges = datePicker.querySelectorAll("[data-quick-day], [data-quick-minutes]");
+const fromDate = el("rangeFromDate");
+const toDate = el("rangeToDate");
+const fromClock = el("rangeFromTime");
+const toClock = el("rangeToTime");
+const clockInputs = [fromClock, toClock];
+const dateRangeError = el("dateRangeError");
+const calendarHost = el("calendarHost");
 
-for (const button of datePresetButtons) {
-  button.addEventListener("click", () => {
-    if (!draftRange) return initialize();
-    const days = Number(button.dataset.datePreset);
-    stageDateRange(datePresetStart(days), calendar.today, true, days);
-    apply();
-    datePicker.querySelector("summary").focus({preventScroll: true});
+function setCalendarTabStop(preferred) {
+  const days = [...calendarHost.querySelectorAll(".flatpickr-day:not(.flatpickr-disabled, .notAllowed, .hidden)")];
+  const target = days.includes(preferred) ? preferred :
+    days.find(day => day.matches(".selected")) || days.find(day => day.matches(".today")) || days[0];
+  for (const day of days) day.tabIndex = day === target ? 0 : -1;
+}
+
+calendarHost.addEventListener("focusin", event => {
+  if (event.target.matches(".flatpickr-day")) setCalendarTabStop(event.target);
+});
+
+function markQuickRange(preset = null, lastMinutes = null) {
+  pickerPreset = preset;
+  pickerLastMinutes = lastMinutes;
+  dateRangeError.hidden = true;
+  clockInputs.forEach(input => input.removeAttribute("aria-invalid"));
+  for (const button of quickRanges) {
+    const selected = lastMinutes !== null && Number(button.dataset.quickMinutes) === lastMinutes ||
+      preset !== null && button.dataset.quickDay === (preset === 1 ? "today" : String(preset));
+    button.setAttribute("aria-pressed", String(selected));
+  }
+}
+
+function showPickerDates(from, to) {
+  for (const [label, day] of [[fromDate, from], [toDate, to]]) {
+    label.dateTime = day;
+    label.textContent = statusDate.format(new Date(day));
+  }
+}
+
+function showDateControls(range) {
+  showPickerDates(range.from, range.to);
+  fromClock.value = range.fromTime;
+  toClock.value = range.toTime;
+  rangeCalendar.setDate([range.from, range.to], false);
+  setCalendarTabStop();
+  markQuickRange(range.preset, range.lastMinutes);
+}
+
+function readPickerClock(input) {
+  const clock = input.value.trim().replace(/^(\d{1,2})(\d{2})$/, "$1:$2");
+  const match = /^(\d{1,2}):([0-5]\d)$/.exec(clock);
+  return match && Number(match[1]) <= 23 ? match[1].padStart(2, "0") + ":" + match[2] : null;
+}
+
+function showDateError(message, input) {
+  dateRangeError.textContent = message;
+  dateRangeError.hidden = false;
+  if (input) {
+    input.setAttribute("aria-invalid", "true");
+    input.focus();
+  }
+  return false;
+}
+
+function commitDateControls() {
+  const from = fromDate.dateTime;
+  const to = toDate.dateTime;
+  const fromTime = readPickerClock(fromClock);
+  const toTime = readPickerClock(toClock);
+  if (!fromTime || !toTime) return showDateError("Enter a 24-hour time, such as 17:30.", !fromTime ? fromClock : toClock);
+  if (from === to && fromTime > toTime) return showDateError("Choose a To time at or after the From time.", toClock);
+  if (!pickerLastMinutes && (from < (calendar.dates[0] || calendar.today) || to > calendar.today)) {
+    return showDateError("Choose dates within the available date range.");
+  }
+  if (!pickerLastMinutes && from + "T" + fromTime > istMinute()) {
+    return showDateError("Choose a From time that has already started in IST.", fromClock);
+  }
+  const preset = typeof pickerPreset === "number" ? pickerPreset : null;
+  stageDateRange(from, to, true, preset, fromTime, toTime, pickerLastMinutes);
+  return true;
+}
+
+for (const input of clockInputs) {
+  input.addEventListener("input", () => markQuickRange());
+  input.addEventListener("blur", () => {
+    const clock = readPickerClock(input);
+    if (clock) input.value = clock;
   });
 }
 
+for (const button of quickRanges) {
+  button.addEventListener("click", () => {
+    if (!draftRange) return;
+    const lastMinutes = Number(button.dataset.quickMinutes);
+    if (lastMinutes) {
+      const now = Date.now();
+      const from = istMinute(now - (lastMinutes - 1) * 60000);
+      const to = istMinute(now);
+      showDateControls({from: from.slice(0, 10), to: to.slice(0, 10),
+                        fromTime: from.slice(11), toTime: to.slice(11), preset: null, lastMinutes});
+    } else {
+      const day = button.dataset.quickDay;
+      const preset = day === "today" ? 1 : day === "yesterday" ? day : Number(day);
+      const to = preset === "yesterday" ? datePresetStart(2) : calendar.today;
+      showDateControls({from: preset === "yesterday" ? to : datePresetStart(preset),
+                        to, fromTime: "00:00", toTime: "23:59", preset, lastMinutes: null});
+    }
+  });
+}
+
+el("dateRangeForm").addEventListener("submit", event => {
+  event.preventDefault();
+  if (!draftRange || !commitDateControls()) return;
+  apply();
+  datePicker.querySelector("summary").focus({preventScroll: true});
+});
+el("apply").addEventListener("click", () => draftRange ? apply() : initialize());
+
 datePicker.querySelector("summary").addEventListener("click", () => {
-  if (!datePicker.open && draftRange) rangeCalendar.setDate([draftRange.from, draftRange.to], false);
+  if (datePicker.open || !draftRange) return;
+  const shown = draftRange.lastMinutes && displayed?.lastMinutes === draftRange.lastMinutes
+    ? displayed : draftRange;
+  showDateControls(shown);
+});
+
+todayShortcut.addEventListener("click", () => {
+  if (!draftRange) return initialize();
+  stageDateRange(calendar.today, calendar.today, true, 1);
+  apply();
+  datePicker.querySelector("summary").focus({preventScroll: true});
 });
 
 function positionFilterMenu(picker) {
@@ -919,12 +1086,11 @@ function positionFilterMenu(picker) {
   if (picker.id === "datePicker") {
     const month = panel.querySelector(".flatpickr-monthDropdown-months");
     if (month) month.tabIndex = 0;
-    dateClose.hidden = true;
+    setCalendarTabStop(document.activeElement);
     picker.dataset.placement = "below";
     if (panel.offsetHeight > below && panel.offsetHeight <= above) {
       picker.dataset.placement = "above";
     } else if (panel.offsetHeight > below) {
-      dateClose.hidden = false;
       picker.dataset.placement = "overlay";
       const left = Math.max(8, Math.min(bounds.left, document.documentElement.clientWidth - panel.offsetWidth - 8));
       const top = Math.max(8, Math.min(belowTop + 6, window.innerHeight - panel.offsetHeight - 8));
@@ -967,8 +1133,14 @@ for (const picker of filterPickers) {
     if (event.key === "Escape") {
       event.preventDefault();
       closeFilterMenu(picker);
+    } else if (event.key === "Tab" && event.shiftKey && event.target.matches(".flatpickr-day")) {
+      // The inline widget's source input is hidden. Let the browser tab back to the month controls.
+      event.stopPropagation();
     }
   }, true);
+  picker.addEventListener("focusout", event => {
+    if (picker.open && event.relatedTarget && !picker.contains(event.relatedTarget)) picker.open = false;
+  });
 }
 window.addEventListener("resize", () => filterPickers.forEach(positionFilterMenu));
 document.addEventListener("visibilitychange", () => {

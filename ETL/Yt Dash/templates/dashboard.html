@@ -1,11 +1,4 @@
 <!doctype html>
-{% macro date_presets(placement) %}
-  <div class="date-presets date-presets-{{ placement }}" role="group" aria-label="Date shortcuts">
-    <button type="button" data-date-preset="1" hidden>Today</button>
-    <button type="button" data-date-preset="7" title="Last 7 days including today">7D</button>
-    <button type="button" data-date-preset="30" title="Last 30 days including today">30D</button>
-  </div>
-{% endmacro %}
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -31,13 +24,54 @@
               <span id="dateRangeLabel" class="filter-caption">Date</span>
               <span id="dateRangeValue" class="filter-value">Today</span>
             </summary>
-            <div class="picker-panel date-panel">
-              {{ date_presets('picker') }}
-              <input id="rangeCalendar" type="hidden" hidden>
-              <div id="calendarHost"></div>
-              <p id="dateRangeHint"></p>
-              <button id="closeDatePicker" type="button" hidden>Close calendar</button>
-            </div>
+            <form id="dateRangeForm" class="picker-panel date-panel" aria-labelledby="calendarHeading" novalidate>
+              <section class="date-selection" aria-labelledby="calendarHeading">
+                <h2 id="calendarHeading">Date and time</h2>
+                <p id="calendarHint">Select a day, or select two to span a range.</p>
+                <input id="rangeCalendar" type="hidden" hidden>
+                <div id="calendarHost" aria-describedby="calendarHint"></div>
+                <fieldset class="time-range">
+                  <legend>Time <small>24-hour IST</small></legend>
+                  <div class="range-endpoint">
+                    <label for="rangeFromTime">From <time id="rangeFromDate"></time></label>
+                    <input id="rangeFromTime" type="text" inputmode="numeric" maxlength="5"
+                           placeholder="HH:MM" aria-describedby="dateRangeError" autocomplete="off">
+                  </div>
+                  <div class="range-endpoint">
+                    <label for="rangeToTime">To <time id="rangeToDate"></time></label>
+                    <input id="rangeToTime" type="text" inputmode="numeric" maxlength="5"
+                           placeholder="HH:MM" aria-describedby="dateRangeError" autocomplete="off">
+                  </div>
+                  <p id="dateRangeError" role="alert" hidden></p>
+                </fieldset>
+              </section>
+              <section aria-labelledby="quickRangeHeading" class="quick-ranges">
+                <h2 id="quickRangeHeading">Quick ranges</h2>
+                <h3 id="quickCalendarHeading">Calendar days</h3>
+                <div class="quick-range-options" role="group" aria-labelledby="quickCalendarHeading">
+                  <button type="button" data-quick-day="today">Today</button>
+                  <button type="button" data-quick-day="yesterday">Yesterday</button>
+                  <button type="button" data-quick-day="7">Last 7 days</button>
+                  <button type="button" data-quick-day="30">Last 30 days</button>
+                </div>
+                <h3 id="quickRollingHeading">Rolling from now</h3>
+                <div class="quick-range-options" role="group" aria-labelledby="quickRollingHeading">
+                  <button type="button" data-quick-minutes="5">Last 5 minutes</button>
+                  <button type="button" data-quick-minutes="15">Last 15 minutes</button>
+                  <button type="button" data-quick-minutes="30">Last 30 minutes</button>
+                  <button type="button" data-quick-minutes="60">Last 1 hour</button>
+                  <button type="button" data-quick-minutes="180">Last 3 hours</button>
+                  <button type="button" data-quick-minutes="360">Last 6 hours</button>
+                  <button type="button" data-quick-minutes="720">Last 12 hours</button>
+                  <button type="button" data-quick-minutes="1440">Last 24 hours</button>
+                  <button type="button" data-quick-minutes="2880">Last 48 hours</button>
+                </div>
+              </section>
+              <div class="date-panel-actions">
+                <button id="closeDatePicker" type="button">Cancel</button>
+                <button id="applyDateRange" class="primary" type="submit">Apply</button>
+              </div>
+            </form>
           </details>
         </div>
         <div class="channel-filter">
@@ -56,7 +90,7 @@
           </details>
         </div>
         <div class="filter-actions">
-          {{ date_presets('header') }}
+          <button id="todayShortcut" type="button" hidden>Today</button>
           <button id="apply" class="primary" type="button">Apply</button>
         </div>
       </section>

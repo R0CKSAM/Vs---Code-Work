@@ -36,8 +36,8 @@ UNRESOLVED = POLL_ERRORS | {"end_pending"}
 INACTIVE_POLL = {"no_live_streams", "stream_ended"}
 
 
-def chart_band(days):
-    if days == 1:
+def chart_band(days, minutes=None):
+    if days == 1 or (minutes is not None and minutes <= 1440):
         return 1
     if days <= 7:
         return 5
@@ -374,14 +374,14 @@ class Archive:
             "readings": readings,
         }
 
-    def report(self, start, end, selected, today, *, all_videos=False, progress=None):
+    def report(self, start, end, selected, today, *, time_band=(0, 1439), all_videos=False, progress=None):
         available = set(self.dates())
         missing, labels, streams = [], {}, {}
         channel_minutes = defaultdict(dict)
         combined = defaultdict(lambda: [0, 0])
         errors = 0
-        start_at = datetime.combine(start, time.min)
-        last_at = datetime.combine(end, time(23, 59))
+        start_at = datetime.combine(start, time.min) + timedelta(minutes=time_band[0])
+        last_at = datetime.combine(end, time.min) + timedelta(minutes=time_band[1])
         if end >= today.date():
             last_at = min(last_at, today.replace(second=0, microsecond=0, tzinfo=None))
         before = last_at + timedelta(minutes=1)
@@ -395,8 +395,8 @@ class Archive:
             if not rows:
                 missing.append(day.isoformat())
                 continue
-            if rows[-1][0] >= before:
-                rows = DaySamples(row for row in rows if row[0] < before)
+            if rows[0][0] < start_at or rows[-1][0] >= before:
+                rows = DaySamples(row for row in rows if start_at <= row[0] < before)
             observed, minutes_by_channel, videos_by_channel = rows.overview
             tracked = observed.intersection(selected) if selected else observed
             if not tracked:

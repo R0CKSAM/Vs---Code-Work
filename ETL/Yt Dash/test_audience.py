@@ -155,6 +155,55 @@ class AudienceAudit(unittest.TestCase):
                 for mode in ("channel", "video"):
                     self.assertEqual([group["minutes"] for group in query("changes", mode=mode)["groups"]], [5, 15, 60])
 
+    def test_time_band_limits_reports_export_and_drilldown(self):
+        self.login()
+        key = "indiatv"
+        window = dict(from_time="00:08", to_time="00:12")
+        report = self.response("/api/report", [key], **window).json
+        self.assertEqual((report["range_start"], report["range_end"], report["total_minutes"]),
+                         ("2026-12-02T00:08", "2026-12-02T00:12", 5))
+        counts = [expected(key, minute) for minute in range(8, 13)]
+        self.assertEqual(report["channel_series"][key], counts)
+        self.assertEqual(report["channels"][0]["average"], sum(counts) / 5)
+        self.assertEqual(report["peak_total"], counts[-1])
+        self.assertEqual(report["channel_summaries"][key]["daily"][0]["minutes"], 5)
+        self.assertEqual(report["videos"][0]["peak"], counts[-1])
+        csv_data = self.response("/api/export", [key], **window).get_data(as_text=True).lstrip("\ufeff")
+        rows = list(csv.DictReader(io.StringIO(csv_data)))
+        self.assertEqual([int(row["reported_concurrency"]) for row in rows], counts)
+        self.assertEqual([row["minute_ist"] for row in rows],
+                         [f"2026-12-02 00:{i:02d}" for i in range(8, 13)])
+        share = self.response("/api/insights/share", [key], **window).json
+        self.assertEqual((share["time"], share["total"]), ("00:12", counts[-1]))
+        compare = self.response("/api/insights/compare", [key], **window).json
+        self.assertEqual([point[0] for point in compare["points"]], [f"00:{i:02d}" for i in range(8, 13)])
+        health = self.response("/api/insights/health", [key], **window).json
+        self.assertEqual((health["rows"][0]["elapsed"], health["rows"][0]["samples"]), (5, 5))
+        detail = self.response("/api/insights/videos", [key], video_channel=key, video="video-" + key, **window).json
+        self.assertEqual([point[1] for point in detail["points"]], counts)
+        self.assertEqual(detail["detail"]["peak_at"], "2026-12-02T00:12:35")
+
+    def test_rolling_window_crosses_midnight_and_historical_cache_keeps_time_band(self):
+        self.login()
+        earlier = TODAY - timedelta(days=1)
+        cross = self.response("/api/report", ["indiatv"], last_minutes=23).json
+        self.assertEqual(cross["selection"], {"from": earlier.isoformat(), "to": TODAY.isoformat(),
+                                              "fromTime": "23:58", "toTime": "00:20"})
+        self.assertEqual((cross["total_minutes"], cross["band"]), (23, 1))
+        self.assertEqual(cross["range_start"], "2026-12-01T23:58")
+        self.assertIsNone(cross["trend"][0][1])
+        self.assertEqual(cross["latest_minute"], "2026-12-02T00:20")
+        for clock in ("00:05", "00:14", "00:05"):
+            historical = self.response("/api/report", ["indiatv"], start=earlier, end=earlier,
+                                       from_time=clock, to_time=clock).json
+            self.assertEqual(historical["total_minutes"], 1)
+            self.assertEqual(historical["latest_minute"], f"2026-12-01T{clock}")
+        for invalid in ({"from_time": "24:00"}, {"from_time": "00:20", "to_time": "00:19"},
+                        {"from_time": "00:21"},
+                        {"last_minutes": 0}):
+            query = {"from": TODAY.isoformat(), "to": TODAY.isoformat(), **invalid}
+            self.assertEqual(self.client.get("/api/report", query_string=query).status_code, 400)
+
     def test_share_compares_only_selected_channels_at_their_latest_shared_minute(self):
         first, second, other = KEYS[:3]
         samples = DaySamples([

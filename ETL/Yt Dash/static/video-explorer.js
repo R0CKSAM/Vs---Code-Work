@@ -140,9 +140,7 @@
     pane.style.setProperty("--channel-color", channelColor(item.channel_key, item.channel));
     el("videoDetailTitle").textContent = item.title || item.video;
     el("videoDetailChannel").textContent = item.channel + " · " + item.video;
-    const end = statusDate.format(new Date(scope.to));
-    el("videoDetailRange").textContent = (scope.from === scope.to ? end :
-      statusDate.format(new Date(scope.from)) + " – " + end) + " · IST";
+    el("videoDetailRange").textContent = rangeLabel(scope) + " · IST";
     const link = el("watchVideo");
     link.hidden = !/^[a-zA-Z0-9_-]{11}$/.test(item.video);
     if (!link.hidden) link.href = "https://www.youtube.com/watch?v=" + item.video;
@@ -292,10 +290,9 @@
     }
     const controller = new AbortController();
     const {item} = chosen;
-    const params = new URLSearchParams({
-      from: scope.from, to: scope.to, video: item.video, video_channel: item.channel_key,
-    });
-    for (const key of scope.channels) params.append("channel", key);
+    const params = reportParameters(scope);
+    params.set("video", item.video);
+    params.set("video_channel", item.channel_key);
     if (!quiet) {
       clearDetail();
       setMessage("");
@@ -371,9 +368,16 @@
       scope = null;
     },
     paint(items, selection) {
+      const windowMoved = scope && ["from", "to", "fromTime", "toTime"].some(key => scope[key] !== selection[key]);
       scope = selection;
       const mapping = JSON.stringify(items);
-      if (mapping === signature) return;
+      if (mapping === signature) {
+        if (windowMoved && chosen) {
+          updateTitle();
+          loadDetail(true);
+        }
+        return;
+      }
       signature = mapping;
       const focus = rows.contains(document.activeElement) ? document.activeElement.closest("tr")?.dataset.videoKey : null;
       const scroll = list.scrollTop;
@@ -393,7 +397,7 @@
           const changed = next.last !== chosen.item.last || next.peak !== chosen.item.peak || next.average !== chosen.item.average;
           chosen.item = next;
           updateTitle();
-          if (changed) loadDetail(true);
+          if (changed || windowMoved) loadDetail(true);
         }
       }
     },

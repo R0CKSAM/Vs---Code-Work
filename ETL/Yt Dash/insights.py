@@ -33,10 +33,11 @@ def minute_parts(index):
 
 
 class Day:
-    def __init__(self, samples, labels, errors, end_minute):
+    def __init__(self, samples, labels, errors, end_minute, start_minute=0):
         self.samples = samples
         self.labels = labels
         self.errors = errors
+        self.start_minute = start_minute
         self.end_minute = end_minute
         self.channels = defaultdict(dict)
         self.videos = defaultdict(dict)
@@ -45,7 +46,7 @@ class Day:
         self.health = defaultdict(lambda: {
             "sample_minutes": set(), "no_live_minutes": set(), "error_minutes": set(), "latest": None,
         })
-        scoped = [row for row in samples if row[0].hour * 60 + row[0].minute <= end_minute]
+        scoped = [row for row in samples if start_minute <= row[0].hour * 60 + row[0].minute <= end_minute]
         for stamp, channel, video, title, count, status in scoped:
             index = stamp.hour * 60 + stamp.minute
             health = self.health[channel]
@@ -87,22 +88,24 @@ class Insights:
         self.lock = Lock()
         self.cache = {}
 
-    def get_day(self, day, now, available, selected):
-        end_minute = now.hour * 60 + now.minute if day == now.date() else 1439
+    def get_day(self, day, now, available, selected, start_minute=0, end_minute=1439):
+        if day == now.date():
+            end_minute = min(end_minute, now.hour * 60 + now.minute)
         if day not in available:
-            return Day([], {}, 0, end_minute)
+            return Day([], {}, 0, end_minute, start_minute)
         rows, names, errors = self.archive.day(day, selected)
         key = day, frozenset(selected)
         with self.lock:
             cached = self.cache.get(key)
-            if cached is None or cached.samples is not rows or cached.end_minute != end_minute:
-                cached = Day(rows, names, errors, end_minute)
+            if (cached is None or cached.samples is not rows
+                    or cached.end_minute != end_minute or cached.start_minute != start_minute):
+                cached = Day(rows, names, errors, end_minute, start_minute)
                 if len(self.cache) >= 40 and key not in self.cache:
                     self.cache.pop(next(iter(self.cache)))
                 self.cache[key] = cached
             return cached
 
-    def report(self, tab, start, end, selected, now, params, *, progress=None):
+    def report(self, tab, start, end, selected, now, params, *, time_band=(0, 1439), progress=None):
         available = set(self.archive.dates())
         requested = [end] if tab in {"compare", "share"} else list(days_between(start, end))
         history = list(days_between(end - timedelta(days=7), end - timedelta(days=1))) if tab == "compare" else []
@@ -113,7 +116,11 @@ class Insights:
                 scope = (channel,)
         dates = history + requested
         readings = read_report_days(
-            self.archive, dates, lambda day: self.get_day(day, now, available, scope), progress,
+            self.archive, dates,
+            lambda day: self.get_day(day, now, available, scope,
+                                     time_band[0] if day == start and day >= requested[0] else 0,
+                                     time_band[1] if day == end else 1439),
+            progress,
         )
         data = dict(zip(dates, readings))
         labels = {key: name for item in data.values() for key, name in item.labels.items()}
@@ -152,7 +159,7 @@ def compare(data, days, keys, _labels, _params):
     current = data[target].combined(keys)
     previous = history[-1]
     points = []
-    for i in range(data[target].end_minute + 1):
+    for i in range(data[target].start_minute, data[target].end_minute + 1):
         reference = [values[i] for values in history if i in values]
         points.append([format_minute(i), current.get(i), previous.get(i),
                        median(reference) if len(reference) >= 3 else None, len(reference)])
@@ -219,14 +226,15 @@ def video_timeline(data, days, keys, _labels, params):
     daily_peaks = [data[day].video_peaks[choice] for day in days if choice in data[day].video_peaks] if channel in keys else []
     if not daily_peaks:
         return {"detail": None, "points": [], "last_reading": None, "last_count": None}
-    band = chart_band(len(days))
     start = datetime.combine(days[0], time.min)
+    start_offset = data[days[0]].start_minute
     end_offset = (len(days) - 1) * 1440 + data[days[-1]].end_minute
+    band = chart_band(len(days), end_offset - start_offset + 1)
     peaks, last_offset, last_count = {}, -1, None
     for day_offset, day in enumerate(days):
         for minute, count in data[day].videos.get(choice, {}).items():
             offset = day_offset * 1440 + minute
-            bucket = offset // band * band
+            bucket = start_offset + (offset - start_offset) // band * band
             peaks[bucket] = max(count, peaks.get(bucket, 0))
             if offset > last_offset:
                 last_offset, last_count = offset, count
@@ -234,7 +242,7 @@ def video_timeline(data, days, keys, _labels, params):
     def label(offset):
         return (start + timedelta(minutes=offset)).isoformat(timespec="minutes")
 
-    series = [[label(offset), peaks.get(offset)] for offset in range(0, end_offset + 1, band)]
+    series = [[label(offset), peaks.get(offset)] for offset in range(start_offset, end_offset + 1, band)]
     last_reading = label(last_offset) if last_offset >= 0 else None
     peak = max((reading for reading in daily_peaks if reading is not None), key=lambda reading: reading[0], default=None)
     detail = {
@@ -253,7 +261,7 @@ def health(data, days, keys, labels, _params):
                "inactive": 0, "elapsed": 0, "latest": None}
         for day in days:
             item = data[day]
-            row["elapsed"] += item.end_minute + 1
+            row["elapsed"] += max(0, item.end_minute - item.start_minute + 1)
             stats = item.health.get(key)
             if stats:
                 row["samples"] += len(stats["sample_minutes"])

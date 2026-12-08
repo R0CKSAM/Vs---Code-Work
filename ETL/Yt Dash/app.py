@@ -35,6 +35,7 @@ MAX_PASSWORD_LENGTH = 256
 HISTORICAL_SNAPSHOT_TTL = 60
 HISTORICAL_SNAPSHOT_ENTRIES = 1_000_000
 PROGRESS_ID = re.compile(r"[0-9a-f]{32}")
+REPORT_CLOCK = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
 SUPER_ADMIN_EMAIL = "smarth.sarin@vetostreaming.com"
 EMAIL_PATTERN = re.compile(
     r"[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*"
@@ -497,21 +498,43 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False, 
 
     def report_selection():
         now = datetime.now(IST)
+        if "last_minutes" in request.args:
+            minutes = request.args.get("last_minutes", type=int)
+            if minutes is None or not 1 <= minutes <= 2880:
+                abort(400, description="Choose a rolling range of up to 2,880 minutes.")
+            end = now
+            start = end - timedelta(minutes=minutes - 1)
+            time_band = (start.hour * 60 + start.minute, end.hour * 60 + end.minute)
+            return start.date(), end.date(), selected_channels(), now, time_band
         try:
             start, end = (date.fromisoformat(request.args[key]) for key in ("from", "to"))
         except (KeyError, ValueError):
             abort(400, description="Choose a valid start and end date.")
         if end < start or end > now.date() or start.year < 2000:
             abort(400, description="Choose a valid date range ending no later than today IST.")
-        return start, end, selected_channels(), now
+        clocks = [request.args.get(key, default) for key, default in (("from_time", "00:00"), ("to_time", "23:59"))]
+        if any(not REPORT_CLOCK.fullmatch(clock) for clock in clocks):
+            abort(400, description="Enter valid IST times in HH:MM format.")
+        time_band = tuple(int(clock[:2]) * 60 + int(clock[3:]) for clock in clocks)
+        if start == end and time_band[1] < time_band[0]:
+            abort(400, description="The end time must be at or after the start time.")
+        if start == now.date() and time_band[0] > now.hour * 60 + now.minute:
+            abort(400, description="The selected From time has not started in IST.")
+        return start, end, selected_channels(), now, time_band
+
+    def selection_payload(start, end, time_band):
+        return {"from": start.isoformat(), "to": end.isoformat(),
+                **{key: f"{minute // 60:02d}:{minute % 60:02d}"
+                   for key, minute in zip(("fromTime", "toTime"), time_band)}}
 
     def get_report(*, all_videos=False, progress=None):
         nonlocal historical_snapshot
-        start, end, selected, now = report_selection()
+        start, end, selected, now, time_band = report_selection()
         if end == now.date():
-            return archive.report(start, end, selected, now, all_videos=all_videos, progress=progress), start, end, now
+            result = archive.report(start, end, selected, now, time_band=time_band, all_videos=all_videos, progress=progress)
+            return result, start, end, now, time_band
 
-        key = start, end, frozenset(selected)
+        key = start, end, frozenset(selected), time_band
         with snapshot_lock:
             snapshot = historical_snapshot
             if snapshot and monotonic() >= snapshot[1]:
@@ -520,14 +543,14 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False, 
             result = snapshot[2].copy()
         else:
             # Overview and CSV can use the same historical counts and dates.
-            result = archive.report(start, end, selected, now, all_videos=True, progress=progress)
+            result = archive.report(start, end, selected, now, time_band=time_band, all_videos=True, progress=progress)
             size = len(result["points"]) + sum(map(len, result["channel_minutes"].values()))
             if not result["read_errors"] and size <= HISTORICAL_SNAPSHOT_ENTRIES:
                 with snapshot_lock:
                     historical_snapshot = key, monotonic() + HISTORICAL_SNAPSHOT_TTL, result.copy()
         if not all_videos:
             result["videos"] = result["videos"][:100]
-        return result, start, end, now
+        return result, start, end, now, time_band
 
     @app.get("/api/progress/<progress_id>")
     @require_login
@@ -556,29 +579,31 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False, 
             abort(404)
         if not can_view_insight(tab):
             abort(403)
-        start, end, selected, now = report_selection()
+        start, end, selected, now, time_band = report_selection()
         params = {"mode": "video" if request.args.get("mode") == "video" else "channel"}
-        return jsonify(insights.report(tab, start, end, selected, now, params, progress=progress))
+        result = insights.report(tab, start, end, selected, now, params, time_band=time_band, progress=progress)
+        result["selection"] = selection_payload(start, end, time_band)
+        return jsonify(result)
 
     @app.get("/api/insights/videos")
     @require_login
     @track_report_progress
     def video_timeline(*, progress=None):
-        start, end, selected, now = report_selection()
+        start, end, selected, now, time_band = report_selection()
         params = {key: request.args.get(key, "")[:160] for key in ("video", "video_channel")}
         if not all(params.values()):
             abort(400, description="Choose a video and a channel.")
-        return jsonify(insights.report("videos", start, end, selected, now, params, progress=progress))
+        return jsonify(insights.report("videos", start, end, selected, now, params, time_band=time_band, progress=progress))
 
     @app.get("/api/report")
     @require_login
     @track_report_progress
     def report(*, progress=None):
-        result, start, end, now = get_report(all_videos=request.args.get("catalog") == "all", progress=progress)
+        result, start, end, now, time_band = get_report(all_videos=request.args.get("catalog") == "all", progress=progress)
         points = result.pop("points")
         per_channel = result.pop("channel_minutes")
         day_count = (end - start).days + 1
-        band = chart_band(day_count)
+        band = chart_band(day_count, len(points))
         observed = [point for point in points if point[1] is not None]
         latest = observed[-1] if observed else None
         peak = max(observed, key=lambda entry: entry[1], default=None)
@@ -606,13 +631,14 @@ def create_app(directory=ROOT / "instance", archive_root=ARCHIVE, secure=False, 
             range_start=points[0][0].isoformat(timespec="minutes") if points else None,
             range_end=points[-1][0].isoformat(timespec="minutes") if points else None,
             now=now.replace(tzinfo=None).isoformat(timespec="seconds"),
+            selection=selection_payload(start, end, time_band),
         )
         return jsonify(result)
 
     @app.get("/api/export")
     @require_login
     def export():
-        result, start, end, _now = get_report()
+        result, start, end, _now, _time_band = get_report()
         # Channel names originate from files and must remain text in spreadsheet software.
         labels = [channel["name"] for channel in result["channels"]]
         columns = ["'" + label if label.lstrip().startswith(("=", "+", "-", "@")) else label for label in labels]
