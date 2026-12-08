@@ -107,6 +107,7 @@ def calculate(con, start, now, filters, allowed):
     sql = f'''WITH scoped AS MATERIALIZED (
       SELECT *, nullif(device_id, '') AS dev, nullif(session_id, '') AS sess,
         nullif(cliIP, '') AS ip,
+        (ends_with(reqPath, '.ts') AND regexp_matches(reqPath, '[-_][0-9]+\\.ts$')) AS segment,
         (ends_with(reqPath, '.ts') AND try_cast(statusCode AS INTEGER) IN (200,206)
          AND regexp_matches(reqPath, '[-_][0-9]+\\.ts$')) AS eligible,
         ({master}) AS master
@@ -126,13 +127,16 @@ def calculate(con, start, now, filters, allowed):
       count(*) FILTER (WHERE eligible),
       count(*) FILTER (WHERE eligible AND coalesce(channel_name,'') != ''),
       count(*) FILTER (WHERE coalesce(mapped_channel,'Other') != 'Other'),
-      count(*) FILTER (WHERE coalesce(mapped_channel,'Other') = 'Other')
+      count(*) FILTER (WHERE coalesce(mapped_channel,'Other') = 'Other'),
+      round(count(*) FILTER (WHERE segment)*6/3600.0, 2),
+      count(*) FILTER (WHERE segment)
       FROM scoped'''
     row = con.execute(sql, [*MASTER_NAMES, start, now, *params]).fetchone()
     return {**dict(zip(KPI_KEYS, row[:9])), 'matched_requests': row[9],
             'latest_request': row[10], 'requests_with_device_id': row[11],
             'eligible_segments': row[12], 'segments_with_channel_name': row[13],
-            'mapped_channel_requests': row[14], 'unmapped_channel_requests': row[15]}
+            'mapped_channel_requests': row[14], 'unmapped_channel_requests': row[15],
+            'hours_200_206':row[7], 'hours_all_http':row[16], 'eligible_segments_all_http':row[17]}
 
 
 def calculate_series(con, start, end, filters, allowed, interval=60):

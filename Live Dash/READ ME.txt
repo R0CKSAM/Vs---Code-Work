@@ -72,7 +72,8 @@ calculated time and workspace footer text are in the Home menu. Scroll down in
 the menu to see them; status details start expanded and continue updating.
 Applied filter chips stay visible. Coverage summaries are visible; full explanations are under
 Data notes. On wide screens the channel charts share a row and KPIs use two rows.
-Overview, Channels, Geography, Platforms & OS, Networks, and Data status are separate views.
+Overview, Channels, Geography, Platforms & OS, Networks, and VOD are separate views.
+Data freshness remains available in the Home menu.
 Only the selected view's charts load/refresh. Main filters apply to every view;
 Filters cannot collapse. Brief server snapshots reuse identical
 queries across viewers. Pause auto-refresh affects the screen, not ingestion.
@@ -354,3 +355,16 @@ VOD PERFORMANCE AND CMS CATALOGUE (8 December 2026)
   midnight. The CMS export does not restore missing request history, deleted videos,
   earlier titles, or video keys that are absent from the export. Unknowns remain visible.
   Refresh is user initiated, not a scheduled daily job. No shared lake files are changed.
+
+
+TOTAL SESSION DURATION HTTP SELECTOR (8 DECEMBER 2026)
+The Total Session Duration card defaults to All HTTP. Its selector switches
+instantly to 200 / 206, without another query, and remembers the browser choice.
+Both values count matching numbered .ts paths at six seconds per request, divided
+by 3600 and rounded to two decimal places. All dashboard filters still apply;
+selecting All HTTP does not remove an HTTP-status filter already set in the header.
+All HTTP includes unsuccessful responses, so this is estimated request duration.
+The metrics API provides hours_all_http, hours_200_206 and eligible_segments_all_http.
+The legacy hours field, average-watch-time and graph definitions retain their
+existing success-only scope. Calculation tests cover 301/404/500, filtered and
+empty scopes, non-segment paths, and compatibility with existing KPI values.

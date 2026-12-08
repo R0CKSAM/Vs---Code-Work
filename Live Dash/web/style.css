@@ -142,9 +142,17 @@ svg[data-inspecting=true] .chart-cursor,svg[data-inspecting=true] .chart-selecte
 @media(max-width:680px){.dashboard-shell .intro .actions{display:grid;grid-template-columns:1fr 1fr}.dashboard-shell .intro .actions button{min-height:44px}.dashboard-shell .refresh-interval{grid-column:1/-1;justify-content:flex-end;font-size:14px}.dashboard-shell .refresh-interval select{min-height:44px;font-size:16px;width:110px}}
 
 /* Give the KPI values stronger visual priority than labels and units. */
-.dashboard-shell .card .number{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:7px;row-gap:2px;font-weight:900;font-size:clamp(2rem,2.6vw,2.4rem);letter-spacing:-.7px;line-height:1.2}
+.dashboard-shell .card{container-type:inline-size}
+.dashboard-shell .card h2{font-weight:800;font-size:14px;line-height:1.4;min-height:0;overflow-wrap:anywhere}
+.dashboard-shell .card .number{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:7px;row-gap:2px;font-weight:900;font-size:min(clamp(2.25rem,18cqi,3rem),calc(100cqi / var(--number-width,6)));letter-spacing:-.7px;line-height:1.2}
 .dashboard-shell .card .number .unit{margin-left:0;font-weight:500;font-size:14px}
-@media(max-width:680px){.dashboard-shell .card .number{font-size:2rem}}
+.dashboard-shell .kpi-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.dashboard-shell .kpi-heading h2{flex:1;min-width:120px}
+.dashboard-shell .kpi-heading select{width:auto;min-height:30px;max-width:100%;padding:4px 22px 4px 7px;font-size:12px;font-weight:600;border:1px solid #c6d6e8;border-radius:7px;background:#f2f7fd;color:#143457;cursor:pointer}
+.dashboard-shell .kpi-heading select:hover{border-color:#2869a5;background:#e8f2fc}
+.dashboard-shell .kpi-heading select:focus-visible{outline:2px solid #ed6b21;outline-offset:2px}
+@media(max-width:680px){.dashboard-shell .kpi-heading select{min-height:36px;font-size:13px}}
+@media(max-width:680px){.dashboard-shell .card .number{font-size:min(clamp(1.8rem,18cqi,2.75rem),calc(100cqi / var(--number-width,6)))}}
 
 /* Refresh belongs to the header; filters and freshness share a compact row. */
 .dashboard-shell .header-refresh{display:flex;flex-direction:row;align-items:center;justify-content:flex-end;gap:8px;flex-shrink:0}

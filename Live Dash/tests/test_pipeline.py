@@ -60,6 +60,24 @@ class PipelineChecks(unittest.TestCase):
         self.assertIsNone(m['avg_minutes'])
         self.assertEqual(len(self.store.options('statusCode','',[])),4)
 
+    def test_duration_all_http_and_success_only_share_segment_and_filter_rules(self):
+        rows=[record(self.now,'','','error-ip','ua','/x/chunk-99.ts',str(code))
+              for code in (301,404,500) for _ in range(200)]
+        rows += [record(self.now,'','','error-ip','ua',path,'500')
+                 for path in ('/x/chunk.ts','/x/master.m3u8','/x/chunk-9.ts.bak')]
+        for row in rows:row['_file']='errors.gz'
+        self.store.discover([{'key':'errors.gz','etag':'b','size':100,'stamp':self.now,'partition_day':bounds()[0]}])
+        self.store.publish([('errors.gz','b',1,rows,0,0,'')])
+        m=self.store.metrics([])
+        self.assertEqual(m['hours_all_http'],1.01)
+        self.assertEqual(m['hours_200_206'],m['hours'])
+        self.assertEqual(m['hours_200_206'],0.01)
+        self.assertEqual((m['eligible_segments_all_http'],m['eligible_segments']),(605,4))
+        m=self.store.metrics([{'field':'statusCode','op':'=','value':'500'}])
+        self.assertEqual((m['hours_all_http'],m['hours_200_206']),(0.33,0))
+        m=self.store.metrics([{'field':'cliIP','op':'=','value':'absent'}])
+        self.assertEqual((m['hours_all_http'],m['hours_200_206']),(0,0))
+
     def test_idempotent_files_changed_file_and_restart(self):
         self.store.publish([('one.gz','a',1,self.rows,0,0,'')])
         self.assertEqual(self.store.metrics([])['matched_requests'],7)

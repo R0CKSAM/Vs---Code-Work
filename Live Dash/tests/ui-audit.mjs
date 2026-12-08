@@ -25,7 +25,7 @@ try{
  await call('Page.enable');await call('Runtime.enable');await call('Emulation.setFocusEmulationEnabled',{enabled:true});await call('Emulation.setDeviceMetricsOverride',{width:1920,height:1000,deviceScaleFactor:1,mobile:false});
  await navigate('/');await signIn(credentials.admin,credentials.password);await wait("document.querySelectorAll('.card').length===9&&!document.body.classList.contains('busy')&&!document.body.classList.contains('is-loading')",'Dashboard');await evaluate("document.getElementById('auto').click()");await sleep(250);
  result.views={};
- const ready={overview:"document.querySelectorAll('#audience-chart .chart-line').length>0",channels:"document.querySelectorAll('#playtime-panel .multi-line').length>0",geo:"document.querySelectorAll('#geo-users-chart [data-bar]').length>0",clients:"document.querySelectorAll('#platform-ips-chart [data-bar]').length>0",networks:"document.querySelectorAll('#network-chart [data-bar]').length>0",vod:"document.querySelectorAll('#vod-content tr').length>0",pipeline:'true'};
+ const ready={overview:"document.querySelectorAll('#audience-chart .chart-line').length>0",channels:"document.querySelectorAll('#playtime-panel .multi-line').length>0",geo:"document.querySelectorAll('#geo-users-chart [data-bar]').length>0",clients:"document.querySelectorAll('#platform-ips-chart [data-bar]').length>0",networks:"document.querySelectorAll('#network-chart [data-bar]').length>0",vod:"document.querySelectorAll('#vod-content tr').length>0"};
  for(const name of Object.keys(ready)){
   await view(name);await wait(ready[name]+"&&!document.body.classList.contains('is-loading')",name+' ready');await sleep(220);
   result.views[name]={};

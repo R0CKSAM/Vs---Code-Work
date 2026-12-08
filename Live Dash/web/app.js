@@ -8,7 +8,7 @@ const definitions = [
  ['returning_devices','Total Returning Users','Device ID · app data','','More than one app session today'],
  ['ip_ua_sessions','Total Sessions','Unique IP + User Agent','','Distinct IP and UA pairs'],
  ['views','Total Views','Master manifest requests','','All matching HTTP statuses'],
- ['hours','Total Session Duration','Estimated from 6-second TS requests','hours','Eligible numbered segments · HTTP 200 / 206'],
+ ['hours','Total Session Duration','Estimated from 6-second TS requests','hours','Numbered TS segments · all HTTP statuses'],
  ['avg_minutes','Avg Watch Time per User','Unique IP · eligible channel segments','minutes','Uses IPs with eligible channel-name segments']
 ];
 const labels = {mapped_channel:'Channel · approved mapping',channel_candidate:'Channel path candidate',channel_tag_source:'Channel tag matched by',reqHost:'Host / CDN domain',stream_path:'Stream / path ID',channel_name:'Channel name · app parameter',
@@ -84,16 +84,34 @@ function scheduleRefresh(){
  if(running&&sessionReady&&!document.hidden)timer=setInterval(()=>{if(running&&!document.hidden)refresh();},refreshSeconds*1000);
 }
 let activeView='overview';
-const viewNames={vod:['VOD performance.','Compare videos, categories and audience.'],overview:['Overview','The numbers that matter, from midnight to now.'],channels:['Channel performance.','Compare playtime and audience across your channels.'],geo:['Where people watch.','Explore reported countries, states and cities.'],clients:['How people watch.','Distinct client IPs by platform and operating system.'],networks:['The networks behind your audience.','Explore ISPs, network providers and autonomous systems.'],pipeline:['Your data status.','Check freshness, coverage and how the numbers are calculated.']};
+const viewNames={vod:['VOD performance.','Compare videos, categories and audience.'],overview:['Overview','The numbers that matter, from midnight to now.'],channels:['Channel performance.','Compare playtime and audience across your channels.'],geo:['Where people watch.','Explore reported countries, states and cities.'],clients:['How people watch.','Distinct client IPs by platform and operating system.'],networks:['The networks behind your audience.','Explore ISPs, network providers and autonomous systems.']};
 const fmt = (v, decimal=0) => new Intl.NumberFormat('en-IN',{maximumFractionDigits:decimal}).format(v);
 const clock = ts => ts ? new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(ts*1000))+' IST' : '—';
+let durationMode='all',durationEmpty=false;
+try{if(localStorage.getItem('stream-duration-http')==='200-206')durationMode='200-206';}catch{}
 for(const [key,title,definition,unit,note] of definitions){
  const card=document.createElement('article');card.className='card';
- const heading=document.createElement('h2');heading.textContent=title;
- const def=document.createElement('p');def.className='definition';def.textContent=definition;
+ const heading=document.createElement('h2');heading.textContent=title+' - '+definition;
  const num=document.createElement('div');num.className='number';num.id=key;num.textContent='—';
  const foot=document.createElement('p');foot.className='note';foot.textContent=note;
- card.append(heading,def,num,foot);$('kpis').append(card);
+ card.append(heading,num,foot);$('kpis').append(card);
+ if(key==='hours'){
+  const row=document.createElement('div');row.className='kpi-heading';heading.replaceWith(row);row.append(heading);
+  const select=document.createElement('select');select.id='duration-http';select.setAttribute('aria-label','Session duration HTTP statuses');
+  select.append(new Option('All HTTP','all'),new Option('200 / 206','200-206'));select.value=durationMode;row.append(select);
+  select.onchange=()=>{durationMode=select.value;try{localStorage.setItem('stream-duration-http',durationMode);}catch{}if(lastData)renderDuration(lastData);};
+ }
+}
+function setKpiNumber(node,label){
+ node.replaceChildren(document.createTextNode(label));
+ node.style.setProperty('--number-width',Math.max(1,String(label).length*.62));
+}
+function renderDuration(m){
+ const all=durationMode==='all',value=all?m.hours_all_http:(m.hours_200_206??m.hours),node=$('hours');
+ setKpiNumber(node,durationEmpty||value===undefined?'—':value===null?'N/A':fmt(value,2));
+ if(!durationEmpty&&value!=null&&m.matched_requests>0){const unit=document.createElement('span');unit.className='unit';unit.textContent='hours';node.append(unit);}
+ const note=node.parentElement.querySelector('.note');note.textContent=all?'Numbered TS segments · all HTTP statuses':'Numbered TS segments · HTTP 200 / 206';
+ note.title='Estimated at six seconds per matching numbered .ts request. The HTTP selection applies to this KPI and respects the dashboard filters.';
 }
 async function api(path,query={}){
  const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),60000);
@@ -125,16 +143,14 @@ function renderStatus(s,m){
  $('watermark').textContent='Latest request: '+clock(m.latest_request)+(lag!==null?' · '+fmt(Math.max(0,lag/60),1)+' min behind':'');
  $('scope').textContent='Today · '+s.day+' · 00:00 IST to now'+(filters.length?' · '+filters.length+' active filter'+(filters.length>1?'s':''):' · All channels');
  $('matched').textContent=fmt(m.matched_requests)+' matching requests';
- $('tagging-note').textContent=m.mapped_channel_requests!==undefined?'Channel tags: '+fmt(m.mapped_channel_requests)+' mapped requests · '+fmt(m.unmapped_channel_requests)+' Other / unmapped. Approved labels group the cards and graph; app channel_name stays separate.':'Channel labels will appear after the service update.';
- $('channel-quality').textContent=`App device IDs on ${fmt(m.requests_with_device_id)} / ${fmt(m.matched_requests)} requests. Of ${fmt(m.eligible_segments)} eligible TS requests, ${fmt(m.segments_with_channel_name)} have channel_name. Empty channel names are not inferred from a host or path for the watch-time average.`;
- $('diagnostics').textContent=`Last complete S3 scan: ${clock(s.last_scan)}${s.last_scan_seconds?' ('+fmt(s.last_scan_seconds,1)+' seconds)':''}. ${fmt(s.outside_today_rows)} out-of-day rows ignored. ${fmt(s.rejected_rows)} invalid rows. ${fmt(s.failed_files)} file errors awaiting automatic retry.`;
  const messages=[s.scan_error,s.ingest_error,s.failed_files?'Some files failed to load and will retry automatically. Totals may be incomplete.':'',s.rejected_rows?'Some log rows could not be parsed. See logs/live-dash.log.':''].filter(Boolean);
  showError(messages.join(' '));
  for(const [key,,,unit] of definitions){
-  const node=$(key);node.replaceChildren();
-  node.append(document.createTextNode(!s.current_requests&&!s.backfill_complete?'—':m[key]===null?'N/A':fmt(m[key],key==='hours'||key==='avg_minutes'?2:0)));
+  const node=$(key);
+  setKpiNumber(node,!s.current_requests&&!s.backfill_complete?'—':m[key]===null?'N/A':fmt(m[key],key==='hours'||key==='avg_minutes'?2:0));
   if(unit&&m.matched_requests>0&&m[key]!==null){const span=document.createElement('span');span.className='unit';span.textContent=unit;node.append(span);}
  }
+ durationEmpty=!s.current_requests&&!s.backfill_complete;renderDuration(m);
  const averageNote=$('avg_minutes').parentElement.querySelector('.note');
  averageNote.textContent=m.eligible_segments?'Channel-name coverage: '+fmt(m.segments_with_channel_name/m.eligible_segments*100,2)+'% of eligible segments':'No eligible channel segments loaded';
  const limited=m.eligible_segments>0&&m.segments_with_channel_name/m.eligible_segments<.95;
