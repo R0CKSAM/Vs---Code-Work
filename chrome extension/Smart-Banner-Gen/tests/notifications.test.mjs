@@ -5,17 +5,18 @@ import vm from 'node:vm';
 const source=fs.readFileSync(new URL('../background.js',import.meta.url),'utf8');
 
 function fixture(){
- const data={},calls=[],listeners={},workspace='chrome-extension://fixture/workspace.html';
+ const data={},calls=[],listeners={},active={},workspace='chrome-extension://fixture/workspace.html';
  const event=name=>({addListener:fn=>{listeners[name]=fn;}});
  const chrome={
   action:{onClicked:event('action'),setBadgeText:async value=>calls.push(['badge',value]),setBadgeBackgroundColor:async()=>{},setTitle:async()=>{}},
   runtime:{getURL:s=>'chrome-extension://fixture/'+s,onInstalled:event('install'),onMessage:event('message')},
   storage:{local:{get:async()=>structuredClone(data),set:async value=>Object.assign(data,structuredClone(value))}},
-  notifications:{getPermissionLevel:async()=>data.permission||'granted',create:async(id,options)=>{calls.push(['notify',id,options]);return id;},clear:async id=>{calls.push(['clear',id]);return true;},onClicked:event('click'),onButtonClicked:event('button')},
+  notifications:{getPermissionLevel:async()=>data.permission||'granted',getAll:async()=>({...active}),create:async(id,options)=>{active[id]=options;calls.push(['notify',id,options]);return id;},clear:async id=>{delete active[id];calls.push(['clear',id]);return true;},onClicked:event('click'),onButtonClicked:event('button')},
+  power:{requestKeepAwake:()=>calls.push(['awake']),releaseKeepAwake:()=>calls.push(['release'])},
   tabs:{query:async()=>[{id:7,windowId:4,url:workspace}],update:async(id,options)=>calls.push(['tab',id,options]),create:async options=>calls.push(['newtab',options])},
   windows:{get:async()=>({state:'minimized'}),update:async(id,options)=>{calls.push(['window',id,options]);}},
  };
- const context=vm.createContext({chrome,console,Date,setTimeout,clearTimeout});vm.runInContext(source,context);
+ const context=vm.createContext({chrome,console,Date,URL,setTimeout,clearTimeout});vm.runInContext(source,context);
  const send=(m,url=workspace)=>new Promise(resolve=>{const async=listeners.message(m,{url},resolve);if(!async)resolve(undefined);});
  return {context,data,calls,listeners,send};
 }
@@ -56,4 +57,13 @@ test('only the extension workspace can send alerts and malformed events are reje
  const f=fixture();assert.equal(await f.send({type:'BANNER_NOTIFY',kind:'error'},'https://chatgpt.com/c/test'),undefined);
  assert.equal(f.calls.length,0);
  const result=await f.send({type:'BANNER_NOTIFY',kind:'fake'});assert.equal(result.ok,false);assert.equal(f.calls.length,0);
+});
+test('parallel queue notifications retain separate receipts and keep-awake is shared',async()=>{
+ const f=fixture(),url=id=>'chrome-extension://fixture/workspace.html?queue='+id+'&embedded=1';
+ await Promise.all([f.send({type:'BANNER_NOTIFY',kind:'error',eventKey:'a-error',folder:'Folder A'},url('a')),f.send({type:'BANNER_NOTIFY',kind:'complete',eventKey:'b-done',folder:'Folder B'},url('b'))]);
+ const notices=f.calls.filter(c=>c[0]==='notify');assert.equal(notices.length,2);assert.notEqual(notices[0][1],notices[1][1]);
+ assert.equal(Object.keys(f.data.bannerAlertReceipts).length,2);
+ await f.send({type:'POWER',on:true,workspaceTabId:7},url('a'));await f.send({type:'POWER',on:true,workspaceTabId:7},url('b'));
+ await f.send({type:'POWER',on:false},url('a'));assert.equal(f.calls.filter(c=>c[0]==='release').length,0);
+ await f.send({type:'POWER',on:false},url('b'));assert.equal(f.calls.filter(c=>c[0]==='release').length,1);
 });

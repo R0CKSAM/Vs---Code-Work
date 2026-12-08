@@ -1,4 +1,4 @@
-SMART BANNER GEN 1.3.1
+SMART BANNER GEN 1.4.0
 
 SKIP UPDATE VERIFIED — 7 DECEMBER 2026
 Ten core/queue/download checks pass. Chrome fixture checks pass for format/image
@@ -213,3 +213,58 @@ reference image. Resume displays a fresh checking message rather than old pause 
 16 unit checks passed. Real Chrome fixture checks verify the inert-widget/zero-size
 case, successful upload with those widgets, preservation of actual drafts, and
 protection of visible attachments, alongside the existing content-script recovery checks.
+
+
+MULTI-FOLDER STUDIO (1.4.0 - 8 DECEMBER 2026)
+Open multi-folder studio from the link above the single-folder workspace.
+1. Add a folder repeatedly, or choose Add subfolders from a parent folder and pick
+   Book52_images to add all immediate image-containing category folders together.
+2. Assign a separate open ChatGPT conversation to each selected folder. New chat
+   opens a signed-in ChatGPT tab; return to the studio to continue. Blank new chats
+   are supported. Reusing the same conversation in separate tabs is blocked.
+3. Choose 1-4 parallel folders (default 2), choose formats for newly scanned folders,
+   then Start assigned folders. Completed queues are kept without regenerating them.
+4. Keep the studio and its assigned ChatGPT tabs open. Additional folders wait for
+   a free slot. Already-open single-folder queues are shown and count toward the limit.
+5. Pause all or pause one row. Resume checks the same checkpoints, with no blind
+   resubmission. Open controls gives the existing Skip, Retry an unsent job, history,
+   folder permission and queue controls without reloading/moving a live worker.
+
+Each folder has its own directory handle, indexed queue state, current checkpoint,
+run lock, and chat assignment. The original single-folder root/state keys are kept;
+no migration deletes or rebuilds existing jobs. Extra queues use namespaced keys.
+A native controller lock prevents two windows/iframes from editing one queue.
+Origin-wide admission prevents simultaneous runs in the same folder, overlapping
+parent/subfolders, the same tab, or duplicate tabs of the same conversation.
+Conversation identity is rechecked before every prompt submission.
+
+One folder error pauses that queue; other independent folders can proceed.
+A recognized account usage/rate/image-generation limit holds waiting folders;
+parallel chats do not bypass account quotas or guarantee faster server generation.
+Existing generations may finish; restart assigned folders after the limit clears.
+Completion/error notifications identify the folder and keep separate click targets.
+Keep-awake stays active until the last running queue stops.
+
+The studio's hidden workers depend on the studio remaining open. Closing/reloading
+it stops those workers; saved checkpoints stay local and explicit Resume is required.
+Folder access can require renewed permission after a browser restart. Open controls
+and grant access there if a background worker cannot request permission.
+The folder/chat locks cover this extension in this Chrome profile, not another PC
+or Chrome profile writing to the same shared output folders.
+
+Verification: native directory-handle Chrome tests completed two simultaneous folders
+with the same source/output filename and distinct correct PNGs, bulk category addition,
+duplicate-folder preservation, duplicate-chat rejection before sending, pause/resume
+without duplicate prompts, per-folder failure isolation and notifications, and legacy
+checkpoint discovery without starting or modifying it. Desktop/tablet/phone bounds
+passed at 1440/768/390px. Existing skip/continuation and desktop-alert checks passed.
+Evidence: D:\Vs - Code Work\.tmp\banner-batch-qa\result.json and studio screenshots.
+Run: python tests/studio_browser_check.py (workspace Python with Playwright installed).
+Run: node --test tests/*.test.mjs
+
+Final 1.4.0 verification: 24 unit checks pass. The account-limit Chrome check also
+confirmed that waiting folders are held after a generation quota error, without
+starting another chat. The installed extension's embedded workspace was checked
+against the real notification service; duplicate-controller protection was active.
+The live existing queue was backed up before upgrading and resumed without a rescan;
+the studio displayed 48/452 ready and one active queue after installation.

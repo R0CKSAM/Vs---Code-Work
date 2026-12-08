@@ -1,10 +1,22 @@
 import {SIZES,sizeFolder,stem,isSource,promptFor,correctionPrompt,MAX_CORRECTIONS} from './core.mjs';
 import {nextJob,completionMessage,skipCurrent,retrySkipped,resolveChatTab} from './queue.mjs';
+import {queueKey,queueLock,validQueueId,queueSummary,RunCoordinator} from './batches.mjs';
 const $=id=>document.getElementById(id);
+const queueId=new URL(location.href).searchParams.get('queue')||'default';
+if(!validQueueId(queueId))throw Error('Invalid folder queue.');
+const channel=new BroadcastChannel('smart-banner-batches'),workerId=crypto.randomUUID(),actions=new Map();
+let controller=false,releaseOwnership=()=>{};
+const ownership=new Promise(resolve=>navigator.locks.request('smart-banner-workspace:'+queueId,{ifAvailable:true},async lock=>{
+  controller=!!lock;resolve();if(lock)await new Promise(release=>{releaseOwnership=release;window.addEventListener('pagehide',release,{once:true});});
+}));
 let root=null,active=false,busy=false,looping=false,state={jobs:[],pending:null,tabId:null,status:'idle',message:'Choose an image folder to begin.'};
 const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('smart-banner-gen',1);r.onupgradeneeded=()=>r.result.createObjectStore('data');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
-function store(key,value){return new Promise((resolve,reject)=>{const tx=db.transaction('data','readwrite');tx.objectStore('data').put(value,key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}
-function read(key){return new Promise((resolve,reject)=>{const r=db.transaction('data').objectStore('data').get(key);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
+function rawStore(key,value){return new Promise((resolve,reject)=>{const tx=db.transaction('data','readwrite');tx.objectStore('data').put(value,key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}
+function rawRead(key){return new Promise((resolve,reject)=>{const r=db.transaction('data').objectStore('data').get(key);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
+const store=(key,value)=>rawStore(queueKey(queueId,key),value),read=key=>rawRead(queueKey(queueId,key));
+const coordinator=new RunCoordinator({locks:navigator.locks,read:rawRead,write:rawStore,listTabs:()=>chrome.tabs.query({})});
+function snapshot(){return queueSummary(queueId,state,root?.name,{owner:controller,busy:active||busy||looping});}
+function publish(){if(controller)channel.postMessage({type:'snapshot',workerId,...snapshot()});}
 async function persist(){await store('state',state);render();}
 function render(){
   const done=state.jobs.filter(j=>['saved','existing'].includes(j.status)).length;
@@ -13,20 +25,22 @@ function render(){
   $('status').textContent=`${state.status.toUpperCase()} · ${done+skipped} / ${state.jobs.length} processed · ${done} ready${skipped?' · '+skipped+' skipped':''}`;
   $('detail').textContent=state.message||'';
   $('folderName').textContent=root?.name||'No folder selected';
-  for(const id of ['folder','scan','landscape','portrait','direction','tab','limit']) $(id).disabled=active||busy||looping;
-  $('start').disabled=active||busy||looping||!state.jobs.length;
-  $('retry').disabled=active||busy||looping||!state.pending;
+  for(const id of ['folder','scan','landscape','portrait','direction','tab','limit']) $(id).disabled=!controller||active||busy||looping;
+  $('start').disabled=!controller||active||busy||looping||!state.jobs.length;
+  $('retry').disabled=!controller||active||busy||looping||!state.pending;
   $('pause').disabled=!active;
-  $('expand').disabled=busy||!root;
+  $('expand').disabled=!controller||busy||!root;
   const current=nextJob(state.jobs);
   $('skipCurrent').textContent=current?`${current.category||root?.name||''} / ${current.name} · ${sizeFolder(current)}`:'No unfinished images.';
-  $('skip').disabled=active||busy||looping||!current;
+  $('skip').disabled=!controller||active||busy||looping||!current;
   $('skipScope').disabled=active||busy||looping||!current;
   $('skipReason').disabled=active||busy||looping||!current;
-  $('retrySkipped').disabled=active||busy||looping||!!state.pending||!skipped;
+  $('retrySkipped').disabled=!controller||active||busy||looping||!!state.pending||!skipped;
   $('retrySkipped').textContent=`Retry skipped${skipped?' ('+skipped+')':''}`;
   $('queue').replaceChildren(...state.jobs.slice(0,250).map(j=>{const div=document.createElement('div');div.className='job';const b=document.createElement('b');b.textContent=j.status;div.append(b,document.createTextNode(`${j.category||root?.name||''} / ${j.name} → ${sizeFolder(j)}${j.note?' · '+j.note:''}`));return div;}));
   if(state.jobs.length>250){const p=document.createElement('p');p.textContent=`Showing first 250 of ${state.jobs.length} formats. Save history for the complete list.`;$('queue').append(p);}
+  if(!controller){$('detail').textContent='This queue is controlled in another workspace or the multi-folder studio. Open its controls there.';$('report').disabled=true;}
+  publish();
 }
 function showError(e){$('error').hidden=false;$('error').textContent=e.message||String(e);}
 function clearError(){$('error').hidden=true;}
@@ -35,11 +49,12 @@ async function desktopMessage(message){
   try{return await Promise.race([chrome.runtime.sendMessage(message),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Desktop alert service did not respond.')),5000);})]);}
   finally{clearTimeout(timer);}
 }
+async function power(on){const tab=await chrome.tabs.getCurrent?.();return chrome.runtime.sendMessage({type:'POWER',on,queueId,workspaceTabId:tab?.id});}
 async function announce(kind,detail=''){
   const job=nextJob(state.jobs),ready=state.jobs.filter(j=>['saved','existing'].includes(j.status)).length,skipped=state.jobs.filter(j=>j.status==='skipped').length;
   try{
     const tab=await chrome.tabs.getCurrent?.();
-    const result=await desktopMessage({type:'BANNER_NOTIFY',kind,detail,
+    const result=await desktopMessage({type:'BANNER_NOTIFY',kind,detail,queueId,folder:root?.name||'',
       job:job?`${job.category||root?.name||''} / ${job.name} (${job.w} x ${job.h})`:'',
       ready,skipped,total:state.jobs.length,workspaceTabId:tab?.id,
       eventKey:[kind,state.runId||'setup',state.pending?.token||job?.id||'finished',detail].join(':')});
@@ -100,7 +115,7 @@ async function saveOutput(j,blob){
   } finally {bitmap.close();}
 }
 async function tabs(){const selected=state.tabId||Number($('tab').value);const options=(await chrome.tabs.query({})).filter(t=>/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(t.url||''));$('tab').replaceChildren(new Option('Choose a dedicated ChatGPT conversation',''),...options.map(t=>new Option(t.title||t.url,t.id)));const recovered=resolveChatTab(options,selected,state.pending?.path);if(recovered){$('tab').value=recovered.id;state.tabId=recovered.id;}}
-async function rpc(type,payload={}){let r;try{r=await chrome.tabs.sendMessage(state.tabId,{type,...payload});}catch{throw Error('Cannot reach the selected ChatGPT tab. Reload it after installing the extension, then choose it again.');}if(!r?.ok)throw Error(r?.error||'ChatGPT did not respond.');return r;}
+async function rpc(type,payload={}){if(type==='BANNER_RUN')await coordinator.check(queueId);let r;try{r=await chrome.tabs.sendMessage(state.tabId,{type,...payload});}catch{throw Error('Cannot reach the selected ChatGPT tab. Reload it after installing the extension, then choose it again.');}if(!r?.ok)throw Error(r?.error||'ChatGPT did not respond.');return r;}
 async function dataUrl(blob){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob);});}
 async function fetchCandidate(url){
   try{const r=await rpc('BANNER_ASSET',{url});return await(await fetch(r.dataUrl)).blob();}
@@ -182,16 +197,17 @@ async function requestCorrection(j,p,r,observed){
 async function run(){
   looping=true;render();
   try {
-  await navigator.locks.request('smart-banner-generation',{ifAvailable:true},async lock=>{
-    if(!lock)throw Error('Smart Banner Gen is already running in another workspace.');
-    await chrome.runtime.sendMessage({type:'POWER',on:true});
+  await navigator.locks.request(queueLock(queueId),{ifAvailable:true},async lock=>{
+    if(!lock)throw Error('This folder queue is already running in another workspace.');
+    await coordinator.claim({id:queueId,root,tabId:state.tabId,path:state.pending?.path});
+    await power(true);
     try{while(active){await step();await persist();if(state.status==='complete')await announce('complete');if(active)await new Promise(r=>setTimeout(r,5000));}}
     catch(e){await pauseWithError(e);}
-    finally{active=false;await chrome.runtime.sendMessage({type:'POWER',on:false});render();}
+    finally{active=false;try{await coordinator.release(queueId);}finally{await power(false);render();}}
   });
   } finally {looping=false;render();}
 }
-function action(id,fn){$(id).addEventListener('click',async()=>{clearError();try{await fn();}catch(e){showError(e);if(id==='start')await announce('error',e.message||String(e));}});}
+function action(id,fn){actions.set(id,fn);$(id).addEventListener('click',async()=>{clearError();try{if(!controller&&id!=='testAlert')throw Error('This queue is controlled in another workspace.');await fn();}catch(e){showError(e);if(id==='start')await announce('error',e.message||String(e));}});}
 async function launchQueue(){
   state.status='running';state.runId=crypto.randomUUID();state.message=state.pending?'Resuming the saved job; checking ChatGPT and existing files.':'Starting the next queued image.';delete state.lastError;active=true;
   desktopMessage({type:'BANNER_ALERT_CLEAR'}).catch(()=>{});
@@ -256,7 +272,7 @@ action('start',async()=>{
   await folderAccess();state.tabId=Number($('tab').value);if(!state.tabId)throw Error('Choose the dedicated ChatGPT tab.');
   const check=await rpc('BANNER_CHECK');if(!check.ready)throw Error('Open and sign into ChatGPT first.');
   if(!state.pending&&(!check.clean||!check.idle))throw Error('Use an idle conversation with no unsent draft or attachment.');
-  if(check.version!=='1.3.1')throw Error('Reload this ChatGPT tab to activate Smart Banner Gen 1.3.1 before starting.');
+  if(check.version!=='1.4.0')throw Error('Reload this ChatGPT tab to activate Smart Banner Gen 1.4.0 before starting.');
   state.direction=$('direction').value;
   if(state.pending){state.pending.started=Date.now();if(check.draftToken===state.pending.token)state.pending.resumedDraft=false;}
   await launchQueue();
@@ -267,7 +283,7 @@ action('skip',async()=>{
   if(active||busy||looping)throw Error('Pause first and wait for the current local step to finish.');
   busy=true;render();let continueRun=false;
   try{
-    await navigator.locks.request('smart-banner-generation',{ifAvailable:true},async lock=>{
+    await navigator.locks.request(queueLock(queueId),{ifAvailable:true},async lock=>{
       if(!lock)throw Error('Another Smart Banner Gen workspace is running. Pause it before skipping.');
       const proposal=skipCurrent(state,{scope:$('skipScope').value,reason:$('skipReason').value});
       // Persist the skip before dropping the live checkpoint or sending another prompt.
@@ -276,7 +292,7 @@ action('skip',async()=>{
       try{
         await folderAccess();
         const check=await rpc('BANNER_CHECK');
-        if(check.version!=='1.3.1')throw Error('Reload the ChatGPT tab to activate Smart Banner Gen 1.3.1.');
+        if(check.version!=='1.4.0')throw Error('Reload the ChatGPT tab to activate Smart Banner Gen 1.4.0.');
         if(!check.ready||!check.clean||!check.idle||check.working){
           state.message+=' Queue paused: wait for ChatGPT to finish, clear any unsent draft/attachment, then choose Start / Resume.';
         }else continueRun=true;
@@ -299,10 +315,52 @@ action('retrySkipped',async()=>{
 });
 action('retry',async()=>{await folderAccess();const r=await rpc('BANNER_POLL',state.pending);if(r.found)throw Error('This job was submitted. Use Resume to retrieve it; it will not be sent again.');const check=await rpc('BANNER_CHECK');if(!check.clean||!check.idle||check.working)throw Error('First review and clear the unsent draft/attachment in ChatGPT.');if(state.pending.followup)state.pending.needsSend=true;else{const job=state.jobs.find(j=>j.id===state.pending.jobId);job.status='queued';state.pending=null;}state.message='Unsent checkpoint reset. Start when ready.';await persist();});
 action('report',async()=>{await folderAccess();await write(root,`Smart_Banner_history_${Date.now()}.json`,new Blob([JSON.stringify({at:new Date().toISOString(),...state},null,2)],{type:'application/json'}));state.message='History saved in the selected folder.';render();});
+await ownership;
 root=await read('root')||null;state=await read('state')||state;
-if(state.status==='running'){state.status='paused';state.message='Workspace reopened. Restore folder permission and Resume to check the saved checkpoint.';}
+if(controller&&(await navigator.locks.query()).held.some(lock=>lock.name===queueLock(queueId))){controller=false;releaseOwnership();}
+if(controller&&state.status==='running'){state.status='paused';state.message='Workspace reopened. Restore folder permission and Resume to check the saved checkpoint.';await store('state',state);}
 $('direction').value=state.direction||'';
+if(state.formats){$('landscape').checked=state.formats.includes(1920);$('portrait').checked=state.formats.includes(400);}
 if(root)$('permission').textContent='Folder remembered. Chrome may ask for access again when you resume.';
 await tabs();render();
 if(state.status==='paused'&&state.lastError)showError(Error(state.lastError));
 refreshDesktopAlerts();
+const commands=new Map();let pauseGeneration=0;
+channel.onmessage=async event=>{
+  const m=event.data;if(!controller||m.id!==queueId)return;
+  if(m.type==='query'){publish();return;}
+  if(m.type!=='command'||typeof m.requestId!=='string')return;
+  if(commands.has(m.requestId)){channel.postMessage(await commands.get(m.requestId));return;}
+  const work=(async()=>{
+    try{
+      if(m.command==='start'){
+        if(active||looping||busy)return {type:'reply',requestId:m.requestId,id:queueId,ok:true,...snapshot()};
+        const ticket=pauseGeneration;
+        const config=m.config||{};
+        if(config.tabId){
+          const options=await chrome.tabs.query({});const tab=options.find(t=>t.id===config.tabId);
+          if(!tab||!/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(tab.url||''))throw Error('Choose an open ChatGPT conversation for this folder.');
+          if(state.pending?.path&&new URL(tab.url).pathname!==state.pending.path)throw Error('The pending image must resume in its original conversation.');
+          state.tabId=config.tabId;await tabs();$('tab').value=config.tabId;
+        }
+        if(!state.jobs.length){
+          const formats=config.formats||[1920,400];$('landscape').checked=formats.includes(1920);$('portrait').checked=formats.includes(400);
+          $('limit').value=String(config.limit||0);$('direction').value=String(config.direction||'');
+          await actions.get('scan')();
+        }
+        if(ticket!==pauseGeneration){state.status='paused';state.message='Start cancelled by Pause all.';await persist();return {type:'reply',requestId:m.requestId,id:queueId,ok:true,...snapshot()};}
+        await actions.get('start')();
+      }else if(m.command==='pause'){pauseGeneration++;await actions.get('pause')();}
+      else throw Error('Unsupported queue command.');
+      return {type:'reply',requestId:m.requestId,id:queueId,ok:true,...snapshot()};
+    }catch(error){showError(error);await announce('error',error.message);return {type:'reply',requestId:m.requestId,id:queueId,ok:false,error:error.message};}
+  })();
+  commands.set(m.requestId,work);if(commands.size>100)commands.delete(commands.keys().next().value);
+  channel.postMessage(await work);
+};
+if(!controller)channel.addEventListener('message',async event=>{if(event.data.type==='snapshot'&&event.data.id===queueId){state=await read('state')||state;render();}});
+if(new URL(location.href).searchParams.has('embedded')){
+  document.querySelector('.studio-link').hidden=true;
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')parent.postMessage({type:'banner-close-controls'},location.origin);});
+}
+publish();
