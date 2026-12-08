@@ -19,7 +19,7 @@ export function queueSummary(id,state,folder,{owner=true,busy=false}={}){
   const jobs=state.jobs||[];
   return {id,owner,busy,folder:folder||'Choose a folder',status:state.status||'idle',runId:state.runId||'',message:state.lastError||state.message||'',error:state.lastError||'',
     ready:jobs.filter(j=>['saved','existing'].includes(j.status)).length,skipped:jobs.filter(j=>j.status==='skipped').length,
-    total:jobs.length,tabId:state.tabId||null,current:jobs.find(j=>!['saved','existing','skipped'].includes(j.status))?.name||''};
+    total:jobs.length,tabId:state.tabId||null,pendingPath:state.pending?.path||null,current:jobs.find(j=>!['saved','existing','skipped'].includes(j.status))?.name||''};
 }
 
 // Origin-wide admission serializes starts, not image processing. The native

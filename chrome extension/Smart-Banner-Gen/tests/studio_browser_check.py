@@ -34,7 +34,7 @@ FIXTURE=r'''(()=>{
    update:async()=>{},create:async()=>{throw Error('Unexpected real tab creation');},
    sendMessage:async(id,message)=>{
     const q=new URL(location.href).searchParams.get('queue')||'default';env().messages.push({id,q,...message,at:Date.now()});
-    if(message.type==='BANNER_CHECK')return {ok:true,version:'1.4.0',ready:true,clean:true,idle:true};
+    if(message.type==='BANNER_CHECK')return {ok:true,version:'1.4.1',ready:true,clean:true,idle:true};
     if(message.type==='BANNER_RUN')return env().fail.has(id)?{ok:false,error:env().failText||'Simulated limit for this chat'}:{ok:true,path:env().tabs.find(t=>t.id===id).url.replace('https://chatgpt.com','')};
     if(message.type==='BANNER_POLL')return {ok:true,found:true,idle:true,path:env().tabs.find(t=>t.id===id).url.replace('https://chatgpt.com',''),urls:['https://chatgpt.com/result.png']};
     if(message.type==='BANNER_ASSET')return {ok:true,dataUrl:env().assets[id]};

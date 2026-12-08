@@ -16,8 +16,14 @@ function rawRead(key){return new Promise((resolve,reject)=>{const r=db.transacti
 const store=(key,value)=>rawStore(queueKey(queueId,key),value),read=key=>rawRead(queueKey(queueId,key));
 const coordinator=new RunCoordinator({locks:navigator.locks,read:rawRead,write:rawStore,listTabs:()=>chrome.tabs.query({})});
 function snapshot(){return queueSummary(queueId,state,root?.name,{owner:controller,busy:active||busy||looping});}
-function publish(){if(controller)channel.postMessage({type:'snapshot',workerId,...snapshot()});}
-async function persist(){await store('state',state);render();}
+let publishedSnapshot='';
+function publish(force=true){if(controller){const value=snapshot(),signature=JSON.stringify(value);if(force||signature!==publishedSnapshot){channel.postMessage({type:'snapshot',workerId,...value});publishedSnapshot=signature;}}}
+let savedState='',queueOrder='';const queueRows=new Map();
+async function persist(){
+  const serialized=JSON.stringify(state);
+  if(serialized!==savedState){await store('state',state);savedState=serialized;}
+  render();
+}
 function render(){
   const done=state.jobs.filter(j=>['saved','existing'].includes(j.status)).length;
   const skipped=state.jobs.filter(j=>j.status==='skipped').length;
@@ -37,10 +43,22 @@ function render(){
   $('skipReason').disabled=active||busy||looping||!current;
   $('retrySkipped').disabled=!controller||active||busy||looping||!!state.pending||!skipped;
   $('retrySkipped').textContent=`Retry skipped${skipped?' ('+skipped+')':''}`;
-  $('queue').replaceChildren(...state.jobs.slice(0,250).map(j=>{const div=document.createElement('div');div.className='job';const b=document.createElement('b');b.textContent=j.status;div.append(b,document.createTextNode(`${j.category||root?.name||''} / ${j.name} → ${sizeFolder(j)}${j.note?' · '+j.note:''}`));return div;}));
-  if(state.jobs.length>250){const p=document.createElement('p');p.textContent=`Showing first 250 of ${state.jobs.length} formats. Save history for the complete list.`;$('queue').append(p);}
+  const shown=state.jobs.slice(0,250),order=JSON.stringify([root?.name,state.jobs.length,...shown.map(j=>j.id)]);
+  for(const j of shown){
+    let row=queueRows.get(j.id);
+    if(!row){const div=document.createElement('div');div.className='job';const label=document.createElement('b'),detail=document.createTextNode('');div.append(label,detail);row={div,label,detail};queueRows.set(j.id,row);}
+    if(row.label.textContent!==j.status)row.label.textContent=j.status;
+    const detail=`${j.category||root?.name||''} / ${j.name} → ${sizeFolder(j)}${j.note?' · '+j.note:''}`;
+    if(row.detail.data!==detail)row.detail.data=detail;
+  }
+  if(order!==queueOrder){
+    const ids=new Set(shown.map(j=>j.id));for(const id of queueRows.keys())if(!ids.has(id))queueRows.delete(id);
+    $('queue').replaceChildren(...shown.map(j=>queueRows.get(j.id).div));
+    if(state.jobs.length>250){const p=document.createElement('p');p.textContent=`Showing first 250 of ${state.jobs.length} formats. Save history for the complete list.`;$('queue').append(p);}
+    queueOrder=order;
+  }
   if(!controller){$('detail').textContent='This queue is controlled in another workspace or the multi-folder studio. Open its controls there.';$('report').disabled=true;}
-  publish();
+  publish(false);
 }
 function showError(e){$('error').hidden=false;$('error').textContent=e.message||String(e);}
 function clearError(){$('error').hidden=true;}
@@ -82,11 +100,21 @@ async function categoryHandle(j){return j.category?root.getDirectoryHandle(j.cat
 async function sourceFile(j){return (await (await categoryHandle(j)).getFileHandle(j.name)).getFile();}
 async function maybeFile(dir,name){try{return await(await dir.getFileHandle(name)).getFile();}catch(e){if(e.name==='NotFoundError')return null;throw e;}}
 async function dimensions(blob){const bitmap=await createImageBitmap(blob);const dims={w:bitmap.width,h:bitmap.height};bitmap.close();return dims;}
-async function outputExists(j){
-  const cat=await categoryHandle(j);let dir;
-  try{dir=await cat.getDirectoryHandle(sizeFolder(j));}catch(e){if(e.name==='NotFoundError')return false;throw e;}
-  for await(const [name,handle] of dir.entries()){
-    if(handle.kind!=='file'||!isSource(name)||stem(name)!==j.key)continue;
+async function outputExists(j,index=null){
+  // Scan/expand enumerates each output directory once. Live save checks always
+  // use fresh handles so a valid externally-created output stays untouched.
+  const key=JSON.stringify([j.category,sizeFolder(j)]);
+  let entries=index?.get(key);
+  if(!index?.has(key)){
+    const cat=await categoryHandle(j);let dir;
+    try{dir=await cat.getDirectoryHandle(sizeFolder(j));}catch(e){if(e.name!=='NotFoundError')throw e;index?.set(key,null);return false;}
+    entries=new Map();
+    for await(const [name,handle] of dir.entries())if(handle.kind==='file'&&isSource(name)){
+      const key=stem(name);if(!entries.has(key))entries.set(key,[]);entries.get(key).push(handle);
+    }
+    index?.set(key,entries);
+  }
+  for(const handle of entries?.get(j.key)||[]){
     try{const d=await dimensions(await handle.getFile());if(d.w===j.w&&d.h===j.h)return true;}catch{}
   }return false;
 }
@@ -103,9 +131,15 @@ async function saveOutput(j,blob){
   try{
     if(mismatch)throw Error(`Refusing wrong-size output: ${bitmap.width} × ${bitmap.height}; expected ${j.w} × ${j.h}.`);
     const cat=await categoryHandle(j);
-    const canvas=document.createElement('canvas');canvas.width=j.w;canvas.height=j.h;
-    const ctx=canvas.getContext('2d');ctx.drawImage(bitmap,0,0);
-    png=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PNG encoding failed.')),'image/png'));
+    // Preserve a decoded, exact-size PNG byte-for-byte, including its metadata.
+    // MIME labels can lie: check the file signature before taking this path.
+    const signature=new Uint8Array(await blob.slice(0,8).arrayBuffer());
+    if(signature.length===8&&[137,80,78,71,13,10,26,10].every((b,i)=>signature[i]===b))png=blob;
+    else{
+      const canvas=document.createElement('canvas');canvas.width=j.w;canvas.height=j.h;
+      const ctx=canvas.getContext('2d');ctx.drawImage(bitmap,0,0);
+      png=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PNG encoding failed.')),'image/png'));
+    }
     const dir=await cat.getDirectoryHandle(sizeFolder(j),{create:true}),name=j.key+'.png',existing=await maybeFile(dir,name);
     if(existing){await archive(cat,`${j.key}_${j.w}x${j.h}_previous.png`,existing);}
     await write(dir,name,png);
@@ -129,7 +163,12 @@ async function fetchCandidate(url){
 async function step(){
   const j=nextJob(state.jobs);
   if(!j){state.status='complete';state.message=completionMessage(state.jobs);active=false;return;}
-  if(await outputExists(j)){j.status='existing';state.pending=null;return;}
+  // Reconcile disk once per job/run, never once per ChatGPT poll. Resume still
+  // discovers externally saved files, and saveOutput checks again before writing.
+  if(!checkedOutputs.has(j.id)){
+    const exists=await outputExists(j);checkedOutputs.add(j.id);
+    if(exists){j.status='existing';state.pending=null;return;}
+  }
   if(!state.pending){
     const source=await sourceFile(j),d=await dimensions(source);
     if(!active)return;
@@ -194,14 +233,16 @@ async function requestCorrection(j,p,r,observed){
   state.message=`${observed?'Wrong dimensions: '+observed:'No downloadable image found'}. Preparing an exact-file follow-up to ChatGPT.`;
   await persist();
 }
+const checkedOutputs=new Set();
 async function run(){
+  checkedOutputs.clear();
   looping=true;render();
   try {
   await navigator.locks.request(queueLock(queueId),{ifAvailable:true},async lock=>{
     if(!lock)throw Error('This folder queue is already running in another workspace.');
     await coordinator.claim({id:queueId,root,tabId:state.tabId,path:state.pending?.path});
     await power(true);
-    try{while(active){await step();await persist();if(state.status==='complete')await announce('complete');if(active)await new Promise(r=>setTimeout(r,5000));}}
+    try{while(active){await step();await persist();if(state.status==='complete')await announce('complete');if(active)await new Promise(r=>setTimeout(r,!state.pending||state.pending.needsSend?100:5000));}}
     catch(e){await pauseWithError(e);}
     finally{active=false;try{await coordinator.release(queueId);}finally{await power(false);render();}}
   });
@@ -238,8 +279,8 @@ action('expand',async()=>{
     const selected=SIZES.filter(s=>s.w===1920?$('landscape').checked:$('portrait').checked);
     if(!selected.length)throw Error('Choose at least one format.');
     const identity=j=>JSON.stringify([j.category.toLowerCase(),j.key.toLowerCase(),j.w,j.h]);
-    const known=new Set(state.jobs.map(identity));const additions=[];
-    for(const src of sources)for(const size of selected){const j={...src,...size,id:crypto.randomUUID(),status:'queued'};if(known.has(identity(j)))continue;known.add(identity(j));if(await outputExists(j))j.status='existing';additions.push(j);}
+    const known=new Set(state.jobs.map(identity));const additions=[],outputIndex=new Map();
+    for(const src of sources)for(const size of selected){const j={...src,...size,id:crypto.randomUUID(),status:'queued'};if(known.has(identity(j)))continue;known.add(identity(j));if(await outputExists(j,outputIndex))j.status='existing';additions.push(j);}
     // Append in place: retain the current pending job and any saves completed
     // while directory enumeration was running. Never replace the live state.
     state.jobs.push(...additions);
@@ -263,7 +304,7 @@ action('scan',async()=>{
     const limit=Number($('limit').value);
     if(!Number.isInteger(limit)||limit<0)throw Error('Image limit must be a whole number, 0 or greater.');
     if(limit)sources.splice(limit);
-    const jobs=[];for(const src of sources)for(const size of sizes){const j={...src,...size,id:crypto.randomUUID(),status:'queued'};if(await outputExists(j))j.status='existing';jobs.push(j);}
+    const jobs=[],outputIndex=new Map();for(const src of sources)for(const size of sizes){const j={...src,...size,id:crypto.randomUUID(),status:'queued'};if(await outputExists(j,outputIndex))j.status='existing';jobs.push(j);}
     state={jobs,pending:null,tabId:Number($('tab').value)||null,status:'ready',message:`${sources.length} source images; ${jobs.length} formats; ${jobs.filter(j=>j.status==='existing').length} existing valid outputs.`,direction:$('direction').value};
     $('scanInfo').textContent=state.message;await persist();
   }finally{busy=false;render();}
@@ -272,7 +313,7 @@ action('start',async()=>{
   await folderAccess();state.tabId=Number($('tab').value);if(!state.tabId)throw Error('Choose the dedicated ChatGPT tab.');
   const check=await rpc('BANNER_CHECK');if(!check.ready)throw Error('Open and sign into ChatGPT first.');
   if(!state.pending&&(!check.clean||!check.idle))throw Error('Use an idle conversation with no unsent draft or attachment.');
-  if(check.version!=='1.4.0')throw Error('Reload this ChatGPT tab to activate Smart Banner Gen 1.4.0 before starting.');
+  if(check.version!=='1.4.1')throw Error('Reload this ChatGPT tab to activate Smart Banner Gen 1.4.1 before starting.');
   state.direction=$('direction').value;
   if(state.pending){state.pending.started=Date.now();if(check.draftToken===state.pending.token)state.pending.resumedDraft=false;}
   await launchQueue();
@@ -292,7 +333,7 @@ action('skip',async()=>{
       try{
         await folderAccess();
         const check=await rpc('BANNER_CHECK');
-        if(check.version!=='1.4.0')throw Error('Reload the ChatGPT tab to activate Smart Banner Gen 1.4.0.');
+        if(check.version!=='1.4.1')throw Error('Reload the ChatGPT tab to activate Smart Banner Gen 1.4.1.');
         if(!check.ready||!check.clean||!check.idle||check.working){
           state.message+=' Queue paused: wait for ChatGPT to finish, clear any unsent draft/attachment, then choose Start / Resume.';
         }else continueRun=true;
@@ -307,7 +348,7 @@ action('retrySkipped',async()=>{
   if(active||busy||looping)throw Error('Pause before retrying skipped images.');
   busy=true;render();
   try{
-    await navigator.locks.request('smart-banner-generation',{ifAvailable:true},async lock=>{
+    await navigator.locks.request(queueLock(queueId),{ifAvailable:true},async lock=>{
       if(!lock)throw Error('Another Smart Banner Gen workspace is running. Pause it first.');
       const proposal=retrySkipped(state);await store('state',proposal);state=proposal;render();
     });

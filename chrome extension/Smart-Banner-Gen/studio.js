@@ -55,12 +55,14 @@ function refresh(){
   tabs=(await chrome.tabs.query({})).filter(t=>/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(t.url||''));
   held=new Set((await navigator.locks.query()).held.map(lock=>lock.name));
   for(const record of visibleRecords()){
-    const state=await read(queueKey(record.id,'state'))||{jobs:[],status:'idle'};
     let snapshot=live.get(record.id);
     if(!held.has('smart-banner-workspace:'+record.id)){live.delete(record.id);snapshot=null;}
+    // A live controller already broadcasts its summary. Avoid cloning every
+    // full queue from IndexedDB on every two-second studio heartbeat.
+    const state=snapshot?null:await read(queueKey(record.id,'state'))||{jobs:[],status:'idle'};
     const summary=snapshot||queueSummary(record.id,state,record.label,{owner:false,busy:held.has(queueLock(record.id))});
     if(summary.status==='running'&&!summary.busy&&!starting.has(record.id)){summary.status='paused';summary.message='Workspace closed or reloaded. Resume checks the saved checkpoint.';}
-    const selected=resolveChatTab(tabs,record.tabId||summary.tabId,state.pending?.path);
+    const selected=resolveChatTab(tabs,record.tabId||summary.tabId,summary.pendingPath||state?.pending?.path);
     record.actualTabId=selected?.id||null;record.summary=summary;
     channel.postMessage({type:'query',id:record.id});
   }
@@ -68,7 +70,10 @@ function refresh(){
  }finally{loading=null;}
  })();return loading;
 }
+let renderedState='';
 function render(){
+ const signature=JSON.stringify([records,tabs,[...held],[...starting],waiting,[...rowErrors]]);
+ if(signature===renderedState)return;renderedState=signature;
  const visible=visibleRecords();$('batch-empty').hidden=!!visible.length;
  for(const[id,row]of views)if(!visible.some(r=>r.id===id)){row.tr.remove();views.delete(id);}
  for(const record of visible){

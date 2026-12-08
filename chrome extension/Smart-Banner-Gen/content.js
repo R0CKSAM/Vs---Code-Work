@@ -24,7 +24,9 @@
     return (copy.textContent||'').trim();
   };
   const scope=e=>e?.closest('form')||e?.closest('[data-testid="composer"]')||e?.parentElement?.parentElement?.parentElement;
-  const idle=()=>!all('button').some(b=>visible(b)&&/^(stop|stop generating|stop response)$/i.test(b.getAttribute('aria-label')||'')||visible(b)&&/play snake while your image is generating/i.test(b.getAttribute('aria-label')||''));
+  // Filter labels before reading layout. Long chats contain hundreds of buttons;
+  // only the generation controls need a visibility/layout measurement.
+  const idle=()=>!all('button[aria-label]').some(b=>/^(stop|stop generating|stop response)$/i.test(b.getAttribute('aria-label')||'')||/play snake while your image is generating/i.test(b.getAttribute('aria-label')||'') ? visible(b) : false);
   const roleSelector=role=>`[data-message-author-role="${role}"],[data-chatgpt-search-unit-key$=":${role}"]`;
   const users=()=>all(roleSelector('user'));
   const anchor=token=>users().find(e=>text(e).includes(`Smart Banner Gen job ${token}`));
@@ -96,10 +98,11 @@
     } finally {working=false;}
   }
   function poll(m) {
-    if(m.path&&location.pathname!==m.path&&!anchor(m.token)) throw Error('Return to the queue’s ChatGPT conversation.');
-    const user=anchor(m.token);
+    const messages=users(),user=messages.find(e=>text(e).includes(`Smart Banner Gen job ${m.token}`));
+    if(m.path&&location.pathname!==m.path&&!user) throw Error('Return to the queue’s ChatGPT conversation.');
     if(!user) return {found:false,idle:idle(),working};
-    if(users().at(-1)!==user) throw Error('Another message was sent after this job. Review the conversation before continuing.');
+    if(messages.at(-1)!==user) throw Error('Another message was sent after this job. Review the conversation before continuing.');
+    if(!idle())return {found:true,idle:false,path:location.pathname,urls:[],text:''};
     const following=e=>!!(user.compareDocumentPosition(e)&Node.DOCUMENT_POSITION_FOLLOWING);
     const responses=all(roleSelector('assistant')).filter(following);
     const urls=[];
@@ -110,7 +113,7 @@
       for(const a of all('a[href]',container)) if(/\/api\/library\/files\/[^/]+\/download|\/backend-api\/(?:files|estuary)|\.(?:png|jpe?g|webp)(?:\?|$)/i.test(a.href)) urls.push(a.href);
       for(const img of all('img',container)) if(img.complete&&img.naturalWidth>=256&&img.naturalHeight>=128) urls.push(img.currentSrc||img.src);
     }
-    return {found:true,idle:idle(),path:location.pathname,urls:[...new Set(urls)],text:responses.map(text).join('\n').slice(-1500)};
+    return {found:true,idle:true,path:location.pathname,urls:[...new Set(urls)],text:responses.map(text).join('\n').slice(-1500)};
   }
   async function asset(url) {
     if(url.startsWith('banner-file:')){
@@ -142,7 +145,7 @@
       if(m.type==='BANNER_POLL') return poll(m);
       if(m.type==='BANNER_ASSET') return {dataUrl:await asset(m.url)};
       if(m.type==='BANNER_CANCEL'){cancelled=true;return {};}
-      return {version:'1.4.0',draftLength:text(editor()).length,attachments:editor()?all('img',scope(editor())).filter(visible).length:0,draftToken:/Smart Banner Gen job ([a-zA-Z0-9-]+)/.exec(text(editor()))?.[1]||'',ready:!!editor(),clean:!!editor()&&!text(editor())&&!all('img',scope(editor())).some(visible),idle:idle(),working};
+      return {version:'1.4.1',draftLength:text(editor()).length,attachments:editor()?all('img',scope(editor())).filter(visible).length:0,draftToken:/Smart Banner Gen job ([a-zA-Z0-9-]+)/.exec(text(editor()))?.[1]||'',ready:!!editor(),clean:!!editor()&&!text(editor())&&!all('img',scope(editor())).some(visible),idle:idle(),working};
     })().then(result=>reply({ok:true,...result}),error=>reply({ok:false,error:error.message}));return true;
   });
 })();

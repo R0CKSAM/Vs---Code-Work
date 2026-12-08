@@ -1,4 +1,4 @@
-SMART BANNER GEN 1.4.0
+SMART BANNER GEN 1.4.1
 
 SKIP UPDATE VERIFIED — 7 DECEMBER 2026
 Ten core/queue/download checks pass. Chrome fixture checks pass for format/image
@@ -268,3 +268,31 @@ starting another chat. The installed extension's embedded workspace was checked
 against the real notification service; duplicate-controller protection was active.
 The live existing queue was backed up before upgrading and resumed without a rescan;
 the studio displayed 48/452 ready and one active queue after installation.
+
+
+PERFORMANCE UPDATE (1.4.1 - 8 DECEMBER 2026)
+- Scan/expand indexes each output directory once, including missing directories.
+  File-key lookup uses a map instead of repeated directory walks per image.
+- Pending ChatGPT polls do not revisit network output folders. Each resumed run
+  checks its current output once; final saves always check disk again and retain
+  valid existing images. Queue checkpoints and duplicate-send protection remain.
+- Unchanged queue state is not rewritten to IndexedDB. Queue rows update in
+  place. Studio uses live summaries instead of rereading every active full queue.
+- An exact-size PNG is copied byte-for-byte after signature and dimension checks;
+  other formats still convert losslessly to PNG. Saved dimensions are verified.
+- Local transitions to the next image/follow-up wait 0.1s instead of 5s. ChatGPT
+  polling remains 5s; attachment confirmation and response stability are retained.
+- ChatGPT generation polling skips asset scans until generation is idle. Button
+  labels are filtered before expensive visibility/layout checks.
+- Retry skipped now takes the correct per-folder lock in multi-folder mode.
+
+Verified with isolated Chrome, native directory handles and simulated chats:
+24 unit checks, full exact-size/follow-up/exhaustion flow, content script,
+skip/recovery, parallel folders, quota handling and mobile layouts pass.
+Performance fixture: 11 seconds / two unchanged response polls caused zero output
+folder walks, state writes and studio full-queue reads; existing row DOM retained.
+40 valid outputs required one output-directory enumeration (three total walks
+including the two source passes), with no generation or PNG re-encoding.
+Exact generated PNG bytes matched saved bytes. Live ChatGPT speed still depends
+on the service, account limits, and network; this is not an end-to-end speed claim.
+Run: python tests/performance_browser_check.py
