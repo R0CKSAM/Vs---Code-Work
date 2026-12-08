@@ -44,6 +44,7 @@ try{
  await navigate('/admin');await wait("document.querySelectorAll('#users-body tr').length>0",'Admin user list');await evaluate("document.getElementById('open-create').click()");
  await fill('#user-form',{name:'QA Temporary Viewer',email:credentials.viewer,password:credentials.viewer_password,role:'viewer'});
  await wait("!document.getElementById('user-dialog').open&&!document.getElementById('admin-success').hidden",'Create user');
+ await wait(`document.getElementById('users-body').textContent.includes(${JSON.stringify(credentials.viewer)})`,'Created user list updated');
  await evaluate(`document.getElementById('user-search').value=${JSON.stringify(credentials.viewer)};document.getElementById('user-search').dispatchEvent(new Event('input'));document.querySelector('#users-body button').click()`);
  await wait("document.getElementById('user-dialog').open",'Manage user');await evaluate("document.querySelector('#user-form [name=active]').checked=false;document.getElementById('user-form').requestSubmit()");
  await wait("!document.getElementById('user-dialog').open&&document.getElementById('users-body').textContent.includes('Disabled')",'Disable user');
@@ -51,7 +52,7 @@ try{
  await wait("!document.getElementById('user-dialog').open&&!document.getElementById('users-body').textContent.includes('Disabled')",'Enable user');
  await evaluate("document.querySelector('#users-body button').click()");await fill('#reset-form',{password:credentials.viewer_reset});
  await wait("!document.getElementById('user-dialog').open&&document.getElementById('admin-success').textContent.includes('Password reset')",'Reset password');await capture('admin-desktop.png');
- result.admin={create:true,disable:true,enable:true,reset:true,audit:await evaluate("document.getElementById('audit-body').textContent.includes('password.reset')")};
+ result.admin={create:true,disable:true,enable:true,reset:true,audit:await evaluate("document.getElementById('audit-body').textContent.includes('Password reset')")};
  await evaluate("document.querySelector('[data-sign-out]').click()");await signIn(credentials.viewer,credentials.viewer_reset);
  await wait("!!document.getElementById('password-form')&&document.getElementById('password-heading').textContent.includes('Set your own')",'Mandatory password change');
  await fill('#password-form',{current_password:credentials.viewer_reset,new_password:credentials.viewer_final,confirm_password:credentials.viewer_final});

@@ -165,3 +165,48 @@ The final graceful Stop/Start launcher check also passed. Saved progress resumed
 
 - Moved the filter bar before today's ingestion status in the document and desktop layout. Filters open by default; the status card occupies the right column with expandable Details. Below 1150px they stack with filters first. Narrow filter controls wrap without horizontal overflow. Applied chips remain available when Filters is manually collapsed.
 - Chrome passed default-open and left/right placement checks, applying/removing filters, status and data-note disclosures, all chart views, desktop/laptop/390px/320px layouts, and the existing loading/error/overlap checks. Zero runtime exceptions. Temporary QA accounts removed. Evidence: data/browser-qa/layout-result.json and compact-*.png.
+
+## Header refresh and permanent compact filters - 7 December 2026
+
+- Moved refresh/auto-refresh/interval controls into the top header and removed the large page-title block. Active tab headings remain available to screen readers. Filters are now a permanent section, with compact fields and helper text in a narrow left column. The remaining desktop width belongs to processing status; file progress and calculated-at details start expanded.
+- Browser layout/filter/loading checks passed across chart views. A final preview verified refresh controls on the first header row at 1920/1366/960px, visible progress and permanent filters at every size, and no page overflow or brand/account overlap at 390/320px. Phone headers wrap controls while retaining 44px touch targets. Temporary test accounts removed.
+- Evidence: data/browser-qa/header-result.json, header-compact-desktop.png and header-compact-mobile.png. No changes to calculations or ingestion.
+
+## Minimal filter bar and styled choice menus - 7 December 2026
+
+- Removed the filter heading, All data badge and persistent suggestion-count/helper text. Clear all appears only when filters exist. Field and Match use matching styled menus; fields support search. Replaced the native datalist with an editable, styled value suggestion menu that supports arbitrary values, keyboard selection, Escape/Tab, pointer and touch.
+- Popups stay within the visible viewport, reposition for resizing/keyboard changes, and close on outside interaction. Loading, no-match and failure messages appear inside the open menu. Labels are rendered as text. Debounced suggestion requests ignore stale responses and invalidated field/query snapshots. Choosing a suggestion does not apply a filter prematurely.
+- Focused Chrome checks passed field search, real Tab navigation, value selection/application, clear, empty operators, freeform filters, delayed/out-of-order results, failure/Escape recovery and actual touch selection at 390px/320px without overflow. The dashboard/account/role/CSV browser regression also passed with zero runtime exceptions. Temporary QA accounts removed.
+- Evidence: data/browser-qa/filters-result.json, filters-fields-desktop.png and filters-values-desktop/mobile.png. Reusable check: tests/filters-check.mjs. An existing admin browser-test wait now waits for the created account to reach the table before clicking Manage.
+
+## Overall look-and-feel audit - 7 December 2026
+
+- Reviewed all six dashboard views at 1920/1366/390/320px, plus sign-in, account and administration at desktop and phone sizes (33 page/viewport combinations and the user dialog). No page overflow, clipped KPI values or unnamed visible buttons were detected. Inspected screenshots for hierarchy, spacing and branding as well as DOM measurements.
+- Fixed inconsistent account/admin branding by using the original Veto logo. Phone GEO charts now place the donut above a full-width legend so names and numbers remain readable. Compact phone admin headers and responsive team rows expose name/email, role, state, last sign-in and Manage without horizontal scrolling. Desktop team actions stay visible while scrolling.
+- Added clear role/state badges, readable activity names, full account-name/email hover labels, a named administration dialog, keyboard-focusable table regions and consistent touch targets. Account text wraps safely. Dialog, table and status changes preserve roles, password policy and authentication behavior.
+- Final checks passed all dashboard views, sign-in/account/admin layouts, dialog naming, and the existing account creation/disable/enable/password-reset/change/viewer restrictions plus CSV/filter browser regression. Additional 390px/320px admin checks found no clipped cells and confirmed every Manage action and state badge remains available. Zero browser runtime exceptions. Temporary QA users and sessions removed; real accounts preserved.
+- Evidence: data/browser-qa/ui-audit-before.json, ui-audit-result.json, admin-mobile-result.json, audit-*.png and result.json. Audit script: tests/ui-audit.mjs. This review covers the local UI and browser behavior; prior LAN deployment checks remain separate.
+
+## Processing status at the bottom - 7 December 2026
+
+- Moved the complete S3 status/progress/calculated-time section after the footer, as the last dashboard block. Filters remain at the top. Status updates and expandable Details are preserved; errors still surface in the existing top error notice.
+- Live desktop (1920px) and mobile (390px) checks confirmed the status is after the chart content, is the final block, contains current progress/calculated text and introduces no horizontal overflow. Temporary QA accounts removed. Evidence: data/browser-qa/bottom-status-result.json.
+
+## Logo-triggered Home menu - 8 December 2026
+
+- The dashboard logo/hamburger opens a left-side Home drawer. Moved Refresh now, auto-refresh, interval, account, administrator navigation, date and sign-out into it. Added Dashboard overview navigation while preserving filters and the existing selected-view controls. Refresh now closes the drawer to reveal loading feedback; auto-refresh settings remain usable inside it.
+- The modal drawer locks background scrolling, contains keyboard focus, closes through Escape/Close/backdrop, restores focus to the logo and respects reduced motion. Phone controls retain 44px targets. Sign-out failures show a recoverable alert inside the menu. Admin visibility and server authorization are unchanged.
+- Focused Chrome checks passed opening/content, keyboard focus wrap, Escape, backdrop, pause/resume colors, interval changes, manual refresh, Home navigation without a reload, 390px/320px bounds, sign-out failure/retry and successful logout. Dashboard/account/role/CSV browser regression and all 33 visual page/viewport checks also passed, with zero runtime exceptions. Temporary QA accounts removed; real accounts preserved.
+- Evidence: data/browser-qa/menu-result.json, home-menu-desktop/mobile.png, ui-audit-result.json and result.json. Test: tests/menu-check.mjs.
+
+## Filters inside the header - 8 December 2026
+
+- Moved the existing filter section into the dashboard header. Logo, tabs and filters share a row on wide screens; laptop and phone layouts wrap without hiding controls. Existing custom menus, applied filters and the Home drawer are preserved.
+- Layout checks passed at 1920/1700/1600/1366/960/768/390/320px with no header overlap or page overflow. Field search, keyboard/Tab navigation, suggestion selection, filter apply/clear, freeform and empty-value filters, stale-response protection, failure recovery and mobile touch checks passed with zero runtime exceptions. Temporary accounts removed.
+- Evidence: data/browser-qa/header-filters-result.json, header-filters-desktop/mobile.png and filters-result.json.
+
+## Workspace footer and processing status in Home - 8 December 2026
+
+- Moved workspace branding/footer text and the complete live S3 status into the Home drawer. Removed both from the main dashboard. The existing status, latest-request, progress and calculated-time IDs continue receiving updates; Details remains expanded initially. The drawer scrolls when needed and resets to the top when reopened.
+- Updated focus handling so the status disclosure participates in the drawer's keyboard focus loop. Menu interaction, refresh, interval, Home navigation, sign-out/error recovery and 390px/320px checks passed. Additional 1366px/390px/320px checks confirmed branding and live progress/calculated text are present without horizontal overflow or clipped paragraphs. Temporary accounts removed.
+- Evidence: data/browser-qa/menu-result.json, menu-status-result.json and home-menu-status-mobile.png.

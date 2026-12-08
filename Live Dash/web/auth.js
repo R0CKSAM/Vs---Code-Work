@@ -86,11 +86,12 @@
   if(!response.ok){location.replace('/login');throw Error('Sign-in required.');}
   identity=await response.json();
   if(identity.user.must_change&&location.pathname!=='/account'){location.replace('/account');throw Error('Password change required.');}
-  for(const el of document.querySelectorAll('[data-account-name]'))el.textContent=identity.user.name;
+  for(const el of document.querySelectorAll('[data-account-name]')){el.textContent=identity.user.name;el.title=identity.user.name+' ('+identity.user.email+')';}
+  for(const el of document.querySelectorAll('[data-account-email]'))el.textContent=identity.user.email;
   for(const el of document.querySelectorAll('[data-admin-link]'))el.hidden=identity.user.role!=='admin';
   for(const button of document.querySelectorAll('[data-sign-out]'))button.onclick=async()=>{
    button.disabled=true;try{await api('/api/auth/logout',{method:'POST',body:'{}'});location.replace('/login?reason=signedout');}
-   catch(error){button.disabled=false;const notice=document.getElementById('account-notice')||document.getElementById('error');if(notice){notice.hidden=false;notice.textContent=error.message;}}
+   catch(error){button.disabled=false;const notice=document.getElementById('account-notice')||document.getElementById('menu-notice')||document.getElementById('error');if(notice){notice.hidden=false;notice.textContent=error.message;}}
   };
   const form=document.getElementById('password-form');
   if(form){

@@ -44,6 +44,7 @@ try{
  if(!await evaluate("window.qaTimers.filter(t=>t.active).length===1&&window.qaTimers.filter(t=>t.active)[0].delay===60000"))throw Error('Interval switch leaked a timer');
  await navigate('/');await wait("document.querySelectorAll('.card').length===9&&!document.body.classList.contains('busy')&&!document.body.classList.contains('is-loading')",'Saved interval reload');
  if(!await evaluate("document.getElementById('refresh-interval').value==='60'&&document.getElementById('auto').getAttribute('aria-pressed')==='true'"))throw Error('Saved interval failed');result.remembered=true;
+ await evaluate("document.getElementById('home-menu-toggle').click()");
  await capture('refresh-active-desktop.png');
  for(const width of [390,320]){
   await call('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:true});await sleep(200);

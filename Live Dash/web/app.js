@@ -16,6 +16,59 @@ const labels = {mapped_channel:'Channel · approved mapping',channel_candidate:'
  app_platform:'Platform · app parameter',app_device:'Device · app parameter',cp:'CP code',asn:'ASN',
  device_id:'Device ID',session_id:'Session ID',UA:'User Agent',content_title:'Content title',category_name:'Category',
  content_type:'Content type',reqPath:'Request path',cacheStatus:'Cache status'};
+// One styled, keyboard-accessible popup for field, match and value choices.
+class FilterMenu{
+ static instances=[];
+ constructor(anchor,control,id,label,{search=false,empty='No matching options',onChoose=()=>{}}={}){
+  this.anchor=anchor;this.control=control;this.items=[];this.active=-1;this.selected='';this.onChoose=onChoose;this.emptyText=empty;
+  this.popup=document.createElement('div');this.popup.className='filter-menu';this.popup.hidden=true;
+  this.list=document.createElement('div');this.list.id=id;this.list.setAttribute('role','listbox');this.list.setAttribute('aria-label',label);this.list.className='filter-menu-list';
+  if(search){this.search=document.createElement('input');this.search.type='search';this.search.placeholder='Search fields';this.search.className='filter-menu-search';this.search.setAttribute('aria-label','Search filter fields');this.search.setAttribute('role','combobox');this.search.setAttribute('aria-autocomplete','list');this.popup.append(this.search);this.search.oninput=()=>this.render();this.search.onkeydown=e=>this.key(e);}
+  this.owner=this.search||control;this.owner.setAttribute('aria-controls',id);this.owner.setAttribute('aria-expanded','false');control.setAttribute('aria-controls',id);
+  this.status=document.createElement('div');this.status.className='filter-menu-status';this.status.setAttribute('role','status');this.popup.append(this.list,this.status);document.body.append(this.popup);
+  control.addEventListener('keydown',e=>this.key(e));
+  this.list.addEventListener('pointerdown',e=>e.preventDefault());
+  document.addEventListener('pointerdown',e=>{if(!this.anchor.contains(e.target)&&!this.popup.contains(e.target))this.close();});
+  document.addEventListener('focusin',e=>{if(!this.anchor.contains(e.target)&&!this.popup.contains(e.target))this.close();});
+  const reposition=()=>{if(this.open)this.place();};window.addEventListener('resize',reposition);window.visualViewport?.addEventListener('resize',reposition);window.addEventListener('scroll',e=>{if(!this.popup.contains(e.target))this.close();},true);
+  FilterMenu.instances.push(this);
+ }
+ get open(){return !this.popup.hidden;}
+ close(){this.popup.hidden=true;this.control.setAttribute('aria-expanded','false');this.owner.setAttribute('aria-expanded','false');this.owner.removeAttribute('aria-activedescendant');if(this.toggle)this.toggle.setAttribute('aria-expanded','false');}
+ show(){
+  if(this.control.disabled)return;for(const menu of FilterMenu.instances)if(menu!==this)menu.close();
+  if(this.search)this.search.value='';this.popup.hidden=false;this.control.setAttribute('aria-expanded','true');this.owner.setAttribute('aria-expanded','true');if(this.toggle)this.toggle.setAttribute('aria-expanded','true');this.render();
+  if(this.search)this.search.focus();
+ }
+ setItems(items,selected=''){this.items=items;this.selected=selected;this.message='';this.popup.dataset.loading='false';this.control.removeAttribute('aria-busy');this.render();}
+ setStatus(message,loading=false){this.items=[];this.message=message;this.popup.dataset.loading=String(loading);this.control.setAttribute('aria-busy',String(loading));this.render();}
+ render(){
+  const term=this.search?.value.toLowerCase()||'';this.visible=this.items.filter(item=>item.label.toLowerCase().includes(term));this.list.replaceChildren();this.active=-1;this.owner.removeAttribute('aria-activedescendant');
+  this.visible.forEach((item,i)=>{const option=document.createElement('div');option.id=this.list.id+'-'+i;option.className='filter-menu-option';option.setAttribute('role','option');option.setAttribute('aria-selected','false');option.textContent=item.label;option.title=item.label;if(item.value===this.selected)option.classList.add('is-selected');option.onclick=()=>this.choose(i);option.onpointermove=()=>this.activate(i,false);this.list.append(option);});
+  this.status.textContent=this.message||(!this.visible.length?this.emptyText:'');this.status.hidden=!this.status.textContent;
+  if(this.open)this.place();
+ }
+ place(){
+  const r=this.anchor.getBoundingClientRect(),vw=document.documentElement.clientWidth,viewTop=window.visualViewport?.offsetTop||0,viewBottom=viewTop+(window.visualViewport?.height||innerHeight),below=viewBottom-r.bottom-12,above=r.top-viewTop-12,useAbove=below<140&&above>below,available=Math.max(100,useAbove?above:below);
+  this.popup.style.width=Math.min(vw-16,Math.max(this.anchor.id==='op-picker'?210:280,r.width))+'px';this.list.style.maxHeight=Math.min(260,Math.max(70,available-(this.search?62:20)))+'px';
+  const box=this.popup.getBoundingClientRect();this.popup.style.left=Math.max(8,Math.min(vw-box.width-8,r.left))+'px';this.popup.style.top=Math.max(viewTop+8,Math.min(viewBottom-box.height-8,useAbove?r.top-box.height-6:r.bottom+6))+'px';
+ }
+ activate(index,scroll=true){if(!this.visible.length)return;this.active=Math.max(0,Math.min(this.visible.length-1,index));for(const [i,option]of [...this.list.children].entries()){option.classList.toggle('is-active',i===this.active);option.setAttribute('aria-selected',String(i===this.active));}const option=this.list.children[this.active];this.owner.setAttribute('aria-activedescendant',option.id);if(scroll)option.scrollIntoView({block:'nearest'});}
+ choose(index){const item=this.visible[index];if(!item)return;try{this.onChoose(item);}finally{this.close();}}
+ key(event){
+  if(event.key==='Escape'&&this.open){event.preventDefault();this.close();this.control.focus();return;}
+  if(event.key==='Tab'){this.close();if(this.search)this.control.focus();return;}
+  if(['ArrowDown','ArrowUp'].includes(event.key)){event.preventDefault();if(!this.open)this.show();this.activate(this.active<0?(event.key==='ArrowDown'?0:this.visible.length-1):this.active+(event.key==='ArrowDown'?1:-1));return;}
+  if(event.key==='Enter'&&this.open&&this.active>=0){event.preventDefault();this.choose(this.active);return;}
+  if(!this.search&&this.control.tagName==='BUTTON'&&['Home','End'].includes(event.key)&&this.open){event.preventDefault();this.activate(event.key==='Home'?0:this.visible.length-1);}
+ }
+}
+function filterSelect(id,search=false){
+ const native=$(id),button=$(id+'-picker');
+ const menu=new FilterMenu(button,button,id+'-options',id==='field'?'Filter fields':'Match operator',{search,onChoose:item=>{native.value=item.value;native.dispatchEvent(new Event('change',{bubbles:true}));sync();button.focus();}});
+ function sync(){const label=document.createElement('span');label.className='filter-picker-label';label.textContent=native.selectedOptions[0]?.textContent||'Choose';button.replaceChildren(label);button.title=label.textContent;button.setAttribute('aria-label',(id==='field'?'Field: ':'Match: ')+label.textContent);button.disabled=!native.options.length||native.options[0].textContent.startsWith('Loading');menu.setItems([...native.options].map(option=>({value:option.value,label:option.textContent})),native.value);}
+ button.onclick=()=>menu.open?menu.close():menu.show();new MutationObserver(sync).observe(native,{childList:true,subtree:true,characterData:true});native.addEventListener('change',sync);sync();return menu;
+}
 let filters=[], fieldsLoaded=false, running=true, busy=false, requestSerial=0, optionSerial=0, timer, optionTimer, lastData=null;
 const refreshChoices=[15,30,60,120,300];let refreshSeconds=30,sessionReady=false;
 try{const saved=Number(localStorage.getItem('stream-refresh-seconds'));if(refreshChoices.includes(saved))refreshSeconds=saved;}catch{}
@@ -31,7 +84,7 @@ function scheduleRefresh(){
  if(running&&sessionReady&&!document.hidden)timer=setInterval(()=>{if(running&&!document.hidden)refresh();},refreshSeconds*1000);
 }
 let activeView='overview';
-const viewNames={overview:['Today’s audience.','The numbers that matter, from midnight to now.'],channels:['Channel performance.','Compare playtime and audience across your channels.'],geo:['Where people watch.','Explore reported countries, states and cities.'],clients:['How people watch.','Distinct client IPs by platform and operating system.'],networks:['The networks behind your audience.','Explore ISPs, network providers and autonomous systems.'],pipeline:['Your data status.','Check freshness, coverage and how the numbers are calculated.']};
+const viewNames={overview:['Overview','The numbers that matter, from midnight to now.'],channels:['Channel performance.','Compare playtime and audience across your channels.'],geo:['Where people watch.','Explore reported countries, states and cities.'],clients:['How people watch.','Distinct client IPs by platform and operating system.'],networks:['The networks behind your audience.','Explore ISPs, network providers and autonomous systems.'],pipeline:['Your data status.','Check freshness, coverage and how the numbers are calculated.']};
 const fmt = (v, decimal=0) => new Intl.NumberFormat('en-IN',{maximumFractionDigits:decimal}).format(v);
 const clock = ts => ts ? new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(ts*1000))+' IST' : '—';
 for(const [key,title,definition,unit,note] of definitions){
@@ -136,8 +189,7 @@ document.querySelector('.view-nav').onkeydown=event=>{
  event.preventDefault();const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:(index+(event.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length;buttons[next].focus();buttons[next].click();
 };
 function renderChips(){
- $('chips').replaceChildren();$('clear').disabled=filters.length===0;
- $('filter-count').textContent=filters.length?filters.length+' active':'All data';
+ $('chips').replaceChildren();$('clear').disabled=filters.length===0;$('clear').hidden=filters.length===0;
  filters.forEach((f,i)=>{
   const chip=document.createElement('span');chip.className='chip';
   const text=document.createElement('span');text.textContent=(labels[f.field]||f.field)+' '+f.op+(f.op.includes('empty')?'':' '+f.value);
@@ -154,17 +206,20 @@ function filtersChanged(){
  renderChips();showError('');for(const [key] of definitions)$(key).textContent='…';refresh();loadOptions();
 }
 async function loadOptions(){
- if(!fieldsLoaded)return;
- const serial=++optionSerial;
- $('options-note').textContent='Loading value suggestions…';
+ if(!fieldsLoaded||$('value').disabled)return;
+ const serial=++optionSerial,field=$('field').value,search=$('value').value;
+ valueMenu.setStatus('Loading…',true);
  try{
-  const data=await api('/api/options',{field:$('field').value,search:$('value').value,filters:JSON.stringify(filters.filter(f=>f.field!==$('field').value))});
-  if(serial!==optionSerial)return;
-  $('suggestions').replaceChildren();
-  for(const item of data.values){const opt=document.createElement('option');opt.value=item.value;opt.label=fmt(item.requests)+' requests';$('suggestions').append(opt);}
-  $('options-note').textContent=data.values.length?'Top '+data.values.length+' matching values. Type any value, including one not listed.':'No suggestions yet. You can type a value; filters also apply to incoming logs.';
- }catch(e){if(serial===optionSerial)$('options-note').textContent='Suggestions unavailable. Type a value to filter, or try again.';}
+  const data=await api('/api/options',{field,search,filters:JSON.stringify(filters.filter(f=>f.field!==field))});
+  if(serial!==optionSerial||field!==$('field').value||search!==$('value').value)return;
+  valueMenu.setItems(data.values.map(item=>({value:item.value,label:String(item.value)})));
+ }catch(e){if(serial===optionSerial)valueMenu.setStatus('Suggestions unavailable. Enter a value.');}
 }
+const fieldMenu=filterSelect('field',true),matchMenu=filterSelect('op');
+const valueMenu=new FilterMenu($('value-control'),$('value'),'value-options','Suggested filter values',{empty:'No suggestions. Enter a value.',onChoose:item=>{$('value').value=item.value;$('value').focus();}});
+valueMenu.toggle=$('value-toggle');$('value-toggle').setAttribute('aria-controls','value-options');
+$('value-toggle').onclick=()=>{if(valueMenu.open)valueMenu.close();else{valueMenu.show();loadOptions();$('value').focus();}};
+for(const event of ['focus','click'])$('value').addEventListener(event,()=>{if(!valueMenu.open){valueMenu.show();loadOptions();}});
 $('add').onclick=()=>{
  if(!fieldsLoaded)return;
  const op=$('op').value, value=$('value').value.trim();
@@ -173,14 +228,34 @@ $('add').onclick=()=>{
  if(['>','>=','<','<='].includes(op)&&!Number.isFinite(Number(value))){showError('Enter a number for this comparison.');return;}
  const filter={field:$('field').value,op,value};
  if(filters.some(f=>JSON.stringify(f)===JSON.stringify(filter))){showError('That filter is already applied.');return;}
- filters.push(filter);$('value').value='';filtersChanged();
+ valueMenu.close();filters.push(filter);$('value').value='';filtersChanged();
 };
-$('value').addEventListener('keydown',e=>{if(e.key==='Enter')$('add').click();});
-$('value').addEventListener('input',()=>{clearTimeout(optionTimer);optionTimer=setTimeout(loadOptions,350);});
-$('field').onchange=()=>{$('value').value='';loadOptions();};
-$('op').onchange=()=>{$('value').disabled=$('op').value.includes('empty');};
+$('value').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.defaultPrevented){valueMenu.close();$('add').click();}});
+$('value').addEventListener('input',()=>{++optionSerial;clearTimeout(optionTimer);valueMenu.setStatus('Loading…',true);if(!valueMenu.open)valueMenu.show();optionTimer=setTimeout(loadOptions,350);});
+$('field').onchange=()=>{++optionSerial;clearTimeout(optionTimer);valueMenu.close();$('value').value='';loadOptions();};
+$('op').onchange=()=>{const disabled=$('op').value.includes('empty');$('value').disabled=disabled;$('value-toggle').disabled=disabled;if(disabled){++optionSerial;clearTimeout(optionTimer);valueMenu.close();}};
 $('clear').onclick=()=>{filters=[];filtersChanged();};
-$('refresh').onclick=refresh;
+const homeMenu=$('home-menu'),homeToggle=$('home-menu-toggle');
+function restoreHomeMenu(){if(homeMenu.open)return;homeToggle.setAttribute('aria-expanded','false');document.body.classList.remove('home-menu-open');homeToggle.focus({preventScroll:true});}
+function closeHomeMenu(){if(homeMenu.open)homeMenu.close();restoreHomeMenu();}
+homeToggle.onclick=()=>{
+ for(const menu of FilterMenu.instances)menu.close();ChartHover.hideAll();
+ if(homeMenu.open){closeHomeMenu();return;}
+ homeToggle.setAttribute('aria-expanded','true');document.body.classList.add('home-menu-open');homeMenu.showModal();homeMenu.querySelector('.menu-content').scrollTop=0;$('close-home-menu').focus();
+};
+$('close-home-menu').onclick=closeHomeMenu;
+homeMenu.addEventListener('close',restoreHomeMenu);
+homeMenu.addEventListener('cancel',event=>{event.preventDefault();closeHomeMenu();});
+homeMenu.addEventListener('keydown',event=>{
+ if(event.key!=='Tab')return;
+ const controls=[...homeMenu.querySelectorAll('button:not(:disabled),a[href],select:not(:disabled),summary')].filter(el=>el.getClientRects().length),first=controls[0],last=controls.at(-1);
+ if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}
+ else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
+});
+homeMenu.addEventListener('click',event=>{if(event.target===homeMenu){const r=homeMenu.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)closeHomeMenu();}});
+$('menu-home').onclick=event=>{event.preventDefault();closeHomeMenu();selectView('overview');};
+for(const link of homeMenu.querySelectorAll('a[href="/admin"],a[href="/account"]'))link.addEventListener('click',closeHomeMenu);
+$('refresh').onclick=()=>{closeHomeMenu();refresh();};
 $('auto').onclick=()=>{running=!running;renderRefreshControls();scheduleRefresh();if(running&&sessionReady)refresh();};
 $('refresh-interval').onchange=()=>{
  const selected=Number($('refresh-interval').value);if(!refreshChoices.includes(selected))return;
