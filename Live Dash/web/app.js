@@ -84,7 +84,7 @@ function scheduleRefresh(){
  if(running&&sessionReady&&!document.hidden)timer=setInterval(()=>{if(running&&!document.hidden)refresh();},refreshSeconds*1000);
 }
 let activeView='overview';
-const viewNames={overview:['Overview','The numbers that matter, from midnight to now.'],channels:['Channel performance.','Compare playtime and audience across your channels.'],geo:['Where people watch.','Explore reported countries, states and cities.'],clients:['How people watch.','Distinct client IPs by platform and operating system.'],networks:['The networks behind your audience.','Explore ISPs, network providers and autonomous systems.'],pipeline:['Your data status.','Check freshness, coverage and how the numbers are calculated.']};
+const viewNames={vod:['VOD performance.','Compare videos, categories and audience.'],overview:['Overview','The numbers that matter, from midnight to now.'],channels:['Channel performance.','Compare playtime and audience across your channels.'],geo:['Where people watch.','Explore reported countries, states and cities.'],clients:['How people watch.','Distinct client IPs by platform and operating system.'],networks:['The networks behind your audience.','Explore ISPs, network providers and autonomous systems.'],pipeline:['Your data status.','Check freshness, coverage and how the numbers are calculated.']};
 const fmt = (v, decimal=0) => new Intl.NumberFormat('en-IN',{maximumFractionDigits:decimal}).format(v);
 const clock = ts => ts ? new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(ts*1000))+' IST' : '—';
 for(const [key,title,definition,unit,note] of definitions){
@@ -161,7 +161,7 @@ async function refresh(){
  }
 }
 async function refreshView(end){
- const charts={overview:window.LiveDashChart,channels:window.ChannelCharts,geo:window.GeoCharts,clients:window.ClientCharts,networks:window.NetworkCharts};
+ const charts={overview:window.LiveDashChart,channels:window.ChannelCharts,geo:window.GeoCharts,clients:window.ClientCharts,networks:window.NetworkCharts,vod:window.VODView};
  const selected=activeView;
  if(charts[selected])await charts[selected].refresh(filters,end);
 }
@@ -173,7 +173,7 @@ function selectView(name){
  $('view-title').textContent=viewNames[name][0];$('view-description').textContent=viewNames[name][1];
  history.replaceState(null,'','#'+name);
  requestAnimationFrame(revealActiveTab);
- if(lastData)refreshView(lastData.to_ts_exclusive);
+ if(lastData)refreshView(lastData.to_ts_exclusive).catch(e=>showError(e.message));
 }
 function revealActiveTab(){
  const nav=document.querySelector('.view-nav'),button=nav.querySelector('[aria-selected="true"]');if(!button)return;

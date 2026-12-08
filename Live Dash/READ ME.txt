@@ -308,3 +308,49 @@ TESTS
 Access is limited to authenticated users on the configured LAN or loopback.
 There are no external fonts/CDNs or required Grafana website cookies.
 Keep the service private; see the deployment update above for the LAN setup.
+
+
+VOD PERFORMANCE AND CMS CATALOGUE (8 December 2026)
+  Open the dashboard's VOD tab. Performance currently covers today in IST only.
+  Content rows show video key/CDN host, current title, category, successful master
+  playlist request counts (Views), distinct client IPs, and estimated watch hours.
+  Categories count IPs distinctly across their videos; their IP counts are not additive.
+  Watch hours assume 6 seconds per successful TS request and are explicitly estimates.
+  The parser only recognizes the verified tenant/year/month/key Veto path layout;
+  unsupported VOD paths remain unresolved instead of inventing video identifiers.
+
+  Administrator refresh on this hosting PC:
+    1. Open http://127.0.0.1:8788/#vod and sign in as a dashboard administrator.
+    2. Expand Refresh titles & categories, then click Refresh from CMS.
+    3. Keep the CMS video listing available in normal Chrome. Sign in there normally
+       if asked. Do not enter CMS credentials into Live Dash.
+    4. The app resets category/status, fills 01/01/2000 through today, clicks the CMS
+       Download action, validates the download, and imports it automatically.
+  The Windows helper uses UI Automation with the existing Chrome session. It does
+  not extract cookies/passwords or require Chrome debugging. CMS content is not edited.
+  Keep the desktop unlocked and Chrome available briefly while it prepares the export.
+  If Chrome asks where to save, finish that prompt or import the downloaded file.
+  Changing CMS controls can require an update to tools/cms_export.ps1.
+
+  LAN administrators can use Open CMS and Import catalogue from their own device.
+  Accepted formats: UTF-8 CSV, XLSX, or BetaCMS's .xls file containing CSV text.
+  Required headers: video_key/vod_key and title/video_title/content_title.
+  Optional: category/category_name, host/req_host/reqHost, publish_date, modified_at.
+  Default host is veto-vod.akamaized.net; provide host explicitly for other CDNs.
+  Up to 20 MB / 100,000 rows. Duplicate conflicting keys are rejected atomically.
+  XLSX data must be on the first worksheet with headers in its first row.
+
+  Persistent metadata: Live Dash/data/vod/catalogue.sqlite (SQLite WAL).
+  CMS export copies: Live Dash/data/vod/cms/exports.
+  Current metadata is updated by host + key; changed versions append to history.
+  Re-importing unchanged metadata does not create duplicate history versions.
+  Missing categories/dates do not erase known values; absent videos are retained.
+  Import audit includes actor, time, file hash, source, row count and changes.
+  All LAN viewers share this hosting PC's catalogue; no restart is needed after import.
+  Click a content title to inspect catalogue history. Dates are snapshot observations,
+  not exact historical edit times. CMS category is a placement and can differ from genre.
+
+  Catalogue snapshots persist across days; today's request rows still expire at IST
+  midnight. The CMS export does not restore missing request history, deleted videos,
+  earlier titles, or video keys that are absent from the export. Unknowns remain visible.
+  Refresh is user initiated, not a scheduled daily job. No shared lake files are changed.

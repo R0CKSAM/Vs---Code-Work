@@ -210,3 +210,50 @@ The final graceful Stop/Start launcher check also passed. Saved progress resumed
 - Moved workspace branding/footer text and the complete live S3 status into the Home drawer. Removed both from the main dashboard. The existing status, latest-request, progress and calculated-time IDs continue receiving updates; Details remains expanded initially. The drawer scrolls when needed and resets to the top when reopened.
 - Updated focus handling so the status disclosure participates in the drawer's keyboard focus loop. Menu interaction, refresh, interval, Home navigation, sign-out/error recovery and 390px/320px checks passed. Additional 1366px/390px/320px checks confirmed branding and live progress/calculated text are present without horizontal overflow or clipped paragraphs. Temporary accounts removed.
 - Evidence: data/browser-qa/menu-result.json, menu-status-result.json and home-menu-status-mobile.png.
+
+
+## VOD performance and shared CMS catalogue - 8 December 2026
+
+- Added VOD content/category tables, summary totals, title/key search, metric sorting,
+  category drill-down, CSV export, catalogue history and explicit metric definitions.
+- Exact distinct IPs are calculated at content/category/overall scope independently.
+  Renames retain host/key identity. Views are successful master/index/main/playlist
+  requests, not confirmed starts; watch hours assume 6 seconds per successful TS.
+- Catalogue uses a separate local SQLite database with current mappings, append-only
+  change history and import audit. Missing metadata is retained; contradictory imports
+  roll back; repeated imports do not multiply records or activity. Current CMS labels
+  are applied retrospectively for comparison, without claiming exact historical labels.
+- Added authenticated admin/CSRF-protected import, refresh, cancel and progress APIs.
+  Only loopback administrators can trigger the interactive host refresh; LAN admins can
+  import exports. General request bodies remain limited to 16 KB; catalogue uploads are
+  limited to 20 MB within a bounded 24 MB transport envelope. No CMS passwords/cookies
+  are copied. Static assets expose no catalogue records or user secrets.
+- The first private Playwright browser received CMS Access denied. The Windows workflow
+  was changed to the user's normal signed-in Chrome via UI Automation. This was tested
+  live against the CMS export: reset category/status, set 2000-01-01 through 2026-12-08,
+  and click Download. Discovered that CMS requires both dates and returns UTF-8 CSV with
+  an XLS suffix; parser and UI now accept that actual export format.
+- Live refresh imported 4,185 distinct host/key records (3,975 with category metadata).
+  A second automatic refresh checked the same 4,185 records and saved zero changes.
+  Fixed-window request, view, unique-IP and estimated-hour totals stayed unchanged.
+- In the fixed-window live sample (327 identified assets), estimated-hour metadata
+  coverage improved from 17.31% to 36.85% for titles and 14.87% to 16.45% for categories.
+  The export does not cover every active key, and 210 imported records lack categories;
+  unresolved metadata remains visible instead of being guessed.
+- 66 Python checks passed, including catalogue idempotence/history, malformed/incomplete
+  exports, real CMS XLS/CSV format, XLSX, strict host scoping, SQL/filter injection,
+  exact category distincts and API authorization/CSRF. Real Chrome simulated-CMS tests
+  exercised download/validation/import success and invalid-download rollback.
+- Isolated browser checks passed title-change import, history, invalid-file feedback,
+  preserved previous data, CSV and widths 1360/768/390 with no JS runtime errors.
+  A separate live browser check loaded the real mapped VOD data without API/UI errors.
+- Evidence: data/browser-qa/vod-browser-result.json, vod-sync-result.json,
+  vod-live-mapped.json, vod-desktop.png, vod-mobile.png and vod-live.png.
+- Historical VOD request retention is not implemented here. A live CMS export is a
+  current catalogue snapshot, not a complete history of all metadata edits/deletions.
+
+- Final dashboard/account/admin/CSV/role browser regression passed after making
+  viewport screenshots wait for layout (Chrome full-page capture briefly returned
+  zero width). All 37 UI page/viewport combinations passed, including VOD at
+  320/390/1366/1920px. VOD also passed desktop/tablet/phone import checks.
+  Temporary QA users and their sessions were removed after verification.

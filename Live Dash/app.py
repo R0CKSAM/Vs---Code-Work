@@ -25,6 +25,7 @@ from channels import DERIVED_FIELDS,current_mapper
 from geo import calculate_geo
 from clients import calculate_clients
 from networks import calculate_networks
+from vod import calculate_vod
 
 ROOT = Path(__file__).resolve().parent
 LOG = logging.getLogger('live-dash')
@@ -304,6 +305,15 @@ class Store:
             return self.cache[key]
 
 
+    def vod(self,filters,catalogue,search='',category='',sort='hours',at=None,start=None):
+        self.roll_day()
+        day,begin,end=self.query_range(at,start)
+        with self.lock:
+            result=calculate_vod(self.con,begin,end,filters,self.fields,catalogue,search,category,sort)
+            result.update(day=day,calculated_at=time.time(),revision=self.revision)
+            return result
+
+
 class Pipeline:
     def __init__(self, store, settings):
         self.store, self.settings = store, settings
@@ -471,7 +481,7 @@ def serve(settings, offline=False):
     access=AccessStore(ROOT/'data'/'access.sqlite')
     web=create_app(ROOT,store,pipeline,access,settings,offline)
     server=create_server(web,host='127.0.0.1',port=port,threads=8,connection_limit=64,
-        channel_timeout=30,max_request_body_size=16384,max_request_header_size=16384,
+        channel_timeout=30,max_request_body_size=24*1024*1024,max_request_header_size=16384,
         trusted_proxy='127.0.0.1',trusted_proxy_count=1,
         trusted_proxy_headers={'x-forwarded-for','x-forwarded-proto'},clear_untrusted_proxy_headers=True,
         expose_tracebacks=False,ident='STREAM')
@@ -488,6 +498,7 @@ def serve(settings, offline=False):
     def stop(*_):
         if shutdown_started.is_set():return
         shutdown_started.set()
+        web.extensions['cms_sync'].cancel()
         pipeline.stop.set()
         def finish_http():
             server.close()

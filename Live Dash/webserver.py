@@ -12,6 +12,8 @@ from flask import Flask,Response,g,jsonify,redirect,request
 from werkzeug.exceptions import HTTPException
 from access import AccessError
 from metrics import bounds
+from catalogue import Catalogue,MAX_FILE
+from cms_sync import CMSSync
 
 COOKIE='live_dash_session'
 SENSITIVE_FIELDS={'cookie','queryStr','URL','referer'}
@@ -47,13 +49,17 @@ class AnalyticsCache:
             with self.lock:self.pending.pop(key,None);event.set()
 
 
-def create_app(root,store,pipeline,access,settings,offline=False):
+def create_app(root,store,pipeline,access,settings,offline=False,catalogue_path=None):
     root=Path(root);web=root/'web';app=Flask(__name__,static_folder=None)
-    app.config.update(MAX_CONTENT_LENGTH=16384,JSON_SORT_KEYS=False)
+    app.config.update(MAX_CONTENT_LENGTH=24*1024*1024,JSON_SORT_KEYS=False)
+    catalogue=Catalogue(catalogue_path or root/'data'/'vod'/'catalogue.sqlite')
+    cms=CMSSync(root/'data'/'vod'/'cms',catalogue)
+    app.extensions['vod_catalogue']=catalogue
+    app.extensions['cms_sync']=cms
     cache=AnalyticsCache()
     hosts={'127.0.0.1','localhost',*settings.get('allowed_hosts',[])}
     networks=[ipaddress.ip_network(v) for v in settings.get('allowed_networks',['127.0.0.0/8','::1/128'])]
-    assets={'app.js','chart.js','channel-charts.js','geo-charts.js','client-charts.js','network-charts.js','style.css','auth.js','login.js','admin.js','veto-logo.png'}
+    assets={'app.js','chart.js','channel-charts.js','geo-charts.js','client-charts.js','network-charts.js','vod.js','style.css','auth.js','login.js','admin.js','veto-logo.png'}
 
     def page(name):return Response((web/name).read_bytes(),content_type='text/html; charset=utf-8')
     def body():
@@ -64,6 +70,8 @@ def create_app(root,store,pipeline,access,settings,offline=False):
 
     @app.before_request
     def protect():
+        if request.path!='/api/admin/catalogue/import' and (request.content_length or 0)>16384:
+            raise AccessError('This request is too large.',413)
         host=request.host.split(':')[0].lower()
         if host not in hosts:raise AccessError('Unrecognized dashboard address.',403)
         try:ip=ipaddress.ip_address(request.remote_addr)
@@ -173,6 +181,44 @@ def create_app(root,store,pipeline,access,settings,offline=False):
     @app.get('/api/admin/audit')
     def audit():return jsonify(events=access.history())
 
+    @app.get('/api/catalogue')
+    def catalogue_status():
+        value=catalogue.status()
+        # Import actor/filename are admin audit details, not viewer-facing metadata.
+        if value['last_import'] and g.identity['user']['role']!='admin':
+            value['last_import']={k:v for k,v in value['last_import'].items() if k not in {'actor','filename','sha256'}}
+        return jsonify(value)
+
+    @app.get('/api/catalogue/history')
+    def catalogue_history():
+        host=request.args.get('host','');key=request.args.get('key','')
+        if len(host)>255 or len(key)>128:raise AccessError('Invalid content identifier.')
+        return jsonify(history=catalogue.history(host,key))
+
+    @app.get('/api/admin/catalogue/sync')
+    def sync_status():return jsonify(cms.status())
+
+    @app.post('/api/admin/catalogue/sync')
+    def sync_start():
+        # Interactive login windows are opened only by an administrator at the host.
+        if not ipaddress.ip_address(request.remote_addr).is_loopback:
+            raise AccessError('Open http://127.0.0.1:8788 on the hosting PC to sign in to CMS. From another device, use Import catalogue.',403)
+        access.audit(g.identity['user']['email'],'catalogue.refresh_started','VOD catalogue',request.remote_addr)
+        return jsonify(cms.start(g.identity['user']['email'])),202
+
+    @app.post('/api/admin/catalogue/cancel')
+    def sync_cancel():return jsonify(cms.cancel())
+
+    @app.post('/api/admin/catalogue/import')
+    def import_catalogue():
+        if cms.status()['running']:raise AccessError('Wait for the CMS refresh or cancel it before importing.',409)
+        upload=request.files.get('file')
+        if upload is None or not upload.filename:raise AccessError('Choose a CSV or XLSX catalogue.')
+        payload=upload.stream.read(MAX_FILE+1)
+        result=catalogue.ingest(payload,upload.filename,g.identity['user']['email'])
+        access.audit(g.identity['user']['email'],'catalogue.imported',str(result['import_id']),request.remote_addr)
+        return jsonify(ok=True,**result)
+
     @app.get('/api/status')
     def status():
         value={**pipeline.status(),**store.status(),'day':bounds()[0],'server_time':time.time(),
@@ -198,12 +244,14 @@ def create_app(root,store,pipeline,access,settings,offline=False):
             if kind=='geo':return store.geo(filters,args.get('level','state'),window,at,start)
             if kind=='clients':return store.clients(filters,window,at,start)
             if kind=='networks':return store.networks(filters,args.get('group','provider'),window,at,start)
+            if kind=='vod':return store.vod(filters,catalogue.snapshot(),args.get('search',''),args.get('category',''),args.get('sort','hours'),at,start)
             if kind=='options':
                 field=args.get('field','')
                 if field in SENSITIVE_FIELDS:raise AccessError('That field is not available in the dashboard.')
                 return {'values':store.options(field,args.get('search',''),filters)}
             raise AccessError('Not found.',404)
-        key=(bounds()[0],kind,tuple(sorted(args.items())),str(at))
+        catalogue_version=(catalogue.status()['last_import'] or {}).get('id',0) if kind=='vod' else 0
+        key=(bounds()[0],kind,tuple(sorted(args.items())),str(at),catalogue_version)
         return jsonify(cache.get(key,calculate))
 
     @app.get('/comparison')

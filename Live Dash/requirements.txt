@@ -8,3 +8,5 @@ waitress>=3.0.2,<4
 argon2-cffi>=25.1,<26
 urllib3>=2.8.0,<3
 tzdata>=2025.3
+openpyxl>=3.1.5,<4
+playwright>=1.57,<2
