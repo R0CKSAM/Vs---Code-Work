@@ -24,6 +24,7 @@ const channelColors = new Map([
 ]);
 const fallbackColors = ["#6834b5", "#08745c", "#2364a6", "#a34d00", "#a5316e", "#617328", "#975796", "#a13f3b"];
 const liveRefreshSpanMs = 30 * 86400000;
+const groupedBarDays = 7;
 const selected = new Set(["indiatv"]);
 const hiddenSeries = new Set();
 const chartChannelReset = el("showAllChartChannels");
@@ -52,6 +53,7 @@ let overviewData;
 let overviewDateKey;
 let overviewView = "timeline";
 let overviewMeasure = "average";
+let overviewUsesBars = false;
 let controller;
 let refreshTimer;
 let liveVideosTimer;
@@ -251,12 +253,27 @@ function updateFilterContext() {
 }
 
 function tableRow(body, values) {
-  const row = body.insertRow();
+  const row = document.createElement("tr");
   for (const value of values) {
     const cell = row.insertCell();
     if (value instanceof Node) cell.append(value);
     else cell.textContent = value;
   }
+  body.append(row);
+  return row;
+}
+
+const tableScrollObserver = new ResizeObserver(entries => {
+  const scrollers = new Set(entries.map(({target}) => target.closest(".table-scroll")));
+  for (const scroller of scrollers) {
+    const heading = scroller.querySelector("thead");
+    scroller.toggleAttribute("data-scrollable", scroller.scrollHeight > scroller.clientHeight);
+    scroller.style.setProperty("--table-head-height", heading.offsetHeight + "px");
+  }
+});
+for (const scroller of document.querySelectorAll(".table-scroll")) {
+  tableScrollObserver.observe(scroller);
+  tableScrollObserver.observe(scroller.querySelector("table"));
 }
 
 function emptyRow(body, text, columns) {
@@ -268,6 +285,8 @@ function emptyRow(body, text, columns) {
 
 function paintTables(data) {
   const channels = el("channels");
+  const scroller = channels.closest(".table-scroll");
+  const scroll = scroller.scrollTop;
   channels.replaceChildren();
   const ranked = [...data.channels].sort((a, b) => (b.latest ?? -1) - (a.latest ?? -1));
   if (!ranked.length) emptyRow(channels, "No channels in this selection", 5);
@@ -278,6 +297,7 @@ function paintTables(data) {
     name.style.setProperty("--channel-color", channelColor(item.key, item.name));
     tableRow(channels, [name, format(item.latest), formatAverage(item.average), format(item.peak), tableStamp(item.last)]);
   }
+  scroller.scrollTop = scroll;
 }
 
 function clearChannelShare() {
@@ -331,12 +351,13 @@ async function refreshChannelShare(params, request) {
 
 function hideOverviewReading() {
   if (!overviewHover) return;
-  chart.dispatchAction({type: "downplay", seriesIndex: overviewHover.line});
+  if (!overviewUsesBars) chart.dispatchAction({type: "downplay", seriesIndex: overviewHover.line});
   overviewHover = null;
   overviewHoverPoint.hidden = overviewHoverReadout.hidden = true;
 }
 
 function showOverviewReading({offsetX: x, offsetY: y}) {
+  if (overviewUsesBars) return;
   if (!chart.containPixel({gridIndex: 0}, [x, y])) {
     hideOverviewReading();
     return;
@@ -358,10 +379,21 @@ function showOverviewReading({offsetX: x, offsetY: y}) {
     hideOverviewReading();
     return;
   }
+  paintOverviewReading(closest);
+}
+
+function showOverviewBarReading({seriesIndex: line, dataIndex: index, value: count, event}) {
+  if (overviewUsesBars && count != null && event) {
+    paintOverviewReading({line, index, count, x: event.offsetX, y: event.offsetY});
+  }
+}
+
+function paintOverviewReading(closest) {
+  const {line, index} = closest;
   if (overviewHover?.line === closest.line && overviewHover.index === index) return;
   if (overviewHover?.line !== closest.line) {
     hideOverviewReading();
-    chart.dispatchAction({type: "highlight", seriesIndex: closest.line});
+    if (!overviewUsesBars) chart.dispatchAction({type: "highlight", seriesIndex: line});
   }
   overviewHover = closest;
   const [, title, , color, coverage] = overviewLines[closest.line];
@@ -378,7 +410,7 @@ function showOverviewReading({offsetX: x, offsetY: y}) {
   overviewHoverPoint.style.left = closest.x + "px";
   overviewHoverPoint.style.top = closest.y + "px";
   overviewHoverPoint.style.backgroundColor = color;
-  overviewHoverPoint.hidden = false;
+  overviewHoverPoint.hidden = overviewUsesBars;
   overviewHoverReadout.hidden = false;
   const width = overviewHoverReadout.offsetWidth;
   const height = overviewHoverReadout.offsetHeight;
@@ -430,6 +462,7 @@ function paintChart(data) {
   const padding = timeline && singleDay ? Array(Math.max(0, 1440 - data.trend.length)).fill(null) : [];
   overviewTimes = timeline ? (singleDay ? Array.from({length: 1440}, (_, i) => from + "T" + clockLabel(i)) : data.trend.map(point => point[0])) :
     (hourly ? Array.from({length: 24}, (_, hour) => clockLabel(hour * 60)) : data.summary_dates);
+  overviewUsesBars = overviewView === "daily" && overviewTimes.length <= groupedBarDays;
   overviewLines = data.channels.map(({key, name}) => {
     const color = channelColor(key, name);
     if (timeline) return [key, name, data.channel_series[key].concat(padding), color];
@@ -458,6 +491,9 @@ function paintChart(data) {
     chart.getZr().on("mousemove", showOverviewReading);
     chart.getZr().on("click", showOverviewReading);
     chart.getZr().on("globalout", hideOverviewReading);
+    chart.on("mouseover", "series.bar", showOverviewBarReading);
+    chart.on("click", "series.bar", showOverviewBarReading);
+    chart.on("mouseout", "series.bar", hideOverviewReading);
     new ResizeObserver(() => {
       if (overviewPlot.clientWidth && overviewPlot.clientHeight) {
         hideOverviewReading();
@@ -469,7 +505,7 @@ function paintChart(data) {
     animation: false,
     textStyle: {fontFamily: chartFontFamily},
     grid: {left: 6, right: 18, top: 14, bottom: 8, outerBoundsMode: "same", outerBoundsContain: "axisLabel"},
-    xAxis: {type: "category", data: overviewTimes, boundaryGap: false,
+    xAxis: {type: "category", data: overviewTimes, boundaryGap: overviewUsesBars,
       axisTick: {show: false}, axisLine: {lineStyle: {color: "#d8cfe4"}},
       axisLabel: {hideOverlap: true, showMinLabel: true, showMaxLabel: true, color: "#655773",
         interval: timeline ? "auto" : Math.max(0, Math.ceil(overviewTimes.length / 12) - 1),
@@ -482,17 +518,22 @@ function paintChart(data) {
     yAxis: {type: "value", min: 0, splitNumber: 5,
       axisLabel: {color: "#655773", formatter: value => format(value)},
       splitLine: {lineStyle: {color: "#ebe4f3"}}},
-    series: overviewLines.map(([key, title, values, color]) => ({
-      id: key, name: title, type: "line", data: hiddenSeries.has(key) ? [] : values,
-      showSymbol: true, symbolSize: timeline ? 5 : 7,
-      symbol: !timeline && values.length <= 62 ? "circle" : (_value, {dataIndex}) => (
-        values[dataIndex] != null && values[dataIndex - 1] == null && values[dataIndex + 1] == null ? "circle" : "none"
-      ),
-      connectNulls: false, lineStyle: {color, width: 1.8},
-      itemStyle: {color},
-      emphasis: {focus: "series", lineStyle: {width: 3.2}},
-      blur: {lineStyle: {opacity: 0.22}, itemStyle: {opacity: 0.22}},
-    })),
+    series: overviewLines.map(([key, title, values, color]) => {
+      const series = {id: key, name: title, data: hiddenSeries.has(key) ? [] : values, itemStyle: {color}};
+      if (overviewUsesBars) return {
+        ...series, type: "bar", barMaxWidth: 32, barGap: "12%", barCategoryGap: "25%",
+        emphasis: {focus: "series", itemStyle: {color}},
+      };
+      return {
+        ...series, type: "line", showSymbol: true, symbolSize: timeline ? 5 : 7,
+        symbol: !timeline && values.length <= 62 ? "circle" : (_value, {dataIndex}) => (
+          values[dataIndex] != null && values[dataIndex - 1] == null && values[dataIndex + 1] == null ? "circle" : "none"
+        ),
+        connectNulls: false, lineStyle: {color, width: 1.8},
+        emphasis: {focus: "series", lineStyle: {width: 3.2}},
+        blur: {lineStyle: {opacity: 0.22}, itemStyle: {opacity: 0.22}},
+      };
+    }),
   }, {notMerge: true});
   if (!data.observed_minutes) {
     legend.textContent = "No reported viewer counts for this selection.";
@@ -867,6 +908,8 @@ datePicker.querySelector("summary").addEventListener("click", () => {
 
 function positionFilterMenu(picker) {
   if (!picker.open) return;
+  const panel = picker.querySelector(".picker-panel");
+  panel.style.removeProperty("--picker-shift");
   const bounds = picker.querySelector("summary").getBoundingClientRect();
   const headerBottom = picker.closest("header").getBoundingClientRect().bottom;
   const belowTop = Math.max(bounds.bottom, headerBottom);
@@ -874,34 +917,30 @@ function positionFilterMenu(picker) {
   const above = bounds.top - 16;
   picker.style.setProperty("--picker-offset", belowTop - bounds.bottom + "px");
   if (picker.id === "datePicker") {
-    const panel = picker.querySelector(".date-panel");
     const month = panel.querySelector(".flatpickr-monthDropdown-months");
     if (month) month.tabIndex = 0;
     dateClose.hidden = true;
     picker.dataset.placement = "below";
-    if (panel.offsetHeight <= below) return;
-    if (panel.offsetHeight <= above) {
+    if (panel.offsetHeight > below && panel.offsetHeight <= above) {
       picker.dataset.placement = "above";
+    } else if (panel.offsetHeight > below) {
+      dateClose.hidden = false;
+      picker.dataset.placement = "overlay";
+      const left = Math.max(8, Math.min(bounds.left, document.documentElement.clientWidth - panel.offsetWidth - 8));
+      const top = Math.max(8, Math.min(belowTop + 6, window.innerHeight - panel.offsetHeight - 8));
+      panel.style.setProperty("--date-panel-left", left + "px");
+      panel.style.setProperty("--date-panel-top", top + "px");
       return;
     }
-    dateClose.hidden = false;
-    picker.dataset.placement = "overlay";
-    const left = Math.max(8, Math.min(bounds.left, document.documentElement.clientWidth - panel.offsetWidth - 8));
-    const top = Math.max(8, Math.min(belowTop + 6, window.innerHeight - panel.offsetHeight - 8));
-    panel.style.setProperty("--date-panel-left", left + "px");
-    panel.style.setProperty("--date-panel-top", top + "px");
-    return;
+  } else {
+    const opensAbove = below < 280 && above > below;
+    picker.dataset.placement = opensAbove ? "above" : "below";
+    const heightLimit = picker.classList.contains("header-menu") ? 640 : 352;
+    picker.style.setProperty("--picker-height", Math.min(heightLimit, Math.max(0, opensAbove ? above : below)) + "px");
   }
-  const opensAbove = below < 280 && above > below;
-  picker.dataset.placement = opensAbove ? "above" : "below";
-  const isHeaderMenu = picker.classList.contains("header-menu");
-  picker.style.setProperty("--picker-height", Math.min(isHeaderMenu ? 640 : 352, Math.max(0, opensAbove ? above : below)) + "px");
-  if (isHeaderMenu) {
-    picker.style.setProperty("--header-menu-shift", "0px");
-    const panel = picker.querySelector(".header-menu-panel").getBoundingClientRect();
-    const shift = Math.max(0, 8 - panel.left);
-    picker.style.setProperty("--header-menu-shift", shift + "px");
-  }
+  const panelBounds = panel.getBoundingClientRect();
+  const panelLeft = Math.max(8, Math.min(panelBounds.left, document.documentElement.clientWidth - panelBounds.width - 8));
+  panel.style.setProperty("--picker-shift", panelLeft - panelBounds.left + "px");
 }
 
 function closeFilterMenu(picker) {

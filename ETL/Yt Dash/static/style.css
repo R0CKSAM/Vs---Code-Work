@@ -64,7 +64,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .header-menu[open] > summary { border-color: var(--accent); }
 .header-menu .header-menu-panel {
   inset-inline: auto 0; width: min(16rem, calc(100vw - 3.4rem)); max-height: var(--picker-height, 22rem);
-  display: flex; flex-direction: column; gap: .3rem; overflow: auto; translate: var(--header-menu-shift, 0px) 0;
+  display: flex; flex-direction: column; gap: .3rem; overflow: auto;
 }
 .header-menu-panel > * { flex: 0 0 auto; }
 .header-menu-panel nav { display: grid; gap: .3rem; padding-block: .5rem; border-block: 1px solid var(--line); }
@@ -173,7 +173,7 @@ h1 { font-size: clamp(1.55rem, 3vw, 2.45rem); line-height: 1.15; letter-spacing:
   .dashboard-loading, .dashboard-loading-card, .dashboard-loading-mark span, .status[data-state="loading"]::before { animation: none; }
 }
 .panel, .metric { border: 1px solid var(--line); border-radius: 13px; background: var(--panel); box-shadow: var(--shadow); }
-.filter-panel { display: grid; grid-template-columns: minmax(11.5rem, 1.4fr) minmax(8.5rem, 1fr) auto; gap: .45rem; align-items: center; min-width: 0; }
+.filter-panel { display: grid; grid-template-columns: repeat(2, minmax(0, max-content)) auto; justify-content: end; gap: .45rem; align-items: center; min-width: 0; }
 .login label { display: grid; gap: .28rem; color: var(--muted); min-width: 0; }
 .topbar label, .date-filter, .channel-filter { font-size: .85rem; }
 input { min-width: 0; max-width: 100%; border: 1px solid var(--line); background: var(--inset); border-radius: 8px; padding: .56rem .65rem; color: var(--text); }
@@ -188,7 +188,7 @@ input { min-width: 0; max-width: 100%; border: 1px solid var(--line); background
 .filter-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 750; }
 .date-filter details, .channel-filter details { position: relative; }
 summary { color: var(--text); overflow: hidden; text-overflow: ellipsis; }
-.picker-panel { position: absolute; top: calc(100% + var(--picker-offset, 0px) + .4rem); inset-inline: 0; z-index: 5; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: var(--picker-height, 22rem); gap: .45rem; padding: .6rem; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 35px #3f236129; overscroll-behavior: contain; }
+.picker-panel { position: absolute; top: calc(100% + var(--picker-offset, 0px) + .4rem); inset-inline: 0; z-index: 5; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: var(--picker-height, 22rem); gap: .45rem; padding: .6rem; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 35px #3f236129; overscroll-behavior: contain; translate: var(--picker-shift, 0px) 0; }
 details[data-placement="above"] .picker-panel { top: auto; bottom: calc(100% + .4rem); }
 .date-panel {
   grid-template-rows: auto auto;
@@ -394,11 +394,20 @@ html:has(.overview-chart-dialog:modal) { overflow: hidden; }
 .chart-legend .swatch { width: .55rem; height: .55rem; border-radius: 100%; box-shadow: 0 0 0 1px #24173830; }
 .overview-analytics, .video-workspace { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: .8rem; }
 #overviewMetrics[hidden] + .overview-analytics { margin-top: .85rem; }
-.table-scroll { overflow: auto; max-height: 384px; }
+.table-scroll {
+  overflow: auto; max-height: 384px; isolation: isolate;
+  scrollbar-width: thin; scrollbar-color: #a799b9 var(--inset); scrollbar-gutter: stable;
+  scroll-padding-block-start: var(--table-head-height, 2.5rem);
+}
+.table-scroll[data-scrollable] { overscroll-behavior-block: contain; }
 .table-scroll:focus-visible { outline-offset: -2px; }
 table { width: 100%; border-collapse: collapse; font-size: .85rem; }
 th, td { padding: .64rem .75rem; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
 th { position: sticky; top: 0; background: var(--raised); color: var(--heading); font-size: .74rem; font-weight: 750; z-index: 1; }
+.table-scroll table { border-collapse: separate; border-spacing: 0; }
+.table-scroll thead { position: sticky; inset-block-start: 0; z-index: 2; background: var(--raised); }
+.table-scroll th { position: static; border-top: 0; border-bottom: 1px solid var(--line); }
+.table-scroll tbody tr:first-child td { border-top: 0; }
 td:not(:first-child), th:not(:first-child) { text-align: right; }
 td { font-variant-numeric: tabular-nums; }
 tbody tr:nth-child(even) { background: var(--inset); }
@@ -597,7 +606,7 @@ footer { padding: .95rem 0 1.4rem; line-height: 1.5; }
   .topbar .brand-youtube { width: 6.5rem; }
   .topbar .brand-divider { height: 1.2rem; margin-inline-start: .5rem; }
   .header-menu > summary.account-initial { width: var(--header-control-height); height: var(--header-control-height); }
-  .filter-panel { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; gap: .35rem; }
+  .filter-panel { gap: .35rem; }
   .filter-panel summary, .filter-actions button { height: var(--header-control-height); }
   .filter-panel summary { gap: .35rem; padding-inline: .45rem; }
   .filter-actions button { padding-inline: .55rem; }
@@ -617,7 +626,7 @@ footer { padding: .95rem 0 1.4rem; line-height: 1.5; }
   .topbar-inner > .brand { grid-area: 1 / 1; position: relative; z-index: 1; }
   .header-menu { grid-column: 2; }
   .topbar-inner > .filter-panel {
-    grid-column: 1/-1; grid-row: 1/3; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    grid-column: 1/-1; grid-row: 1/3; grid-template-columns: repeat(2, minmax(0, max-content));
     grid-template-rows: subgrid; row-gap: normal;
   }
   .date-filter, .channel-filter { grid-row: 2; }
@@ -645,9 +654,6 @@ footer { padding: .95rem 0 1.4rem; line-height: 1.5; }
   .filter-panel summary::after { grid-column: 2; grid-row: 1/-1; }
   .filter-caption { font-size: .64rem; line-height: 1; }
   .filter-value { font-size: .76rem; line-height: 1.1; }
-}
-@media (max-width: 420px) {
-  .topbar-inner > .filter-panel { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
 }
 @media (max-width: 360px) {
   .topbar .brand-veto { width: 2.65rem; }

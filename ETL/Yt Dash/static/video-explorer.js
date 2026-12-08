@@ -28,6 +28,7 @@
   let detailLoading;
   let plot;
   let expanded = false;
+  let scrollFrame = 0;
 
   function listButton(key) {
     return Array.from(rows.rows).find(row => row.dataset.videoKey === key)?.querySelector("button");
@@ -36,6 +37,7 @@
   function renderBatch(count = batchSize) {
     const start = visible;
     const stop = Math.min(start + count, catalog.length);
+    const batch = document.createDocumentFragment();
     for (let index = start; index < stop; index++) {
       const item = catalog[index];
       const key = keyOf(item);
@@ -51,12 +53,12 @@
       meta.className = "video-meta";
       meta.textContent = item.channel + " · " + item.video;
       content.append(button, meta);
-      tableRow(rows, [content, videoCount(liveViewers.get(key)), videoCount(item.average), videoCount(item.peak)]);
-      const row = rows.lastElementChild;
+      const row = tableRow(batch, [content, videoCount(liveViewers.get(key)), videoCount(item.average), videoCount(item.peak)]);
       row.dataset.videoKey = key;
       row.style.setProperty("--channel-color", channelColor(item.channel_key, item.channel));
       row.addEventListener("click", () => openVideo(item, button));
     }
+    rows.append(batch);
     visible = stop;
     el("videoListCount").textContent = catalog.length ? format(visible) + " of " + format(catalog.length) + " videos" : "";
     more.hidden = visible === catalog.length;
@@ -324,7 +326,11 @@
   }
 
   list.addEventListener("scroll", () => {
-    if (!more.hidden && list.scrollHeight - list.clientHeight - list.scrollTop <= 100) renderBatch();
+    if (scrollFrame || more.hidden) return;
+    scrollFrame = requestAnimationFrame(() => {
+      scrollFrame = 0;
+      if (!more.hidden && list.scrollHeight - list.clientHeight - list.scrollTop <= 100) renderBatch();
+    });
   }, {passive: true});
   more.addEventListener("click", () => {
     const index = visible;
@@ -395,7 +401,9 @@
       liveViewers = new Map(readings.map(item => [keyOf(item), item.viewers]));
       for (const row of rows.rows) {
         const key = row.dataset.videoKey;
-        if (key) row.cells[1].textContent = videoCount(liveViewers.get(key));
+        if (!key) continue;
+        const value = videoCount(liveViewers.get(key));
+        if (row.cells[1].textContent !== value) row.cells[1].textContent = value;
       }
     },
   };
