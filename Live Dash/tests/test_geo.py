@@ -60,8 +60,22 @@ class GeoChecks(unittest.TestCase):
         self.assertEqual(result['locations'][0]['name'],'State not reported · Unknown country')
         self.assertEqual(result['totals']['playtime_minutes'],0)
         empty=self.store.geo([{'field':'statusCode','op':'=','value':'404'}])
-        self.assertEqual(empty['locations'],[]);self.assertEqual(empty['totals']['unique_ips'],0)
+        self.assertEqual(len(empty['locations']),1);self.assertEqual(empty['totals']['unique_ips'],0)
+        self.assertEqual((empty['locations'][0]['successful_requests'],empty['locations'][0]['requests']),(0,2))
         for kwargs in ({'level':'city;drop table requests'},{'window':-1}):
             with self.assertRaises(ValueError):self.store.geo([],**kwargs)
+
+    def test_all_http_requests_include_error_only_locations_and_reconcile(self):
+        self.store.con.execute("UPDATE requests SET country='IN',state='Delhi',city='New Delhi'")
+        self.store.con.execute("UPDATE requests SET state='Error only' WHERE statusCode='500'")
+        result=self.store.geo([])
+        self.assertEqual(sum(r['requests'] for r in result['locations']),7)
+        self.assertEqual(sum(r['successful_requests'] for r in result['locations']),4)
+        self.assertEqual(result['totals']['scope_requests'],7)
+        error=next(r for r in result['locations'] if r['state']=='Error only')
+        self.assertEqual((error['requests'],error['successful_requests'],error['unique_ips'],error['playtime_minutes']),(1,0,0,0))
+        empty=self.store.geo([{'field':'statusCode','op':'=','value':'999'}])
+        self.assertEqual(empty['locations'],[])
+        self.assertEqual(empty['totals']['scope_requests'],0)
 
 if __name__=='__main__':unittest.main(verbosity=2)

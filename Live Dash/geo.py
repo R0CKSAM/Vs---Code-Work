@@ -52,7 +52,7 @@ def calculate_geo(con,start,end,filters,allowed,level='state'):
                     'successful_requests':success,'scope_requests':requests,
                     'excluded_missing_state_minutes':round(excluded/10,3),
                     'missing_geo_requests':{'country':mc,'state':ms,'city':mt}}
-        elif success:
+        elif requests:
             name=c or 'Unknown country'
             if level=='state':name=(s or 'State not reported')+' · '+name
             if level=='city':name=(t or 'City not reported')+' · '+(s or 'State not reported')+' · '+name

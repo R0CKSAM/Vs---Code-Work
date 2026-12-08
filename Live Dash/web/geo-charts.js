@@ -52,7 +52,7 @@
  function renderTable(){
   $('geo-table-body').replaceChildren();if(!data||!$('geo-details').open)return;
   const fragment=document.createDocumentFragment();
-  for(const r of data.locations.slice(0,1000)){const row=document.createElement('tr');for(const value of [r.country||'Unknown',r.state||'Unknown',r.city||'Unknown',format(r.playtime_minutes,1),format(r.unique_ips),format(r.successful_requests)]){const cell=document.createElement('td');cell.textContent=value;row.append(cell);}fragment.append(row);}
+  for(const r of data.locations.slice(0,1000)){const row=document.createElement('tr');for(const value of [r.country||'Unknown',r.state||'Unknown',r.city||'Unknown',format(r.playtime_minutes,1),format(r.unique_ips),format(r.successful_requests),format(r.requests)]){const cell=document.createElement('td');cell.textContent=value;row.append(cell);}fragment.append(row);}
   $('geo-table-body').append(fragment);$('geo-table-note').textContent=data.locations.length>1000?'Showing the first 1,000 locations. Download CSV for all '+format(data.locations.length)+'.':format(data.locations.length)+' location groups.';
  }
  function render(){
@@ -90,8 +90,8 @@
  new ResizeObserver(()=>drawUsers()).observe($('geo-users-bars'));
  const cell=value=>{let text=String(value??'');if(/^\s*[=+\-@]/.test(text))text="'"+text;return '"'+text.replaceAll('"','""')+'"';};
  $('geo-export').onclick=()=>{
-  if(!data)return;const lines=[['country','state','city','estimated_playtime_minutes','unique_client_ips','http_200_206_requests'].map(cell).join(',')];
-  for(const r of data.locations)lines.push([r.country,r.state,r.city,r.playtime_minutes,r.unique_ips,r.successful_requests].map(cell).join(','));
+  if(!data)return;const lines=[['country','state','city','estimated_playtime_minutes','unique_client_ips','http_200_206_requests','all_http_requests'].map(cell).join(',')];
+  for(const r of data.locations)lines.push([r.country,r.state,r.city,r.playtime_minutes,r.unique_ips,r.successful_requests,r.requests].map(cell).join(','));
   const url=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=`STREAM_geo_${data.level}_${data.day}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
  };
  window.GeoCharts={refresh,invalidate};

@@ -368,3 +368,11 @@ The metrics API provides hours_all_http, hours_200_206 and eligible_segments_all
 The legacy hours field, average-watch-time and graph definitions retain their
 existing success-only scope. Calculation tests cover 301/404/500, filtered and
 empty scopes, non-segment paths, and compatibility with existing KPI values.
+
+
+GEOGRAPHY REQUEST TOTALS (8 DECEMBER 2026)
+View GEO totals and its CSV export show HTTP 200/206 requests and All HTTP
+requests side by side. All HTTP requests counts every request status within the
+selected time range and dashboard filters, not only TS requests. Locations with
+only failed responses remain visible with zero success-only users and playtime.
+The existing playtime and unique-IP definitions still use HTTP 200/206.
