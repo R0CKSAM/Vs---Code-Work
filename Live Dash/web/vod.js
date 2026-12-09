@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
  const $=id=>document.getElementById(id),number=(v,n=0)=>new Intl.NumberFormat('en-IN',{maximumFractionDigits:n}).format(v||0);
- let identity,lastFilters=[],lastEnd,category='',serial=0,data=null,pollTimer,searchTimer,importing=false;
+ let identity,lastFilters=[],lastEnd,category='',serial=0,data=null,pollTimer,searchTimer,importing=false,controller=null;
  const date=ts=>ts?new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'}).format(new Date(ts*1000))+' IST':'Never';
  function node(tag,text,className=''){const el=document.createElement(tag);el.textContent=text;el.className=className;return el;}
  function error(id,text){$(id).hidden=!text;$(id).textContent=text;}
@@ -58,8 +58,9 @@
  async function refresh(filters,end){
   if(!$('view-vod').open)return;
   lastFilters=filters;lastEnd=end;const request=++serial;$('vod-meta').textContent='Loading VOD performance...';error('vod-error','');
+  controller?.abort();const active=controller=new AbortController();
   const finish=DashboardLoading.begin('Loading VOD performance',$('view-vod'));
-  try{const query={filters:JSON.stringify(filters),search:$('vod-search').value.trim(),category,sort:$('vod-sort').value};if(Number.isFinite(end))query.at=end;const result=await get('/api/vod?'+new URLSearchParams(query));
+  try{const query={filters:JSON.stringify(filters),search:$('vod-search').value.trim(),category,sort:$('vod-sort').value};if(Number.isFinite(end))query.at=end;const result=await Session.api('/api/vod?'+new URLSearchParams(query),{signal:active.signal});
    if(request!==serial)return;render(result);await catalogueStatus();
   }catch(e){if(request===serial){error('vod-error',e.message+' Displayed values, if any, are from the last successful refresh.');$('vod-meta').textContent='VOD could not refresh.';$('vod-export').disabled=true;}}
   finally{finish();}
@@ -90,9 +91,10 @@
   syncStatus().catch(e=>error('vod-import-error',e.message));
  }}).catch(()=>{});
  function invalidate(filters){
-  serial++;lastFilters=JSON.parse(JSON.stringify(filters));data=null;
+  serial++;controller?.abort();lastFilters=JSON.parse(JSON.stringify(filters));data=null;
   for(const id of ['vod-summary','vod-categories','vod-content'])$(id).replaceChildren();
   $('vod-export').disabled=true;$('vod-meta').textContent='Waiting for the updated dashboard filters...';
+  $('vod-quality').textContent='';$('vod-definitions').textContent='';
  }
  window.VODView={refresh,invalidate};
 })();

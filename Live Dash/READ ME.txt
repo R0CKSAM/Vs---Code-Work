@@ -401,3 +401,11 @@ The source snapshot is reference/grafana-dashboard-20261209.json. Its layout
 manifest is web/grafana-layout.js. New bundled calculations are source_panels.py.
 A single request supplies the eleven time-series charts and viewership summary.
 The UI shares these requests across row groups and limits chart loads to two.
+
+
+PRODUCTION AUDIT FIXES (9 DECEMBER 2026)
+See VERIFICATION.md for the evidence and deployment limits. Account/catalogue
+requests time out after 60 seconds. Rapid VOD searches cancel obsolete browser
+requests. Filter changes clear all old summary totals while loading. Concurrent
+cache refresh failures do not return expired results. tools/backup_access.py
+now also saves a consistent CMS catalogue/title-history database snapshot.

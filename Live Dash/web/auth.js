@@ -84,8 +84,13 @@
  };
  async function api(path,options={}){
   const mutation=options.method&&options.method!=='GET';
-  const response=await fetch(path,{...options,headers:{...(mutation?{'Content-Type':'application/json','X-CSRF-Token':identity?.csrf||''}:{}),...options.headers}});
-  const result=await response.json();if(!response.ok)throw Error(result.error||'The request could not finish.');return result;
+  const controller=new AbortController(),external=options.signal,abort=()=>controller.abort(),timer=setTimeout(abort,60000);
+  if(external?.aborted)abort();else external?.addEventListener('abort',abort,{once:true});
+  try{
+   const response=await fetch(path,{...options,signal:controller.signal,headers:{...(mutation?{'Content-Type':'application/json','X-CSRF-Token':identity?.csrf||''}:{}),...options.headers}});
+   const result=await response.json();if(!response.ok)throw Error(result.error||'The request could not finish.');return result;
+  }catch(error){if(error.name==='AbortError'&&!external?.aborted)throw Error('The request timed out. Please retry.');throw error;}
+  finally{clearTimeout(timer);external?.removeEventListener('abort',abort);}
  }
  const ready=(async()=>{
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);

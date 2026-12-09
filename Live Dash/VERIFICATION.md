@@ -342,3 +342,53 @@ Validation uses isolated fixtures and accounts, never production data writes:
 Fixture screenshots and detailed results: .tmp/live-dash-grafana-qa/ at workspace
 root. These contain synthetic data. Page layout coverage is distinct from a
 numerical reconciliation of Grafana and local S3 ingestion.
+
+
+## Production readiness audit - 9 December 2026
+
+Verdict: approved for continued internal use on the hosting PC, within the
+existing today-only S3 analytics scope. LAN HTTPS is healthy on the host with
+certificate verification. A connection/login from another physical LAN device
+is still a rollout acceptance check; host-side testing cannot prove firewall
+reachability or client certificate trust. This is not an internet deployment
+or a zero-bug guarantee, and no sustained multi-user capacity claim was tested.
+
+Fixed findings:
+1. Concurrent cache waiters could receive an expired snapshot when its owner
+   failed to refresh it. Waiters now receive only that calculation's result or
+   an explicit failure; a stale cache entry cannot masquerade as fresh data.
+2. Filter changes retained the old IP/session summary, platform totals, GEO
+   legend and VOD coverage text. They now clear immediately, including while
+   the new metrics request is delayed. Old duration data cannot be restored
+   by changing the HTTP selector during the pending refresh.
+3. Superseded VOD search/filter requests kept consuming work. The client now
+   cancels obsolete requests and retains its generation guard. Cancellation
+   prevents stale rendering; a query already executing on the server may
+   still finish, so this is not a server-side query interruption guarantee.
+4. Shared account/catalogue API requests had no deadline. They now time out
+   after 60 seconds, release timers/listeners and provide a readable retry
+   message. Existing external cancellation signals remain effective.
+5. Workspace backup omitted the CMS catalogue database and title history.
+   Backups now use SQLite's online backup for that database, include WAL
+   commits, check integrity and include it in the archive checksum manifest.
+
+Validation:
+- 74 Python tests pass, including calculations, ingestion/retry/restart,
+  channel/UA/GEO/ASN mapping, catalogue imports/history, simulated CMS browser
+  export, auth/roles/CSRF/session expiry, coalescing failures and online backup.
+- Real headless Chrome with independent fixture logs/accounts: all 34 panel
+  IDs in source order; 55 section/viewport checks from 320 to 1920 pixels;
+  zero JavaScript exceptions; global filters, CSV, keyboard interaction,
+  empty results, delayed filter responses, failure/recovery, collapsed rows
+  and cancellation of an obsolete VOD search pass.
+- Intentional 503 responses are fixture fault injections, not production errors.
+- Changed JavaScript passes Node syntax checks; pip check reports no broken
+  dependencies. This does not constitute a package vulnerability scan.
+- Local health HTTP 200; LAN HTTPS health HTTP 200 with CA verification.
+- Verified backup saved under data/backups on the hosting PC. Backups contain
+  account hashes and private LAN CA material and should remain restricted.
+
+Remaining operational limits: today-only request retention; S3 publication and
+scan latency; approximate watch time from six-second segments; local exact
+counts/UA labels may differ from Grafana. Remote LAN client acceptance and a
+sustained load test are still needed before claiming fleet-wide/24x7 readiness.

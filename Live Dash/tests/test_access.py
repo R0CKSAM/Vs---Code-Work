@@ -224,6 +224,21 @@ class WebChecks(unittest.TestCase):
 
 
 class CacheChecks(unittest.TestCase):
+    def test_failed_refresh_never_serves_expired_value_to_waiters(self):
+        cache=AnalyticsCache();cache.values['same']=(0,{'stale':True})
+        gate=threading.Barrier(6);calls=[]
+        def calculate():calls.append(1);time.sleep(.2);raise RuntimeError('Simulated calculation failure')
+        def read(_):
+            gate.wait()
+            try:return cache.get('same',calculate)
+            except (RuntimeError,AccessError):return 'failed'
+        with concurrent.futures.ThreadPoolExecutor(max_workers=6) as executor:
+            results=list(executor.map(read,range(6)))
+        self.assertEqual(results,['failed']*6)
+        self.assertEqual(len(calls),1)
+        self.assertFalse(cache.pending)
+        self.assertEqual(cache.get('same',lambda:{'fresh':True}),{'fresh':True})
+
     def test_simultaneous_readers_share_one_calculation(self):
         cache=AnalyticsCache();calls=[]
         def calculate():calls.append(1);time.sleep(.1);return {'count':4}
@@ -243,13 +258,24 @@ class BackupChecks(unittest.TestCase):
             try:
                 access.create('backupowner@example.test','Backup Owner',PASSWORD,'admin')
                 token,_=access.login('backupowner@example.test',PASSWORD,'127.0.0.1')
-                result=module.backup(root)
+                import sqlite3
+                from contextlib import closing
+                (root/'data'/'vod').mkdir()
+                with closing(sqlite3.connect(root/'data'/'vod'/'catalogue.sqlite')) as catalogue:
+                    catalogue.execute('PRAGMA journal_mode=WAL')
+                    catalogue.execute('CREATE TABLE history(title TEXT)')
+                    catalogue.execute("INSERT INTO history VALUES ('Retained CMS title')");catalogue.commit()
+                    # Keep the live connection open while the online backup runs.
+                    result=module.backup(root)
                 self.assertTrue(result['verified']);self.assertEqual(result['accounts'],1)
                 self.assertFalse(list((root/'data').glob('tmp*')))
                 import zipfile,sqlite3
                 from contextlib import closing
                 restored=root/'data'/'restore.sqlite'
                 with zipfile.ZipFile(result['saved']) as archive:restored.write_bytes(archive.read('data/access.sqlite'))
+                restored_catalogue=root/'data'/'restored_catalogue.sqlite'
+                with zipfile.ZipFile(result['saved']) as archive:restored_catalogue.write_bytes(archive.read('data/vod/catalogue.sqlite'))
+                with closing(sqlite3.connect(restored_catalogue)) as con:self.assertEqual(con.execute('SELECT title FROM history').fetchone()[0],'Retained CMS title')
                 with closing(sqlite3.connect(restored)) as con:self.assertEqual(con.execute('SELECT count(*) FROM sessions').fetchone()[0],0)
                 self.assertIsNotNone(access.session(token))
             finally:access.close()

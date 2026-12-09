@@ -224,6 +224,10 @@ function renderChips(){
 }
 function filtersChanged(){
  chartEpoch++;
+ lastData=null;durationEmpty=true;
+ for(const id of ['source-table-ips','source-table-sessions'])$(id).textContent='…';
+ $('matched').textContent='Updating for your filters…';
+ $('scope').textContent='Today · Updating '+filters.length+' active filters';
  window.GrafanaPanels.invalidate(filters);
  window.ChannelCharts.invalidate(filters);
  window.GeoCharts.invalidate(filters);

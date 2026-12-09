@@ -25,6 +25,16 @@ def backup(root=ROOT):
             if check.execute('PRAGMA integrity_check').fetchone()[0]!='ok':raise ValueError('Account backup failed integrity validation.')
             accounts=check.execute('SELECT count(*) FROM users').fetchone()[0]
         files={'data/access.sqlite':snapshot}
+        # Online SQLite backup includes committed WAL pages; copying the live file
+        # alone can silently lose the latest CMS imports and title history.
+        catalogue=root/'data'/'vod'/'catalogue.sqlite'
+        if catalogue.exists():
+            catalogue_snapshot=Path(temporary)/'catalogue.sqlite'
+            with closing(sqlite3.connect('file:'+catalogue.as_posix()+'?mode=ro',uri=True)) as source:
+                with closing(sqlite3.connect(catalogue_snapshot)) as dest:source.backup(dest)
+            with closing(sqlite3.connect(catalogue_snapshot)) as check:
+                if check.execute('PRAGMA integrity_check').fetchone()[0]!='ok':raise ValueError('Catalogue backup failed integrity validation.')
+            files['data/vod/catalogue.sqlite']=catalogue_snapshot
         for relative in ['settings.json','channel_mapping.json','client_ua_rules.json','data/reference/ua_lookup.parquet','data/reference/asn_lookup.json','data/lan/Caddyfile']:
             path=root/relative
             if path.exists():files[relative]=path

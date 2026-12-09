@@ -66,7 +66,8 @@
  }
  function invalidate(nextFilters){
   if(nextFilters)filters=JSON.parse(JSON.stringify(nextFilters));generation++;controller?.abort();data=null;
-  $('geo-playtime-chart').replaceChildren();$('geo-users-chart').replaceChildren();$('geo-playtime-legend').replaceChildren();$('geo-table-body').replaceChildren();$('geo-export').disabled=true;hideTips();
+  $('geo-playtime-chart').replaceChildren();$('geo-users-chart').replaceChildren();$('geo-playtime-legend').replaceChildren();$('geo-users-legend').replaceChildren();$('geo-table-body').replaceChildren();$('geo-export').disabled=true;hideTips();
+  for(const id of ['geo-playtime-note','geo-users-note','geo-table-note','geo-meta','geo-coverage']){const el=$(id);if(el)el.textContent='';}
   $('geo-playtime-total').textContent='Loading…';$('geo-users-total').textContent='Loading…';
  }
  for(const id of ['geo-level','geo-window'])$(id).onchange=()=>{invalidate();refresh(filters);};

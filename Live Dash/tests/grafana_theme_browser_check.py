@@ -194,8 +194,21 @@ def main():
                 page.wait_for_function("() => !document.body.classList.contains('busy')")
                 assert page.locator('.source-panel-error').count()==0
                 result['source_panel_failure_and_recovery']=True
+                held=[]
+                def hold_metrics(route):held.append(route)
+                page.route('**/api/metrics?*',hold_metrics)
                 page.locator('#value').fill('ZZ')
                 page.locator('#add').click()
+                page.wait_for_timeout(200)
+                assert held
+                assert page.locator('#source-table-ips').inner_text()=='…'
+                assert page.locator('#source-table-sessions').inner_text()=='…'
+                assert page.locator('#platform-ips-total').inner_text()=='Loading…'
+                assert page.locator('#geo-users-legend tr').count()==0
+                assert page.locator('#vod-quality').inner_text()==''
+                assert page.locator('#hours').inner_text()=='…'
+                held[0].continue_()
+                page.unroute('**/api/metrics?*',hold_metrics)
                 page.wait_for_function("() => !document.body.classList.contains('busy')")
                 assert page.locator('[data-grafana-panel="4"] .chart-empty').is_visible()
                 assert 'N/A' in page.locator('#source-stat-avg_minutes').inner_text()
@@ -205,11 +218,26 @@ def main():
                 page.locator('#clear').click()
                 page.wait_for_function("() => !document.body.classList.contains('busy')")
                 result['empty_scope_clears_previous_values']=True
+                result['filter_change_clears_all_stale_summaries_before_response']=True
                 page.locator('#home-menu-toggle').click()
                 assert page.locator('#pipeline-status').is_visible()
                 page.keyboard.press('Escape')
                 assert not page.locator('#home-menu').is_visible()
                 result['home_menu_keyboard']=True
+                held_vod=[]
+                def slow_vod(route):
+                    if 'search=Older' in route.request.url:held_vod.append(route)
+                    else:route.continue_()
+                page.route('**/api/vod?*',slow_vod)
+                page.locator('#vod-search').fill('Older')
+                page.wait_for_timeout(600)
+                assert held_vod
+                page.locator('#vod-search').fill('Fixture')
+                page.wait_for_function("() => document.querySelector('#vod-meta').textContent.includes('VOD requests')")
+                assert held_vod[0].request.failure=='net::ERR_ABORTED'
+                assert page.locator('#vod-content').inner_text().find('Fixture VOD title')>=0
+                page.unroute('**/api/vod?*',slow_vod)
+                result['superseded_vod_request_aborted']=True
                 assert not errors,errors
                 assert all(any(path in url for path in ['/api/networks?','/api/source-panels?']) and status==503 for url,status in failed),failed
                 result['javascript_errors']=errors;result['expected_failure_responses']=failed

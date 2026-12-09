@@ -37,7 +37,7 @@
  }
  function invalidate(nextFilters){
   if(nextFilters)filters=JSON.parse(JSON.stringify(nextFilters));generation++;controller?.abort();data=null;hideTips();
-  for(const kind of ['platform','os'])for(const metric of ['devices','ips']){$(kind+'-'+metric+'-chart').replaceChildren();$(kind+'-'+metric+'-legend').replaceChildren();$(kind+'-'+metric+'-empty').hidden=true;}
+  for(const kind of ['platform','os'])for(const metric of ['devices','ips']){$(kind+'-'+metric+'-chart').replaceChildren();$(kind+'-'+metric+'-legend').replaceChildren();$(kind+'-'+metric+'-empty').hidden=true;$(kind+'-'+metric+'-total').textContent='Loading…';$(kind+'-'+metric+'-note').textContent='';}
   $('client-export').disabled=true;$('client-meta').textContent='Loading platform and OS insights…';$('client-coverage').textContent='';
  }
  $('client-window').onchange=()=>{invalidate();refresh(filters);};

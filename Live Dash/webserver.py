@@ -28,12 +28,11 @@ class AnalyticsCache:
         with self.lock:
             cached=self.values.get(key)
             if cached and cached[0]>time.monotonic():return cached[1]
-            event=self.pending.get(key);owner=event is None
-            if owner:event=self.pending[key]=threading.Event()
+            flight=self.pending.get(key);owner=flight is None
+            if owner:flight=self.pending[key]={'event':threading.Event()}
         if not owner:
-            if not event.wait(25):raise AccessError('The dashboard is busy. Please retry shortly.',503)
-            with self.lock:
-                if key in self.values:return self.values[key][1]
+            if not flight['event'].wait(25):raise AccessError('The dashboard is busy. Please retry shortly.',503)
+            if 'value' in flight:return flight['value']
             raise AccessError('The request could not finish. Please retry.',503)
         acquired=False
         try:
@@ -42,11 +41,12 @@ class AnalyticsCache:
             value=calculate()
             with self.lock:
                 self.values[key]=(time.monotonic()+10,value);self.values.move_to_end(key)
+                flight['value']=value
                 while len(self.values)>64:self.values.popitem(last=False)
             return value
         finally:
             if acquired:self.slots.release()
-            with self.lock:self.pending.pop(key,None);event.set()
+            with self.lock:self.pending.pop(key,None);flight['event'].set()
 
 
 def create_app(root,store,pipeline,access,settings,offline=False,catalogue_path=None):
