@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NFCT Advertiser Intelligence</title>
+  <link rel="stylesheet" href="/static/dashboard.css">
+  <script src="/chart.js" defer></script>
+  <script src="/static/dashboard.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">N</span><strong>NFCT</strong><span>Advertiser Intelligence</span></div>
+    <div class="source-status" id="source-status">Connecting to data</div>
+  </header>
+  <main class="workspace">
+    <div class="heading-row">
+      <div><h1>Advertiser performance</h1><p id="scope">Loading data coverage</p></div>
+      <div class="segmented" aria-label="Display metric">
+        <button type="button" data-metric="airtime" aria-pressed="true">Airtime</button>
+        <button type="button" data-metric="placements" aria-pressed="false">Placements</button>
+      </div>
+    </div>
+    <form class="filters" id="filters" aria-label="Dashboard filters">
+      <div class="filter-grid">
+        <fieldset class="dates">
+          <legend>Date range</legend>
+          <div><input type="date" id="from" aria-label="From date" required><span aria-hidden="true">–</span><input type="date" id="to" aria-label="To date" required></div>
+        </fieldset>
+        <label class="label">Quick range
+          <select id="preset"><option value="">Custom dates</option><option value="all">All dates</option><option value="month">Latest month</option><option value="30">Latest 30 days</option><option value="7">Latest 7 days</option></select>
+        </label>
+        <div class="label">Advertiser <button type="button" data-facet="advertiser" class="select-button">All advertisers</button></div>
+        <div class="label">Competitor scope <button type="button" data-facet="channel" class="select-button">All channels</button></div>
+        <label class="label">Compare with
+          <select id="compare"><option value="none">No comparison</option><option value="previous">Previous equal period</option><option value="year">Same dates last year</option><option value="custom">Custom period</option></select>
+        </label>
+      </div>
+      <div id="compare-dates" class="compare-dates" hidden>
+        <label class="label">Comparison from<input type="date" id="compare-from"></label>
+        <label class="label">Comparison to<input type="date" id="compare-to"></label>
+      </div>
+      <div class="filter-bottom">
+        <div class="chips" id="chips"></div>
+        <div class="actions"><span class="pending" id="pending" hidden>Unapplied changes</span><button type="button" id="more-filters">More filters</button><button type="button" id="reset">Reset</button><button class="primary" type="submit" id="apply">Apply filters</button></div>
+      </div>
+    </form>
+    <p class="message" id="message" role="status" hidden></p>
+    <section class="kpi-grid" id="kpis" aria-label="Key performance indicators" aria-busy="true"></section>
+    <nav class="tabs" id="tabs" aria-label="Dashboard sections">
+      <button type="button" data-view="overview" aria-current="page">Overview</button><button type="button" data-view="advertisers">Advertisers</button><button type="button" data-view="explore">Breakdown</button><button type="button" data-view="placements">Placements</button>
+    </nav>
+    <section id="overview" class="view">
+      <div class="top-grid">
+        <article class="panel">
+          <div class="panel-title"><div><h2>Activity over time</h2><p>India TV and selected competitors</p></div>
+            <label class="label compact-label">Granularity<select id="trend-mode"><option value="auto">Automatic</option><option value="day">Daily</option><option value="week">Weekly</option><option value="month">Monthly</option></select></label>
+          </div>
+          <div class="chart-wrap"><canvas id="trend-chart" aria-label="NFCT activity over time by channel" role="img"></canvas><p id="chart-empty" class="empty" hidden>No placements to chart.</p></div>
+        </article>
+        <article class="panel"><div class="panel-title"><div><h2>Channel mix</h2><p>Share of the selected channel group</p></div></div><div class="bars" id="channel-bars"></div></article>
+      </div>
+      <div class="bottom-grid">
+        <article class="panel"><div class="panel-title"><div><h2>Advertiser movement</h2><p>Based on the selected comparison period</p></div></div><div class="movement" id="movement"></div></article>
+        <article class="panel"><div class="panel-title"><div><h2>Placement formats</h2><p>Top formats in the current selection</p></div></div><div class="bars" id="formats"></div></article>
+        <article class="panel"><div class="panel-title"><div><h2>Dayparts</h2><p>Placement start time</p></div></div><div class="bars" id="dayparts"></div></article>
+      </div>
+    </section>
+    <section id="results" class="panel view" hidden>
+      <div class="panel-title results-heading">
+        <div><h2 id="result-title">Advertisers</h2><p id="result-caption"></p></div>
+        <div class="table-controls">
+          <div class="table-controls" id="advertiser-controls">
+            <label class="label compact-label">Client status<select id="status">
+              <option value="all">All advertisers</option><option value="active">Active on India TV</option><option value="missed">Missed by India TV</option>
+              <option value="retained">Retained</option><option value="new">Newly observed on India TV</option>
+              <option value="won">Won from competitors</option><option value="lost">Win-back candidates</option><option value="stopped">Stopped across channels</option>
+            </select></label>
+            <label class="label compact-label">Rank by<select id="sort"><option value="market">Total airtime</option><option value="india">India TV airtime</option><option value="peer">Competitor airtime</option><option value="placements">Total placements</option><option value="india_count">India TV placements</option><option value="share">India TV share</option><option value="share_loss">Largest share losses</option><option value="prior">Previous airtime</option><option value="name">Advertiser name</option></select></label>
+          </div>
+          <div class="table-controls" id="explore-controls" hidden><label class="label compact-label">Group by<select id="group"></select></label><label class="label compact-label">Split by<select id="split"></select></label></div>
+          <button type="button" id="export" class="export">Download CSV</button>
+        </div>
+      </div>
+      <p id="comparison-context" class="comparison-context" hidden></p>
+      <div class="table-wrap" tabindex="0" aria-label="Filtered NFCT results">
+        <table><thead id="table-head"></thead><tbody id="table-body"></tbody></table>
+        <p id="table-empty" class="empty" hidden>No results for this selection.</p>
+      </div>
+      <footer class="pager"><p id="pages" aria-live="polite"></p><label class="label compact-label">Rows<select id="page-size"><option>25</option><option>50</option><option>100</option><option>250</option></select></label><button type="button" id="prev">Previous</button><button type="button" id="next">Next</button></footer>
+    </section>
+    <details class="definitions">
+      <summary>Metric definitions and data coverage</summary>
+      <p>Active means at least one placement on India TV or CN INDIA TV in the selected period. Missed means placements on a selected competitor and zero on India TV under the same filters. Airtime sums recorded start-to-end intervals. Placement counts include rows with unavailable timing. Airtime share uses selected channels as its denominator.</p>
+      <p>Comparison statuses require tracked-channel and India TV coverage for both periods. Client groups come from a supplied advertiser mapping. NFCT records show placements and airtime.</p>
+      <p id="quality"></p>
+    </details>
+  </main>
+  <dialog id="advanced" class="drawer" aria-labelledby="advanced-title">
+    <div class="dialog-head"><div><h2 id="advanced-title">More filters</h2><p>Filters apply together to the selected dates.</p></div><button type="button" data-close="advanced">Close</button></div>
+    <div class="drawer-content">
+      <div class="advanced-grid" id="advanced-grid"></div>
+      <fieldset><legend>Placement start time</legend><div class="two"><label class="label">From<input type="time" id="time-from"></label><label class="label">To<input type="time" id="time-to"></label></div><p>Ranges can cross midnight.</p></fieldset>
+      <fieldset><legend>Airtime per placement in seconds</legend><div class="two"><label class="label">Minimum<input type="number" min="0" max="86399" id="min-seconds" placeholder="Any"></label><label class="label">Maximum<input type="number" min="0" max="86399" id="max-seconds" placeholder="Any"></label></div></fieldset>
+    </div>
+    <div class="dialog-footer"><button type="button" data-close="advanced">Done</button><button type="button" id="apply-advanced" class="primary">Apply filters</button></div>
+  </dialog>
+  <dialog id="picker" aria-labelledby="picker-title">
+    <div class="dialog-head"><div><h2 id="picker-title">Select a value</h2><p id="picker-caption"></p></div><button type="button" data-close="picker">Close</button></div>
+    <div class="picker-controls"><input type="search" id="option-search" aria-label="Search filter values" placeholder="Search values"><button type="button" id="pick-all">Select visible</button><button type="button" id="pick-clear">Clear</button><button type="button" id="pick-deck" hidden>Deck channels</button></div>
+    <div class="options" id="options" aria-live="polite"></div>
+    <div class="dialog-footer"><span id="selected-count"></span><button type="button" id="choose" class="primary">Use selection</button></div>
+  </dialog>
+  <dialog id="profile" aria-labelledby="profile-name">
+    <div class="dialog-head"><div><h2 id="profile-name">Advertiser</h2><p id="profile-caption"></p></div><button type="button" data-close="profile">Close</button></div>
+    <div class="drawer-content" id="profile-body"></div>
+    <div class="dialog-footer"><button type="button" id="profile-explore" class="primary">Explore advertiser</button></div>
+  </dialog>
+  <dialog id="comparison-picker" aria-labelledby="comparison-title">
+    <div class="dialog-head">
+      <div><h2 id="comparison-title">Compare two periods</h2><p id="comparison-description"></p></div>
+      <button type="button" data-close="comparison-picker">Cancel</button>
+    </div>
+    <div class="comparison-options">
+      <button type="button" id="compare-current-range" hidden>Compare selected date range</button>
+      <button type="button" id="compare-latest" class="primary">Compare latest 30 days</button>
+      <button type="button" id="compare-choose-dates">Choose dates</button>
+      <p id="comparison-suggestion"></p>
+    </div>
+  </dialog>
+  <div class="loading" id="loading" hidden role="status"><span class="spinner"></span><strong id="loading-label">Updating report</strong></div>
+</body>
+</html>
