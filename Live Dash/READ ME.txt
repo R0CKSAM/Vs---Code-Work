@@ -62,34 +62,32 @@ restore access.sqlite with no stale access.sqlite-wal/-shm, matching CA files,
 configs/references, then Start. Never restore credentials from an untrusted ZIP.
 
 UI / PERFORMANCE
-The dashboard uses a compact, wide layout. Click the Veto logo/hamburger to open
-the Home side menu: Dashboard overview, Refresh now, Auto-refresh, interval,
-account, Administration (admins only) and Sign out. Escape, Close or a backdrop
-click closes the menu. Refresh now closes it and updates the dashboard.
-Filters stay permanently visible inside the header, beside navigation on wide
-screens and wrapped beneath it on smaller screens. Today's S3 status, file progress,
-calculated time and workspace footer text are in the Home menu. Scroll down in
-the menu to see them; status details start expanded and continue updating.
-Applied filter chips stay visible. Coverage summaries are visible; full explanations are under
-Data notes. On wide screens the channel charts share a row and KPIs use two rows.
-Overview, Channels, Geography, Platforms & OS, Networks, and VOD are separate views.
-Data freshness remains available in the Home menu.
-Only the selected view's charts load/refresh. Main filters apply to every view;
-Filters cannot collapse. Brief server snapshots reuse identical
-queries across viewers. Pause auto-refresh affects the screen, not ingestion.
-The filter bar contains only Field, Match, Value and Apply; Clear all appears
-when filters are active. Field selection supports search. The styled value
-suggestion menu accepts mouse, keyboard or touch, and arbitrary typed values.
+The dashboard follows the team's Grafana reference: charcoal panels, thin borders,
+large centered green KPI numbers and a three-by-three desktop grid. Channel plots
+are full width with a legend on the right. Layouts adapt down to 320px screens.
+The top toolbar contains filters, today's IST range, Refresh now, Auto-refresh
+and the refresh interval. Click the Veto logo/hamburger for Home, account,
+Administration (admins only), Sign out and data freshness/ingestion details.
+Escape, Close or a backdrop click closes the Home menu and restores focus.
+Every section opens expanded and can collapse. Duration retains its HTTP selector.
+Coverage explanations remain under Data notes; all totals tables and CSV exports
+are retained. The dashboard is one scrolling page: Stats, Channels, Geography,
+Platforms & OS, Networks, then VOD. There are no tabs or hidden view switches.
+A refresh updates all expanded sections using the same filters and end time,
+with two chart requests at a time. Collapsed sections skip scheduled refreshes;
+reopening one refreshes it. Local loading indicators keep the page usable.
+The filter/refresh toolbar stays visible while scrolling on desktop.
+Filters remain visible and apply to every view. Field selection supports search;
+value suggestions support mouse, keyboard, touch and arbitrary typed values.
 Use arrow keys/Enter to choose a suggestion, Escape to dismiss, and Apply filter
-to apply it. No persistent suggestion-count or All data badge is shown.
-Phone GEO charts use a full-width legend below the donut. Administration uses
-compact team rows with visible Manage actions and clear account-state badges;
-desktop tables retain scrolling for detailed activity. All account pages use
-the original Veto logo.
-Auto-refresh starts ON, every 30 seconds by default. Change Every in the Home menu
-selector to 15 sec, 30 sec, 1 min, 2 min or 5 min; this browser remembers the
-selected interval. Green means ON; red means OFF. Refresh now stays available
-while paused. Hidden tabs stop screen polling and refresh when reopened.
+to apply it. Clear all appears when filters are active.
+Auto-refresh starts ON at 30 seconds. The toolbar selector offers 15 sec, 30 sec,
+1 min, 2 min and 5 min, and remembers this browser's interval. Green means ON;
+red means OFF. Refresh now also works while paused. Hidden tabs stop screen
+polling and refresh when reopened; ingestion continues independently.
+Dashboard colours are scoped in web/dashboard-theme.css. Login and account
+forms retain their Veto branding. No new data source or polling loop was added.
+
 Raw cookie/query-string/URL/referrer values are not offered as filters or value
 suggestions because they may contain credentials. Other observed filters remain.
 

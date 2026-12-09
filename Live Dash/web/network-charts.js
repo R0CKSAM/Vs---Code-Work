@@ -15,7 +15,7 @@
   top.forEach((row,i)=>{
    const y=i*48+7,limit=Math.max(12,Math.floor((width-110)/7.2)),label=row.name.length>limit?row.name.slice(0,limit-1)+'…':row.name;
    svg.append(node('text',{x:2,y:y+12,class:'geo-bar-label'},label),node('text',{x:width-5,y:y+12,'text-anchor':'end',class:'geo-bar-value'},format(row.unique_cliip)));
-   const bar=node('rect',{x:3,y:y+23,width:Math.max(2,row.unique_cliip/maximum*(width-9)),height:11,rx:3,fill:row.name.includes('not decoded')||row.name.includes('not reported')||row.name==='Unknown ASN'?'#8795a7':'#356aaf',tabindex:0,role:'img','aria-label':row.name+': '+format(row.unique_cliip)+' unique cliIPs'});
+   const bar=node('rect',{x:3,y:y+23,width:Math.max(2,row.unique_cliip/maximum*(width-9)),height:11,rx:3,fill:row.name.includes('not decoded')||row.name.includes('not reported')||row.name==='Unknown ASN'?'#8795a7':'#5794f2',tabindex:0,role:'img','aria-label':row.name+': '+format(row.unique_cliip)+' unique cliIPs'});
    svg.append(bar);ChartHover.bar(svg,bar,$('network-tooltip'),{title:row.name,value:format(row.unique_cliip),label:'Distinct client IPs',rows:[{label:'Requests',value:format(row.requests)},{label:'ASN',value:row.asns.map(n=>'AS'+n).join(', ')||'Not reported'}]});
   });
   $('network-empty').hidden=top.length>0;
@@ -46,7 +46,7 @@
   $('network-export').disabled=!data.groups.length;draw();
  }
  async function refresh(nextFilters,end){
-  const finishLoading=DashboardLoading.begin('Loading network insights');
+  const finishLoading=DashboardLoading.begin('Loading network insights',$('view-networks'));
   filters=JSON.parse(JSON.stringify(nextFilters));const current=++generation;controller?.abort();const active=controller=new AbortController(),timer=setTimeout(()=>active.abort(),60000);$('network-error').hidden=true;
   try{
    const args={filters:JSON.stringify(filters),group:$('network-group').value,window:$('network-window').value};if(end)args.at=String(end);

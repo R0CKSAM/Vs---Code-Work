@@ -47,7 +47,7 @@ def main():
                 page.goto('http://127.0.0.1:8790/#vod')
                 page.locator('[name=email]').fill('owner@example.test');page.locator('[name=password]').fill('FixturePassword1');page.locator('button[type=submit]').click()
                 page.wait_for_url('http://127.0.0.1:8790/')
-                page.locator('#tab-vod').click()
+                page.locator('#view-vod').scroll_into_view_if_needed()
                 page.get_by_role('button',name='Old log title',exact=True).wait_for()
                 page.locator('.vod-catalogue summary').click()
                 def upload(payload,name):
@@ -82,7 +82,7 @@ def main():
                 page=context.new_page();page.goto('http://127.0.0.1:8788/')
                 page.locator('[name=email]').fill(credentials['admin']);page.locator('[name=password]').fill(credentials['password']);page.locator('button[type=submit]').click()
                 page.wait_for_url('http://127.0.0.1:8788/')
-                page.locator('#tab-vod').click()
+                page.locator('#view-vod').scroll_into_view_if_needed()
                 page.locator('#vod-content tr').first.wait_for(timeout=90000)
                 result['live_meta']=page.locator('#vod-meta').inner_text()
                 result['live_error']=page.locator('#vod-error').inner_text()

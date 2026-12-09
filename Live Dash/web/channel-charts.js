@@ -8,7 +8,7 @@
  let data=null,filters=[],generation=0,controller=null;
  const panels=new Map();
  const svgNode=(tag,attrs={},text)=>{const el=document.createElementNS(ns,tag);for(const [k,v]of Object.entries(attrs))el.setAttribute(k,String(v));if(text!==undefined)el.textContent=text;return el;};
- function color(name){const primary={'India TV':'#b34f75','Veto VOD':'#126d91','India TV SpeedNews':'#c45816','Other':'#7b8593'};if(Object.hasOwn(primary,name))return primary[name];let hash=0;for(const c of name)hash=(hash*31+c.codePointAt(0))>>>0;return `hsl(${hash%360} 69% ${31+(hash%7)}%)`;}
+ function color(name){const primary={'India TV':'#e0a1b0','Veto VOD':'#5794f2','India TV SpeedNews':'#ff9830','Other':'#9ba8bc'};if(Object.hasOwn(primary,name))return primary[name];let hash=0;for(const c of name)hash=(hash*31+c.codePointAt(0))>>>0;return `hsl(${hash%360} 64% ${60+(hash%7)}%)`;}
  for(const spec of specs){
   const section=document.createElement('section');section.id=spec.id+'-panel';section.className='panel multi-panel';
   section.innerHTML=`<div class="section-head"><div><h2>${spec.title}</h2><p>${spec.description}</p></div><span class="multi-count"></span></div>
@@ -117,7 +117,7 @@
   $('channel-export').disabled=!data.channels.length;
  }
  async function refresh(nextFilters,end){
-  const finishLoading=DashboardLoading.begin('Loading channel performance');
+  const finishLoading=DashboardLoading.begin('Loading channel performance',$('view-channels'));
   filters=JSON.parse(JSON.stringify(nextFilters));const current=++generation;
   if(controller)controller.abort();const activeController=controller=new AbortController(),timer=setTimeout(()=>activeController.abort(),60000);
   $('channel-series-error').hidden=true;

@@ -19,7 +19,7 @@
  }
  function draw(){
   if(!data)return;
-  const svg=$('audience-chart'),width=Math.max(320,$('chart-wrap').clientWidth),height=300;
+  const svg=$('audience-chart'),width=Math.max(320,$('chart-wrap').clientWidth),height=250;
   const left=62,right=24,top=22,bottom=46,w=width-left-right,h=height-top-bottom;
   svg.setAttribute('viewBox',`0 0 ${width} ${height}`);svg.replaceChildren();
   const values=data.points.filter(p=>p.users!==null),max=Math.max(1,...values.map(p=>p.users)),ceiling=Math.max(1,Math.ceil(max/4)*4);
@@ -74,7 +74,7 @@
   $('chart-rows').replaceChildren(rows);draw();
  }
  async function refresh(nextFilters,end){
-  const finishLoading=DashboardLoading.begin('Loading audience trends');
+  const finishLoading=DashboardLoading.begin('Loading audience trends',$('view-overview'));
   filters=JSON.parse(JSON.stringify(nextFilters));const current=++generation;
   if(controller)controller.abort();const activeController=controller=new AbortController();
   const timer=setTimeout(()=>activeController.abort(),60000);

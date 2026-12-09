@@ -3,10 +3,18 @@
 (()=>{
  const overlay=document.getElementById('dashboard-loading'),main=document.querySelector('.dashboard-shell');
  if(!overlay||!main)return;
- const pending=new Map();let showTimer,hideTimer,shownAt=0;
+ const pending=new Map(),sections=new WeakMap();let showTimer,hideTimer,shownAt=0;
  const title=document.getElementById('loading-title');
  function hide(){overlay.hidden=true;document.body.classList.remove('is-loading');shownAt=0;}
- function begin(message='Updating your dashboard'){
+ function begin(message='Updating your dashboard',section=null){
+  if(section){
+   sections.set(section,(sections.get(section)||0)+1);section.setAttribute('aria-busy','true');
+   const status=section.querySelector(':scope > summary .section-loading');if(status){status.textContent=message;status.hidden=false;}
+   let released=false;return ()=>{
+    if(released)return;released=true;const count=sections.get(section)-1;sections.set(section,count);
+    if(count===0){section.setAttribute('aria-busy','false');if(status)status.hidden=true;}
+   };
+  }
   const token=Symbol();pending.set(token,message);clearTimeout(hideTimer);
   title.textContent=message;main.setAttribute('aria-busy','true');
   if(overlay.hidden&&!showTimer)showTimer=setTimeout(()=>{

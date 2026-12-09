@@ -5,7 +5,7 @@
  const time=t=>new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}).format(new Date(t*1000));
  const svgNode=(tag,attrs={},text)=>{const el=document.createElementNS(ns,tag);for(const [k,v]of Object.entries(attrs))el.setAttribute(k,String(v));if(text!==undefined)el.textContent=text;return el;};
  let data=null,filters=[],generation=0,controller=null;
- function color(label){if(label.startsWith('Remaining'))return '#8795a7';let hash=0;for(const c of label)hash=(hash*31+c.codePointAt(0))>>>0;return `hsl(${hash%360} 64% 37%)`;}
+ function color(label){if(label.startsWith('Remaining'))return '#8795a7';let hash=0;for(const c of label)hash=(hash*31+c.codePointAt(0))>>>0;return `hsl(${hash%360} 64% 62%)`;}
  function hideTips(){for(const el of document.querySelectorAll('.geo-card-tooltip'))ChartHover.hide(el);}
  function drawPlaytime(){
   const svg=$('geo-playtime-chart');svg.replaceChildren();svg.setAttribute('viewBox','0 0 250 250');
@@ -66,7 +66,7 @@
   $('geo-export').disabled=!data.locations.length;drawPlaytime();drawUsers();renderTable();
  }
  async function refresh(nextFilters,end){
-  const finishLoading=DashboardLoading.begin('Loading geography insights');
+  const finishLoading=DashboardLoading.begin('Loading geography insights',$('view-geo'));
   filters=JSON.parse(JSON.stringify(nextFilters));const current=++generation;
   controller?.abort();const activeController=controller=new AbortController(),timer=setTimeout(()=>activeController.abort(),60000);
   $('geo-error').hidden=true;

@@ -83,8 +83,9 @@ function scheduleRefresh(){
  clearInterval(timer);timer=null;
  if(running&&sessionReady&&!document.hidden)timer=setInterval(()=>{if(running&&!document.hidden)refresh();},refreshSeconds*1000);
 }
-let activeView='overview';
-const viewNames={vod:['VOD performance.','Compare videos, categories and audience.'],overview:['Overview','The numbers that matter, from midnight to now.'],channels:['Channel performance.','Compare playtime and audience across your channels.'],geo:['Where people watch.','Explore reported countries, states and cities.'],clients:['How people watch.','Distinct client IPs by platform and operating system.'],networks:['The networks behind your audience.','Explore ISPs, network providers and autonomous systems.']};
+let chartEpoch=0;
+const reopenedSections=new Set();
+const chartModules=()=>({overview:window.LiveDashChart,channels:window.ChannelCharts,geo:window.GeoCharts,clients:window.ClientCharts,networks:window.NetworkCharts,vod:window.VODView});
 const fmt = (v, decimal=0) => new Intl.NumberFormat('en-IN',{maximumFractionDigits:decimal}).format(v);
 const clock = ts => ts ? new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(ts*1000))+' IST' : '—';
 let durationMode='all',durationEmpty=false;
@@ -161,49 +162,47 @@ function renderStatus(s,m){
 }
 async function refresh(){
  if(busy)return;busy=true;document.body.classList.add('busy');$('refresh').disabled=true;
- const finishLoading=DashboardLoading.begin('Updating your dashboard');
+ const finishLoading=DashboardLoading.begin('Updating your dashboard',lastData?$('view-overview'):null);
  const serial=++requestSerial, snapshot=JSON.stringify(filters);
  try{
   const m=await api('/api/metrics',{filters:snapshot});const s=await api('/api/status');
   if(serial!==requestSerial||snapshot!==JSON.stringify(filters))return;
   renderStatus(s,m);
-  await refreshView(m.to_ts_exclusive);
+  finishLoading(); // Charts have their own section feedback; keep the page usable.
+  await refreshSections(m.to_ts_exclusive);
  }catch(e){
   showError((e.name==='AbortError'?'Loading took too long. Try refreshing again.':e.message)+ ' Displayed values, if any, are from the last successful refresh.');
   $('state').textContent='Could not refresh · displayed values may be old';$('dot').className='status-dot bad';document.body.classList.add('stale');
  }finally{
   busy=false;document.body.classList.remove('busy');$('refresh').disabled=false;finishLoading();
-  if(snapshot!==JSON.stringify(filters))refresh();
+  if(snapshot!==JSON.stringify(filters)){reopenedSections.clear();refresh();}
+  else if(reopenedSections.size){const names=[...reopenedSections];reopenedSections.clear();refreshSections(lastData?.to_ts_exclusive,names).catch(e=>showError(e.message));}
  }
 }
-async function refreshView(end){
- const charts={overview:window.LiveDashChart,channels:window.ChannelCharts,geo:window.GeoCharts,clients:window.ClientCharts,networks:window.NetworkCharts,vod:window.VODView};
- const selected=activeView;
- if(charts[selected])await charts[selected].refresh(filters,end);
+async function refreshSections(end,names=Object.keys(chartModules())){
+ const epoch=++chartEpoch,charts=chartModules(),scope=JSON.parse(JSON.stringify(filters));let cursor=0;
+ async function worker(){
+  while(cursor<names.length&&epoch===chartEpoch){
+   const name=names[cursor++];if(!$('view-'+name)?.open)continue;
+   try{await charts[name]?.refresh(scope,end);}catch(e){showError('Could not refresh '+name+': '+e.message);}
+  }
+ }
+ // Two requests at a time match the server query limit and avoid a six-query burst.
+ await Promise.all([worker(),worker()]);
 }
-function selectView(name){
+function jumpToSection(name,{scroll=true}={}){
  ChartHover.hideAll();
- if(!viewNames[name])name='overview';activeView=name;
- for(const panel of document.querySelectorAll('[data-view]'))panel.hidden=panel.dataset.view!==name;
- for(const button of document.querySelectorAll('[data-view-link]')){const selected=button.dataset.viewLink===name;button.setAttribute('aria-selected',String(selected));button.tabIndex=selected?0:-1;}
- $('view-title').textContent=viewNames[name][0];$('view-description').textContent=viewNames[name][1];
+ if(!chartModules()[name])name='overview';const section=$('view-'+name);section.open=true;
  history.replaceState(null,'','#'+name);
- requestAnimationFrame(revealActiveTab);
- if(lastData)refreshView(lastData.to_ts_exclusive).catch(e=>showError(e.message));
+ if(scroll)section.scrollIntoView({block:'start'});
 }
-function revealActiveTab(){
- const nav=document.querySelector('.view-nav'),button=nav.querySelector('[aria-selected="true"]');if(!button)return;
- const bounds=nav.getBoundingClientRect(),item=button.getBoundingClientRect();
- if(item.right>bounds.right)nav.scrollLeft+=item.right-bounds.right+8;
- else if(item.left<bounds.left)nav.scrollLeft-=bounds.left-item.left+8;
-}
-window.addEventListener('resize',()=>requestAnimationFrame(revealActiveTab));
-for(const button of document.querySelectorAll('[data-view-link]'))button.onclick=()=>selectView(button.dataset.viewLink);
-document.querySelector('.view-nav').onkeydown=event=>{
- if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
- const buttons=[...document.querySelectorAll('[data-view-link]')],index=buttons.indexOf(document.activeElement);if(index<0)return;
- event.preventDefault();const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:(index+(event.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length;buttons[next].focus();buttons[next].click();
-};
+window.addEventListener('hashchange',()=>jumpToSection(location.hash.slice(1)));
+for(const section of document.querySelectorAll('[data-section]'))section.addEventListener('toggle',()=>{
+ ChartHover.hideAll();if(!section.open||!sessionReady||!lastData)return;
+ const name=section.dataset.section;
+ if(busy){reopenedSections.add(name);return;}
+ chartModules()[name].refresh(JSON.parse(JSON.stringify(filters)),lastData.to_ts_exclusive).catch(e=>showError(e.message));
+});
 function renderChips(){
  $('chips').replaceChildren();$('clear').disabled=filters.length===0;$('clear').hidden=filters.length===0;
  filters.forEach((f,i)=>{
@@ -214,11 +213,13 @@ function renderChips(){
  });
 }
 function filtersChanged(){
+ chartEpoch++;
  window.LiveDashChart.invalidate(filters);
  window.ChannelCharts.invalidate(filters);
  window.GeoCharts.invalidate(filters);
  window.ClientCharts.invalidate(filters);
  window.NetworkCharts.invalidate(filters);
+ window.VODView.invalidate(filters);
  renderChips();showError('');for(const [key] of definitions)$(key).textContent='…';refresh();loadOptions();
 }
 async function loadOptions(){
@@ -253,7 +254,7 @@ $('op').onchange=()=>{const disabled=$('op').value.includes('empty');$('value').
 $('clear').onclick=()=>{filters=[];filtersChanged();};
 const homeMenu=$('home-menu'),homeToggle=$('home-menu-toggle');
 function restoreHomeMenu(){if(homeMenu.open)return;homeToggle.setAttribute('aria-expanded','false');document.body.classList.remove('home-menu-open');homeToggle.focus({preventScroll:true});}
-function closeHomeMenu(){if(homeMenu.open)homeMenu.close();restoreHomeMenu();}
+function closeHomeMenu(){if(!homeMenu.open)return;homeMenu.close();restoreHomeMenu();}
 homeToggle.onclick=()=>{
  for(const menu of FilterMenu.instances)menu.close();ChartHover.hideAll();
  if(homeMenu.open){closeHomeMenu();return;}
@@ -269,7 +270,7 @@ homeMenu.addEventListener('keydown',event=>{
  else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
 });
 homeMenu.addEventListener('click',event=>{if(event.target===homeMenu){const r=homeMenu.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)closeHomeMenu();}});
-$('menu-home').onclick=event=>{event.preventDefault();closeHomeMenu();selectView('overview');};
+$('menu-home').onclick=event=>{event.preventDefault();closeHomeMenu();jumpToSection('overview');};
 for(const link of homeMenu.querySelectorAll('a[href="/admin"],a[href="/account"]'))link.addEventListener('click',closeHomeMenu);
 $('refresh').onclick=()=>{closeHomeMenu();refresh();};
 $('auto').onclick=()=>{running=!running;renderRefreshControls();scheduleRefresh();if(running&&sessionReady)refresh();};
@@ -281,7 +282,7 @@ $('refresh-interval').onchange=()=>{
 document.addEventListener('visibilitychange',()=>{scheduleRefresh();if(!document.hidden&&running&&sessionReady)refresh();});
 renderRefreshControls();
 const finishOpening=DashboardLoading.begin('Opening your dashboard');
-Session.ready.then(async()=>{sessionReady=true;scheduleRefresh();selectView(location.hash.slice(1));await refresh();}).catch(()=>{
+Session.ready.then(async()=>{sessionReady=true;scheduleRefresh();jumpToSection(location.hash.slice(1),{scroll:!!location.hash});finishOpening();await refresh();}).catch(()=>{
  showError('Could not connect to your dashboard. Check your connection and reload this page.');
  $('state').textContent='Could not open dashboard';$('dot').className='status-dot bad';
 }).finally(finishOpening);

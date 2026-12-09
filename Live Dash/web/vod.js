@@ -56,9 +56,9 @@
   return state;
  }
  async function refresh(filters,end){
-  if($('view-vod').hidden)return;
+  if(!$('view-vod').open)return;
   lastFilters=filters;lastEnd=end;const request=++serial;$('vod-meta').textContent='Loading VOD performance...';error('vod-error','');
-  const finish=DashboardLoading.begin('Loading VOD performance');
+  const finish=DashboardLoading.begin('Loading VOD performance',$('view-vod'));
   try{const query={filters:JSON.stringify(filters),search:$('vod-search').value.trim(),category,sort:$('vod-sort').value};if(Number.isFinite(end))query.at=end;const result=await get('/api/vod?'+new URLSearchParams(query));
    if(request!==serial)return;render(result);await catalogueStatus();
   }catch(e){if(request===serial){error('vod-error',e.message+' Displayed values, if any, are from the last successful refresh.');$('vod-meta').textContent='VOD could not refresh.';$('vod-export').disabled=true;}}
@@ -89,5 +89,10 @@
   $('vod-cms-help').textContent=local?'The app uses the signed-in CMS Chrome tab on this hosting PC. Keep Chrome available briefly; no passwords or cookies are copied.':'CMS automatic refresh runs on the hosting PC at http://127.0.0.1:8788. From this device, use Open CMS to export, then Import catalogue here.';
   syncStatus().catch(e=>error('vod-import-error',e.message));
  }}).catch(()=>{});
- window.VODView={refresh};
+ function invalidate(filters){
+  serial++;lastFilters=JSON.parse(JSON.stringify(filters));data=null;
+  for(const id of ['vod-summary','vod-categories','vod-content'])$(id).replaceChildren();
+  $('vod-export').disabled=true;$('vod-meta').textContent='Waiting for the updated dashboard filters...';
+ }
+ window.VODView={refresh,invalidate};
 })();

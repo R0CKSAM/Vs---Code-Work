@@ -257,3 +257,52 @@ The final graceful Stop/Start launcher check also passed. Saved progress resumed
   zero width). All 37 UI page/viewport combinations passed, including VOD at
   320/390/1366/1920px. VOD also passed desktop/tablet/phone import checks.
   Temporary QA users and their sessions were removed after verification.
+
+
+## Grafana reference UI ? 9 December 2026
+
+Inspected the signed-in TrafficPeak Sessions & Users Monitoring dashboard in the
+existing Chrome window. STREAM now uses matching charcoal surfaces, thin panel
+borders, large centered green KPI values in a 3 x 3 desktop grid, a collapsible
+stats row, a compact top filter/time/refresh toolbar, full-width channel plots
+and brighter series colours. Existing Veto branding and account pages remain.
+HTTP duration selection, GEO all-status/success columns, filters and downloads
+are retained. No analytics calculation or ingestion definition changed here.
+
+Validation:
+- `python tests/grafana_theme_browser_check.py`: isolated synthetic logs and
+  accounts; all six views at 1920, 1366, 768, 390 and 320 pixels passed without
+  page overflow or clipped numbers. Native browser render, not static markup.
+- Keyboard graph tooltip, dark filter controls, duration selector, collapsible
+  stats, filter apply, GEO CSV with both HTTP columns and Home menu Escape pass.
+- Zero JavaScript exceptions and failed HTTP requests in that browser run.
+- `python tests/test_access.py`: 20 account, session, authorization, CSRF, cache,
+  backup and API checks pass. Edited JavaScript files pass syntax checks.
+- Desktop/mobile QA screenshots and machine-readable result:
+  `.tmp/live-dash-grafana-qa/` at workspace root. These contain fixture data.
+- Local service and LAN proxy restarted cleanly; new stylesheet returned HTTP
+  200 with text/css, and both service health checks passed.
+
+
+
+## Single-page sections ? 9 December 2026
+
+Removed tab navigation and view hiding. Stats, Channels, Geography, Platforms/OS,
+Networks and VOD now follow one another on a single page, all expanded by default.
+Native details rows support collapse/reopen. Old section hashes open and scroll to
+that section. Desktop filters and refresh controls remain visible when scrolling.
+All expanded sections refresh with the same global filters and end time. A two-
+worker queue avoids six simultaneous chart queries. Collapsed rows skip scheduled
+loads and refresh on reopening. Section-specific busy feedback keeps the page
+usable; individual chart errors do not prevent other charts finishing.
+VOD invalidation clears stale content when shared filters change.
+
+`python tests/grafana_theme_browser_check.py` passed with isolated native browser,
+accounts and CDN fixtures: all six rows present simultaneously; ordered section
+positions; zero tabs; initial peak of two chart queries; 30 section/viewport checks
+at 1920/1366/768/390/320; no overflow or clipped KPI numbers; every chart endpoint
+received the global filter; exact duration toggle and GEO CSV preserved; collapsed
+GEO skipped its request and reloaded on reopen; an intentional network-panel 503
+left other charts available and recovered on refresh. Zero JavaScript exceptions.
+The recorded 503 is an intentional fixture response, not a production failure.
+Full-page fixture preview: `.tmp/live-dash-grafana-qa/single-page-desktop.png`.

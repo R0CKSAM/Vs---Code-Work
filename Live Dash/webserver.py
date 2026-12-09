@@ -59,7 +59,7 @@ def create_app(root,store,pipeline,access,settings,offline=False,catalogue_path=
     cache=AnalyticsCache()
     hosts={'127.0.0.1','localhost',*settings.get('allowed_hosts',[])}
     networks=[ipaddress.ip_network(v) for v in settings.get('allowed_networks',['127.0.0.0/8','::1/128'])]
-    assets={'app.js','chart.js','channel-charts.js','geo-charts.js','client-charts.js','network-charts.js','vod.js','style.css','auth.js','login.js','admin.js','veto-logo.png'}
+    assets={'dashboard-theme.css','app.js','chart.js','channel-charts.js','geo-charts.js','client-charts.js','network-charts.js','vod.js','style.css','auth.js','login.js','admin.js','veto-logo.png'}
 
     def page(name):return Response((web/name).read_bytes(),content_type='text/html; charset=utf-8')
     def body():

@@ -13,7 +13,7 @@
   selected.forEach((row,i)=>{
    const y=i*48+7,limit=Math.max(12,Math.floor((width-100)/7)),label=row.name.length>limit?row.name.slice(0,limit-1)+'…':row.name;
    svg.append(node('text',{x:2,y:y+12,class:'geo-bar-label'},label),node('text',{x:width-5,y:y+12,'text-anchor':'end',class:'geo-bar-value'},format(row.unique_cliip)));
-   const bar=node('rect',{x:3,y:y+23,width:Math.max(2,row.unique_cliip/maximum*(width-9)),height:11,rx:3,fill:row.name==='Unknown UA'?'#8795a7':kind==='os'?'#e96522':'#245d91',tabindex:0,role:'img','aria-label':row.name+': '+format(row.unique_cliip)+' unique client IPs'});
+   const bar=node('rect',{x:3,y:y+23,width:Math.max(2,row.unique_cliip/maximum*(width-9)),height:11,rx:3,fill:row.name==='Unknown UA'?'#8795a7':kind==='os'?'#ff9830':'#5794f2',tabindex:0,role:'img','aria-label':row.name+': '+format(row.unique_cliip)+' unique client IPs'});
    svg.append(bar);ChartHover.bar(svg,bar,$(kind+'-ips-panel').querySelector('.geo-card-tooltip'),{title:row.name,value:format(row.unique_cliip),label:'Distinct client IPs',rows:[{label:'Requests',value:format(row.requests)}]});
   });
   $(kind+'-ips-empty').hidden=selected.length>0;
@@ -32,7 +32,7 @@
   $('client-export').disabled=!totals.requests;
  }
  async function refresh(nextFilters,end){
-  const finishLoading=DashboardLoading.begin('Loading platforms and operating systems');
+  const finishLoading=DashboardLoading.begin('Loading platforms and operating systems',$('view-clients'));
   filters=JSON.parse(JSON.stringify(nextFilters));const current=++generation;controller?.abort();const active=controller=new AbortController(),timer=setTimeout(()=>active.abort(),60000);
   $('client-error').hidden=true;
   try{
