@@ -85,13 +85,20 @@ function scheduleRefresh(){
 }
 let chartEpoch=0;
 const reopenedSections=new Set();
-const chartModules=()=>({overview:window.LiveDashChart,channels:window.ChannelCharts,geo:window.GeoCharts,clients:window.ClientCharts,networks:window.NetworkCharts,vod:window.VODView});
+const sharedLoads=new Map();
+function shared(name,module,filters,end){if(!sharedLoads.has(name))sharedLoads.set(name,module.refresh(filters,end));return sharedLoads.get(name);}
+const sourceGroup={refresh:(f,e)=>shared('source',window.GrafanaPanels,f,e)};
+const distributionGroup={refresh:async(f,e)=>{await shared('geo',window.GeoCharts,f,e);await shared('clients',window.ClientCharts,f,e);}};
+const chartModules=()=>({overview:{refresh:async()=>{}},'device-series':sourceGroup,'session-series':sourceGroup,'views-series':sourceGroup,'ip-series':sourceGroup,'ipua-series':sourceGroup,
+ viewership:{refresh:async(f,e)=>{await shared('source',window.GrafanaPanels,f,e);await window.ChannelCharts.refresh(f,e);}},
+ playtime:distributionGroup,'playtime-ip':distributionGroup,networks:window.NetworkCharts,vod:window.VODView});
 const fmt = (v, decimal=0) => new Intl.NumberFormat('en-IN',{maximumFractionDigits:decimal}).format(v);
 const clock = ts => ts ? new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(ts*1000))+' IST' : '—';
 let durationMode='all',durationEmpty=false;
 try{if(localStorage.getItem('stream-duration-http')==='200-206')durationMode='200-206';}catch{}
 for(const [key,title,definition,unit,note] of definitions){
  const card=document.createElement('article');card.className='card';
+ card.dataset.grafanaPanel=String([2,1,8,6,7,12,5,41,49][definitions.findIndex(d=>d[0]===key)]);
  const heading=document.createElement('h2');heading.textContent=title+' - '+definition;
  const num=document.createElement('div');num.className='number';num.id=key;num.textContent='—';
  const foot=document.createElement('p');foot.className='note';foot.textContent=note;
@@ -144,6 +151,7 @@ function renderStatus(s,m){
  $('watermark').textContent='Latest request: '+clock(m.latest_request)+(lag!==null?' · '+fmt(Math.max(0,lag/60),1)+' min behind':'');
  $('scope').textContent='Today · '+s.day+' · 00:00 IST to now'+(filters.length?' · '+filters.length+' active filter'+(filters.length>1?'s':''):' · All channels');
  $('matched').textContent=fmt(m.matched_requests)+' matching requests';
+ $('source-table-ips').textContent=fmt(m.ips);$('source-table-sessions').textContent=fmt(m.ip_ua_sessions);
  const messages=[s.scan_error,s.ingest_error,s.failed_files?'Some files failed to load and will retry automatically. Totals may be incomplete.':'',s.rejected_rows?'Some log rows could not be parsed. See logs/live-dash.log.':''].filter(Boolean);
  showError(messages.join(' '));
  for(const [key,,,unit] of definitions){
@@ -180,6 +188,7 @@ async function refresh(){
  }
 }
 async function refreshSections(end,names=Object.keys(chartModules())){
+ sharedLoads.clear();
  const epoch=++chartEpoch,charts=chartModules(),scope=JSON.parse(JSON.stringify(filters));let cursor=0;
  async function worker(){
   while(cursor<names.length&&epoch===chartEpoch){
@@ -192,6 +201,7 @@ async function refreshSections(end,names=Object.keys(chartModules())){
 }
 function jumpToSection(name,{scroll=true}={}){
  ChartHover.hideAll();
+ name=({channels:'viewership',geo:'playtime',clients:'playtime-ip'})[name]||name;
  if(!chartModules()[name])name='overview';const section=$('view-'+name);section.open=true;
  history.replaceState(null,'','#'+name);
  if(scroll)section.scrollIntoView({block:'start'});
@@ -201,7 +211,7 @@ for(const section of document.querySelectorAll('[data-section]'))section.addEven
  ChartHover.hideAll();if(!section.open||!sessionReady||!lastData)return;
  const name=section.dataset.section;
  if(busy){reopenedSections.add(name);return;}
- chartModules()[name].refresh(JSON.parse(JSON.stringify(filters)),lastData.to_ts_exclusive).catch(e=>showError(e.message));
+ refreshSections(lastData.to_ts_exclusive,[name]).catch(e=>showError(e.message));
 });
 function renderChips(){
  $('chips').replaceChildren();$('clear').disabled=filters.length===0;$('clear').hidden=filters.length===0;
@@ -214,7 +224,7 @@ function renderChips(){
 }
 function filtersChanged(){
  chartEpoch++;
- window.LiveDashChart.invalidate(filters);
+ window.GrafanaPanels.invalidate(filters);
  window.ChannelCharts.invalidate(filters);
  window.GeoCharts.invalidate(filters);
  window.ClientCharts.invalidate(filters);

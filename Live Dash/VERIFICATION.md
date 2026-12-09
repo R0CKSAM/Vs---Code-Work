@@ -306,3 +306,39 @@ GEO skipped its request and reloaded on reopen; an intentional network-panel 503
 left other charts available and recovered on refresh. Zero JavaScript exceptions.
 The recorded 503 is an intentional fixture response, not a production failure.
 Full-page fixture preview: `.tmp/live-dash-grafana-qa/single-page-desktop.png`.
+
+
+## Complete source panel coverage - 9 December 2026
+
+Compared against the live Grafana API snapshot, dashboard version 309. Added
+all missing panels and reproduced the nine source rows in order: 34 data panels,
+including the 3x3 KPI grid, summary table, ten one/five-minute audience graphs,
+four viewership statistics, viewership-minute plot, two channel plots, Popular
+Content, and six GEO/platform/OS pies. Networks and VOD follow the source rows.
+
+Five-minute results reproduce the source SQL's sum-of-minute-counts semantics
+and omit groups without five present minutes. Source panel 70's all-request
+count is retained and explained; it differs from panel 3's master-only views.
+Bandwidth includes unnumbered successful TS responses. Local distincts and
+UA lookup labels are not claimed to equal Grafana approximate aggregates.
+
+Validation uses isolated fixtures and accounts, never production data writes:
+- Five calculation checks cover cumulative versus distinct counts, incomplete
+  buckets, success-only numbered segments, all successful TS bandwidth, channel
+  denominator, Popular Content eligibility, filters, empty scopes and separate
+  Device ID/IP distribution totals.
+- Browser check asserts all 34 panel IDs, all nine source rows in source order,
+  eleven open sections and eleven new series; no tabs; five viewport widths
+  from 320 to 1920; no page overflow or clipped numbers; maximum two initial
+  chart requests; global filter propagation, CSV, keyboard tooltips, collapse
+  and reopen, empty scopes, and isolated source/network failures and recovery.
+- Existing 11 pipeline, 5 UA/client and 20 access/API checks passed.
+- Production API returned 693 minute and 138 five-minute points, 53 titles,
+  and viewership totals from 5,745,037 matching requests in 2.58 seconds during
+  the spot check. This measures one request, not a throughput guarantee.
+- Backend and LAN HTTPS proxy restarted healthy; new assets return HTTP 200;
+  the new data endpoint rejects anonymous access with HTTP 401.
+
+Fixture screenshots and detailed results: .tmp/live-dash-grafana-qa/ at workspace
+root. These contain synthetic data. Page layout coverage is distinct from a
+numerical reconciliation of Grafana and local S3 ingestion.

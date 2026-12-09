@@ -44,7 +44,7 @@ def main():
                         queryStr=f'device_id=device-{bucket%17}&session_id=session-{bucket%31}&channel_name=Channel{channel}',
                         cliIP=f'10.{channel}.{bucket%3}.{bucket%29}',UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
                         asn='15169',country='IN',state=['Delhi','Maharashtra','Uttar Pradesh','Delhi'][channel],city='New Delhi' if channel in (0,3) else '',
-                        statusCode='500' if bucket%19==0 else '206' if bucket%3==0 else '200',content_type='vod' if vod else 'live',content_title='Fixture VOD title' if vod else ''))
+                        bytes=str(5000+bucket*100),statusCode='500' if bucket%19==0 else '206' if bucket%3==0 else '200',content_type='vod' if vod else 'live',content_title='Fixture VOD title' if vod else ''))
                     record['_file']='fixture.gz';rows.append(record)
         store.discover([dict(key='fixture.gz',etag='1',size=1000,stamp=end,partition_day=day)])
         store.publish([('fixture.gz','1',1,rows,0,0,'')])
@@ -61,7 +61,7 @@ def main():
                 page.on('pageerror',lambda e:errors.append(str(e)))
                 page.on('response',lambda r:failed.append((r.url,r.status)) if r.status>=400 else None)
                 from urllib.parse import urlparse,parse_qs
-                chart_paths={'/api/series','/api/channel-series','/api/geo','/api/clients','/api/networks','/api/vod'}
+                chart_paths={'/api/source-panels','/api/channel-series','/api/geo','/api/clients','/api/networks','/api/vod'}
                 def requested(request):
                     if urlparse(request.url).path in chart_paths:
                         queries.append(request.url);active.add(request);peak[0]=max(peak[0],len(active))
@@ -75,12 +75,26 @@ def main():
                 page.wait_for_url(f'http://127.0.0.1:{server.server_port}/')
                 page.wait_for_function("() => document.querySelector('#matched').textContent.includes('matching requests')")
                 page.locator('#auto').click()
-                ready={'overview':'#audience-chart .chart-line','channels':'#playtime-panel .multi-line','geo':'#geo-users-chart rect',
-                       'clients':'#platform-ips-chart rect','networks':'#network-chart rect','vod':'#vod-content tr'}
+                ready={'overview':'#source-table-ips','device-series':'[data-grafana-panel="4"] .chart-line',
+                       'session-series':'[data-grafana-panel="39"] .chart-line',
+                       'views-series':'[data-grafana-panel="3"] .chart-line',
+                       'ip-series':'[data-grafana-panel="9"] .chart-line',
+                       'ipua-series':'[data-grafana-panel="38"] .chart-line',
+                       'viewership':'#playtime-panel .multi-line','playtime':'#platform-devices-chart [data-slice]',
+                       'playtime-ip':'#platform-ips-chart [data-slice]','networks':'#network-chart rect','vod':'#vod-content tr'}
                 for selector in ready.values():page.locator(selector).first.wait_for(timeout=20000)
                 page.wait_for_function("() => !document.body.classList.contains('busy')")
                 assert page.locator('[role=tab],.view-nav').count()==0
-                assert page.locator('[data-section][open]').count()==6
+                assert page.locator('[data-section][open]').count()==11
+                coverage=page.evaluate('''()=>({expected:GRAFANA_SOURCE_LAYOUT.rows.flatMap(r=>r.panels.map(p=>p.id)),
+                  actual:[...document.querySelectorAll('[data-grafana-panel]')].map(n=>Number(n.dataset.grafanaPanel)),
+                  rows:[...document.querySelectorAll('[data-source-row]')].map(n=>Number(n.dataset.sourceRow))})''')
+                assert len(coverage['expected'])==34
+                assert sorted(coverage['actual'])==sorted(coverage['expected']),coverage
+                assert coverage['rows']==list(range(73,82)),coverage
+                assert page.locator('.source-series').count()==11
+                assert page.locator('#popular-rows tr').count()>0
+                result['source_panel_coverage']=coverage
                 tops=page.locator('[data-section]').evaluate_all('nodes=>nodes.map(n=>n.getBoundingClientRect().top)')
                 assert all(a<b for a,b in zip(tops,tops[1:])),tops
                 assert peak[0]<=2,peak
@@ -102,20 +116,21 @@ def main():
                           overflow:document.documentElement.scrollWidth>innerWidth+1,
                           clipped:[...document.querySelectorAll('.number')].filter(n=>n.getClientRects().length&&n.scrollWidth>n.clientWidth+1).length,
                           surface:getComputedStyle(document.querySelector('.panel')).backgroundColor,
-                          sections:document.querySelectorAll('[data-section][open]').length
+                          sections:document.querySelectorAll('[data-section][open]').length,
+                          overflowElements:[...document.querySelectorAll('body *')].filter(n=>{const r=n.getBoundingClientRect();return r.width&&r.right>innerWidth+1&&getComputedStyle(n).position!=='fixed';}).slice(0,12).map(n=>[n.tagName,n.id,n.className,n.getBoundingClientRect().right])
                         })''')
-                        assert not report['overflow'] and not report['clipped'] and report['sections']==6,(name,width,report)
+                        assert not report['overflow'] and not report['clipped'] and report['sections']==11,(name,width,report)
                         result['views'][name][width]=report
                         if width in (1920,390):
                             page.locator('#view-'+name).screenshot(path=str(artifacts/f'{name}-{width}.png'))
                 page.set_viewport_size({'width':1366,'height':1000})
-                page.locator('#view-overview').scroll_into_view_if_needed()
+                page.locator('#view-device-series').scroll_into_view_if_needed()
                 page.wait_for_function("() => !document.body.classList.contains('is-loading')")
-                page.locator('#audience-chart').focus()
+                page.locator('[data-grafana-panel="4"] svg').focus()
                 page.wait_for_timeout(150) # finish focus scrolling and ResizeObserver layout
                 page.keyboard.press('End')
-                page.locator('#chart-tooltip').wait_for(state='visible')
-                assert page.locator('#chart-tooltip').evaluate("e=>getComputedStyle(e).backgroundColor")=='rgb(32, 34, 38)'
+                page.locator('#source-tooltip-4').wait_for(state='visible')
+                assert page.locator('#source-tooltip-4').evaluate("e=>getComputedStyle(e).backgroundColor")=='rgb(32, 34, 38)'
                 page.keyboard.press('Escape')
                 result['dark_graph_tooltip']=True
                 assert page.locator('#field-picker').evaluate("e=>getComputedStyle(e).backgroundColor")=='rgb(17, 18, 23)'
@@ -145,14 +160,15 @@ def main():
                 with page.expect_download() as downloaded:page.locator('#geo-export').click()
                 assert 'all_http_requests' in Path(downloaded.value.path()).read_text(encoding='utf-8-sig')
                 result['geo_csv_both_status_counts']=True
-                page.locator('#view-geo > summary').click()
+                page.locator('#view-playtime > summary').click()
+                page.locator('#view-playtime-ip > summary').click()
                 previous=sum(urlparse(q).path=='/api/geo' for q in queries)
                 page.locator('#refresh').click()
                 page.wait_for_function("() => !document.body.classList.contains('busy')")
                 assert sum(urlparse(q).path=='/api/geo' for q in queries)==previous
                 with page.expect_request('**/api/geo?*'):
-                    page.locator('#view-geo > summary').click()
-                page.wait_for_function("() => document.getElementById('view-geo').getAttribute('aria-busy')==='false'")
+                    page.locator('#view-playtime-ip > summary').click()
+                page.wait_for_function("() => document.getElementById('view-playtime-ip').getAttribute('aria-busy')==='false'")
                 assert sum(urlparse(q).path=='/api/geo' for q in queries)>previous
                 result['collapsed_sections_skip_refresh_and_reopen']=True
                 def outage(route):route.fulfill(status=503,json={'error':'Simulated network panel outage'})
@@ -160,20 +176,42 @@ def main():
                 page.locator('#refresh').click()
                 page.wait_for_function("() => !document.body.classList.contains('busy')")
                 assert page.locator('#network-error').is_visible()
-                assert page.locator('#audience-chart .chart-line').count()>0
-                assert page.locator('#geo-users-chart rect').count()>0
+                assert page.locator('[data-grafana-panel="4"] .chart-line').count()>0
+                assert page.locator('#geo-users-chart [data-slice]').count()>0
                 page.unroute('**/api/networks?*',outage)
                 page.locator('#refresh').click()
                 page.wait_for_function("() => !document.body.classList.contains('busy')")
                 assert not page.locator('#network-error').is_visible()
                 result['one_section_failure_and_recovery']=True
+                page.route('**/api/source-panels?*',outage)
+                page.locator('#refresh').click()
+                page.wait_for_function("() => !document.body.classList.contains('busy')")
+                assert page.locator('.source-panel-error').first.is_visible()
+                assert 'last successful refresh' in page.locator('.source-panel-error').first.inner_text()
+                assert page.locator('#network-chart rect').count()>0
+                page.unroute('**/api/source-panels?*',outage)
+                page.locator('#refresh').click()
+                page.wait_for_function("() => !document.body.classList.contains('busy')")
+                assert page.locator('.source-panel-error').count()==0
+                result['source_panel_failure_and_recovery']=True
+                page.locator('#value').fill('ZZ')
+                page.locator('#add').click()
+                page.wait_for_function("() => !document.body.classList.contains('busy')")
+                assert page.locator('[data-grafana-panel="4"] .chart-empty').is_visible()
+                assert 'N/A' in page.locator('#source-stat-avg_minutes').inner_text()
+                assert page.locator('#popular-csv').is_disabled()
+                page.locator('[data-grafana-panel="4"] svg').focus()
+                page.keyboard.press('End')
+                page.locator('#clear').click()
+                page.wait_for_function("() => !document.body.classList.contains('busy')")
+                result['empty_scope_clears_previous_values']=True
                 page.locator('#home-menu-toggle').click()
                 assert page.locator('#pipeline-status').is_visible()
                 page.keyboard.press('Escape')
                 assert not page.locator('#home-menu').is_visible()
                 result['home_menu_keyboard']=True
                 assert not errors,errors
-                assert all('/api/networks?' in url and status==503 for url,status in failed),failed
+                assert all(any(path in url for path in ['/api/networks?','/api/source-panels?']) and status==503 for url,status in failed),failed
                 result['javascript_errors']=errors;result['expected_failure_responses']=failed
                 browser.close()
         finally:

@@ -10,7 +10,7 @@
  const svgNode=(tag,attrs={},text)=>{const el=document.createElementNS(ns,tag);for(const [k,v]of Object.entries(attrs))el.setAttribute(k,String(v));if(text!==undefined)el.textContent=text;return el;};
  function color(name){const primary={'India TV':'#e0a1b0','Veto VOD':'#5794f2','India TV SpeedNews':'#ff9830','Other':'#9ba8bc'};if(Object.hasOwn(primary,name))return primary[name];let hash=0;for(const c of name)hash=(hash*31+c.codePointAt(0))>>>0;return `hsl(${hash%360} 64% ${60+(hash%7)}%)`;}
  for(const spec of specs){
-  const section=document.createElement('section');section.id=spec.id+'-panel';section.className='panel multi-panel';
+  const section=document.createElement('section');section.id=spec.id+'-panel';section.className='panel multi-panel';section.dataset.grafanaPanel=spec.id==='playtime'?'34':'68';
   section.innerHTML=`<div class="section-head"><div><h2>${spec.title}</h2><p>${spec.description}</p></div><span class="multi-count"></span></div>
    <div class="multi-layout"><div class="multi-plot"><svg role="img" tabindex="0" aria-label="${spec.title} over time"></svg><div class="multi-tooltip" hidden></div><p class="multi-empty">Loading channel data…</p></div>
    <aside class="multi-legend" aria-label="${spec.title} legend"><div class="legend-actions"><button class="secondary show-all">Show all</button><button class="secondary hide-all">Hide all</button></div>
@@ -117,7 +117,7 @@
   $('channel-export').disabled=!data.channels.length;
  }
  async function refresh(nextFilters,end){
-  const finishLoading=DashboardLoading.begin('Loading channel performance',$('view-channels'));
+  const finishLoading=DashboardLoading.begin('Loading channel performance',$('view-viewership'));
   filters=JSON.parse(JSON.stringify(nextFilters));const current=++generation;
   if(controller)controller.abort();const activeController=controller=new AbortController(),timer=setTimeout(()=>activeController.abort(),60000);
   $('channel-series-error').hidden=true;

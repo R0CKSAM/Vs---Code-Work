@@ -33,21 +33,7 @@
  }
  function drawUsers(){
   if(!data)return;
-  const svg=$('geo-users-chart'),width=Math.max(280,$('geo-users-bars').clientWidth),limit=Number($('geo-top').value);
-  const all=data.locations.filter(r=>r.unique_ips>0).sort((a,b)=>b.unique_ips-a.unique_ips||a.name.localeCompare(b.name)),selected=all.slice(0,limit);
-  const height=Math.max(80,selected.length*48+8),maximum=selected[0]?.unique_ips||1;
-  svg.replaceChildren();svg.setAttribute('viewBox',`0 0 ${width} ${height}`);svg.style.height=height+'px';
-  svg.append(svgNode('title',{},'Distinct client IPs by geography. Counts are deduplicated within each location.'));
-  selected.forEach((region,i)=>{
-   const y=i*48+7,label=region.name.length>(width-100)/7?region.name.slice(0,Math.max(12,Math.floor((width-100)/7)-1))+'…':region.name;
-   svg.append(svgNode('text',{x:2,y:y+12,class:'geo-bar-label'},label),svgNode('text',{x:width-5,y:y+12,'text-anchor':'end',class:'geo-bar-value'},format(region.unique_ips)));
-   const rect=svgNode('rect',{x:3,y:y+23,width:Math.max(2,region.unique_ips/maximum*(width-9)),height:11,rx:3,fill:color(region.name),tabindex:0,role:'img','aria-label':region.name+': '+format(region.unique_ips)+' unique IPs'});
-   svg.append(rect);ChartHover.bar(svg,rect,$('geo-users-panel').querySelector('.geo-card-tooltip'),{title:region.name,value:format(region.unique_ips),label:'Unique client IPs',rows:[{label:'HTTP 200/206 requests',value:format(region.successful_requests)}]});
-  });
-  $('geo-users-total').textContent=format(data.totals.unique_ips)+' overall unique IPs';
-  $('geo-users-empty').hidden=selected.length>0;
-  $('geo-users-note').textContent='Showing '+selected.length+' of '+all.length+' locations with IP data. Counts use HTTP 200/206 requests. The same IP can appear in multiple locations; the overall total is deduplicated separately.';
-  $('geo-users-panel').dataset.groups=String(all.length);
+  PanelPlots.donut('geo-users',data.locations.map(r=>({name:r.name,value:r.unique_ips})),{label:'unique IPs',total:data.totals.unique_ips,limit:Number($('geo-top').value)});
  }
  function renderTable(){
   $('geo-table-body').replaceChildren();if(!data||!$('geo-details').open)return;
@@ -66,7 +52,8 @@
   $('geo-export').disabled=!data.locations.length;drawPlaytime();drawUsers();renderTable();
  }
  async function refresh(nextFilters,end){
-  const finishLoading=DashboardLoading.begin('Loading geography insights',$('view-geo'));
+  const releases=['view-playtime','view-playtime-ip'].map($).filter(s=>s.open).map(s=>DashboardLoading.begin('Loading geography insights',s));
+  const finishLoading=()=>releases.forEach(release=>release());
   filters=JSON.parse(JSON.stringify(nextFilters));const current=++generation;
   controller?.abort();const activeController=controller=new AbortController(),timer=setTimeout(()=>activeController.abort(),60000);
   $('geo-error').hidden=true;

@@ -20,6 +20,7 @@ import orjson
 import pyarrow as pa
 
 from metrics import RAW_FIELDS, EXTRA_FIELDS, bounds, calculate, calculate_series, calculate_channel_series, filter_sql, normalize, quote
+from source_panels import calculate_source_panels
 from source import connect, object_stamp, partitions
 from channels import DERIVED_FIELDS,current_mapper
 from geo import calculate_geo
@@ -220,6 +221,18 @@ class Store:
                 self.cache[key]=result
                 while len(self.cache)>32:
                     self.cache.popitem(last=False)
+            return self.cache[key]
+
+    def source_panels(self,filters,at=None,start=None):
+        self.roll_day()
+        day,begin,end=self.query_range(at,start)
+        with self.lock:
+            key=('source-panels',self.revision,end if at is not None else int(end//10),begin,json.dumps(filters,sort_keys=True))
+            if key not in self.cache:
+                result=calculate_source_panels(self.con,begin,end,filters,self.fields)
+                result.update(day=day,calculated_at=time.time(),revision=self.revision)
+                self.cache[key]=result
+                while len(self.cache)>32:self.cache.popitem(last=False)
             return self.cache[key]
 
     def options(self, field, search, filters):

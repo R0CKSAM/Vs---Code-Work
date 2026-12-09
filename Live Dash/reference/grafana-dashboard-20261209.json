@@ -1,0 +1,4072 @@
+{
+  "capturedAt": "2026-12-09T05:54:08.554Z",
+  "meta": {
+    "type": "db",
+    "canSave": false,
+    "canEdit": false,
+    "canAdmin": false,
+    "canStar": true,
+    "canDelete": false,
+    "slug": "6ea3fc9",
+    "url": "/d/db7ce6f6-d689-4976-89e5-ddf0b5401f97/6ea3fc9",
+    "expires": "0001-01-01T00:00:00Z",
+    "created": "2026-01-13T11:34:05Z",
+    "updated": "2026-11-17T06:13:55Z",
+    "updatedBy": "admin",
+    "createdBy": "hnguyen@hydrolix.io",
+    "version": 309,
+    "hasAcl": false,
+    "isFolder": false,
+    "apiVersion": "v0alpha1",
+    "folderId": 5038,
+    "folderUid": "media",
+    "folderTitle": "Media",
+    "folderUrl": "/dashboards/f/media/media",
+    "provisioned": false,
+    "provisionedExternalId": "",
+    "annotationsPermissions": {
+      "dashboard": {
+        "canAdd": false,
+        "canEdit": false,
+        "canDelete": false
+      }
+    }
+  },
+  "dashboard": {
+    "annotations": {
+      "list": [
+        {
+          "builtIn": 1,
+          "datasource": {
+            "type": "grafana",
+            "uid": "-- Grafana --"
+          },
+          "enable": true,
+          "hide": true,
+          "iconColor": "rgba(0, 211, 255, 1)",
+          "name": "Annotations & Alerts",
+          "type": "dashboard"
+        }
+      ]
+    },
+    "editable": true,
+    "fiscalYearStartMonth": 0,
+    "graphTooltip": 0,
+    "id": 5184,
+    "liveNow": false,
+    "panels": [
+      {
+        "collapsed": true,
+        "gridPos": {
+          "h": 1,
+          "w": 24,
+          "x": 0,
+          "y": 0
+        },
+        "id": 73,
+        "panels": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            },
+            "gridPos": {
+              "h": 4,
+              "w": 8,
+              "x": 0,
+              "y": 1
+            },
+            "id": 2,
+            "options": {
+              "colorMode": "value",
+              "graphMode": "area",
+              "justifyMode": "auto",
+              "orientation": "auto",
+              "percentChangeColorMode": "standard",
+              "reduceOptions": {
+                "calcs": [
+                  "lastNotNull"
+                ],
+                "fields": "",
+                "values": false
+              },
+              "showPercentChange": false,
+              "textMode": "auto",
+              "wideLayout": true
+            },
+            "pluginVersion": "12.0.4",
+            "targets": [
+              {
+                "datasource": {
+                  "type": "hydrolix-hydrolix-datasource",
+                  "uid": "ef79dxhbpxrswd"
+                },
+                "format": 1,
+                "rawSql": "SELECT uniq(device_id) as total_users\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\nAND $__adHocFilter() ",
+                "refId": "A"
+              }
+            ],
+            "title": "Total Users ( Based on Device ID - APP DATA) ",
+            "type": "stat"
+          },
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            },
+            "gridPos": {
+              "h": 4,
+              "w": 8,
+              "x": 8,
+              "y": 1
+            },
+            "id": 1,
+            "options": {
+              "colorMode": "value",
+              "graphMode": "area",
+              "justifyMode": "auto",
+              "orientation": "auto",
+              "percentChangeColorMode": "standard",
+              "reduceOptions": {
+                "calcs": [
+                  "lastNotNull"
+                ],
+                "fields": "",
+                "values": false
+              },
+              "showPercentChange": false,
+              "textMode": "auto",
+              "wideLayout": true
+            },
+            "pluginVersion": "12.0.4",
+            "targets": [
+              {
+                "datasource": {
+                  "type": "hydrolix-hydrolix-datasource",
+                  "uid": "ef79dxhbpxrswd"
+                },
+                "format": 1,
+                "rawSql": "SELECT uniq(session_id) as total_session\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\nAND $__adHocFilter() ",
+                "refId": "A"
+              }
+            ],
+            "title": "Total Sessions (Based on Session ID in query String - APP DATA)",
+            "type": "stat"
+          },
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            },
+            "gridPos": {
+              "h": 4,
+              "w": 8,
+              "x": 16,
+              "y": 1
+            },
+            "id": 8,
+            "options": {
+              "colorMode": "value",
+              "graphMode": "area",
+              "justifyMode": "auto",
+              "orientation": "auto",
+              "percentChangeColorMode": "standard",
+              "reduceOptions": {
+                "calcs": [
+                  "lastNotNull"
+                ],
+                "fields": "",
+                "values": false
+              },
+              "showPercentChange": false,
+              "textMode": "auto",
+              "wideLayout": true
+            },
+            "pluginVersion": "12.0.4",
+            "targets": [
+              {
+                "datasource": {
+                  "type": "hydrolix-hydrolix-datasource",
+                  "uid": "ef79dxhbpxrswd"
+                },
+                "format": 1,
+                "rawSql": "SELECT uniqExact(cliIP) AS unique_cliIP\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\nAND $__adHocFilter() ",
+                "refId": "A"
+              }
+            ],
+            "title": "Total Users  (Based on Uniq IP)",
+            "type": "stat"
+          },
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            },
+            "gridPos": {
+              "h": 4,
+              "w": 8,
+              "x": 0,
+              "y": 160
+            },
+            "id": 6,
+            "options": {
+              "colorMode": "value",
+              "graphMode": "area",
+              "justifyMode": "auto",
+              "orientation": "auto",
+              "percentChangeColorMode": "standard",
+              "reduceOptions": {
+                "calcs": [
+                  "lastNotNull"
+                ],
+                "fields": "",
+                "values": false
+              },
+              "showPercentChange": false,
+              "textMode": "auto",
+              "wideLayout": true
+            },
+            "pluginVersion": "12.0.4",
+            "targets": [
+              {
+                "datasource": {
+                  "type": "hydrolix-hydrolix-datasource",
+                  "uid": "ef79dxhbpxrswd"
+                },
+                "format": 1,
+                "rawSql": "WITH tbl AS (\n  SELECT \n    uniq(session_id) as count_unique, \n    device_id\n  FROM ${table}\n  WHERE $__timeFilter(reqTimeSec)\n    AND $__adHocFilter()\n  GROUP BY 2   \n)\n\nSELECT countIf(count_unique = 1) as new_users\nFROM tbl\n",
+                "refId": "A"
+              }
+            ],
+            "title": "Total New Users ( Based on Device ID - APP DATA) ",
+            "type": "stat"
+          },
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            },
+            "gridPos": {
+              "h": 4,
+              "w": 8,
+              "x": 8,
+              "y": 160
+            },
+            "id": 7,
+            "options": {
+              "colorMode": "value",
+              "graphMode": "area",
+              "justifyMode": "auto",
+              "orientation": "auto",
+              "percentChangeColorMode": "standard",
+              "reduceOptions": {
+                "calcs": [
+                  "lastNotNull"
+                ],
+                "fields": "",
+                "values": false
+              },
+              "showPercentChange": false,
+              "textMode": "auto",
+              "wideLayout": true
+            },
+            "pluginVersion": "12.0.4",
+            "targets": [
+              {
+                "datasource": {
+                  "type": "hydrolix-hydrolix-datasource",
+                  "uid": "ef79dxhbpxrswd"
+                },
+                "format": 1,
+                "rawSql": "WITH tbl AS (\n  SELECT \n    uniq(session_id) as count_unique, \n    device_id\n  FROM ${table}\n  WHERE $__timeFilter(reqTimeSec)\n    AND $__adHocFilter()\n  GROUP BY 2   \n)\n\nSELECT countIf(count_unique > 1) as returning_users\nFROM tbl\n",
+                "refId": "A"
+              }
+            ],
+            "title": "Total Returning Users ( Based on Device ID - APP DATA) ",
+            "type": "stat"
+          },
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            },
+            "gridPos": {
+              "h": 4,
+              "w": 8,
+              "x": 16,
+              "y": 160
+            },
+            "id": 12,
+            "options": {
+              "colorMode": "value",
+              "graphMode": "area",
+              "justifyMode": "auto",
+              "orientation": "auto",
+              "percentChangeColorMode": "standard",
+              "reduceOptions": {
+                "calcs": [
+                  "lastNotNull"
+                ],
+                "fields": "",
+                "values": false
+              },
+              "showPercentChange": false,
+              "textMode": "auto",
+              "wideLayout": true
+            },
+            "pluginVersion": "12.0.4",
+            "targets": [
+              {
+                "datasource": {
+                  "type": "hydrolix-hydrolix-datasource",
+                  "uid": "ef79dxhbpxrswd"
+                },
+                "format": 1,
+                "rawSql": "SELECT uniq(cliIP, UA) as total_sessions\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\nAND $__adHocFilter() ",
+                "refId": "A"
+              }
+            ],
+            "title": "Total Sessions  (Based on Uniq IP & UA)",
+            "type": "stat"
+          },
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    }
+                  ]
+                },
+                "unit": "sishort"
+              }
+            },
+            "gridPos": {
+              "h": 4,
+              "w": 8,
+              "x": 0,
+              "y": 164
+            },
+            "id": 5,
+            "options": {
+              "colorMode": "value",
+              "graphMode": "area",
+              "justifyMode": "auto",
+              "orientation": "auto",
+              "percentChangeColorMode": "standard",
+              "reduceOptions": {
+                "calcs": [
+                  "lastNotNull"
+                ],
+                "fields": "",
+                "values": false
+              },
+              "showPercentChange": false,
+              "textMode": "auto",
+              "wideLayout": true
+            },
+            "pluginVersion": "12.0.4",
+            "targets": [
+              {
+                "datasource": {
+                  "type": "hydrolix-hydrolix-datasource",
+                  "uid": "ef79dxhbpxrswd"
+                },
+                "format": 1,
+                "rawSql": "SELECT \ncount() as total_views\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec) \nAND ${master_manifest}\nAND $__adHocFilter() ",
+                "refId": "A"
+              }
+            ],
+            "title": "Total Views (Total Master Manifest Requests)",
+            "type": "stat"
+          },
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    }
+                  ]
+                },
+                "unit": "hours"
+              }
+            },
+            "gridPos": {
+              "h": 4,
+              "w": 8,
+              "x": 8,
+              "y": 164
+            },
+            "id": 41,
+            "options": {
+              "colorMode": "value",
+              "graphMode": "area",
+              "justifyMode": "auto",
+              "orientation": "auto",
+              "percentChangeColorMode": "standard",
+              "reduceOptions": {
+                "calcs": [
+                  "lastNotNull"
+                ],
+                "fields": "",
+                "values": false
+              },
+              "showPercentChange": false,
+              "textMode": "auto",
+              "wideLayout": true
+            },
+            "pluginVersion": "12.0.4",
+            "targets": [
+              {
+                "datasource": {
+                  "type": "hydrolix-hydrolix-datasource",
+                  "uid": "ef79dxhbpxrswd"
+                },
+                "format": 1,
+                "rawSql": "SELECT \n  ROUND(count() * 6 / 3600.0, 2) as total_playtime_hours\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\n  AND reqPath LIKE '%.ts'\n  AND reqPath NOT LIKE '%.m3u8'\n  AND statusCode IN (200, 206)\n  AND extract(reqPath, '[-_](\\\\d+)\\\\.ts$') != ''\n  AND $__adHocFilter()\n  SETTINGS hdx_query_max_execution_time=60, hdx_query_admin_comment='db=${__dashboard}; dp=Total Session Duration (Hours); du=${__user.login}'",
+                "refId": "A"
+              }
+            ],
+            "title": "Total Session Duration (Hours)",
+            "type": "stat"
+          },
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    }
+                  ]
+                },
+                "unit": "minutes"
+              }
+            },
+            "gridPos": {
+              "h": 4,
+              "w": 8,
+              "x": 16,
+              "y": 164
+            },
+            "id": 49,
+            "options": {
+              "colorMode": "value",
+              "graphMode": "area",
+              "justifyMode": "auto",
+              "orientation": "auto",
+              "percentChangeColorMode": "standard",
+              "reduceOptions": {
+                "calcs": [
+                  "lastNotNull"
+                ],
+                "fields": "",
+                "values": false
+              },
+              "showPercentChange": false,
+              "textMode": "auto",
+              "wideLayout": true
+            },
+            "pluginVersion": "12.0.4",
+            "targets": [
+              {
+                "datasource": {
+                  "type": "hydrolix-hydrolix-datasource",
+                  "uid": "ef79dxhbpxrswd"
+                },
+                "format": 1,
+                "rawSql": "SELECT \n  ROUND(\n    (count() * 6 / 60.0) / uniq(cliIP),\n    2\n  ) as avg_watch_minutes_per_user\n  \nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\n  AND reqPath LIKE '%.ts'\n  AND reqPath NOT LIKE '%.m3u8'\n  AND statusCode IN (200, 206)\n  AND channel_name != ''\n  AND extract(reqPath, '[-_](\\\\d+)\\\\.ts$') != ''\n  AND $__adHocFilter()",
+                "refId": "A"
+              }
+            ],
+            "title": "Avg Watch Time per user (Based on Unique IP)",
+            "type": "stat"
+          },
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "custom": {
+                  "align": "auto",
+                  "cellOptions": {
+                    "type": "auto"
+                  },
+                  "inspect": false
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 80
+                    }
+                  ]
+                },
+                "unit": "short"
+              }
+            },
+            "gridPos": {
+              "h": 4,
+              "w": 24,
+              "x": 0,
+              "y": 168
+            },
+            "id": 11,
+            "options": {
+              "cellHeight": "sm",
+              "footer": {
+                "countRows": false,
+                "fields": "",
+                "reducer": [
+                  "sum"
+                ],
+                "show": false
+              },
+              "showHeader": true
+            },
+            "pluginVersion": "12.0.4",
+            "targets": [
+              {
+                "datasource": {
+                  "type": "hydrolix-hydrolix-datasource",
+                  "uid": "ef79dxhbpxrswd"
+                },
+                "format": 1,
+                "rawSql": "SELECT \n    uniq(cliIP) AS unique_cliIP,\n    uniq(cliIP, UA) AS unique_session\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec) \n    AND $__adHocFilter()",
+                "refId": "A"
+              }
+            ],
+            "title": "Total Unique IPs & Session",
+            "type": "table"
+          }
+        ],
+        "title": "Session and Users Stats",
+        "type": "row"
+      },
+      {
+        "collapsed": true,
+        "gridPos": {
+          "h": 1,
+          "w": 24,
+          "x": 0,
+          "y": 1
+        },
+        "id": 74,
+        "panels": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "palette-classic"
+                },
+                "custom": {
+                  "axisBorderShow": false,
+                  "axisCenteredZero": false,
+                  "axisColorMode": "text",
+                  "axisLabel": "",
+                  "axisPlacement": "auto",
+                  "barAlignment": 0,
+                  "barWidthFactor": 0.6,
+                  "drawStyle": "line",
+                  "fillOpacity": 0,
+                  "gradientMode": "none",
+                  "hideFrom": {
+                    "legend": false,
+                    "tooltip": false,
+                    "viz": false
+                  },
+                  "insertNulls": false,
+                  "lineInterpolation": "linear",
+                  "lineWidth": 1,
+                  "pointSize": 5,
+                  "scaleDistribution": {
+                    "type": "linear"
+                  },
+                  "showPoints": "auto",
+                  "spanNulls": false,
+                  "stacking": {
+                    "group": "A",
+                    "mode": "none"
+                  },
+                  "thresholdsStyle": {
+                    "mode": "off"
+                  }
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 80
+                    }
+                  ]
+                }
+              }
+            },
+            "gridPos": {
+              "h": 7,
+              "w": 24,
+              "x": 0,
+              "y": 2
+            },
+            "id": 4,
+            "options": {
+              "legend": {
+                "calcs": [],
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "tooltip": {
+                "hideZeros": false,
+                "mode": "single",
+                "sort": "none"
+              }
+            },
+            "pluginVersion": "12.0.4",
+            "targets": [
+              {
+                "datasource": {
+                  "type": "hydrolix-hydrolix-datasource",
+                  "uid": "ef79dxhbpxrswd"
+                },
+                "format": 1,
+                "rawSql": "SELECT \nuniq(device_id) as uniq_users, \n$__timeInterval(toStartOfMinute(reqTimeSec)) as time\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\nAND $__adHocFilter() \nGROUP BY time",
+                "refId": "A"
+              }
+            ],
+            "title": "Total Users ( Based on Device ID - APP DATA) - Per Minute",
+            "type": "timeseries"
+          },
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "palette-classic"
+                },
+                "custom": {
+                  "axisBorderShow": false,
+                  "axisCenteredZero": false,
+                  "axisColorMode": "text",
+                  "axisLabel": "",
+                  "axisPlacement": "auto",
+                  "barAlignment": 0,
+                  "barWidthFactor": 0.6,
+                  "drawStyle": "line",
+                  "fillOpacity": 0,
+                  "gradientMode": "none",
+                  "hideFrom": {
+                    "legend": false,
+                    "tooltip": false,
+                    "viz": false
+                  },
+                  "insertNulls": false,
+                  "lineInterpolation": "linear",
+                  "lineWidth": 1,
+                  "pointSize": 5,
+                  "scaleDistribution": {
+                    "type": "linear"
+                  },
+                  "showPoints": "auto",
+                  "spanNulls": false,
+                  "stacking": {
+                    "group": "A",
+                    "mode": "none"
+                  },
+                  "thresholdsStyle": {
+                    "mode": "off"
+                  }
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 80
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "__systemRef": "hideSeriesFrom",
+                  "matcher": {
+                    "id": "byNames",
+                    "options": {
+                      "mode": "exclude",
+                      "names": [
+                        "cumulative_sum_5_min"
+                      ],
+                      "prefix": "All except:",
+                      "readOnly": true
+                    }
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.hideFrom",
+                      "value": {
+                        "legend": false,
+                        "tooltip": true,
+                        "viz": true
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "cumulative_sum_5_min"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "dark-yellow",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "gridPos": {
+              "h": 7,
+              "w": 24,
+              "x": 0,
+              "y": 9
+            },
+            "id": 67,
+            "options": {
+              "legend": {
+                "calcs": [],
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "tooltip": {
+                "hideZeros": false,
+                "mode": "single",
+                "sort": "none"
+              }
+            },
+            "pluginVersion": "12.0.4",
+            "targets": [
+              {
+                "datasource": {
+                  "type": "hydrolix-hydrolix-datasource",
+                  "uid": "ef79dxhbpxrswd"
+                },
+                "format": 1,
+                "rawSql": "WITH bucket AS (\n    SELECT \n        toStartOfInterval(reqTimeSec + INTERVAL 1 MINUTE, INTERVAL 1 MINUTE) AS time,\n        toStartOfInterval(reqTimeSec, INTERVAL 5 MINUTE) AS window_5m, \n        uniq(device_id) AS value\n    FROM ${table}\n    WHERE $__timeFilter(reqTimeSec)\n        AND $__adHocFilter() \n    GROUP BY time, window_5m\n    ORDER BY time\n), \nper_minute AS (\n    SELECT\n        time,\n        window_5m,\n        value, \n        row_number() OVER (\n            PARTITION BY window_5m\n            ORDER BY time\n        ) AS ranked\n    FROM bucket\n),\ncumulative AS (\n    -- Calculate cumulative sum for ALL rows\n    SELECT\n        time,\n        window_5m,\n        value AS total_device,\n        sum(value) OVER (\n            PARTITION BY window_5m\n            ORDER BY time\n            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW\n        ) AS cumulative_sum_5_min,\n        ranked\n    FROM per_minute\n)\n\n-- THEN filter to show only the 5th minute\nSELECT\n    time,\n    window_5m,\n    -- total_device,\n    cumulative_sum_5_min\nFROM cumulative\nWHERE ranked = 5\nORDER BY time\nSETTINGS hdx_query_max_execution_time=60, \n         hdx_query_admin_comment='db=${__dashboard}; dp=Cumulative 5min; du=${__user.login}'",
+                "refId": "A"
+              }
+            ],
+            "title": "Total Users - Summation ( Based on Device ID - APP DATA) - Per 5 Minute",
+            "type": "timeseries"
+          }
+        ],
+        "title": "Total Users ( Based on Device ID - APP DATA)  - Time Series",
+        "type": "row"
+      },
+      {
+        "collapsed": true,
+        "gridPos": {
+          "h": 1,
+          "w": 24,
+          "x": 0,
+          "y": 2
+        },
+        "id": 75,
+        "panels": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "palette-classic"
+                },
+                "custom": {
+                  "axisBorderShow": false,
+                  "axisCenteredZero": false,
+                  "axisColorMode": "text",
+                  "axisLabel": "",
+                  "axisPlacement": "auto",
+                  "barAlignment": 0,
+                  "barWidthFactor": 0.6,
+                  "drawStyle": "line",
+                  "fillOpacity": 0,
+                  "gradientMode": "none",
+                  "hideFrom": {
+                    "legend": false,
+                    "tooltip": false,
+                    "viz": false
+                  },
+                  "insertNulls": false,
+                  "lineInterpolation": "linear",
+                  "lineWidth": 1,
+                  "pointSize": 5,
+                  "scaleDistribution": {
+                    "type": "linear"
+                  },
+                  "showPoints": "auto",
+                  "spanNulls": false,
+                  "stacking": {
+                    "group": "A",
+                    "mode": "none"
+                  },
+                  "thresholdsStyle": {
+                    "mode": "off"
+                  }
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 80
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "total_session"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "dark-orange",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "gridPos": {
+              "h": 7,
+              "w": 24,
+              "x": 0,
+              "y": 3
+            },
+            "id": 39,
+            "options": {
+              "legend": {
+                "calcs": [],
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "tooltip": {
+                "hideZeros": false,
+                "mode": "single",
+                "sort": "none"
+              }
+            },
+            "pluginVersion": "12.0.4",
+            "targets": [
+              {
+                "datasource": {
+                  "type": "hydrolix-hydrolix-datasource",
+                  "uid": "ef79dxhbpxrswd"
+                },
+                "format": 1,
+                "rawSql": "SELECT \nuniq(session_id) as total_session,\n$__timeInterval(toStartOfMinute(reqTimeSec)) as time\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\nAND $__adHocFilter() \nGROUP BY time",
+                "refId": "A"
+              }
+            ],
+            "title": "Total Sessions (Based on Session ID in query String - APP DATA) - Per Minute",
+            "type": "timeseries"
+          },
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "palette-classic"
+                },
+                "custom": {
+                  "axisBorderShow": false,
+                  "axisCenteredZero": false,
+                  "axisColorMode": "text",
+                  "axisLabel": "",
+                  "axisPlacement": "auto",
+                  "barAlignment": 0,
+                  "barWidthFactor": 0.6,
+                  "drawStyle": "line",
+                  "fillOpacity": 0,
+                  "gradientMode": "none",
+                  "hideFrom": {
+                    "legend": false,
+                    "tooltip": false,
+                    "viz": false
+                  },
+                  "insertNulls": false,
+                  "lineInterpolation": "linear",
+                  "lineWidth": 1,
+                  "pointSize": 5,
+                  "scaleDistribution": {
+                    "type": "linear"
+                  },
+                  "showPoints": "auto",
+                  "spanNulls": false,
+                  "stacking": {
+                    "group": "A",
+                    "mode": "none"
+                  },
+                  "thresholdsStyle": {
+                    "mode": "off"
+                  }
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 80
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "total_session"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "dark-orange",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "gridPos": {
+              "h": 7,
+              "w": 24,
+              "x": 0,
+              "y": 10
+            },
+            "id": 69,
+            "options": {
+              "legend": {
+                "calcs": [],
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "tooltip": {
+                "hideZeros": false,
+                "mode": "single",
+                "sort": "none"
+              }
+            },
+            "pluginVersion": "12.0.4",
+            "targets": [
+              {
+                "datasource": {
+                  "type": "hydrolix-hydrolix-datasource",
+                  "uid": "ef79dxhbpxrswd"
+                },
+                "format": 1,
+                "rawSql": "WITH bucket AS (\n    SELECT \n        toStartOfInterval(reqTimeSec + INTERVAL 1 MINUTE, INTERVAL 1 MINUTE) AS time,\n        toStartOfInterval(reqTimeSec, INTERVAL 5 MINUTE) AS window_5m, \n        uniq(session_id) AS value\n    FROM ${table}\n    WHERE $__timeFilter(reqTimeSec)\n        AND $__adHocFilter() \n    GROUP BY time, window_5m\n    ORDER BY time\n), \nper_minute AS (\n    SELECT\n        time,\n        window_5m,\n        value, \n        row_number() OVER (\n            PARTITION BY window_5m\n            ORDER BY time\n        ) AS ranked\n    FROM bucket\n),\ncumulative AS (\n    -- Calculate cumulative sum for ALL rows\n    SELECT\n        time,\n        window_5m,\n        value AS total_device,\n        sum(value) OVER (\n            PARTITION BY window_5m\n            ORDER BY time\n            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW\n        ) AS cumulative_sum_5_min,\n        ranked\n    FROM per_minute\n)\n\n-- THEN filter to show only the 5th minute\nSELECT\n    time,\n    window_5m,\n    cumulative_sum_5_min\nFROM cumulative\nWHERE ranked = 5\nORDER BY time\nSETTINGS hdx_query_max_execution_time=60, \n         hdx_query_admin_comment='db=${__dashboard}; dp=Cumulative 5min; du=${__user.login}'",
+                "refId": "A"
+              }
+            ],
+            "title": "Total Sessions (Based on Session ID in query String - APP DATA) - Per 5 Minute",
+            "type": "timeseries"
+          }
+        ],
+        "title": "Total Sessions (Based on Session ID in query String - APP DATA) - Time Series",
+        "type": "row"
+      },
+      {
+        "collapsed": true,
+        "gridPos": {
+          "h": 1,
+          "w": 24,
+          "x": 0,
+          "y": 3
+        },
+        "id": 76,
+        "panels": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "palette-classic"
+                },
+                "custom": {
+                  "axisBorderShow": false,
+                  "axisCenteredZero": false,
+                  "axisColorMode": "text",
+                  "axisLabel": "",
+                  "axisPlacement": "auto",
+                  "barAlignment": 0,
+                  "barWidthFactor": 0.6,
+                  "drawStyle": "line",
+                  "fillOpacity": 0,
+                  "gradientMode": "none",
+                  "hideFrom": {
+                    "legend": false,
+                    "tooltip": false,
+                    "viz": false
+                  },
+                  "insertNulls": false,
+                  "lineInterpolation": "linear",
+                  "lineWidth": 1,
+                  "pointSize": 5,
+                  "scaleDistribution": {
+                    "type": "linear"
+                  },
+                  "showPoints": "auto",
+                  "spanNulls": false,
+                  "stacking": {
+                    "group": "A",
+                    "mode": "none"
+                  },
+                  "thresholdsStyle": {
+                    "mode": "off"
+                  }
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 80
+                    }
+                  ]
+                },
+                "unit": "sishort"
+              }
+            },
+            "gridPos": {
+              "h": 5,
+              "w": 24,
+              "x": 0,
+              "y": 4
+            },
+            "id": 3,
+            "options": {
+              "legend": {
+                "calcs": [],
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "tooltip": {
+                "hideZeros": false,
+                "mode": "single",
+                "sort": "none"
+              }
+            },
+            "pluginVersion": "12.0.4",
+            "targets": [
+              {
+                "datasource": {
+                  "type": "hydrolix-hydrolix-datasource",
+                  "uid": "ef79dxhbpxrswd"
+                },
+                "format": 1,
+                "rawSql": "SELECT \ncount() as total_views, \n$__timeInterval(toStartOfMinute(reqTimeSec)) as time\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec) \nAND ${master_manifest}\nAND $__adHocFilter() \nGROUP BY time",
+                "refId": "A"
+              }
+            ],
+            "title": "Total Views (Total Master Manifest Requests) - Per Minute",
+            "type": "timeseries"
+          },
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "palette-classic"
+                },
+                "custom": {
+                  "axisBorderShow": false,
+                  "axisCenteredZero": false,
+                  "axisColorMode": "text",
+                  "axisLabel": "",
+                  "axisPlacement": "auto",
+                  "barAlignment": 0,
+                  "barWidthFactor": 0.6,
+                  "drawStyle": "line",
+                  "fillOpacity": 0,
+                  "gradientMode": "none",
+                  "hideFrom": {
+                    "legend": false,
+                    "tooltip": false,
+                    "viz": false
+                  },
+                  "insertNulls": false,
+                  "lineInterpolation": "linear",
+                  "lineWidth": 1,
+                  "pointSize": 5,
+                  "scaleDistribution": {
+                    "type": "linear"
+                  },
+                  "showPoints": "auto",
+                  "spanNulls": false,
+                  "stacking": {
+                    "group": "A",
+                    "mode": "none"
+                  },
+                  "thresholdsStyle": {
+                    "mode": "off"
+                  }
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 80
+                    }
+                  ]
+                },
+                "unit": "sishort"
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "cumulative_sum_5_min"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "semi-dark-yellow",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "gridPos": {
+              "h": 5,
+              "w": 24,
+              "x": 0,
+              "y": 9
+            },
+            "id": 70,
+            "options": {
+              "legend": {
+                "calcs": [],
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "tooltip": {
+                "hideZeros": false,
+                "mode": "single",
+                "sort": "none"
+              }
+            },
+            "pluginVersion": "12.0.4",
+            "targets": [
+              {
+                "datasource": {
+                  "type": "hydrolix-hydrolix-datasource",
+                  "uid": "ef79dxhbpxrswd"
+                },
+                "format": 1,
+                "rawSql": "WITH bucket AS (\n    SELECT \n        toStartOfInterval(reqTimeSec + INTERVAL 1 MINUTE, INTERVAL 1 MINUTE) AS time,\n        toStartOfInterval(reqTimeSec, INTERVAL 5 MINUTE) AS window_5m, \n        count() AS value\n    FROM ${table}\n    WHERE $__timeFilter(reqTimeSec)\n        AND $__adHocFilter() \n    GROUP BY time, window_5m\n    ORDER BY time\n), \nper_minute AS (\n    SELECT\n        time,\n        window_5m,\n        value, \n        row_number() OVER (\n            PARTITION BY window_5m\n            ORDER BY time\n        ) AS ranked\n    FROM bucket\n),\ncumulative AS (\n    -- Calculate cumulative sum for ALL rows\n    SELECT\n        time,\n        window_5m,\n        value AS total_device,\n        sum(value) OVER (\n            PARTITION BY window_5m\n            ORDER BY time\n            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW\n        ) AS cumulative_sum_5_min,\n        ranked\n    FROM per_minute\n)\n\n-- THEN filter to show only the 5th minute\nSELECT\n    time,\n    window_5m,\n    -- total_device,\n    cumulative_sum_5_min\nFROM cumulative\nWHERE ranked = 5\nORDER BY time\nSETTINGS hdx_query_max_execution_time=60, \n         hdx_query_admin_comment='db=${__dashboard}; dp=Cumulative 5min; du=${__user.login}'",
+                "refId": "A"
+              }
+            ],
+            "title": "Total Views (Total Master Manifest Requests) - Per 5 Minute",
+            "type": "timeseries"
+          }
+        ],
+        "title": "Total Views (Total Master Manifest Requests) - Time Series",
+        "type": "row"
+      },
+      {
+        "collapsed": false,
+        "gridPos": {
+          "h": 1,
+          "w": 24,
+          "x": 0,
+          "y": 4
+        },
+        "id": 77,
+        "title": "Total Users  (Based on Uniq IP) - Time Series",
+        "type": "row"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "mode": "palette-classic-by-name"
+            },
+            "custom": {
+              "axisBorderShow": false,
+              "axisCenteredZero": false,
+              "axisColorMode": "text",
+              "axisLabel": "",
+              "axisPlacement": "auto",
+              "barAlignment": 0,
+              "barWidthFactor": 0.6,
+              "drawStyle": "line",
+              "fillOpacity": 0,
+              "gradientMode": "none",
+              "hideFrom": {
+                "legend": false,
+                "tooltip": false,
+                "viz": false
+              },
+              "insertNulls": false,
+              "lineInterpolation": "linear",
+              "lineWidth": 1,
+              "pointSize": 5,
+              "scaleDistribution": {
+                "type": "linear"
+              },
+              "showPoints": "auto",
+              "showValues": false,
+              "spanNulls": false,
+              "stacking": {
+                "group": "A",
+                "mode": "none"
+              },
+              "thresholdsStyle": {
+                "mode": "off"
+              }
+            },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": 0
+                },
+                {
+                  "color": "red",
+                  "value": 80
+                }
+              ]
+            }
+          }
+        },
+        "gridPos": {
+          "h": 5,
+          "w": 24,
+          "x": 0,
+          "y": 5
+        },
+        "id": 9,
+        "options": {
+          "legend": {
+            "calcs": [],
+            "displayMode": "list",
+            "placement": "bottom",
+            "showLegend": true
+          },
+          "tooltip": {
+            "hideZeros": false,
+            "mode": "single",
+            "sort": "none"
+          }
+        },
+        "pluginVersion": "13.2.5",
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT \ntoStartOfMinute(reqTimeSec) AS time,\nuniq(cliIP) AS unique_cliIP\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec) \nAND $__adHocFilter() \nGROUP BY time\nORDER BY time",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Users  (Based on Uniq IP) - Per Minute",
+        "type": "timeseries"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "mode": "palette-classic-by-name"
+            },
+            "custom": {
+              "axisBorderShow": false,
+              "axisCenteredZero": false,
+              "axisColorMode": "text",
+              "axisLabel": "",
+              "axisPlacement": "auto",
+              "barAlignment": 0,
+              "barWidthFactor": 0.6,
+              "drawStyle": "line",
+              "fillOpacity": 0,
+              "gradientMode": "none",
+              "hideFrom": {
+                "legend": false,
+                "tooltip": false,
+                "viz": false
+              },
+              "insertNulls": false,
+              "lineInterpolation": "linear",
+              "lineWidth": 1,
+              "pointSize": 5,
+              "scaleDistribution": {
+                "type": "linear"
+              },
+              "showPoints": "auto",
+              "showValues": false,
+              "spanNulls": false,
+              "stacking": {
+                "group": "A",
+                "mode": "none"
+              },
+              "thresholdsStyle": {
+                "mode": "off"
+              }
+            },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": 0
+                },
+                {
+                  "color": "red",
+                  "value": 80
+                }
+              ]
+            }
+          }
+        },
+        "gridPos": {
+          "h": 5,
+          "w": 24,
+          "x": 0,
+          "y": 10
+        },
+        "id": 71,
+        "options": {
+          "legend": {
+            "calcs": [],
+            "displayMode": "list",
+            "placement": "bottom",
+            "showLegend": true
+          },
+          "tooltip": {
+            "hideZeros": false,
+            "mode": "single",
+            "sort": "none"
+          }
+        },
+        "pluginVersion": "13.2.5",
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "WITH bucket AS (\n    SELECT \n        toStartOfInterval(reqTimeSec + INTERVAL 1 MINUTE, INTERVAL 1 MINUTE) AS time,\n        toStartOfInterval(reqTimeSec, INTERVAL 5 MINUTE) AS window_5m, \n        uniq(cliIP) AS value\n    FROM ${table}\n    WHERE $__timeFilter(reqTimeSec)\n        AND $__adHocFilter() \n    GROUP BY time, window_5m\n    ORDER BY time\n), \nper_minute AS (\n    SELECT\n        time,\n        window_5m,\n        value, \n        row_number() OVER (\n            PARTITION BY window_5m\n            ORDER BY time\n        ) AS ranked\n    FROM bucket\n),\ncumulative AS (\n    -- Calculate cumulative sum for ALL rows\n    SELECT\n        time,\n        window_5m,\n        value AS total_device,\n        sum(value) OVER (\n            PARTITION BY window_5m\n            ORDER BY time\n            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW\n        ) AS cumulative_sum_5_min,\n        ranked\n    FROM per_minute\n)\n\n-- THEN filter to show only the 5th minute\nSELECT\n    time,\n    window_5m,\n    -- total_device,\n    cumulative_sum_5_min\nFROM cumulative\nWHERE ranked = 5\nORDER BY time\nSETTINGS hdx_query_max_execution_time=60, \n         hdx_query_admin_comment='db=${__dashboard}; dp=Cumulative 5min; du=${__user.login}'",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Users  (Based on Uniq IP) - Per 5 Minute",
+        "type": "timeseries"
+      },
+      {
+        "collapsed": false,
+        "gridPos": {
+          "h": 1,
+          "w": 24,
+          "x": 0,
+          "y": 15
+        },
+        "id": 78,
+        "title": "Total Sessions  (Based on Uniq IP & UA) - Time Series",
+        "type": "row"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "mode": "palette-classic-by-name"
+            },
+            "custom": {
+              "axisBorderShow": false,
+              "axisCenteredZero": false,
+              "axisColorMode": "text",
+              "axisLabel": "",
+              "axisPlacement": "auto",
+              "barAlignment": 0,
+              "barWidthFactor": 0.6,
+              "drawStyle": "line",
+              "fillOpacity": 0,
+              "gradientMode": "none",
+              "hideFrom": {
+                "legend": false,
+                "tooltip": false,
+                "viz": false
+              },
+              "insertNulls": false,
+              "lineInterpolation": "linear",
+              "lineWidth": 1,
+              "pointSize": 5,
+              "scaleDistribution": {
+                "type": "linear"
+              },
+              "showPoints": "auto",
+              "showValues": false,
+              "spanNulls": false,
+              "stacking": {
+                "group": "A",
+                "mode": "none"
+              },
+              "thresholdsStyle": {
+                "mode": "off"
+              }
+            },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": 0
+                },
+                {
+                  "color": "red",
+                  "value": 80
+                }
+              ]
+            },
+            "unit": "short"
+          },
+          "overrides": [
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "unique_sessions"
+              },
+              "properties": [
+                {
+                  "id": "color",
+                  "value": {
+                    "fixedColor": "semi-dark-blue",
+                    "mode": "fixed"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "gridPos": {
+          "h": 5,
+          "w": 24,
+          "x": 0,
+          "y": 16
+        },
+        "id": 38,
+        "options": {
+          "legend": {
+            "calcs": [],
+            "displayMode": "list",
+            "placement": "bottom",
+            "showLegend": true
+          },
+          "tooltip": {
+            "hideZeros": false,
+            "mode": "single",
+            "sort": "none"
+          }
+        },
+        "pluginVersion": "13.2.5",
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT \n    toStartOfMinute(reqTimeSec) AS time,\n    uniq(cliIP, UA) AS unique_sessions\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec) \n    AND $__adHocFilter() \nGROUP BY time\nORDER BY time",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Sessions  (Based on Uniq IP & UA) - Per Minute ",
+        "type": "timeseries"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "mode": "palette-classic-by-name"
+            },
+            "custom": {
+              "axisBorderShow": false,
+              "axisCenteredZero": false,
+              "axisColorMode": "text",
+              "axisLabel": "",
+              "axisPlacement": "auto",
+              "barAlignment": 0,
+              "barWidthFactor": 0.6,
+              "drawStyle": "line",
+              "fillOpacity": 0,
+              "gradientMode": "none",
+              "hideFrom": {
+                "legend": false,
+                "tooltip": false,
+                "viz": false
+              },
+              "insertNulls": false,
+              "lineInterpolation": "linear",
+              "lineWidth": 1,
+              "pointSize": 5,
+              "scaleDistribution": {
+                "type": "linear"
+              },
+              "showPoints": "auto",
+              "showValues": false,
+              "spanNulls": false,
+              "stacking": {
+                "group": "A",
+                "mode": "none"
+              },
+              "thresholdsStyle": {
+                "mode": "off"
+              }
+            },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": 0
+                },
+                {
+                  "color": "red",
+                  "value": 80
+                }
+              ]
+            }
+          },
+          "overrides": [
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "unique_sessions"
+              },
+              "properties": [
+                {
+                  "id": "color",
+                  "value": {
+                    "fixedColor": "semi-dark-blue",
+                    "mode": "fixed"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "gridPos": {
+          "h": 5,
+          "w": 24,
+          "x": 0,
+          "y": 21
+        },
+        "id": 72,
+        "options": {
+          "legend": {
+            "calcs": [],
+            "displayMode": "list",
+            "placement": "bottom",
+            "showLegend": true
+          },
+          "tooltip": {
+            "hideZeros": false,
+            "mode": "single",
+            "sort": "none"
+          }
+        },
+        "pluginVersion": "13.2.5",
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "WITH bucket AS (\n    SELECT \n        toStartOfInterval(reqTimeSec + INTERVAL 1 MINUTE, INTERVAL 1 MINUTE) AS time,\n        toStartOfInterval(reqTimeSec, INTERVAL 5 MINUTE) AS window_5m, \n        uniq(cliIP, UA) AS value\n    FROM ${table}\n    WHERE $__timeFilter(reqTimeSec)\n        AND $__adHocFilter() \n    GROUP BY time, window_5m\n    ORDER BY time\n), \nper_minute AS (\n    SELECT\n        time,\n        window_5m,\n        value, \n        row_number() OVER (\n            PARTITION BY window_5m\n            ORDER BY time\n        ) AS ranked\n    FROM bucket\n),\ncumulative AS (\n    -- Calculate cumulative sum for ALL rows\n    SELECT\n        time,\n        window_5m,\n        value AS total_device,\n        sum(value) OVER (\n            PARTITION BY window_5m\n            ORDER BY time\n            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW\n        ) AS cumulative_sum_5_min,\n        ranked\n    FROM per_minute\n)\n\n-- THEN filter to show only the 5th minute\nSELECT\n    time,\n    window_5m,\n    -- total_device,\n    cumulative_sum_5_min\nFROM cumulative\nWHERE ranked = 5\nORDER BY time\nSETTINGS hdx_query_max_execution_time=60, \n         hdx_query_admin_comment='db=${__dashboard}; dp=Cumulative 5min; du=${__user.login}'",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Sessions  (Based on Uniq IP & UA) - Per 5 Minute",
+        "type": "timeseries"
+      },
+      {
+        "collapsed": false,
+        "gridPos": {
+          "h": 1,
+          "w": 24,
+          "x": 0,
+          "y": 26
+        },
+        "id": 79,
+        "title": "Viewership Trend",
+        "type": "row"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "mode": "thresholds"
+            },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": 0
+                }
+              ]
+            },
+            "unit": "hours"
+          }
+        },
+        "gridPos": {
+          "h": 4,
+          "w": 5,
+          "x": 0,
+          "y": 27
+        },
+        "id": 13,
+        "options": {
+          "colorMode": "value",
+          "graphMode": "area",
+          "justifyMode": "auto",
+          "orientation": "auto",
+          "percentChangeColorMode": "standard",
+          "reduceOptions": {
+            "calcs": [
+              "lastNotNull"
+            ],
+            "fields": "",
+            "values": false
+          },
+          "showPercentChange": false,
+          "textMode": "auto",
+          "wideLayout": true
+        },
+        "pluginVersion": "13.2.5",
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT \n  ROUND(count() * 6 / 3600.0, 2) as total_playtime_hours\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\n  AND reqPath LIKE '%.ts'\n  AND reqPath NOT LIKE '%.m3u8'\n  AND statusCode IN (200, 206)\n  AND extract(reqPath, '[-_](\\\\d+)\\\\.ts$') != ''\n  AND $__adHocFilter()\n  SETTINGS hdx_query_max_execution_time=60, hdx_query_admin_comment='db=${__dashboard}; dp=Total Viewership (Hours); du=${__user.login}'",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Viewership (Hours)",
+        "type": "stat"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "mode": "thresholds"
+            },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": 0
+                }
+              ]
+            },
+            "unit": "minutes"
+          }
+        },
+        "gridPos": {
+          "h": 4,
+          "w": 6,
+          "x": 5,
+          "y": 27
+        },
+        "id": 22,
+        "options": {
+          "colorMode": "value",
+          "graphMode": "area",
+          "justifyMode": "auto",
+          "orientation": "auto",
+          "percentChangeColorMode": "standard",
+          "reduceOptions": {
+            "calcs": [
+              "lastNotNull"
+            ],
+            "fields": "",
+            "values": false
+          },
+          "showPercentChange": false,
+          "textMode": "auto",
+          "wideLayout": true
+        },
+        "pluginVersion": "13.2.5",
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT \n  ROUND(\n    (count() * 6 / 60.0) / uniq(cliIP),\n    2\n  ) as avg_watch_minutes_per_user\n  \nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\n  AND reqPath LIKE '%.ts'\n  AND reqPath NOT LIKE '%.m3u8'\n  AND statusCode IN (200, 206)\n  AND channel_name != ''\n  AND extract(reqPath, '[-_](\\\\d+)\\\\.ts$') != ''\n  AND $__adHocFilter()",
+            "refId": "A"
+          }
+        ],
+        "title": "Avg Watch Time/User",
+        "type": "stat"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "mode": "thresholds"
+            },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": 0
+                }
+              ]
+            },
+            "unit": "short"
+          }
+        },
+        "gridPos": {
+          "h": 4,
+          "w": 6,
+          "x": 11,
+          "y": 27
+        },
+        "id": 14,
+        "options": {
+          "colorMode": "value",
+          "graphMode": "area",
+          "justifyMode": "auto",
+          "orientation": "auto",
+          "percentChangeColorMode": "standard",
+          "reduceOptions": {
+            "calcs": [
+              "lastNotNull"
+            ],
+            "fields": "",
+            "values": false
+          },
+          "showPercentChange": false,
+          "textMode": "auto",
+          "wideLayout": true
+        },
+        "pluginVersion": "13.2.5",
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT \n  count() as total_segments\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\n  AND reqPath LIKE '%.ts'\n  AND statusCode IN (200, 206)\n  AND extract(reqPath, '[-_](\\\\d+)\\\\.ts$') != ''\n  AND $__adHocFilter()",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Segments Played",
+        "type": "stat"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "mode": "thresholds"
+            },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": 0
+                }
+              ]
+            },
+            "unit": "decbytes"
+          }
+        },
+        "gridPos": {
+          "h": 4,
+          "w": 7,
+          "x": 17,
+          "y": 27
+        },
+        "id": 15,
+        "options": {
+          "colorMode": "value",
+          "graphMode": "area",
+          "justifyMode": "auto",
+          "orientation": "auto",
+          "percentChangeColorMode": "standard",
+          "reduceOptions": {
+            "calcs": [
+              "lastNotNull"
+            ],
+            "fields": "",
+            "values": false
+          },
+          "showPercentChange": false,
+          "textMode": "auto",
+          "wideLayout": true
+        },
+        "pluginVersion": "13.2.5",
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT \n  SUM(bytes) as total_bandwidth\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\n  AND reqPath LIKE '%.ts'\n  AND statusCode IN (200, 206)\n  AND $__adHocFilter()",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Bandwidth (Video)",
+        "type": "stat"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "fixedColor": "super-light-blue",
+              "mode": "shades"
+            },
+            "custom": {
+              "axisBorderShow": false,
+              "axisCenteredZero": false,
+              "axisColorMode": "text",
+              "axisLabel": "",
+              "axisPlacement": "auto",
+              "barAlignment": 0,
+              "barWidthFactor": 0.6,
+              "drawStyle": "line",
+              "fillOpacity": 100,
+              "gradientMode": "opacity",
+              "hideFrom": {
+                "legend": false,
+                "tooltip": false,
+                "viz": false
+              },
+              "insertNulls": false,
+              "lineInterpolation": "linear",
+              "lineStyle": {
+                "dash": [
+                  0,
+                  10
+                ],
+                "fill": "dot"
+              },
+              "lineWidth": 1,
+              "pointSize": 5,
+              "scaleDistribution": {
+                "type": "linear"
+              },
+              "showPoints": "auto",
+              "showValues": false,
+              "spanNulls": false,
+              "stacking": {
+                "group": "A",
+                "mode": "none"
+              },
+              "thresholdsStyle": {
+                "mode": "off"
+              }
+            },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "#5d9556",
+                  "value": 0
+                }
+              ]
+            },
+            "unit": "minutes"
+          }
+        },
+        "gridPos": {
+          "h": 8,
+          "w": 24,
+          "x": 0,
+          "y": 31
+        },
+        "id": 17,
+        "options": {
+          "legend": {
+            "calcs": [],
+            "displayMode": "list",
+            "placement": "bottom",
+            "showLegend": true
+          },
+          "tooltip": {
+            "hideZeros": false,
+            "mode": "single",
+            "sort": "none"
+          }
+        },
+        "pluginVersion": "13.2.5",
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "\nSELECT \n  count() * 6 / 60.0 as viewership_mins,\n  $__timeInterval(toStartOfMinute(reqTimeSec)) as time\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\n  AND reqPath LIKE '%.ts'\n  AND reqPath NOT LIKE '%.m3u8'\n  AND statusCode IN (200, 206)\n  AND extract(reqPath, '[-_](\\\\d+)\\\\.ts$') != ''\n  AND $__adHocFilter()\nGROUP BY time\nORDER BY time\n  SETTINGS hdx_query_max_execution_time=60, hdx_query_admin_comment='db=${__dashboard}; dp=Viewership minutes ; du=${__user.login}'",
+            "refId": "A"
+          }
+        ],
+        "title": "Viewership minutes ",
+        "type": "timeseries"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "mode": "palette-classic"
+            },
+            "custom": {
+              "axisBorderShow": false,
+              "axisCenteredZero": false,
+              "axisColorMode": "text",
+              "axisLabel": "",
+              "axisPlacement": "auto",
+              "barAlignment": 0,
+              "barWidthFactor": 0.6,
+              "drawStyle": "line",
+              "fillOpacity": 100,
+              "gradientMode": "opacity",
+              "hideFrom": {
+                "legend": false,
+                "tooltip": false,
+                "viz": false
+              },
+              "insertNulls": false,
+              "lineInterpolation": "smooth",
+              "lineStyle": {
+                "fill": "solid"
+              },
+              "lineWidth": 1,
+              "pointSize": 5,
+              "scaleDistribution": {
+                "type": "linear"
+              },
+              "showPoints": "auto",
+              "showValues": false,
+              "spanNulls": false,
+              "stacking": {
+                "group": "A",
+                "mode": "none"
+              },
+              "thresholdsStyle": {
+                "mode": "off"
+              }
+            },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": 0
+                }
+              ]
+            }
+          },
+          "overrides": [
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "playtime"
+              },
+              "properties": [
+                {
+                  "id": "unit",
+                  "value": "mins"
+                },
+                {
+                  "id": "decimals",
+                  "value": null
+                },
+                {
+                  "id": "color",
+                  "value": {
+                    "mode": "palette-classic"
+                  }
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "9XM playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "9XM"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Adalat playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Adalat"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "IndiaTV playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "India TV"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Ndtv India playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "NDTV India"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Ndtv Marath playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "NDTV Marathi"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Sanskar playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Sanskar TV"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Satsang playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Satsang"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "SpeedNews playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Speed News"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Subh playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Shubh"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Yoga playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Yoga"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Jhakaas playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Jhakaas"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Jalwa playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Jalwa"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Manorama playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Manorama"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Tashan playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Tashan"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "B4U Bhojpuri playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "B4U Bhojpuri"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Veto Cricket playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Veto Cricket"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "B4U KADAK playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "B4U Kadak"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "B4U Movies playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "B4U Movies"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "B4U Music playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "B4U Music"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Bollywood_Masala playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Bollywood Masala"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "GTC News playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "GTC News"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "GTC Punjabi playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "GTC Punjabi"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "GTC Shorts playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "GTC Shorts"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "News Nation National playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "News Nation National"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "News Nation State Bihar/JH playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "News Nation State Bihar/JH"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "News Nation State MP/CG playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "News Nation State MP/CG"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "News Nation State Punjab/HR playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "News Nation Punjab/HR"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "News Nation State UP/UK playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "News Nation UP/UK"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Epic Bharat playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Epic Bharat"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Epic Bhojpuri playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Epic Bhojpuri"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Epic Kids playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Epic Kids"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Epic Music playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Epic Music"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Epic TV playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Epic TV"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Saga Music playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Saga Music"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Saga Music Haryanvi playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Saga Music Haryanvi"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Yrf Music playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "YRF Music"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Sikh Ratnavali playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Sikh Ratnavali"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Ndtv 24/7 playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "NDTV 24x7"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Ndtv MP playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "NDTV MP"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Ndtv Profit playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "NDTV Profit"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Ndtv RJ playtime"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "NDTV RJ"
+                }
+              ]
+            }
+          ]
+        },
+        "gridPos": {
+          "h": 9,
+          "w": 24,
+          "x": 0,
+          "y": 39
+        },
+        "id": 34,
+        "options": {
+          "legend": {
+            "calcs": [
+              "sum"
+            ],
+            "displayMode": "table",
+            "placement": "right",
+            "showLegend": true
+          },
+          "tooltip": {
+            "hideZeros": false,
+            "mode": "single",
+            "sort": "none"
+          }
+        },
+        "pluginVersion": "13.2.5",
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT\n  $__timeInterval(toStartOfMinute (reqTimeSec)) as time,\n  channel_name,\n  count() * 6 / 60.0 as playtime\nFROM\n  ${table}\nWHERE\n  $__timeFilter(reqTimeSec)\n  AND reqPath LIKE '%.ts'\n  AND statusCode IN (200, 206)\n  AND channel_name != ''\n  AND extract(reqPath, '[-_](\\\\d+)\\\\.ts$') != ''\n   AND $__adHocFilter()\nGROUP BY\n  time,\n  channel_name\nORDER BY\n  channel_name,\n  time\nSETTINGS hdx_query_max_execution_time=60, hdx_query_admin_comment='db=${__dashboard}; dp=Total Viewership (Hours); du=${__user.login}';",
+            "refId": "A"
+          }
+        ],
+        "title": "Playtime by Channel",
+        "transformations": [
+          {
+            "id": "partitionByValues",
+            "options": {
+              "fields": [
+                "channel_name"
+              ],
+              "keepFields": true,
+              "naming": {
+                "asLabels": false
+              }
+            }
+          }
+        ],
+        "type": "timeseries"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "mode": "palette-classic"
+            },
+            "custom": {
+              "axisBorderShow": false,
+              "axisCenteredZero": false,
+              "axisColorMode": "text",
+              "axisLabel": "",
+              "axisPlacement": "auto",
+              "barAlignment": 0,
+              "barWidthFactor": 0.6,
+              "drawStyle": "line",
+              "fillOpacity": 100,
+              "gradientMode": "opacity",
+              "hideFrom": {
+                "legend": false,
+                "tooltip": false,
+                "viz": false
+              },
+              "insertNulls": false,
+              "lineInterpolation": "smooth",
+              "lineStyle": {
+                "fill": "solid"
+              },
+              "lineWidth": 1,
+              "pointSize": 5,
+              "scaleDistribution": {
+                "type": "linear"
+              },
+              "showPoints": "auto",
+              "showValues": false,
+              "spanNulls": false,
+              "stacking": {
+                "group": "A",
+                "mode": "none"
+              },
+              "thresholdsStyle": {
+                "mode": "off"
+              }
+            },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": 0
+                }
+              ]
+            }
+          },
+          "overrides": [
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "9XM unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "9XM"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Adalat unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Adalat"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "IndiaTV unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "India TV"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Ndtv India unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "NDTV India"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Ndtv Marath unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "NDTV Marathi"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Sanskar unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Sanskar TV"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Satsang unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Satsang"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "SpeedNews unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Speed News"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Subh unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Shubh"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Yoga unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Yoga"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Jhakaas unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Jhakaas"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Jalwa unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Jalwa"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Manorama unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Manorama"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Tashan unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Tashan"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "B4U Bhojpuri unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "B4U Bhojpuri"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "IndiaTV Cricket unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "India TV Cricket"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Veto Cricket unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Veto Cricket"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "B4U KADAK unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "B4U Kadak"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "B4U Movies unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "B4U Movies"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "B4U Music unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "B4U Music"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Bollywood_Masala unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Bollywood Masala"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "GTC News unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "GTC News"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "GTC Punjabi unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "GTC Punjabi"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "GTC Shorts unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "GTC Shorts"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "News Nation National unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "News Nation National"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "News Nation State Bihar/JH unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "News Nation State Bihar/JH"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "News Nation State MP/CG unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "News Nation State MP/CG"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "News Nation State Punjab/HR unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "News Nation State Punjab/HR"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "News Nation State UP/UK unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "News Nation State UP/UK"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Epic Bharat unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Epic Bharat"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Epic Bhojpuri unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Epic Bhojpuri"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Epic Kids unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Epic Kids"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Epic Music unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Epic Music"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Epic TV unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Epic TV"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Saga Music unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Saga Music"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Saga Music Haryanvi unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Saga Music Haryanvi"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Yrf Music unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "YRF Music"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Sikh Ratnavali unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Sikh Ratnavali"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Ndtv 24/7 unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "NDTV 24x7"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Ndtv MP unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "NDTV MP"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Ndtv Profit unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "NDTV Profit"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "Ndtv RJ unique_cliIP"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "NDTV RJ"
+                }
+              ]
+            }
+          ]
+        },
+        "gridPos": {
+          "h": 9,
+          "w": 24,
+          "x": 0,
+          "y": 48
+        },
+        "id": 68,
+        "options": {
+          "legend": {
+            "calcs": [
+              "sum"
+            ],
+            "displayMode": "table",
+            "placement": "right",
+            "showLegend": true
+          },
+          "tooltip": {
+            "hideZeros": false,
+            "mode": "single",
+            "sort": "none"
+          }
+        },
+        "pluginVersion": "13.2.5",
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT\n  $__timeInterval(toStartOfMinute (reqTimeSec)) as time,\n  channel_name,\n  uniq(cliIP) AS unique_cliIP\nFROM\n  ${table}\nWHERE\n  $__timeFilter(reqTimeSec)\n -- AND reqPath LIKE '%.ts'\n -- AND statusCode IN (200, 206)\n AND channel_name != ''\n -- AND extract(reqPath, '[-_](\\\\d+)\\\\.ts$') != ''\n   AND $__adHocFilter()\nGROUP BY\n  time,\n  channel_name\nORDER BY\n  channel_name,\n  time\nSETTINGS hdx_query_max_execution_time=60, hdx_query_admin_comment='db=${__dashboard}; dp=Total Viewership (Hours); du=${__user.login}';",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Users (Based on Uniq IP) ",
+        "transformations": [
+          {
+            "id": "partitionByValues",
+            "options": {
+              "fields": [
+                "channel_name"
+              ],
+              "keepFields": true,
+              "naming": {
+                "asLabels": false
+              }
+            }
+          }
+        ],
+        "type": "timeseries"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "mode": "thresholds"
+            },
+            "custom": {
+              "align": "auto",
+              "cellOptions": {
+                "type": "auto"
+              },
+              "footer": {
+                "reducers": []
+              },
+              "inspect": false
+            },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": 0
+                },
+                {
+                  "color": "red",
+                  "value": 80
+                }
+              ]
+            }
+          },
+          "overrides": [
+            {
+              "__systemRef": "hideSeriesFrom",
+              "matcher": {
+                "id": "byNames",
+                "options": {
+                  "mode": "exclude",
+                  "names": [
+                    "viewership_mins",
+                    "android_mobile_ott",
+                    "fire_tv"
+                  ],
+                  "prefix": "All except:",
+                  "readOnly": true
+                }
+              },
+              "properties": []
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "unique_ip"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Users (Based on Uniq IP)"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "user_device_id"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Users ( Based on Device ID - APP DATA)"
+                }
+              ]
+            },
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "total_session"
+              },
+              "properties": [
+                {
+                  "id": "displayName",
+                  "value": "Total Sessions (Based on Session ID in query String - APP DATA)"
+                }
+              ]
+            }
+          ]
+        },
+        "gridPos": {
+          "h": 15,
+          "w": 24,
+          "x": 0,
+          "y": 57
+        },
+        "id": 27,
+        "options": {
+          "cellHeight": "sm",
+          "showHeader": true,
+          "sortBy": [
+            {
+              "desc": true,
+              "displayName": "views"
+            }
+          ]
+        },
+        "pluginVersion": "13.2.5",
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT formatDateTime((reqTimeSec + 19800), '%d-%m-%Y') AS date_time,\n  extract(queryStr, 'content_title=([^&]+)') as content_title,\n  uniq(cliIP) AS unique_ip,\n  uniq(device_id) as user_device_id,\n  uniq(session_id) as total_session,\n  count() as views\nFROM ${table}\nWHERE\n  $__timeFilter(reqTimeSec)\n    AND $__adHocFilter()\n  AND reqPath LIKE '%.m3u8'\n  AND statusCode IN (200, 206)\n  AND channel_name != ''\n  AND content_title != ''\nGROUP BY\n  content_title,date_time\nORDER BY\n  views DESC\nSETTINGS hdx_query_max_execution_time=60, \n         hdx_query_admin_comment='db=${__dashboard}; dp=Device Analysis; du=${__user.login}';",
+            "refId": "A"
+          }
+        ],
+        "title": "Popular Content",
+        "type": "table"
+      },
+      {
+        "collapsed": false,
+        "gridPos": {
+          "h": 1,
+          "w": 24,
+          "x": 0,
+          "y": 72
+        },
+        "id": 80,
+        "title": "Playtime ",
+        "type": "row"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "fixedColor": "#73BF69",
+              "mode": "palette-classic"
+            },
+            "custom": {
+              "hideFrom": {
+                "legend": false,
+                "tooltip": false,
+                "viz": false
+              }
+            }
+          },
+          "overrides": [
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "playtime_hours"
+              },
+              "properties": [
+                {
+                  "id": "unit",
+                  "value": "mins"
+                },
+                {
+                  "id": "decimals",
+                  "value": 2
+                },
+                {
+                  "id": "color",
+                  "value": {
+                    "mode": "continuous-RdYlGr"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "gridPos": {
+          "h": 10,
+          "w": 9,
+          "x": 0,
+          "y": 73
+        },
+        "id": 20,
+        "options": {
+          "displayLabels": [],
+          "legend": {
+            "displayMode": "table",
+            "placement": "right",
+            "showLegend": true,
+            "sortBy": "Value",
+            "sortDesc": false,
+            "values": [
+              "value"
+            ]
+          },
+          "pieType": "donut",
+          "reduceOptions": {
+            "calcs": [
+              "lastNotNull"
+            ],
+            "fields": "/^playtime_hours$/",
+            "limit": 100,
+            "values": true
+          },
+          "sort": "desc",
+          "tooltip": {
+            "hideZeros": false,
+            "mode": "single",
+            "sort": "none"
+          }
+        },
+        "pluginVersion": "13.2.5",
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "\n  SELECT \n    decodeURLComponent(country) as country,\n    decodeURLComponent(state) as state,\n   decodeURLComponent(city) as city,\n  count() * 6 / 60.0 as playtime_hours\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\n  AND reqPath LIKE '%.ts'\n  AND statusCode IN (200, 206)\n  AND state!= ''\n  AND extract(reqPath, '[-_](\\\\d+)\\\\.ts$') != ''\n  AND $__adHocFilter()\nGROUP BY  state,country,city\nORDER BY playtime_hours DESC\n  SETTINGS hdx_query_max_execution_time=60, hdx_query_admin_comment='db=${__dashboard}; dp=Playtime by Geography; du=${__user.login}'",
+            "refId": "A"
+          }
+        ],
+        "title": "Playtime by GEO",
+        "type": "piechart"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "fixedColor": "#73BF69",
+              "mode": "palette-classic"
+            },
+            "custom": {
+              "hideFrom": {
+                "legend": false,
+                "tooltip": false,
+                "viz": false
+              }
+            }
+          }
+        },
+        "gridPos": {
+          "h": 10,
+          "w": 9,
+          "x": 9,
+          "y": 73
+        },
+        "id": 58,
+        "options": {
+          "displayLabels": [],
+          "legend": {
+            "calcs": [],
+            "displayMode": "table",
+            "placement": "right",
+            "showLegend": true,
+            "values": [
+              "value"
+            ]
+          },
+          "pieType": "donut",
+          "reduceOptions": {
+            "calcs": [
+              "lastNotNull"
+            ],
+            "fields": "/^total_users$/",
+            "values": true
+          },
+          "sort": "desc",
+          "tooltip": {
+            "hideZeros": false,
+            "mode": "single",
+            "sort": "none"
+          }
+        },
+        "pluginVersion": "13.2.5",
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT \n    CASE\n        WHEN UA LIKE '%AFT%' THEN 'Amazon Fire TV'\n        WHEN UA LIKE '%BRAVIA%' THEN 'Sony BRAVIA'\n        WHEN UA LIKE '%MiTV%' OR UA LIKE '%MIBOX%' OR UA LIKE '%R3G%' OR UA LIKE '%R4G%' OR UA LIKE '%R4 Build%' THEN 'Xiaomi Mi TV'\n        WHEN UA LIKE '%HiSmartTV%' OR UA LIKE '%hi352%' THEN 'Hisense Smart TV'\n        WHEN UA LIKE '%PANASONIC%' THEN 'Panasonic TV'\n        WHEN UA LIKE '%VU TV%' OR UA LIKE '%VU 4K%' THEN 'VU TV'\n        WHEN UA LIKE '%Toshiba%' THEN 'Toshiba TV'\n        WHEN UA LIKE '%Sharp%' OR UA LIKE '%SW-%' OR UA LIKE '%SWTV%' THEN 'Sharp TV'\n        WHEN UA LIKE '%Y Series%' THEN 'TCL TV'\n        WHEN UA LIKE '%UnionTV%' THEN 'Union TV'\n        WHEN UA LIKE '%Web0S%' OR UA LIKE '%WebAppManager%' THEN 'LG Smart TV'\n        WHEN UA LIKE '%Apple TV%' THEN 'Apple TV'\n        WHEN UA LIKE '%iPhone%' OR UA LIKE '%iPad%'  THEN 'iPhone/iPad'\n        WHEN UA LIKE '%Tizen%' THEN 'Samsung Smart TV'\n        WHEN UA LIKE '%Haier MatrixTV%' THEN 'Haier MatrixTV'\n        WHEN UA LIKE '%Stream TV%' THEN 'Stream TV'\n        WHEN UA LIKE '%Tata Sky Binge%' THEN 'Tata Sky Binge'\n        WHEN UA LIKE '%NSTV%' THEN 'NSTV'\n        WHEN UA LIKE '%SANSUI TV%' THEN 'SANSUI TV'\n        WHEN UA LIKE '%AI PONT%' THEN 'AI PONT TV'\n        WHEN UA LIKE '%BeyondTV%' THEN 'Beyond TV'\n        WHEN UA LIKE '%XStream-Smart-Box%' THEN 'Airtel XStream Box'\n        WHEN UA LIKE '%ExoPlayer%' THEN 'ExoPlayer-Android'\n        ELSE 'Others'\n    END as device_name,\n    uniq(device_id) as total_users\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec) \nAND $__adHocFilter()\nGROUP BY device_name\nORDER BY total_users DESC\nSETTINGS hdx_query_max_execution_time=60, \n         hdx_query_admin_comment='db=${__dashboard}; dp=Device Analysis; du=${__user.login}';",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Device ID by Platform",
+        "type": "piechart"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "fixedColor": "#73BF69",
+              "mode": "palette-classic"
+            },
+            "custom": {
+              "hideFrom": {
+                "legend": false,
+                "tooltip": false,
+                "viz": false
+              }
+            }
+          }
+        },
+        "gridPos": {
+          "h": 10,
+          "w": 6,
+          "x": 18,
+          "y": 73
+        },
+        "id": 55,
+        "options": {
+          "displayLabels": [],
+          "legend": {
+            "calcs": [],
+            "displayMode": "table",
+            "placement": "right",
+            "showLegend": true,
+            "values": [
+              "value"
+            ]
+          },
+          "pieType": "donut",
+          "reduceOptions": {
+            "calcs": [
+              "lastNotNull"
+            ],
+            "fields": "/^total_users$/",
+            "values": true
+          },
+          "sort": "desc",
+          "tooltip": {
+            "hideZeros": false,
+            "mode": "single",
+            "sort": "none"
+          }
+        },
+        "pluginVersion": "13.2.5",
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT \n    CASE\n        WHEN UA LIKE '%Web0S%' OR UA LIKE '%WebOS%'                        THEN 'webOS'\n        WHEN UA LIKE '%Apple TV%'                                           THEN 'Apple TV'\n        WHEN UA LIKE '%iPhone%' OR UA LIKE '%iPad%' \n             OR UA LIKE '%CPU OS%like Mac OS X%'                            THEN 'iOS'\n        WHEN UA LIKE '%Macintosh%' OR UA LIKE '%Mac OS X%'                  THEN 'macOS'\n        WHEN (UA LIKE '%Android%' OR UA LIKE '%Dalvik%') \n             AND UA LIKE '%AFT%'                                            THEN 'FireOS'\n        WHEN (UA LIKE '%Android%' OR UA LIKE '%Dalvik%') \n             AND UA NOT LIKE '%AFT%'                                        THEN 'Android'\n        ELSE 'Others'\n    END AS operating_system,\n    uniq(device_id) as total_users\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec) \n  AND $__adHocFilter()\nGROUP BY operating_system\nORDER BY total_users DESC\nSETTINGS hdx_query_max_execution_time=60, \n         hdx_query_admin_comment='db=${__dashboard}; dp=OS Analysis; du=${__user.login}';",
+            "refId": "A"
+          }
+        ],
+        "title": "Total Device ID by OS",
+        "type": "piechart"
+      },
+      {
+        "collapsed": false,
+        "gridPos": {
+          "h": 1,
+          "w": 24,
+          "x": 0,
+          "y": 83
+        },
+        "id": 81,
+        "title": "Playtime - IP",
+        "type": "row"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "fixedColor": "#73BF69",
+              "mode": "palette-classic"
+            },
+            "custom": {
+              "hideFrom": {
+                "legend": false,
+                "tooltip": false,
+                "viz": false
+              }
+            }
+          }
+        },
+        "gridPos": {
+          "h": 10,
+          "w": 9,
+          "x": 0,
+          "y": 84
+        },
+        "id": 53,
+        "options": {
+          "displayLabels": [],
+          "legend": {
+            "displayMode": "table",
+            "placement": "right",
+            "showLegend": true,
+            "sortBy": "Value",
+            "sortDesc": false,
+            "values": [
+              "value"
+            ]
+          },
+          "pieType": "donut",
+          "reduceOptions": {
+            "calcs": [
+              "lastNotNull"
+            ],
+            "fields": "/^unique_cliIP$/",
+            "limit": 100,
+            "values": true
+          },
+          "sort": "desc",
+          "tooltip": {
+            "hideZeros": false,
+            "mode": "single",
+            "sort": "none"
+          }
+        },
+        "pluginVersion": "13.2.5",
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT \n    decodeURLComponent(country) as country,\n    decodeURLComponent(state) as state,\n     decodeURLComponent(city) as city,\n    uniqExact(cliIP) AS unique_cliIP\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\n  AND $__adHocFilter()\n    AND statusCode IN (200, 206)\nGROUP BY country, state,city\nORDER BY unique_cliIP DESC\nSETTINGS hdx_query_max_execution_time=60, hdx_query_admin_comment='db=${__dashboard}; dp=Playtime by Geography; du=${__user.login}'",
+            "refId": "A"
+          }
+        ],
+        "title": "Unique Client IP by Geo",
+        "type": "piechart"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "fixedColor": "#73BF69",
+              "mode": "palette-classic"
+            },
+            "custom": {
+              "hideFrom": {
+                "legend": false,
+                "tooltip": false,
+                "viz": false
+              }
+            }
+          }
+        },
+        "gridPos": {
+          "h": 10,
+          "w": 9,
+          "x": 9,
+          "y": 84
+        },
+        "id": 33,
+        "options": {
+          "displayLabels": [],
+          "legend": {
+            "calcs": [],
+            "displayMode": "table",
+            "placement": "right",
+            "showLegend": true,
+            "values": [
+              "value"
+            ]
+          },
+          "pieType": "donut",
+          "reduceOptions": {
+            "calcs": [
+              "lastNotNull"
+            ],
+            "fields": "/^unique_cliIP$/",
+            "values": true
+          },
+          "sort": "desc",
+          "tooltip": {
+            "hideZeros": false,
+            "mode": "single",
+            "sort": "none"
+          }
+        },
+        "pluginVersion": "13.2.5",
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT \n    CASE\n        WHEN UA LIKE '%AFT%' THEN 'Amazon Fire TV'\n        WHEN UA LIKE '%BRAVIA%' THEN 'Sony BRAVIA'\n        WHEN UA LIKE '%MiTV%' OR UA LIKE '%MIBOX%' OR UA LIKE '%R3G%' OR UA LIKE '%R4G%' OR UA LIKE '%R4 Build%' THEN 'Xiaomi Mi TV'\n        WHEN UA LIKE '%HiSmartTV%' OR UA LIKE '%hi352%' THEN 'Hisense Smart TV'\n        WHEN UA LIKE '%PANASONIC%' THEN 'Panasonic TV'\n        WHEN UA LIKE '%VU TV%' OR UA LIKE '%VU 4K%' THEN 'VU TV'\n        WHEN UA LIKE '%Toshiba%' THEN 'Toshiba TV'\n        WHEN UA LIKE '%Sharp%' OR UA LIKE '%SW-%' OR UA LIKE '%SWTV%' THEN 'Sharp TV'\n        WHEN UA LIKE '%Y Series%' THEN 'TCL TV'\n        WHEN UA LIKE '%UnionTV%' THEN 'Union TV'\n        WHEN UA LIKE '%Web0S%' OR UA LIKE '%WebAppManager%' THEN 'LG Smart TV'\n        WHEN UA LIKE '%Apple TV%' THEN 'Apple TV'\n        WHEN UA LIKE '%iPhone%' OR UA LIKE '%iPad%'  THEN 'iPhone/iPad'\n        WHEN UA LIKE '%Tizen%' THEN 'Samsung Smart TV'\n        WHEN UA LIKE '%Haier MatrixTV%' THEN 'Haier MatrixTV'\n        WHEN UA LIKE '%Stream TV%' THEN 'Stream TV'\n        WHEN UA LIKE '%Tata Sky Binge%' THEN 'Tata Sky Binge'\n        WHEN UA LIKE '%NSTV%' THEN 'NSTV'\n        WHEN UA LIKE '%SANSUI TV%' THEN 'SANSUI TV'\n        WHEN UA LIKE '%AI PONT%' THEN 'AI PONT TV'\n        WHEN UA LIKE '%BeyondTV%' THEN 'Beyond TV'\n        WHEN UA LIKE '%XStream-Smart-Box%' THEN 'Airtel XStream Box'\n        WHEN UA LIKE '%ExoPlayer%' THEN 'ExoPlayer-Android'\n        ELSE 'Others'\n    END as device_name,\n     uniqExact(cliIP) AS unique_cliIP\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec) \nAND $__adHocFilter()\nGROUP BY device_name\nORDER BY unique_cliIP DESC\nSETTINGS hdx_query_max_execution_time=60, \n         hdx_query_admin_comment='db=${__dashboard}; dp=Device Analysis; du=${__user.login}';",
+            "refId": "A"
+          }
+        ],
+        "title": "IP by Platform(sessions)",
+        "type": "piechart"
+      },
+      {
+        "datasource": {
+          "type": "hydrolix-hydrolix-datasource",
+          "uid": "ef79dxhbpxrswd"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "fixedColor": "#73BF69",
+              "mode": "palette-classic"
+            },
+            "custom": {
+              "hideFrom": {
+                "legend": false,
+                "tooltip": false,
+                "viz": false
+              }
+            }
+          }
+        },
+        "gridPos": {
+          "h": 10,
+          "w": 6,
+          "x": 18,
+          "y": 84
+        },
+        "id": 37,
+        "options": {
+          "displayLabels": [],
+          "legend": {
+            "calcs": [],
+            "displayMode": "table",
+            "placement": "right",
+            "showLegend": true,
+            "values": [
+              "value"
+            ]
+          },
+          "pieType": "donut",
+          "reduceOptions": {
+            "calcs": [
+              "lastNotNull"
+            ],
+            "fields": "/^device_unique_ips$/",
+            "values": true
+          },
+          "sort": "desc",
+          "tooltip": {
+            "hideZeros": false,
+            "mode": "single",
+            "sort": "none"
+          }
+        },
+        "pluginVersion": "13.2.5",
+        "targets": [
+          {
+            "datasource": {
+              "type": "hydrolix-hydrolix-datasource",
+              "uid": "ef79dxhbpxrswd"
+            },
+            "format": 1,
+            "rawSql": "SELECT \n    CASE\n        WHEN UA LIKE '%Web0S%' OR UA LIKE '%WebOS%'                        THEN 'webOS'\n        WHEN UA LIKE '%Apple TV%'                                           THEN 'Apple TV'\n        WHEN UA LIKE '%iPhone%' OR UA LIKE '%iPad%' \n             OR UA LIKE '%CPU OS%like Mac OS X%'                            THEN 'iOS'\n        WHEN UA LIKE '%Macintosh%' OR UA LIKE '%Mac OS X%'                  THEN 'macOS'\n        WHEN (UA LIKE '%Android%' OR UA LIKE '%Dalvik%') \n             AND UA LIKE '%AFT%'                                            THEN 'FireOS'\n        WHEN (UA LIKE '%Android%' OR UA LIKE '%Dalvik%') \n             AND UA NOT LIKE '%AFT%'                                        THEN 'Android'\n        ELSE 'Others'\n    END AS operating_system,\n    uniq(cliIP) as device_unique_ips\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec) \n  AND $__adHocFilter()\nGROUP BY operating_system\nORDER BY device_unique_ips DESC\nSETTINGS hdx_query_max_execution_time=60, \n         hdx_query_admin_comment='db=${__dashboard}; dp=OS Analysis; du=${__user.login}';",
+            "refId": "A"
+          }
+        ],
+        "title": "IP by OS(sessions)",
+        "type": "piechart"
+      }
+    ],
+    "preload": false,
+    "refresh": "",
+    "schemaVersion": 42,
+    "tags": [
+      "playtime",
+      "analytics",
+      "sessions",
+      "views"
+    ],
+    "templating": {
+      "list": [
+        {
+          "allowCustomValue": true,
+          "datasource": {
+            "type": "hydrolix-hydrolix-datasource",
+            "uid": "ef79dxhbpxrswd"
+          },
+          "enableGroupBy": false,
+          "hide": 0,
+          "name": "filter",
+          "skipUrlSync": false,
+          "type": "adhoc"
+        },
+        {
+          "current": {
+            "text": "Veto_Streamin.logs",
+            "value": "Veto_Streamin.logs"
+          },
+          "hide": 2,
+          "name": "table",
+          "query": "Veto_Streamin.logs",
+          "skipUrlSync": true,
+          "type": "constant"
+        },
+        {
+          "current": {
+            "text": "(URL like '%main.m3u8%' OR URL like '%satsangmaster.m3u8%' OR URL like '%sanskarmaster.m3u8%' OR URL like '%index.m3u8%' OR URL like '%shubhmaster.m3u8%' OR URL like '%playlist.m3u8%' OR URL like '%master.m3u8%' )",
+            "value": "(URL like '%main.m3u8%' OR URL like '%satsangmaster.m3u8%' OR URL like '%sanskarmaster.m3u8%' OR URL like '%index.m3u8%' OR URL like '%shubhmaster.m3u8%' OR URL like '%playlist.m3u8%' OR URL like '%master.m3u8%' )"
+          },
+          "description": "(URL like '%main.m3u8%' OR URL like '%satsangmaster.m3u8%' OR URL like '%sanskarmaster.m3u8%' OR URL like '%index.m3u8%' OR URL like '%shubhmaster.m3u8%' OR URL like '%playlist.m3u8%' OR URL like '%master.m3u8%' )",
+          "hide": 2,
+          "name": "master_manifest",
+          "query": "(URL like '%main.m3u8%' OR URL like '%satsangmaster.m3u8%' OR URL like '%sanskarmaster.m3u8%' OR URL like '%index.m3u8%' OR URL like '%shubhmaster.m3u8%' OR URL like '%playlist.m3u8%' OR URL like '%master.m3u8%' )",
+          "skipUrlSync": true,
+          "type": "constant"
+        },
+        {
+          "current": {
+            "text": "((URL like '%main%.m3u8%' and URL not like '%main.m3u8%') OR (URL like '%live%/chunks.m3u8%' OR (URL like '%index%.m3u8%' and URL not like '%index.m3u8%') or (URL like '%HD%/HD%.m3u8%' or URL like '%SD%/SD%.m3u8%') OR URL like '%ndtvindia%.m3u8%' or URL like '%ndtvmarathi%.m3u8%'))",
+            "value": "((URL like '%main%.m3u8%' and URL not like '%main.m3u8%') OR (URL like '%live%/chunks.m3u8%' OR (URL like '%index%.m3u8%' and URL not like '%index.m3u8%') or (URL like '%HD%/HD%.m3u8%' or URL like '%SD%/SD%.m3u8%') OR URL like '%ndtvindia%.m3u8%' or URL like '%ndtvmarathi%.m3u8%'))"
+          },
+          "description": "((URL like '%main%.m3u8%' and URL not like '%main.m3u8%') OR (URL like '%live%/chunks.m3u8%' OR (URL like '%index%.m3u8%' and URL not like '%index.m3u8%') or (URL like '%HD%/HD%.m3u8%' or URL like '%SD%/SD%.m3u8%') OR URL like '%ndtvindia%.m3u8%' or URL like '%ndtvmarathi%.m3u8%'))",
+          "hide": 2,
+          "name": "child_manifest",
+          "query": "((URL like '%main%.m3u8%' and URL not like '%main.m3u8%') OR (URL like '%live%/chunks.m3u8%' OR (URL like '%index%.m3u8%' and URL not like '%index.m3u8%') or (URL like '%HD%/HD%.m3u8%' or URL like '%SD%/SD%.m3u8%') OR URL like '%ndtvindia%.m3u8%' or URL like '%ndtvmarathi%.m3u8%'))",
+          "skipUrlSync": true,
+          "type": "constant"
+        }
+      ]
+    },
+    "time": {
+      "from": "now-1h",
+      "to": "now"
+    },
+    "timepicker": {
+      "refresh_intervals": [
+        "5s",
+        "10s",
+        "30s",
+        "1m",
+        "5m",
+        "15m",
+        "30m",
+        "1h",
+        "2h",
+        "1d"
+      ]
+    },
+    "timezone": "Asia/Kolkata",
+    "title": "Sessions & Users Monitoring with Playtime Analytics",
+    "uid": "db7ce6f6-d689-4976-89e5-ddf0b5401f97",
+    "version": 309
+  }
+}

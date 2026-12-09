@@ -108,23 +108,23 @@ def calculate_clients(con,start,end,filters,allowed):
     con.register('_client_ua_dimensions',pa.Table.from_pylist(rows,schema=schema))
     try:
         records=con.execute(f'''WITH scoped AS MATERIALIZED (
-            SELECT nullif(r.cliIP,'') AS ip,d.platform,d.operating_system,d.missing,d.lookup_matched,d.lookup_used
-            FROM (SELECT UA,cliIP FROM requests WHERE _ts>=? AND _ts<? {clause}) r
+            SELECT nullif(r.cliIP,'') AS ip,nullif(r.device_id,'') AS device,d.platform,d.operating_system,d.missing,d.lookup_matched,d.lookup_used
+            FROM (SELECT UA,cliIP,device_id FROM requests WHERE _ts>=? AND _ts<? {clause}) r
             JOIN _client_ua_dimensions d ON r.UA IS NOT DISTINCT FROM d.raw_ua
           ) SELECT platform,operating_system,count(DISTINCT ip),count(*),
               count(*) FILTER (WHERE missing),count(DISTINCT ip) FILTER (WHERE missing),
-              grouping(platform),grouping(operating_system),count(*) FILTER (WHERE lookup_matched),count(*) FILTER (WHERE lookup_used)
+              grouping(platform),grouping(operating_system),count(*) FILTER (WHERE lookup_matched),count(*) FILTER (WHERE lookup_used),count(DISTINCT device)
             FROM scoped GROUP BY GROUPING SETS ((platform),(operating_system),())''',
             [start,end,*params]).fetchall()
     finally:con.unregister('_client_ua_dimensions')
     platforms=[];systems=[];totals={}
-    for platform,os,ips,requests,missing,missing_ips,gp,go,matched,used in records:
+    for platform,os,ips,requests,missing,missing_ips,gp,go,matched,used,devices in records:
         if gp and go:
             totals={'unique_cliip':ips,'requests':requests,'requests_missing_ua':missing,'ips_seen_with_missing_ua':missing_ips,
-                    'lookup_matched_requests':matched,'lookup_enriched_requests':used}
-        elif not gp:platforms.append({'name':platform,'unique_cliip':ips,'requests':requests})
-        else:systems.append({'name':os,'unique_cliip':ips,'requests':requests})
+                    'lookup_matched_requests':matched,'lookup_enriched_requests':used,'unique_devices':devices}
+        elif not gp:platforms.append({'name':platform,'unique_cliip':ips,'unique_devices':devices,'requests':requests})
+        else:systems.append({'name':os,'unique_cliip':ips,'unique_devices':devices,'requests':requests})
     for values in (platforms,systems):values.sort(key=lambda row:(-row['unique_cliip'],row['name']))
     return {'platforms':platforms,'operating_systems':systems,'totals':totals,'from_ts':start,'to_ts_exclusive':end,
             'classification':engine.metadata(),
-            'definition':'Exact distinct non-empty cliIP per category across all matching HTTP statuses. Device IDs are not used.'}
+            'definition':'Separate exact distinct non-empty cliIP and device_id counts per category across all matching HTTP statuses. Missing IDs are excluded from device counts; IP counts do not require a device ID.'}

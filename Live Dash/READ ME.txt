@@ -374,3 +374,30 @@ requests side by side. All HTTP requests counts every request status within the
 selected time range and dashboard filters, not only TS requests. Locations with
 only failed responses remain visible with zero success-only users and playtime.
 The existing playtime and unique-IP definitions still use HTTP 200/206.
+
+
+COMPLETE GRAFANA PANEL LAYOUT (9 DECEMBER 2026)
+All 34 data panels from the signed-in dashboard version 309 are now arranged in
+its nine row groups, followed by the existing Networks and VOD sections:
+  Session and Users Stats; Device ID series; Session ID series; Views series;
+  Unique IP series; IP + UA series; Viewership Trend; Playtime; Playtime - IP.
+Device/session/views/IP/IP+UA each have one-minute and five-minute panels.
+Viewership includes hours, average minutes, segments, video bandwidth, a minute
+plot, both channel plots and Popular Content. The two Playtime rows show GEO,
+platform and OS in source order, with separate real Device ID and IP counts.
+Filters, loading feedback, refresh and CSV downloads apply to the new panels.
+
+Five-minute source panels sum five present minute results. They are NOT exact
+five-minute unique counts; missing fifth-minute buckets are omitted. The source
+Views five-minute panel counts all requests, while its one-minute panel counts
+master manifests; the UI labels this source-dashboard inconsistency explicitly.
+Viewership/bandwidth use HTTP 200/206; the existing duration KPI retains its
+All HTTP / 200-206 selector. Popular Content requires reported channel and title;
+missing values are not invented. Its CSV includes up to 5,000 returned titles.
+Local distincts are exact. Grafana approximate distinct functions, missing S3
+logs, query filters and local UA labels can still produce different numbers.
+
+The source snapshot is reference/grafana-dashboard-20261209.json. Its layout
+manifest is web/grafana-layout.js. New bundled calculations are source_panels.py.
+A single request supplies the eleven time-series charts and viewership summary.
+The UI shares these requests across row groups and limits chart loads to two.

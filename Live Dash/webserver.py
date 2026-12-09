@@ -59,7 +59,7 @@ def create_app(root,store,pipeline,access,settings,offline=False,catalogue_path=
     cache=AnalyticsCache()
     hosts={'127.0.0.1','localhost',*settings.get('allowed_hosts',[])}
     networks=[ipaddress.ip_network(v) for v in settings.get('allowed_networks',['127.0.0.0/8','::1/128'])]
-    assets={'dashboard-theme.css','app.js','chart.js','channel-charts.js','geo-charts.js','client-charts.js','network-charts.js','vod.js','style.css','auth.js','login.js','admin.js','veto-logo.png'}
+    assets={'grafana-layout.js','panel-plots.js','source-panels.js','dashboard-theme.css','app.js','chart.js','channel-charts.js','geo-charts.js','client-charts.js','network-charts.js','vod.js','style.css','auth.js','login.js','admin.js','veto-logo.png'}
 
     def page(name):return Response((web/name).read_bytes(),content_type='text/html; charset=utf-8')
     def body():
@@ -240,6 +240,7 @@ def create_app(root,store,pipeline,access,settings,offline=False,catalogue_path=
         def calculate():
             if kind=='metrics':return store.metrics(filters,at,start)
             if kind=='series':return store.series(filters,int(args.get('interval','60')),window,at,start)
+            if kind=='source-panels':return store.source_panels(filters,at,start)
             if kind=='channel-series':return store.channel_series(filters,int(args.get('interval','60')),window,args.get('group','mapped_channel'),at,start)
             if kind=='geo':return store.geo(filters,args.get('level','state'),window,at,start)
             if kind=='clients':return store.clients(filters,window,at,start)

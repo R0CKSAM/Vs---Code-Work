@@ -22,6 +22,37 @@ body.dashboard-body{
 .dashboard-body .section-loading{display:inline-flex;align-items:center;gap:7px;margin-left:auto;color:#9ebce5;font-size:11px;font-weight:400}
 .dashboard-body .section-loading::before{content:'';display:block;width:11px;height:11px;border:2px solid #3d4c60;border-top-color:#5794f2;border-right-color:#73bf69;border-radius:50%;animation:section-spin .8s linear infinite}
 @keyframes section-spin{to{transform:rotate(360deg)}}
+.dashboard-body .source-series{padding:12px;margin:8px 0}
+.dashboard-body .source-series .section-head{flex-wrap:wrap}
+.dashboard-body .source-series .section-head>div:first-child{flex:1 1 450px;min-width:0}
+.dashboard-body .source-series-plot{position:relative;height:230px;min-width:0}
+.dashboard-body .source-series-plot svg{display:block;width:100%;height:230px}
+.dashboard-body .source-series .chart-line{stroke:var(--series-color,#73bf69);stroke-width:1.5}
+.dashboard-body .source-series .chart-area,.dashboard-body .source-series .chart-point{fill:var(--series-color,#73bf69)}
+.dashboard-body .source-step{align-self:end;white-space:nowrap;padding:7px;color:#a6acb6;font-size:11px}
+.dashboard-body .source-series .section-head h2{font-size:13px}
+.dashboard-body .source-series .chart-empty{top:28%;font-size:12px}
+.dashboard-body .source-stats{display:grid;grid-template-columns:5fr 6fr 6fr 7fr;gap:8px;margin-bottom:8px}
+.dashboard-body .source-stat{display:flex;flex-direction:column;container-type:inline-size;min-width:0;min-height:145px;padding:11px;border:1px solid #303338;border-radius:5px;background:#181b1f}
+.dashboard-body .source-stat h2{font-size:12px;font-weight:600}
+.dashboard-body .source-stat .number{display:flex;flex:1;flex-wrap:wrap;align-content:center;align-items:baseline;justify-content:center;gap:6px;color:#73bf69;font-size:min(4rem,calc(100cqi / var(--number-width,6)));font-weight:600;line-height:1.1}
+.dashboard-body .source-stat .unit{font-size:20px;color:#73bf69;font-weight:500}
+.dashboard-body .source-table{padding:12px;margin:8px 0}
+.dashboard-body .source-table h2{font-size:13px;margin-bottom:8px}
+.dashboard-body .source-table table{width:100%;border-collapse:collapse;font-size:12px}
+.dashboard-body .source-table th,.dashboard-body .source-table td{padding:9px;border-bottom:1px solid #303338;text-align:right}
+.dashboard-body .source-table th:first-child,.dashboard-body .source-table td:first-child{text-align:left;overflow-wrap:anywhere}
+.dashboard-body .source-distributions{display:grid;grid-template-columns:9fr 9fr 6fr;gap:8px;min-width:0;margin:8px 0}
+.dashboard-body .source-donut-content{display:grid;grid-template-columns:minmax(110px,1fr) minmax(100px,1.1fr);gap:8px;align-items:center;min-height:260px}
+.dashboard-body .source-donut-wrap{min-width:0;position:relative}
+.dashboard-body .source-donut-wrap svg{width:100%;height:230px;display:block}
+.dashboard-body .source-distributions .geo-playtime-content{grid-template-columns:minmax(110px,1fr) minmax(100px,1.1fr);min-height:260px}
+.dashboard-body .source-distributions .geo-legend-wrap{max-height:250px;font-size:11px}
+.dashboard-body .source-distributions .geo-legend-wrap td,.dashboard-body .source-distributions .geo-legend-wrap th{padding:7px 4px;font-size:11px}
+.dashboard-body .source-distributions .geo-card .section-head{flex-wrap:wrap;gap:4px}
+@media(max-width:1500px){.dashboard-body .source-donut-content,.dashboard-body .source-distributions .geo-playtime-content{grid-template-columns:minmax(0,1fr)}.dashboard-body .source-distributions .geo-legend-wrap{max-height:180px}.dashboard-body .source-donut-wrap svg{height:210px}}
+@media(max-width:900px){.dashboard-body .source-distributions{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-body .source-distributions>article:last-child{grid-column:1/-1}.dashboard-body .source-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.dashboard-body .source-distributions{grid-template-columns:minmax(0,1fr)}.dashboard-body .source-series .section-head{flex-wrap:wrap}.dashboard-body .source-series .chart-controls{width:100%}.dashboard-body .source-series .chart-controls>label{flex:1}.dashboard-body .source-series .chart-controls select{width:100%}.dashboard-body .source-stat .number{font-size:min(2.5rem,calc(100cqi / var(--number-width,6)))}.dashboard-body .source-stat .unit{font-size:14px}}
 .dashboard-body .dashboard-shell .topbar{
  display:flex;flex-wrap:nowrap;align-items:center;gap:16px;position:relative;
  top:auto;min-height:52px;padding:7px 0;border-bottom:1px solid var(--border);
