@@ -100,6 +100,7 @@ def main():
                 assert peak[0]<=2,peak
                 result['single_page_all_sections_open']=True;result['initial_peak_chart_requests']=peak[0]
                 page.screenshot(path=str(artifacts/'single-page-desktop.png'),full_page=True)
+                page.screenshot(path=str(artifacts/'filter-desktop.png'))
                 for name,selector in ready.items():
                     page.locator('#view-'+name).scroll_into_view_if_needed()
                     try:page.locator(selector).first.wait_for(timeout=20000)
@@ -152,6 +153,34 @@ def main():
                     matching=[q for q in queries if urlparse(q).path==path]
                     assert json.loads(parse_qs(urlparse(matching[-1]).query)['filters'][0])==[{'field':'country','op':'=','value':'IN'}],path
                 result['filter_apply']=True
+                assert page.locator('#filter-panel #chips .chip-key').inner_text()=='country'
+                page.locator('#chips .filter-chip-edit').click()
+                page.locator('#value').fill('ZZ')
+                page.locator('#value').press('Enter')
+                page.wait_for_function("() => !document.body.classList.contains('busy')")
+                assert page.locator('#chips .chip').count()==1
+                assert page.locator('#chips .chip-value').inner_text()=='ZZ'
+                assert page.locator('#matched').inner_text()=='0 matching requests'
+                page.locator('#chips .filter-chip-edit').click()
+                page.locator('#value').fill('IN')
+                page.locator('#cancel-filter').click()
+                assert page.locator('#chips .chip-value').inner_text()=='ZZ'
+                page.locator('#chips .filter-chip-edit').click()
+                page.locator('#value').fill('IN')
+                page.locator('#value').press('ArrowDown')
+                page.locator('#value-options').get_by_role('option',name='IN',exact=True).wait_for()
+                page.locator('#value-options').get_by_role('option',name='IN',exact=True).click()
+                page.wait_for_function("() => !document.body.classList.contains('busy')")
+                assert page.locator('#chips .chip').count()==1
+                assert page.locator('#chips .chip-value').inner_text()=='IN'
+                assert page.locator('#value').input_value()==''
+                result['inline_filter_edit_cancel_and_suggestion_auto_apply']=True
+                page.screenshot(path=str(artifacts/'filter-applied-desktop.png'))
+                for width in [320,390]:
+                    page.set_viewport_size({'width':width,'height':1000})
+                    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+                page.screenshot(path=str(artifacts/'filter-applied-mobile.png'))
+                page.set_viewport_size({'width':1366,'height':1000})
                 page.locator('#clear').click()
                 page.wait_for_function("() => !document.body.classList.contains('busy')")
                 page.locator('#geo-details summary').click()

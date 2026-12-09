@@ -392,3 +392,21 @@ Remaining operational limits: today-only request retention; S3 publication and
 scan latency; approximate watch time from six-second segments; local exact
 counts/UA labels may differ from Grafana. Remote LAN client acceptance and a
 sustained load test are still needed before claiming fleet-wide/24x7 readiness.
+
+
+## Grafana filter interaction and appearance - 9 December 2026
+
+Inspected the live signed-in Grafana ad-hoc variable and replaced the former
+Field/Match/Value form with its compact `filter | + label = value` arrangement.
+The shared filter chips now sit inside the control. Dark search menus, blue
+field names, muted operators, inline remove/clear controls and a small Enter
+button follow the reference. Choosing a suggested value applies immediately;
+manual values support Enter. Existing chips can be edited in place or cancelled
+without changing the active query. Empty/not-empty operators apply directly.
+All existing filter operators and server validation remain available.
+
+Native browser checks pass for the 34 panels at five viewport widths, plus
+in-place edit/replacement, cancellation without mutation, suggestion auto-apply,
+empty scopes, global filter propagation and keyboard interactions. No JavaScript
+exceptions. Screenshots: .tmp/live-dash-grafana-qa/filter-desktop.png and
+filter-applied-desktop.png at the workspace root (synthetic fixture data).

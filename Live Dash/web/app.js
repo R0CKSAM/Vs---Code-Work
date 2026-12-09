@@ -63,10 +63,11 @@ class FilterMenu{
   if(!this.search&&this.control.tagName==='BUTTON'&&['Home','End'].includes(event.key)&&this.open){event.preventDefault();this.activate(event.key==='Home'?0:this.visible.length-1);}
  }
 }
+let fieldChosen=false,editingFilter=-1;
 function filterSelect(id,search=false){
  const native=$(id),button=$(id+'-picker');
- const menu=new FilterMenu(button,button,id+'-options',id==='field'?'Filter fields':'Match operator',{search,onChoose:item=>{native.value=item.value;native.dispatchEvent(new Event('change',{bubbles:true}));sync();button.focus();}});
- function sync(){const label=document.createElement('span');label.className='filter-picker-label';label.textContent=native.selectedOptions[0]?.textContent||'Choose';button.replaceChildren(label);button.title=label.textContent;button.setAttribute('aria-label',(id==='field'?'Field: ':'Match: ')+label.textContent);button.disabled=!native.options.length||native.options[0].textContent.startsWith('Loading');menu.setItems([...native.options].map(option=>({value:option.value,label:option.textContent})),native.value);}
+ const menu=new FilterMenu(button,button,id+'-options',id==='field'?'Filter fields':'Match operator',{search,onChoose:item=>{native.value=item.value;if(id==='field')fieldChosen=true;native.dispatchEvent(new Event('change',{bubbles:true}));sync();if(id==='field')setTimeout(()=>matchMenu.show(),0);else if(item.value.includes('empty'))$('add').click();else{$('value').focus();valueMenu.show();loadOptions();}}});
+ function sync(){const label=document.createElement('span');label.className='filter-picker-label';label.textContent=id==='field'?(fieldChosen?native.value:'label'):native.value;button.replaceChildren(label);button.title=native.selectedOptions[0]?.textContent||'Choose';button.setAttribute('aria-label',(id==='field'?'Field: ':'Match: ')+button.title);button.disabled=!native.options.length||native.options[0].textContent.startsWith('Loading');menu.setItems([...native.options].map(option=>({value:option.value,label:option.textContent})),native.value);}
  button.onclick=()=>menu.open?menu.close():menu.show();new MutationObserver(sync).observe(native,{childList:true,subtree:true,characterData:true});native.addEventListener('change',sync);sync();return menu;
 }
 let filters=[], fieldsLoaded=false, running=true, busy=false, requestSerial=0, optionSerial=0, timer, optionTimer, lastData=null;
@@ -216,10 +217,12 @@ for(const section of document.querySelectorAll('[data-section]'))section.addEven
 function renderChips(){
  $('chips').replaceChildren();$('clear').disabled=filters.length===0;$('clear').hidden=filters.length===0;
  filters.forEach((f,i)=>{
-  const chip=document.createElement('span');chip.className='chip';
-  const text=document.createElement('span');text.textContent=(labels[f.field]||f.field)+' '+f.op+(f.op.includes('empty')?'':' '+f.value);
+  const chip=document.createElement('span');chip.className='chip'+(editingFilter===i?' is-editing':'');
+  const text=document.createElement('button');text.type='button';text.className='filter-chip-edit';text.setAttribute('aria-label','Edit '+(labels[f.field]||f.field)+' filter');text.title=(labels[f.field]||f.field)+' '+f.op+' '+(f.value||'');
+  for(const [kind,value]of [['key',f.field],['operator',f.op],['value',f.op.includes('empty')?'':f.value]]){const span=document.createElement('span');span.className='chip-'+kind;span.textContent=value;text.append(span);}
+  text.onclick=()=>{editingFilter=i;fieldChosen=true;$('field').value=f.field;$('field').dispatchEvent(new Event('change'));$('op').value=f.op;$('op').dispatchEvent(new Event('change'));$('value').value=f.value||'';$('cancel-filter').hidden=false;$('add').title='Update filter (Enter)';renderChips();$('value').focus();loadOptions();};
   const button=document.createElement('button');button.textContent='×';button.setAttribute('aria-label','Remove '+(labels[f.field]||f.field)+' filter');
-  button.onclick=()=>{filters.splice(i,1);filtersChanged();};chip.append(text,button);$('chips').append(chip);
+  button.type='button';button.className='filter-chip-remove';button.onclick=()=>{filters.splice(i,1);resetFilterEditor();filtersChanged();};chip.append(text,button);$('chips').append(chip);
  });
 }
 function filtersChanged(){
@@ -247,7 +250,7 @@ async function loadOptions(){
  }catch(e){if(serial===optionSerial)valueMenu.setStatus('Suggestions unavailable. Enter a value.');}
 }
 const fieldMenu=filterSelect('field',true),matchMenu=filterSelect('op');
-const valueMenu=new FilterMenu($('value-control'),$('value'),'value-options','Suggested filter values',{empty:'No suggestions. Enter a value.',onChoose:item=>{$('value').value=item.value;$('value').focus();}});
+const valueMenu=new FilterMenu($('value-control'),$('value'),'value-options','Suggested filter values',{empty:'No suggestions. Enter a value.',onChoose:item=>{$('value').value=item.value;$('add').click();}});
 valueMenu.toggle=$('value-toggle');$('value-toggle').setAttribute('aria-controls','value-options');
 $('value-toggle').onclick=()=>{if(valueMenu.open)valueMenu.close();else{valueMenu.show();loadOptions();$('value').focus();}};
 for(const event of ['focus','click'])$('value').addEventListener(event,()=>{if(!valueMenu.open){valueMenu.show();loadOptions();}});
@@ -255,17 +258,19 @@ $('add').onclick=()=>{
  if(!fieldsLoaded)return;
  const op=$('op').value, value=$('value').value.trim();
  if(!op.includes('empty')&&!value){showError('Choose or type a filter value first.');$('value').focus();return;}
- if(filters.length>=20){showError('Use up to 20 filters. Remove one before adding another.');return;}
+ if(filters.length>=20&&editingFilter<0){showError('Use up to 20 filters. Remove one before adding another.');return;}
  if(['>','>=','<','<='].includes(op)&&!Number.isFinite(Number(value))){showError('Enter a number for this comparison.');return;}
  const filter={field:$('field').value,op,value};
- if(filters.some(f=>JSON.stringify(f)===JSON.stringify(filter))){showError('That filter is already applied.');return;}
- valueMenu.close();filters.push(filter);$('value').value='';filtersChanged();
+ if(filters.some((f,i)=>i!==editingFilter&&JSON.stringify(f)===JSON.stringify(filter))){showError('That filter is already applied.');return;}
+ valueMenu.close();if(editingFilter>=0)filters[editingFilter]=filter;else filters.push(filter);resetFilterEditor();filtersChanged();
 };
 $('value').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.defaultPrevented){valueMenu.close();$('add').click();}});
 $('value').addEventListener('input',()=>{++optionSerial;clearTimeout(optionTimer);valueMenu.setStatus('Loading…',true);if(!valueMenu.open)valueMenu.show();optionTimer=setTimeout(loadOptions,350);});
 $('field').onchange=()=>{++optionSerial;clearTimeout(optionTimer);valueMenu.close();$('value').value='';loadOptions();};
 $('op').onchange=()=>{const disabled=$('op').value.includes('empty');$('value').disabled=disabled;$('value-toggle').disabled=disabled;if(disabled){++optionSerial;clearTimeout(optionTimer);valueMenu.close();}};
-$('clear').onclick=()=>{filters=[];filtersChanged();};
+function resetFilterEditor(){editingFilter=-1;$('value').value='';$('op').value='=';$('op').dispatchEvent(new Event('change'));$('cancel-filter').hidden=true;$('add').title='Apply filter (Enter)';for(const menu of FilterMenu.instances)menu.close();}
+$('cancel-filter').onclick=()=>{resetFilterEditor();renderChips();$('field-picker').focus();};
+$('clear').onclick=()=>{filters=[];resetFilterEditor();filtersChanged();};
 const homeMenu=$('home-menu'),homeToggle=$('home-menu-toggle');
 function restoreHomeMenu(){if(homeMenu.open)return;homeToggle.setAttribute('aria-expanded','false');document.body.classList.remove('home-menu-open');homeToggle.focus({preventScroll:true});}
 function closeHomeMenu(){if(!homeMenu.open)return;homeMenu.close();restoreHomeMenu();}
