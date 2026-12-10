@@ -1,0 +1,8 @@
+.venv/
+data/
+tools/*.exe
+*.exe
+*.ico
+__pycache__/
+.pytest_cache/
+tests/artifacts/

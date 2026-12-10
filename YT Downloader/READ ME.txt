@@ -1,0 +1,52 @@
+SMART YT DOWNLOADER
+
+Open the desktop shortcut "Smart YT Downloader", or double-click
+Start Smart YT Downloader.pyw in this folder.
+
+1. Paste individual YouTube / Shorts links (one per line).
+2. Choose the download folder and format.
+3. Click Start downloads. Links can also be added before starting.
+
+Default output: D:\YT Downloads. Video and thumbnail files are grouped by video
+ID to support safe resumes. Select a row and click Open video/Open thumbnail.
+
+Best quality (MKV): highest available resolution, then frame rate, with the best
+available audio. Separate streams are merged without re-encoding. This retains
+source quality and codecs. Use a modern player that supports those codecs.
+Best quality (MP4): same source quality, remuxed to MP4; codec support still
+depends on the player. No video transcoding or artificial upscaling is done.
+Thumbnail only: saves YouTube's best available thumbnail in its original format.
+
+Speed: two videos and eight fragments per video by default. Increase to three
+videos or sixteen fragments if your connection benefits; more connections are
+not always faster. Concurrent fragments accelerate DASH/HLS fragment transfers;
+they do not create multiple connections for every progressive video stream.
+There is no app-imposed download speed cap. YouTube/CDN/network limits remain.
+
+Pause all keeps partial files. Start downloads resumes paused/queued items.
+Retry selected retries failed/partial downloads. Existing files are not
+overwritten. Completion is recorded only when video and thumbnail both exist;
+if the thumbnail fails, the video is kept and the row asks for retry.
+Completed receipts check that required files still exist before skipping.
+If the app closes, the saved queue returns paused rather than downloading
+automatically. Changing output/format applies to newly added links.
+
+Privacy: no passwords, browser cookies or API keys are requested or read.
+Restricted/private/sign-in-required videos may fail and are reported clearly.
+Channel/playlist expansion and ongoing live streams are not enabled.
+
+Updates: click Update engine with no active downloads. This updates only this
+app's private yt-dlp environment. Or run setup_app.py with the workspace Python.
+No other project environment is changed. Python environment: .venv.
+Runtime data/logs: data. Engine and runtime binaries: tools.
+Keep the whole application folder together; the launcher is not a portable
+single-file package and this Python environment belongs to this Windows PC.
+
+SOURCE DOCUMENTATION
+https://github.com/yt-dlp/yt-dlp
+https://github.com/yt-dlp/yt-dlp/wiki/EJS
+https://nodejs.org/
+https://ffmpeg.org/download.html
+
+Node was downloaded from the official Node site and verified against SHA256.
+FFmpeg was reused from this workspace's existing FLIPvIDEO tool installation.

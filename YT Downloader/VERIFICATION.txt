@@ -1,0 +1,41 @@
+SMART YT DOWNLOADER - VALIDATION, 10 DECEMBER 2026
+
+11 automated checks passed:
+- YouTube, Shorts and youtu.be URLs; playlist URLs not expanded.
+- Foreign domains and invalid IDs rejected.
+- Case-sensitive YouTube IDs cannot collide on Windows paths.
+- Queue deduplication and paused recovery after restart.
+- Completed receipts require files to exist in the job's own folder.
+- Unicode titles survive the Windows worker process pipe.
+- Bounded concurrent workers; same-video modes run sequentially.
+- Unexpected worker exits never mark a download completed.
+- Pause followed immediately by Resume keeps the restart request.
+- Interrupted HTTP transfer resumed from its byte offset; final bytes matched.
+- Synthetic format list chose 4320p video plus audio over 1080p.
+
+Live YouTube checks:
+- Downloaded the public "Me at the zoo" sample with its highest offered 240p
+  video and audio, merged to MKV; FFmpeg confirmed both streams.
+- Original 480x360 WEBP thumbnail downloaded and decoded successfully.
+- Downloaded MP4 and thumbnail-only modes successfully.
+- Repeated completed download skipped extraction; file bytes and timestamp
+  were unchanged.
+- Metadata-only check of the official Blender Big Buck Bunny 4K upload chose
+  2160p, matching the largest offered video format. No full 4K movie downloaded.
+- The old yt-dlp sample BaW_jenozKc was unavailable and correctly reported as
+  an error. Restricted/unavailable videos are not bypassed or labelled complete.
+
+Native GUI check:
+- Actual UI launched the worker and displayed the completed-receipt skip.
+- Thumbnail preview appeared; zero callback exceptions.
+- Footer, preview and queue remained visible at 1180x850 and 960x700.
+- Screenshot: tests/artifacts/ui-check.png (public test video).
+- pip check found no dependency conflicts in the private environment.
+
+Uses yt-dlp 2026.12.6, Node v24.24.0, local FFmpeg 9.0.2 and Pillow 13.
+Actual speed depends on source formats, YouTube/CDN limits and connectivity.
+Not every stream uses fragment transport, so extra fragment connections do
+not guarantee a speed increase. No speed record or universal-access claim.
+
+Runtime data and binaries are excluded from Git. No other Python environment,
+browser profile, credential store or running pipeline was modified.
