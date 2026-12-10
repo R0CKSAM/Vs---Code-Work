@@ -7,15 +7,20 @@ Start Smart YT Downloader.pyw in this folder.
 2. Choose the download folder and format.
 3. Click Start downloads. Links can also be added before starting.
 
-Default output: D:\YT Downloads. Video and thumbnail files are grouped by video
-ID to support safe resumes. Select a row and click Open video/Open thumbnail.
+The Aap Ki Adalat collection saves to Y:\Aap Ki Adalat, with a folder per
+spreadsheet tab. Videos use the sheet's Name column; blank names use the video
+title. Each video has a matching JPG thumbnail, converted at full dimensions
+and JPEG quality 100. Original images, download parts, receipts and logs stay
+in D:\YT Downloads\_metadata\Aap Ki Adalat. Only final media goes to Y:.
+Select a row and click Open video/Open thumbnail. Keep D: metadata for resume.
 
 Best quality (MKV): highest available resolution, then frame rate, with the best
 available audio. Separate streams are merged without re-encoding. This retains
 source quality and codecs. Use a modern player that supports those codecs.
 Best quality (MP4): same source quality, remuxed to MP4; codec support still
 depends on the player. No video transcoding or artificial upscaling is done.
-Thumbnail only: saves YouTube's best available thumbnail in its original format.
+Thumbnail only: saves YouTube's best available thumbnail as a JPG. The original
+image is retained separately when conversion is needed.
 
 Speed: two videos and eight fragments per video by default. Increase to three
 videos or sixteen fragments if your connection benefits; more connections are

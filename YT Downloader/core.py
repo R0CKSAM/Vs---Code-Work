@@ -64,6 +64,10 @@ class Job:
     video:str=''
     thumbnail:str=''
     error:str=''
+    dest_dir:str=''
+    organization_root:str=''
+    file_name:str=''
+    source_tab:str=''
 
     @classmethod
     def new(cls,url,output,mode,fragments=8):
@@ -76,7 +80,7 @@ class Job:
 
 class State:
     def __init__(self,path=DATA/'state.json'):
-        self.path=Path(path);self.jobs=[];self.settings={'output':r'D:\YT Downloads','mode':'Best quality (MKV)','parallel':2,'fragments':8}
+        self.path=Path(path);self.jobs=[];self.settings={'output':r'D:\YT Downloads','mode':'Best quality (MKV)','parallel':2,'fragments':8,'clean_layout':True,'metadata_root':str(DATA/'downloads')}
         self.notice=''
         if self.path.exists():
             try:
@@ -98,7 +102,10 @@ class State:
             if not line.strip():continue
             try:
                 job=Job.new(line,self.settings['output'],MODES[self.settings['mode']],self.settings['fragments'])
-                if any((j.video_id,j.output,j.mode)==(job.video_id,job.output,job.mode) for j in self.jobs):duplicates+=1;continue
+                if self.settings.get('clean_layout',True):
+                    job.dest_dir=job.output;job.organization_root=job.output
+                    job.output=str(Path(self.settings['metadata_root']).resolve());job.folder=job.dest_dir
+                if any((j.video_id,j.dest_dir or j.output,j.mode)==(job.video_id,job.dest_dir or job.output,job.mode) for j in self.jobs):duplicates+=1;continue
                 self.jobs.append(job);added.append(job)
             except (ValueError,KeyError) as e:errors.append(f'{line[:100]}: {e}')
         self.save();return added,duplicates,errors

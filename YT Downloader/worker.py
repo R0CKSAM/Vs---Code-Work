@@ -24,7 +24,7 @@ class VideoLock:
         return self
     def __exit__(self,*args):self.f.close()
 
-def receipt_files(folder,mode):
+def receipt_files(folder,mode,allowed_root=None):
     p=folder/'completed.json'
     if not p.exists():return None
     try:
@@ -32,7 +32,7 @@ def receipt_files(folder,mode):
         if info.get('mode')!=mode:return None
         required=['thumbnail'] if mode=='thumbnail' else ['video','thumbnail']
         for name in required:
-            file=Path(info[name]).resolve();file.relative_to(folder.resolve())
+            file=Path(info[name]).resolve();file.relative_to(Path(allowed_root or folder).resolve())
             if not file.is_file() or not file.stat().st_size:return None
         return info
     except (ValueError,OSError,KeyError,TypeError):return None
@@ -65,11 +65,16 @@ def run(job):
     canonical=Job.new(job.url,job.output,job.mode,job.fragments)
     if job.video_id!=canonical.video_id:raise ValueError('Saved job has a mismatched video ID. Remove it and add the link again.')
     folder=video_folder(job.output,job.video_id).resolve();folder.mkdir(parents=True,exist_ok=True)
+    from layout import target_folder,finalize,stored_video
+    target=target_folder(job)
     for tool in ['node.exe',*(['ffmpeg.exe'] if job.mode!='thumbnail' else [])]:
         if not (ROOT/'tools'/tool).exists():raise RuntimeError(f'{tool} is missing. Open the Setup or update shortcut in the app folder.')
     with VideoLock(folder/'.download.lock'):
-        saved=receipt_files(folder,job.mode)
-        if saved:emit('done',**saved,skipped=True);return
+        saved=receipt_files(folder,job.mode,target)
+        if saved:
+            saved=finalize(job,folder,saved);atomic_json(folder/'completed.json',saved)
+            emit('done',**saved,skipped=True);return
+        existing=stored_video(folder,job)
         stamp=[0.0];description={}
         class Logger:
             def debug(self,msg):
@@ -85,18 +90,19 @@ def run(job):
             emit('progress',downloaded=d.get('downloaded_bytes',0),total=total,speed=d.get('speed'),eta=d.get('eta'),stream=kind,finished=d['status']=='finished')
         def pp(d):
             if d['status']=='started' and d.get('postprocessor')!='Describe':emit('phase',text='Merging' if 'Merger' in d.get('postprocessor','') else 'Finishing')
-        class Describe(PostProcessor):
+        class DescribePP(PostProcessor):
             def run(self,info):
                 formats=info.get('requested_formats') or [info]
                 video=next((f for f in formats if f.get('height')),info)
                 h=video.get('height');fps=video.get('fps')
                 quality=f'{h}p'+(f' · {fps:g} fps' if fps else '') if h else 'Best available'
                 description.update(title=info.get('title',job.video_id),quality=quality,height=h,fps=fps)
-                emit('metadata',**description,folder=str(folder))
+                emit('metadata',**description,folder=str(target or folder))
                 return [],info
         options=make_options(job,folder,Logger(),progress,pp)
+        if existing:options['skip_download']=True
         with YoutubeDL(options) as ydl:
-            ydl.add_post_processor(Describe(ydl),when='before_dl')
+            ydl.add_post_processor(DescribePP(ydl),when='before_dl')
             info=ydl.extract_info(job.url,download=True)
             if not info:raise RuntimeError('YouTube did not return a downloadable video.')
         if not description:
@@ -110,13 +116,16 @@ def run(job):
                 valid.append(image)
             except (OSError,ValueError):pass
         thumbs=valid
-        video=folder/(job.video_id+'.'+job.mode)
+        video=existing or folder/(job.video_id+'.'+job.mode)
         if job.mode!='thumbnail' and (not video.exists() or not video.stat().st_size):raise RuntimeError('Final video was not created. Partial files are kept for retry.')
         result={**description,'mode':job.mode,'folder':str(folder),'video':str(video) if job.mode!='thumbnail' else '', 'thumbnail':str(thumbs[0]) if thumbs else ''}
+        emit('phase',text='Finishing',detail='Saving named video and JPG thumbnail to the output folder')
+        result=finalize(job,folder,result)
         if not thumbs:
+            atomic_json(folder/'incomplete.json',result)
             emit('partial',**result,error='Thumbnail was unavailable or invalid. Any saved video is kept; retry never overwrites it.');return
         if job.mode=='thumbnail':
-            with Image.open(thumbs[0]) as image:result['quality']=f'Thumbnail {image.width} × {image.height}'
+            with Image.open(result['thumbnail']) as image:result['quality']=f'Thumbnail {image.width} × {image.height}'
         atomic_json(folder/'completed.json',result);emit('done',**result,skipped=False)
 
 def main():

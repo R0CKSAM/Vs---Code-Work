@@ -14,6 +14,7 @@ def main():
     artifacts=ROOT/'tests'/'artifacts';artifacts.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory() as folder:
         state=State(Path(folder)/'state.json');state.settings['output']=str(artifacts/'live')
+        state.settings['clean_layout']=False  # Exercise the existing legacy receipt fixture.
         root=tk.Tk();app=App(root,state);errors=[]
         root.report_callback_exception=lambda typ,value,tb:errors.append(str(value))
         app.links.insert('1.0','https://youtu.be/jNQXAC9IVRw');app.start();started=time.time()

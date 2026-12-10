@@ -40,7 +40,7 @@ class App:
         mark.create_rectangle(1,2,44,37,fill=ORANGE,outline=ORANGE);mark.create_polygon(17,10,17,30,33,20,fill='white',outline='white')
         titles=ttk.Frame(header);titles.pack(side='left')
         ttk.Label(titles,text='Smart YT Downloader',font=('Segoe UI',22,'bold'),foreground=NAVY).pack(anchor='w')
-        ttk.Label(titles,text='Highest available quality. Original thumbnail. One simple queue.',style='Muted.TLabel').pack(anchor='w',pady=(2,0))
+        ttk.Label(titles,text='Highest available quality. Matching JPG thumbnails. One simple queue.',style='Muted.TLabel').pack(anchor='w',pady=(2,0))
         self.update_button=ttk.Button(header,text='Update engine',command=self.update);self.update_button.pack(side='right')
         links=ttk.Frame(wrap,padding=14,style='Card.TFrame');links.pack(fill='x',pady=(20,12))
         line=ttk.Frame(links,style='Card.TFrame');line.pack(fill='x')
@@ -84,7 +84,7 @@ class App:
         ttk.Button(buttons,text='Open thumbnail',command=lambda:self.open_selected(True)).pack(side='left',padx=8)
         ttk.Button(buttons,text='View log',command=self.view_log).pack(side='left')
         self.status=ttk.Label(wrap,text=self.state.notice or self.controller.notice,style='Muted.TLabel',wraplength=1090);self.status.pack(fill='x',pady=(12,0))
-        footer=ttk.Label(wrap,text='MKV keeps the best source codecs. Files are never overwritten; completed downloads are checked and skipped.',style='Muted.TLabel',font=('Segoe UI',9))
+        footer=ttk.Label(wrap,text='Named video + thumbnail only. Extra information is stored separately. Existing files are not overwritten.',style='Muted.TLabel',font=('Segoe UI',9))
         # Allocate the fixed footer/preview before the expanding queue. Otherwise
         # pack can consume their space and hide actions on shorter screens.
         table_frame.pack_forget();lower.pack_forget();self.status.pack_forget()
@@ -140,7 +140,7 @@ class App:
         if path and path.is_file():os.startfile(path)
         else:self.status.configure(text='This file is not ready yet. Select a completed download.')
     def view_log(self):
-        job=self.selected();p=DATA/'logs'/(job.key+'.log') if job else None
+        job=self.selected();p=Path(self.state.settings.get('info_root',DATA))/'logs'/(job.key+'.log') if job else None
         if p and p.exists():os.startfile(p)
         else:self.status.configure(text='Select a started download to view its log.')
     def selection(self):
@@ -160,7 +160,9 @@ class App:
     def render(self):
         known=set(self.tree.get_children())
         for job in self.state.jobs:
-            values=(job.title if job.title!='Waiting for video details' else job.url,job.quality,job.state,job.progress,human_bytes(job.speed)+'/s' if job.speed else '—',f'{int(job.eta)//60}:{int(job.eta)%60:02}' if job.eta is not None else '—')
+            title=job.file_name or (job.title if job.title!='Waiting for video details' else job.url)
+            if job.source_tab:title=job.source_tab+' · '+title
+            values=(title,job.quality,job.state,job.progress,human_bytes(job.speed)+'/s' if job.speed else '—',f'{int(job.eta)//60}:{int(job.eta)%60:02}' if job.eta is not None else '—')
             if job.key in known:self.tree.item(job.key,values=values,tags=(job.state,));known.remove(job.key)
             else:self.tree.insert('', 'end',iid=job.key,values=values,tags=(job.state,))
         for key in known:self.tree.delete(key)
@@ -183,7 +185,7 @@ class App:
         if not self.controller.active:self.save_settings();self.root.destroy()
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('--smoke',action='store_true');args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--smoke',action='store_true');parser.add_argument('--start',action='store_true');args=parser.parse_args()
     DATA.mkdir(exist_ok=True);logging.basicConfig(level=logging.INFO,handlers=[RotatingFileHandler(DATA/'app.log',maxBytes=1_000_000,backupCount=2,encoding='utf-8')])
     root=tk.Tk()
     try:
@@ -191,6 +193,7 @@ def main():
             app=App(root)
             if args.smoke:
                 root.update();print(json.dumps({'title':root.title(),'widgets':len(root.winfo_children()),'queue_rows':len(app.tree.get_children())}));root.destroy();return
+            if args.start:root.after(500,app.start)
             root.mainloop()
     except RuntimeError as e:root.withdraw();messagebox.showinfo('Smart YT Downloader',str(e).replace('This video is already downloading in another process.','Smart YT Downloader is already open.'));root.destroy()
 

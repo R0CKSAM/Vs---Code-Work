@@ -27,8 +27,8 @@ class Controller:
         for job in self.state.jobs:
             if len(self.active)>=limit:break
             if job.state!='Queued' or job.key in self.active:continue
-            if any(self.find(key).folder==job.folder for key in self.active):continue
-            request=DATA/'requests'/(job.key+'.json');atomic_json(request,asdict(job))
+            if any((self.find(key).video_id,self.find(key).output)==(job.video_id,job.output) for key in self.active):continue
+            request=Path(self.state.settings.get('info_root',DATA))/'requests'/(job.key+'.json');atomic_json(request,asdict(job))
             try:
                 process=subprocess.Popen([child_python(),'-u',str(ROOT/'worker.py'),'--request',str(request)],cwd=ROOT,
                     stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf-8',errors='replace',creationflags=HIDDEN)
@@ -39,7 +39,7 @@ class Controller:
             threading.Thread(target=self._read,args=(job.key,process),daemon=True).start()
         if changed:self.state.save()
     def _read(self,key,process):
-        folder=DATA/'logs';folder.mkdir(parents=True,exist_ok=True)
+        folder=Path(self.state.settings.get('info_root',DATA))/'logs';folder.mkdir(parents=True,exist_ok=True)
         try:
             with (folder/(key+'.log')).open('w',encoding='utf-8') as log:
                 for line in process.stdout:
@@ -76,7 +76,7 @@ class Controller:
                 total=event.get('total');done=event.get('downloaded',0)
                 job.progress=event.get('stream','Video')+' '+(f'{min(100,done/total*100):.1f}%' if total else 'downloading')
                 if event.get('finished'):job.progress='Stream downloaded; preparing final file'
-            elif kind=='phase':job.state=event['text'];job.progress='Combining streams without re-encoding';job.speed=0;job.eta=None
+            elif kind=='phase':job.state=event['text'];job.progress=event.get('detail','Combining streams without re-encoding');job.speed=0;job.eta=None
             elif kind in ('done','partial'):
                 for field in ('title','quality','folder','video','thumbnail'):
                     if event.get(field):setattr(job,field,event[field])
@@ -85,7 +85,7 @@ class Controller:
                 save=True
             elif kind=='error':job.state='Failed';job.error=event.get('text','Download failed.');job.progress='Retry available';job.speed=0;job.eta=None;save=True
             elif kind=='warning':self.notice=event.get('text','')
-            elif kind=='message' and job.state=='Resolving':self.notice=event.get('text','')
+            elif kind=='message' and job.state=='Resolving':self.notice='Finding video details. Download progress appears in the queue.'
         if save:self.state.save()
         if self.running:self.pump_if_needed()
         return changed
