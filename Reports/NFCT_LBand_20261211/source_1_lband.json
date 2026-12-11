@@ -1,0 +1,40 @@
+{
+  "fingerprint": {
+    "path": "Y:\\NFCT\\Non FCT Master Apr'26 to Wk 44'26.xlsx",
+    "bytes": 156867871,
+    "mtime_ns": 1794897507356055400
+  },
+  "source_priority": 1,
+  "data_rows": 1037010,
+  "lband_rows": 375092,
+  "blank_rows_ignored": 0,
+  "channels": {
+    "AAJ TAK": "Aaj Tak",
+    "ABP NEWS": "ABP News",
+    "CN AAJ TAK": "CN AAJ TAK",
+    "CN INDIA TV": "CN INDIA TV",
+    "INDIA TV": "India TV",
+    "NEWS18 INDIA": "News18 India",
+    "REPUBLIC BHARAT": "Republic Bharat",
+    "TV9 BHARATVARSH": "TV9 Bharatvarsh",
+    "Z NEWS": "Zee News"
+  },
+  "types": {
+    "L Band": 375092,
+    "Aston": 425070,
+    "Ticker Overlay": 158174,
+    "Paste-Up": 73203,
+    "I Band": 3670,
+    "FULL SCREEN": 533,
+    "#N/A": 1268
+  },
+  "seconds_source": {
+    "Duration in Seconds (cached O)": 375092
+  },
+  "invalid_dates": 0,
+  "missing_seconds": 0,
+  "duration_mismatches": 0,
+  "started_at": "2026-12-11T16:17:50.247319",
+  "complete": true,
+  "finished_at": "2026-12-11T16:19:32.032305"
+}

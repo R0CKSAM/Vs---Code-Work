@@ -1,0 +1,488 @@
+[
+  {
+    "file": "Y:\\NFCT\\Non FCT Master 2026.xlsx",
+    "sheets": [
+      {
+        "sheet": "report format",
+        "path": "xl/worksheets/sheet1.xml",
+        "dimension": "A1:AB13",
+        "rows": [
+          {
+            "row": "1",
+            "cells": {
+              "G1": "@shared:39154"
+            }
+          },
+          {
+            "row": "2",
+            "cells": {
+              "A2": "PRODUCT",
+              "B2": "@shared:35314",
+              "G2": "@shared:39154"
+            }
+          },
+          {
+            "row": "3",
+            "cells": {
+              "A3": "DATE",
+              "B3": "@shared:33045",
+              "G3": "@shared:39154"
+            }
+          },
+          {
+            "row": "4",
+            "cells": {
+              "A4": "@shared:33023",
+              "B4": "@shared:34792",
+              "G4": "@shared:39154"
+            }
+          }
+        ],
+        "xml_bytes": 4168
+      },
+      {
+        "sheet": "Data",
+        "path": "xl/worksheets/sheet2.xml",
+        "dimension": "A1:S1037101",
+        "rows": [
+          {
+            "row": "1",
+            "cells": {
+              "J1": "#N/A",
+              "K1": "0",
+              "L1": "0",
+              "M1": "#N/A",
+              "N1": "#N/A",
+              "O1": "0",
+              "P1": "1",
+              "Q1": "#N/A"
+            }
+          },
+          {
+            "row": "2",
+            "cells": {
+              "H2": "@shared:39153"
+            }
+          },
+          {
+            "row": "3",
+            "cells": {
+              "G3": "@shared:39154",
+              "H3": "@shared:39154",
+              "I3": "@shared:39154",
+              "J3": "@shared:39154",
+              "M3": "@shared:26604"
+            }
+          },
+          {
+            "row": "4",
+            "cells": {
+              "A4": "DATE",
+              "B4": "@shared:36249",
+              "C4": "@shared:75229",
+              "D4": "START TIME",
+              "E4": "END TIME",
+              "F4": "DURATION",
+              "G4": "PRODUCT",
+              "H4": "@shared:10931",
+              "I4": "THEME",
+              "J4": "@shared:10928",
+              "K4": "@shared:10929",
+              "L4": "@shared:10930",
+              "M4": "@shared:10932",
+              "N4": "@shared:10939",
+              "O4": "@shared:21296",
+              "P4": "@shared:21297",
+              "Q4": "@shared:33023",
+              "S4": "@shared:36479"
+            }
+          }
+        ],
+        "xml_bytes": 1031802012
+      },
+      {
+        "sheet": "Sheet1",
+        "path": "xl/worksheets/sheet3.xml",
+        "dimension": "A1:N8948",
+        "rows": [
+          {
+            "row": "1",
+            "cells": {
+              "A1": "CHANNEL",
+              "B1": "@shared:10928",
+              "E1": "@shared:10931",
+              "F1": "@shared:10937",
+              "I1": "@shared:10938",
+              "J1": "@shared:10939",
+              "M1": "@shared:33023"
+            }
+          },
+          {
+            "row": "2",
+            "cells": {
+              "A2": "AAJ TAK",
+              "B2": "@shared:10921",
+              "E2": "@shared:579",
+              "F2": "@shared:10933",
+              "I2": "@shared:13529",
+              "J2": "@shared:13529",
+              "M2": "@shared:10939",
+              "N2": "@shared:33024"
+            }
+          },
+          {
+            "row": "3",
+            "cells": {
+              "A3": "@shared:574",
+              "B3": "@shared:10922",
+              "E3": "PULL THROUGH",
+              "F3": "@shared:10935",
+              "I3": "@shared:17239",
+              "J3": "@shared:13424",
+              "M3": "@shared:16553",
+              "N3": "@shared:33025"
+            }
+          },
+          {
+            "row": "4",
+            "cells": {
+              "A4": "@shared:2774",
+              "B4": "@shared:10925",
+              "E4": "PUSH BACK",
+              "F4": "@shared:10934",
+              "I4": "@shared:15464",
+              "J4": "@shared:15465",
+              "M4": "@shared:2774",
+              "N4": "@shared:33025"
+            }
+          }
+        ],
+        "xml_bytes": 1238537
+      }
+    ]
+  },
+  {
+    "file": "Y:\\NFCT\\Non FCT Master Apr'26 to Wk 44'26.xlsx",
+    "sheets": [
+      {
+        "sheet": "report format",
+        "path": "xl/worksheets/sheet1.xml",
+        "dimension": "A1:AB13",
+        "rows": [
+          {
+            "row": "1",
+            "cells": {
+              "G1": "@shared:39151"
+            }
+          },
+          {
+            "row": "2",
+            "cells": {
+              "A2": "PRODUCT",
+              "B2": "@shared:35314",
+              "G2": "@shared:39151"
+            }
+          },
+          {
+            "row": "3",
+            "cells": {
+              "A3": "DATE",
+              "B3": "@shared:33045",
+              "G3": "@shared:39151"
+            }
+          },
+          {
+            "row": "4",
+            "cells": {
+              "A4": "@shared:33023",
+              "B4": "@shared:34792",
+              "G4": "@shared:39151"
+            }
+          }
+        ],
+        "xml_bytes": 4198
+      },
+      {
+        "sheet": "Data",
+        "path": "xl/worksheets/sheet2.xml",
+        "dimension": "A1:S1037014",
+        "rows": [
+          {
+            "row": "1",
+            "cells": {
+              "J1": "#N/A",
+              "K1": "0",
+              "L1": "0",
+              "M1": "#N/A",
+              "N1": "#N/A",
+              "O1": "0",
+              "P1": "1",
+              "Q1": "#N/A"
+            }
+          },
+          {
+            "row": "2",
+            "cells": {
+              "H2": "@shared:39150"
+            }
+          },
+          {
+            "row": "3",
+            "cells": {
+              "G3": "@shared:39151",
+              "H3": "@shared:39151",
+              "I3": "@shared:39151",
+              "J3": "@shared:39151",
+              "M3": "@shared:26604"
+            }
+          },
+          {
+            "row": "4",
+            "cells": {
+              "A4": "DATE",
+              "B4": "@shared:36249",
+              "C4": "@shared:75120",
+              "D4": "START TIME",
+              "E4": "END TIME",
+              "F4": "DURATION",
+              "G4": "PRODUCT",
+              "H4": "@shared:10931",
+              "I4": "THEME",
+              "J4": "@shared:10928",
+              "K4": "@shared:10929",
+              "L4": "@shared:10930",
+              "M4": "@shared:10932",
+              "N4": "@shared:10939",
+              "O4": "@shared:21296",
+              "P4": "@shared:21297",
+              "Q4": "@shared:33023",
+              "S4": "@shared:36479"
+            }
+          }
+        ],
+        "xml_bytes": 1039836330
+      },
+      {
+        "sheet": "Sheet1",
+        "path": "xl/worksheets/sheet3.xml",
+        "dimension": "A1:N8948",
+        "rows": [
+          {
+            "row": "1",
+            "cells": {
+              "A1": "CHANNEL",
+              "B1": "@shared:10928",
+              "E1": "@shared:10931",
+              "F1": "@shared:10937",
+              "I1": "@shared:10938",
+              "J1": "@shared:10939",
+              "M1": "@shared:33023"
+            }
+          },
+          {
+            "row": "2",
+            "cells": {
+              "A2": "AAJ TAK",
+              "B2": "@shared:10921",
+              "E2": "@shared:579",
+              "F2": "@shared:10933",
+              "I2": "@shared:13529",
+              "J2": "@shared:13529",
+              "M2": "@shared:10939",
+              "N2": "@shared:33024"
+            }
+          },
+          {
+            "row": "3",
+            "cells": {
+              "A3": "@shared:574",
+              "B3": "@shared:10922",
+              "E3": "PULL THROUGH",
+              "F3": "@shared:10935",
+              "I3": "@shared:17239",
+              "J3": "@shared:13424",
+              "M3": "@shared:16553",
+              "N3": "@shared:33025"
+            }
+          },
+          {
+            "row": "4",
+            "cells": {
+              "A4": "@shared:2774",
+              "B4": "@shared:10925",
+              "E4": "PUSH BACK",
+              "F4": "@shared:10934",
+              "I4": "@shared:15464",
+              "J4": "@shared:15465",
+              "M4": "@shared:2774",
+              "N4": "@shared:33025"
+            }
+          }
+        ],
+        "xml_bytes": 1238537
+      }
+    ]
+  },
+  {
+    "file": "Y:\\NFCT\\Non FCT Master Jul'26 onwards.xlsx",
+    "sheets": [
+      {
+        "sheet": "report format",
+        "path": "xl/worksheets/sheet1.xml",
+        "dimension": "A1:AB13",
+        "rows": [
+          {
+            "row": "1",
+            "cells": {
+              "G1": "@shared:39150"
+            }
+          },
+          {
+            "row": "2",
+            "cells": {
+              "A2": "PRODUCT",
+              "B2": "@shared:35313",
+              "G2": "@shared:39150"
+            }
+          },
+          {
+            "row": "3",
+            "cells": {
+              "A3": "DATE",
+              "B3": "@shared:33044",
+              "G3": "@shared:39150"
+            }
+          },
+          {
+            "row": "4",
+            "cells": {
+              "A4": "@shared:33022",
+              "B4": "@shared:34791",
+              "G4": "@shared:39150"
+            }
+          }
+        ],
+        "xml_bytes": 4168
+      },
+      {
+        "sheet": "Data",
+        "path": "xl/worksheets/sheet2.xml",
+        "dimension": "A1:S692669",
+        "rows": [
+          {
+            "row": "1",
+            "cells": {
+              "J1": "#N/A",
+              "K1": "0",
+              "L1": "0",
+              "M1": "#N/A",
+              "N1": "#N/A",
+              "O1": "0",
+              "P1": "1",
+              "Q1": "#N/A"
+            }
+          },
+          {
+            "row": "2",
+            "cells": {
+              "H2": "@shared:39149"
+            }
+          },
+          {
+            "row": "3",
+            "cells": {
+              "G3": "@shared:39150",
+              "H3": "@shared:39150",
+              "I3": "@shared:39150",
+              "J3": "@shared:39150",
+              "M3": "@shared:26604"
+            }
+          },
+          {
+            "row": "4",
+            "cells": {
+              "A4": "DATE",
+              "B4": "@shared:36248",
+              "C4": "@shared:75060",
+              "D4": "START TIME",
+              "E4": "END TIME",
+              "F4": "DURATION",
+              "G4": "PRODUCT",
+              "H4": "@shared:10931",
+              "I4": "THEME",
+              "J4": "@shared:10928",
+              "K4": "@shared:10929",
+              "L4": "@shared:10930",
+              "M4": "@shared:10932",
+              "N4": "@shared:10939",
+              "O4": "@shared:21296",
+              "P4": "@shared:21297",
+              "Q4": "@shared:33022",
+              "S4": "@shared:36478"
+            }
+          }
+        ],
+        "xml_bytes": 694629493
+      },
+      {
+        "sheet": "Sheet1",
+        "path": "xl/worksheets/sheet3.xml",
+        "dimension": "A1:N8948",
+        "rows": [
+          {
+            "row": "1",
+            "cells": {
+              "A1": "CHANNEL",
+              "B1": "@shared:10928",
+              "E1": "@shared:10931",
+              "F1": "@shared:10937",
+              "I1": "@shared:10938",
+              "J1": "@shared:10939",
+              "M1": "@shared:33022"
+            }
+          },
+          {
+            "row": "2",
+            "cells": {
+              "A2": "AAJ TAK",
+              "B2": "@shared:10921",
+              "E2": "@shared:579",
+              "F2": "@shared:10933",
+              "I2": "@shared:13529",
+              "J2": "@shared:13529",
+              "M2": "@shared:10939",
+              "N2": "@shared:33023"
+            }
+          },
+          {
+            "row": "3",
+            "cells": {
+              "A3": "@shared:574",
+              "B3": "@shared:10922",
+              "E3": "PULL THROUGH",
+              "F3": "@shared:10935",
+              "I3": "@shared:17239",
+              "J3": "@shared:13424",
+              "M3": "@shared:16553",
+              "N3": "@shared:33024"
+            }
+          },
+          {
+            "row": "4",
+            "cells": {
+              "A4": "@shared:2774",
+              "B4": "@shared:10925",
+              "E4": "PUSH BACK",
+              "F4": "@shared:10934",
+              "I4": "@shared:15464",
+              "J4": "@shared:15465",
+              "M4": "@shared:2774",
+              "N4": "@shared:33024"
+            }
+          }
+        ],
+        "xml_bytes": 1238537
+      }
+    ]
+  }
+]

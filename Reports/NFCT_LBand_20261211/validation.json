@@ -1,0 +1,117 @@
+{
+  "output": "D:\\Vs - Code Work\\Reports\\NFCT_LBand_20261211\\LBand_Channel_Ad_Time_Deduped.xlsx",
+  "detail": "D:\\Vs - Code Work\\Reports\\NFCT_LBand_20261211\\LBand_Deduplicated_Records.parquet",
+  "input_lband_rows": 988903,
+  "unique_lband_spots": 515445,
+  "duplicates_removed": 473458,
+  "total_ad_seconds": 9858117.0,
+  "channels": 9,
+  "date_start": "2026-01-01",
+  "date_end": "2026-11-28",
+  "missing_seconds": 0,
+  "invalid_dates": 0,
+  "seconds_conflicts": 0,
+  "originals_unchanged": true,
+  "channel_totals": [
+    {
+      "Channel": "Republic Bharat",
+      "Unique LBand Spots": 137275,
+      "Ad Time Sec": 2381279.0,
+      "Ad Time Min": 39687.98333333333,
+      "Ad Time Hours": 661.4663888888889,
+      "First Date": "2026-01-01",
+      "Last Date": "2026-11-28",
+      "Days with LBand": 332,
+      "Missing Seconds Rows": 0
+    },
+    {
+      "Channel": "Aaj Tak",
+      "Unique LBand Spots": 64917,
+      "Ad Time Sec": 1356454.0,
+      "Ad Time Min": 22607.566666666666,
+      "Ad Time Hours": 376.79277777777776,
+      "First Date": "2026-01-01",
+      "Last Date": "2026-11-28",
+      "Days with LBand": 332,
+      "Missing Seconds Rows": 0
+    },
+    {
+      "Channel": "News18 India",
+      "Unique LBand Spots": 43943,
+      "Ad Time Sec": 1309401.0,
+      "Ad Time Min": 21823.35,
+      "Ad Time Hours": 363.7225,
+      "First Date": "2026-01-01",
+      "Last Date": "2026-11-28",
+      "Days with LBand": 332,
+      "Missing Seconds Rows": 0
+    },
+    {
+      "Channel": "ABP News",
+      "Unique LBand Spots": 64616,
+      "Ad Time Sec": 1211292.0,
+      "Ad Time Min": 20188.2,
+      "Ad Time Hours": 336.47,
+      "First Date": "2026-01-01",
+      "Last Date": "2026-11-28",
+      "Days with LBand": 332,
+      "Missing Seconds Rows": 0
+    },
+    {
+      "Channel": "TV9 Bharatvarsh",
+      "Unique LBand Spots": 55050,
+      "Ad Time Sec": 1157952.0,
+      "Ad Time Min": 19299.2,
+      "Ad Time Hours": 321.6533333333333,
+      "First Date": "2026-01-01",
+      "Last Date": "2026-11-28",
+      "Days with LBand": 332,
+      "Missing Seconds Rows": 0
+    },
+    {
+      "Channel": "CN AAJ TAK",
+      "Unique LBand Spots": 38793,
+      "Ad Time Sec": 918461.0,
+      "Ad Time Min": 15307.683333333332,
+      "Ad Time Hours": 255.12805555555556,
+      "First Date": "2026-01-01",
+      "Last Date": "2026-09-02",
+      "Days with LBand": 244,
+      "Missing Seconds Rows": 0
+    },
+    {
+      "Channel": "Zee News",
+      "Unique LBand Spots": 54361,
+      "Ad Time Sec": 909968.0,
+      "Ad Time Min": 15166.133333333333,
+      "Ad Time Hours": 252.76888888888888,
+      "First Date": "2026-01-01",
+      "Last Date": "2026-11-28",
+      "Days with LBand": 332,
+      "Missing Seconds Rows": 0
+    },
+    {
+      "Channel": "India TV",
+      "Unique LBand Spots": 29561,
+      "Ad Time Sec": 319303.0,
+      "Ad Time Min": 5321.716666666666,
+      "Ad Time Hours": 88.69527777777778,
+      "First Date": "2026-01-01",
+      "Last Date": "2026-11-28",
+      "Days with LBand": 332,
+      "Missing Seconds Rows": 0
+    },
+    {
+      "Channel": "CN INDIA TV",
+      "Unique LBand Spots": 26929,
+      "Ad Time Sec": 294007.0,
+      "Ad Time Min": 4900.116666666667,
+      "Ad Time Hours": 81.6686111111111,
+      "First Date": "2026-01-01",
+      "Last Date": "2026-09-02",
+      "Days with LBand": 244,
+      "Missing Seconds Rows": 0
+    }
+  ],
+  "elapsed_seconds": 5.7
+}
