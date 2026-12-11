@@ -308,7 +308,129 @@ function clearChannelShare() {
   channelShareChart?.destroy();
   channelShareChart = null;
   el("channelShareFrame").hidden = true;
+  el("channelShareLegend")?.replaceChildren();
 }
+
+function prepareChannelShareFrame(canvas, frame) {
+  // A running server can serve a cached template alongside newer static assets.
+  let legend = el("channelShareLegend");
+  if (!legend) {
+    const plot = document.createElement("div");
+    plot.className = "channel-share-plot";
+    canvas.before(plot);
+    plot.append(canvas);
+    legend = document.createElement("ul");
+    legend.id = "channelShareLegend";
+    legend.className = "channel-share-legend";
+    legend.setAttribute("aria-label", "Channels ranked by share");
+    frame.append(legend);
+  }
+  return legend;
+}
+
+const shareSliceLabels = {
+  id: "shareSliceLabels",
+  afterDatasetsDraw(chart, _args, { percentages }) {
+    const {ctx} = chart;
+    const arcs = chart.getDatasetMeta(0).data;
+    const {x: centerX, y: centerY, outerRadius: rim} = arcs[0] ?? {};
+    if (!rim) return;
+    const outside = {left: [], right: []};
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, rim - 1, 0, Math.PI * 2);
+    ctx.clip();
+    const glass = ctx.createLinearGradient(centerX, centerY - rim, centerX, centerY + rim);
+    glass.addColorStop(0, "rgba(255, 255, 255, .27)");
+    glass.addColorStop(.48, "rgba(255, 255, 255, .05)");
+    glass.addColorStop(.7, "rgba(29, 21, 43, .07)");
+    glass.addColorStop(1, "rgba(29, 21, 43, .27)");
+    ctx.fillStyle = glass;
+    ctx.fillRect(centerX - rim, centerY - rim, rim * 2, rim * 2);
+
+    const reflection = ctx.createLinearGradient(centerX, centerY - rim, centerX, centerY + rim * .25);
+    reflection.addColorStop(0, "rgba(255, 255, 255, .44)");
+    reflection.addColorStop(.55, "rgba(255, 255, 255, .15)");
+    reflection.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = reflection;
+    ctx.beginPath();
+    ctx.ellipse(centerX - rim * .12, centerY - rim * .61, rim * 1.03, rim * .64, -.20, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255, 255, 255, .54)";
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, rim - 2, Math.PI * 1.06, Math.PI * 1.88);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    arcs.forEach((arc, index) => {
+      const {x, y, startAngle, endAngle, outerRadius} = arc;
+      const sweep = endAngle - startAngle;
+      if (sweep <= 0) return;
+      const angle = startAngle + sweep / 2;
+      const dx = Math.cos(angle);
+      const dy = Math.sin(angle);
+      const radius = outerRadius * .60;
+      const label = percentages[index];
+      const size = Math.max(11, Math.min(24, outerRadius * .18));
+      ctx.font = `800 ${size}px system-ui, sans-serif`;
+      const halfWidth = ctx.measureText(label).width / 2 + 3;
+      const halfHeight = size / 2 + 2;
+      const fits = [-halfWidth, halfWidth].every(px => [-halfHeight, halfHeight].every(py => {
+        const along = radius + px * dx + py * dy;
+        const across = py * dx - px * dy;
+        return Math.abs(Math.atan2(across, along)) < sweep / 2
+          && Math.hypot(along, across) < outerRadius - 3;
+      }));
+      if (!fits) {
+        outside[dx < 0 ? "left" : "right"].push({
+          label, x: x + dx * (outerRadius - 4), y: y + dy * (outerRadius - 4),
+          bendX: x + dx * (outerRadius + 7), bendY: y + dy * (outerRadius + 7),
+        });
+        return;
+      }
+      const left = x + dx * radius;
+      const top = y + dy * radius;
+      ctx.save();
+      ctx.shadowColor = "rgba(20, 13, 37, .75)";
+      ctx.shadowBlur = 4;
+      ctx.shadowOffsetY = 1;
+      ctx.fillStyle = "#fff";
+      ctx.fillText(label, left, top);
+      ctx.restore();
+    });
+    ctx.font = "750 11px system-ui, sans-serif";
+    for (const [side, labels] of Object.entries(outside)) {
+      const left = side === "left";
+      const gap = 15;
+      labels.sort((a, b) => a.bendY - b.bendY);
+      let previous = 8 - gap;
+      labels.forEach((point, index) => {
+        const lastY = chart.height - 8 - (labels.length - 1 - index) * gap;
+        const y = Math.min(lastY, Math.max(previous + gap, point.bendY));
+        previous = y;
+        const rail = centerX + (left ? -1 : 1) * (rim + 10);
+        ctx.strokeStyle = "#756d81";
+        ctx.fillStyle = "#31283f";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(point.x, point.y);
+        ctx.lineTo(point.bendX, point.bendY);
+        ctx.lineTo(rail, y);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.textAlign = left ? "right" : "left";
+        ctx.fillText(point.label, rail + (left ? -3 : 3), y);
+      });
+    }
+    ctx.restore();
+  },
+};
 
 async function refreshChannelShare(params, request) {
   const statusLine = el("channelShareStatus");
@@ -329,23 +451,45 @@ async function refreshChannelShare(params, request) {
       return;
     }
     const colors = slices.map(row => channelColor(row.key, row.name));
-    const labels = slices.map(row => row.name + " · " + sharePercent.format(row.count / data.total));
+    const percentages = slices.map(row => sharePercent.format(row.count / data.total));
+    const labels = slices.map((row, index) => row.name + " · " + percentages[index]);
     const timestamp = formatChartTime(data.date + "T" + data.time);
     statusLine.textContent = timestamp + " · " + format(data.total) + " across " + slices.length + " channels shown";
     const canvas = el("channelShareChart");
-    canvas.setAttribute("aria-label", "Channel share at " + timestamp + ". " + labels.join(", "));
-    el("channelShareFrame").hidden = false;
+    const frame = el("channelShareFrame");
+    const legend = prepareChannelShareFrame(canvas, frame);
+    canvas.setAttribute("aria-label", "Channel share pie chart at " + timestamp);
+    frame.hidden = false;
     channelShareChart = new Chart(canvas, {
       type: "pie",
-      data: {labels, datasets: [{data: slices.map(row => row.count), backgroundColor: colors,
-        hoverBackgroundColor: colors, borderColor: "#fff", borderWidth: 2}]},
+      plugins: [shareSliceLabels],
+      data: {labels, datasets: [{data: slices.map(row => row.count),
+        backgroundColor: colors, hoverBackgroundColor: colors,
+        borderColor: "rgba(49, 40, 63, .65)", hoverBorderColor: "rgba(49, 40, 63, .65)",
+        borderWidth: 1.15, hoverBorderWidth: 1.15, hoverOffset: 0}]},
       options: {
         responsive: true, maintainAspectRatio: false, animation: false,
+        layout: {padding: {left: 48, right: 48, top: 14, bottom: 14}},
         plugins: {
-          legend: {position: "bottom", onClick: null, labels: {usePointStyle: true}},
-          tooltip: {callbacks: {label: item => labels[item.dataIndex] + " · " + format(item.raw) + " viewers"}},
+          legend: {display: false},
+          shareSliceLabels: {percentages},
+          tooltip: {displayColors: false, backgroundColor: "#332b42", cornerRadius: 8, padding: 10,
+            callbacks: {title: () => "", label: item => labels[item.dataIndex] + " · " + format(item.raw) + " viewers"}},
         },
       },
+    });
+    slices.forEach((row, index) => {
+      const item = document.createElement("li");
+      const dot = document.createElement("span");
+      dot.className = "channel-share-swatch";
+      dot.style.backgroundColor = colors[index];
+      dot.setAttribute("aria-hidden", "true");
+      const name = document.createElement("span");
+      name.textContent = row.name;
+      const share = document.createElement("strong");
+      share.textContent = percentages[index];
+      item.append(dot, name, share);
+      legend.append(item);
     });
   } catch (error) {
     if (!request.signal.aborted) statusLine.textContent = channelShareChart

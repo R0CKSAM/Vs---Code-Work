@@ -229,7 +229,10 @@
           <h3 id="channelShareHeading">Channel share</h3>
           <p id="channelShareStatus" role="status"></p>
           <div id="channelShareFrame" class="channel-share-frame" hidden>
-            <canvas id="channelShareChart" role="img"></canvas>
+            <div class="channel-share-plot">
+              <canvas id="channelShareChart" role="img" aria-label="Pie chart of channel shares"></canvas>
+            </div>
+            <ul id="channelShareLegend" class="channel-share-legend" aria-label="Channels ranked by share"></ul>
           </div>
         </section>
       </section>
