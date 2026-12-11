@@ -47,6 +47,7 @@
   }
   async function run(m) {
     if(anchor(m.token)) return {submitted:true,path:location.pathname};
+    const unavailable=chatLoadError();if(unavailable)throw Error(unavailable);
     if(working) throw Error('An upload is already in progress. Wait before retrying.');
     working=true;cancelled=false;
     try {
@@ -97,7 +98,16 @@
       throw Error('Send did not become available. Inspect the prepared draft.');
     } finally {working=false;}
   }
+  function chatLoadError(){
+    const body=(document.querySelector('main')||document.body).innerText||'';
+    if(/(?:reached the maximum length for this conversation|conversation (?:is too long|has reached (?:its |the )?maximum))/i.test(body))return 'This ChatGPT conversation has reached its maximum length. Finish retrieving the saved job, then assign a new chat for remaining images.';
+    if(editor())return '';
+    if(/temporary limit is preventing this chat from loading/i.test(body))return 'ChatGPT temporarily cannot load this conversation. Try again later; the saved job checkpoint is preserved.';
+    if(/unable to load (?:conversation|chat)/i.test(body))return 'ChatGPT could not load this conversation. Retry loading the original chat before resuming.';
+    return '';
+  }
   function poll(m) {
+    const loadError=chatLoadError();if(loadError&&!editor())throw Error(loadError);
     const messages=users(),user=messages.find(e=>text(e).includes(`Smart Banner Gen job ${m.token}`));
     if(m.path&&location.pathname!==m.path&&!user) throw Error('Return to the queue’s ChatGPT conversation.');
     if(!user) return {found:false,idle:idle(),working};
@@ -145,7 +155,7 @@
       if(m.type==='BANNER_POLL') return poll(m);
       if(m.type==='BANNER_ASSET') return {dataUrl:await asset(m.url)};
       if(m.type==='BANNER_CANCEL'){cancelled=true;return {};}
-      return {version:'1.4.4',draftLength:text(editor()).length,attachments:editor()?all('img',scope(editor())).filter(visible).length:0,draftToken:/Smart Banner Gen job ([a-zA-Z0-9-]+)/.exec(text(editor()))?.[1]||'',ready:!!editor(),clean:!!editor()&&!text(editor())&&!all('img',scope(editor())).some(visible),idle:idle(),working};
+      return {version:'1.4.6',loadError:chatLoadError(),draftLength:text(editor()).length,attachments:editor()?all('img',scope(editor())).filter(visible).length:0,draftToken:/Smart Banner Gen job ([a-zA-Z0-9-]+)/.exec(text(editor()))?.[1]||'',ready:!!editor(),clean:!!editor()&&!text(editor())&&!all('img',scope(editor())).some(visible),idle:idle(),working};
     })().then(result=>reply({ok:true,...result}),error=>reply({ok:false,error:error.message}));return true;
   });
 })();

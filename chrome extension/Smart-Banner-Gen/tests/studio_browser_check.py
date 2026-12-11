@@ -34,7 +34,7 @@ FIXTURE=r'''(()=>{
    update:async()=>{},create:async()=>{throw Error('Unexpected real tab creation');},
    sendMessage:async(id,message)=>{
     const q=new URL(location.href).searchParams.get('queue')||'default';env().messages.push({id,q,...message,at:Date.now()});
-    if(message.type==='BANNER_CHECK')return {ok:true,version:'1.4.1',ready:true,clean:true,idle:true};
+    if(message.type==='BANNER_CHECK')return {ok:true,version:'1.4.6',ready:true,clean:true,idle:true};
     if(message.type==='BANNER_RUN')return env().fail.has(id)?{ok:false,error:env().failText||'Simulated limit for this chat'}:{ok:true,path:env().tabs.find(t=>t.id===id).url.replace('https://chatgpt.com','')};
     if(message.type==='BANNER_POLL')return {ok:true,found:true,idle:true,path:env().tabs.find(t=>t.id===id).url.replace('https://chatgpt.com',''),urls:['https://chatgpt.com/result.png']};
     if(message.type==='BANNER_ASSET')return {ok:true,dataUrl:env().assets[id]};
@@ -68,6 +68,23 @@ def main():
             add('a');add('b');add('a')
             assert page.locator('#batch-rows tr').count()==2
             result['duplicate_folder_kept']=True
+            if '--chat-switch-only' in sys.argv:
+                page.evaluate("""async()=>{const r=indexedDB.open('smart-banner-gen',1),db=await new Promise(resolve=>r.onsuccess=()=>resolve(r.result));const get=k=>new Promise(resolve=>{const q=db.transaction('data').objectStore('data').get(k);q.onsuccess=()=>resolve(q.result)});const rec=(await get('batch-registry'))[0];const tx=db.transaction('data','readwrite');tx.objectStore('data').put({jobs:[{id:'land',key:'same_key',name:'same_key.png',w:1920,h:1080,status:'waiting'},{id:'port',key:'same_key',name:'same_key.png',w:400,h:711,status:'queued'}],pending:{jobId:'land',token:'previous-sent-token',path:'/c/a'},status:'paused',tabId:101},'queue:'+rec.id+':state');await new Promise(resolve=>tx.oncomplete=resolve);} """)
+                page.locator('#batch-refresh').click()
+                page.wait_for_function("document.querySelector('#batch-rows select').value==='101'")
+                page.evaluate('window.confirm=()=>false')
+                page.get_by_label('Chat for Folder A',exact=True).select_option('102')
+                page.wait_for_function("document.querySelector('#batch-rows select').value==='101'&&!document.querySelector('#batch-start').disabled")
+                page.evaluate('window.confirm=()=>true')
+                page.get_by_label('Chat for Folder A',exact=True).select_option('102')
+                page.wait_for_function("document.querySelector('#batch-rows select').value==='102'&&!document.querySelector('#batch-start').disabled")
+                details=page.evaluate("""async()=>{const r=indexedDB.open('smart-banner-gen',1),db=await new Promise(resolve=>r.onsuccess=()=>resolve(r.result));const get=k=>new Promise(resolve=>{const q=db.transaction('data').objectStore('data').get(k);q.onsuccess=()=>resolve(q.result)});const rec=(await get('batch-registry'))[0],s=await get('queue:'+rec.id+':state');const review=await BatchTest.a.getDirectoryHandle('Skipped Images'),file=await(await review.getFileHandle('same_key.png')).getFile();return {pending:s.pending,tabId:s.tabId,status:s.status,skipped:s.jobs.filter(j=>j.status==='skipped').length,token:s.jobs[0].skipHistory[0].checkpoint.token,sourceBytes:file.size,sends:BatchTest.messages.filter(m=>m.type==='BANNER_RUN').length};} """)
+                assert details['pending'] is None and details['tabId']==102 and details['skipped']==2 and details['token']=='previous-sent-token' and details['sourceBytes']>0 and details['sends']==0,details
+                page.locator('#batch-refresh').click();page.wait_for_timeout(2200)
+                assert page.get_by_label('Chat for Folder A',exact=True).input_value()=='102'
+                assert not errors,errors
+                result={'chat_switch_confirmation_and_cancel':True,'selection_survives_refresh':True,'details':details,'errors':errors}
+                (ARTIFACTS/'chat-switch-result.json').write_text(json.dumps(result));print(json.dumps(result));browser.close();return
             if '--quota-only' in sys.argv:
                 page.get_by_label('Chat for Folder A',exact=True).select_option('101');page.get_by_label('Chat for Folder B',exact=True).select_option('102')
                 page.locator('#batch-portrait').uncheck();page.locator('#batch-concurrency').select_option('1')
@@ -92,7 +109,11 @@ def main():
             assert max(times)-min(times)<5000,times
             result['parallel_start_delta_ms']=max(times)-min(times)
             page.locator('#batch-pause').click()
-            page.wait_for_function("[...document.querySelectorAll('#batch-rows tr')].every(r=>r.innerText.includes('PAUSED'))&&document.querySelector('#batch-pause').disabled",timeout=20000)
+            try:
+                page.wait_for_function("[...document.querySelectorAll('#batch-rows tr')].every(r=>r.innerText.includes('PAUSED'))&&document.querySelector('#batch-pause').disabled",timeout=20000)
+            except Exception:
+                print(json.dumps(page.evaluate("({rows:[...document.querySelectorAll('#batch-rows tr')].map(r=>r.innerText),error:document.querySelector('#batch-error').textContent,exceptions:BatchTest.messages.slice(-12)})")))
+                raise
             assert page.evaluate("BatchTest.messages.filter(m=>m.type==='BANNER_RUN').length")==2
             page.locator('#batch-start').click()
             page.wait_for_function("[...document.querySelectorAll('#batch-rows tr')].every(r=>r.innerText.includes('COMPLETE'))",timeout=45000)
@@ -143,7 +164,12 @@ def main():
             preserved=legacy_page.evaluate('''async()=>{const r=indexedDB.open('smart-banner-gen',1),db=await new Promise(resolve=>r.onsuccess=()=>resolve(r.result));const s=await new Promise(resolve=>{const q=db.transaction('data').objectStore('data').get('state');q.onsuccess=()=>resolve(q.result)});return s.pending.token;}''')
             assert preserved=='original-token'
             assert not legacy_page.evaluate("BatchTest.messages.some(m=>m.type==='BANNER_RUN')")
-            result['legacy_queue_preserved_without_starting']=True;legacy.close()
+            result['legacy_queue_preserved_without_starting']=True
+            legacy_page.evaluate("""async()=>{const r=indexedDB.open('smart-banner-gen',1),db=await new Promise(resolve=>r.onsuccess=()=>resolve(r.result));const tx=db.transaction('data','readwrite');tx.objectStore('data').put([{id:'default',label:'Stale folder name',selected:true}],'batch-registry');await new Promise(resolve=>tx.oncomplete=resolve);} """)
+            legacy_page.locator('#batch-refresh').click()
+            legacy_page.wait_for_function("document.querySelector('#batch-rows strong').textContent==='Folder A'")
+            assert legacy_page.get_by_label('Chat for Folder A',exact=True).input_value()=='101'
+            result['stale_folder_label_corrected']=True;legacy.close()
             browser.close()
     finally:server.shutdown();thread.join(timeout=5)
     (ARTIFACTS/'result.json').write_text(json.dumps(result,indent=2))

@@ -1,0 +1,24 @@
+Smart Banner Gen v1.4.5 - 11 December 2026
+
+Release assessment: ready for controlled internal rollout of the tested flows.
+
+Fixes:
+- Multi-folder studio uses the actual saved folder name, rather than an obsolete label.
+- Temporary ChatGPT loading failures and conversation-length limits show actionable errors.
+- Existing submitted results remain retrievable; uncertain jobs are not sent twice.
+- Policy refusals and exhausted size corrections are skipped automatically; source images are verified and filed in Skipped Images.
+
+Validation:
+- 31 Node unit tests passed.
+- Full browser workflow: uploads, draft recovery, response association, file downloads, bounded corrections, safe automatic skipping, and mobile layout passed.
+- Parallel native-folder browser checks: distinct chats, isolated same-name files, pause/resume, failure isolation, legacy checkpoints, stale labels and 390/768/1440 layouts passed.
+- Account-limit hold and performance checks passed; unchanged polling does not repeatedly scan network folders or write checkpoints; exact PNG bytes preserved.
+- New browser checks for temporary chat loading limits, maximum conversation length and persistent start-failure checkpoints passed.
+
+Dadimaa recovery:
+- Original conversation reached maximum length.
+- 226 sources already have both required PNG outputs: 452 files verified with Pillow integrity checks and exact dimensions.
+- Restored queue reconciled with its saved folder and marked complete; original backup retained.
+
+External limitations:
+ChatGPT quotas, service outages, policy refusals and artwork quality cannot be guaranteed by this extension. Temporary chat-loading limits were observed in the live conversations; failed starts retain their checkpoints and persist the reason for later Resume. Reloads preserve state, but automatic background browser UI operation can be affected by browser/site changes. This audit does not certify arbitrary future ChatGPT interfaces or a bug-free public release.

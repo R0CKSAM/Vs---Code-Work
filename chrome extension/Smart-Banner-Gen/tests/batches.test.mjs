@@ -52,3 +52,5 @@ test('account limits are distinguished from a single image failure',()=>{
  assert.equal(isAccountLimit('This chat could not generate this thumbnail'),false);
  assert.equal(isAccountLimit('Simulated limit for this chat'),false);
 });
+
+test('one unloaded conversation does not trigger an account-wide quota hold',()=>{assert.equal(isAccountLimit('ChatGPT temporarily cannot load this conversation. Try again later; the saved job checkpoint is preserved.'),false);assert.equal(isAccountLimit('A temporary limit is preventing this chat from loading. Try again later.'),false);assert.equal(isAccountLimit('Image generation limit reached. Try again later.'),true);});

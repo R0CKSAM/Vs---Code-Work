@@ -1,0 +1,10 @@
+Smart Banner Gen v1.4.6 - 11 December 2026
+
+Fixed multi-folder chat selection reverting to the old pending conversation.
+- Choosing a new chat now updates both the folder worker and saved assignment.
+- A pending job in a different chat requires a clear confirmation before its remaining formats are skipped. Completed outputs stay intact; the source is verified into Skipped Images; the old checkpoint remains in skip history. An existing exact-size output is reused instead.
+- Cancelling retains the original assignment. Selection survives studio refresh.
+- Queue start is disabled while a chat assignment is being applied.
+- A temporary failure to load one conversation no longer triggers an account-wide quota hold. Actual generation quotas still hold waiting queues.
+
+Validation: 32 unit tests; native-folder browser checks for switching, cancelling, refresh persistence, checkpoint history, safe source filing and no duplicate submission; normal parallel starts, pause/resume, distinct outputs, failure isolation and mobile layouts passed. Live Khabargaon assignment changed to the user-selected Greeting exchange chat.

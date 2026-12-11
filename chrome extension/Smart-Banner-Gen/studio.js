@@ -16,11 +16,30 @@ function clearError(){$('batch-error').hidden=true;}
 async function registryChange(change){return navigator.locks.request('smart-banner-registry',async()=>{const list=await read('batch-registry')||[];await change(list);await write('batch-registry',list);return list;});}
 let mutations=Promise.resolve();
 function updateRecord(id,patch){const work=mutations.catch(()=>{}).then(async()=>{await registryChange(list=>{const record=list.find(r=>r.id===id);if(record)Object.assign(record,patch);});await refresh();});mutations=work;return work;}
+const changingChats=new Set();
+async function selectChat(id,tabId){
+ if(changingChats.has(id))return;
+ changingChats.add(id);render();
+ try{
+  await mutations.catch(()=>{});await refresh();
+  if(isBusy(id)||waiting.includes(id))throw Error('Pause this folder before changing its chat.');
+  if(!tabId){await updateRecord(id,{tabId:null});return;}
+  const tab=tabs.find(t=>t.id===tabId);if(!tab)throw Error('This ChatGPT tab was closed. Refresh the tab list.');
+  const state=await read(queueKey(id,'state'))||{jobs:[]};
+  const different=state.pending&&(state.pending.path?new URL(tab.url).pathname!==state.pending.path:state.tabId!==tabId);
+  if(different&&!confirm('This folder has an unfinished image in another chat. Switching will keep completed files, save the unfinished source in Skipped Images, and skip its remaining sizes to prevent a duplicate submission. Switch to the selected chat?')){await refresh();return;}
+  await ensureWorker(id);
+  const result=await send(id,'change-chat',{tabId,confirmedSkip:!!different,expectedToken:state.pending?.token||null});
+  if(!result.ok)throw Error(result.error);
+  rowErrors.delete(id);clearError();
+  await updateRecord(id,{tabId});
+ }finally{changingChats.delete(id);await refresh();const row=views.get(id),record=records.find(r=>r.id===id);if(row)row.select.value=String(record?.actualTabId||'');}
+}
 function isBusy(id){return held.has(queueLock(id))||starting.has(id)||live.get(id)?.busy===true;}
 function visibleRecords(){return records.filter(r=>!r.hidden);}
 async function addFolders(children){
  if(adding)return;const root=await showDirectoryPicker({mode:'readwrite',id:'smart-banner-batches'});
- if(isReviewFolder(root.name))throw Error('Manual Review is excluded from automation. Choose the original category folder.');
+ if(isReviewFolder(root.name))throw Error('Skipped Images and Manual Review are excluded from automation. Choose the original category folder.');
  adding=true;$('batch-add').disabled=true;$('batch-add-children').disabled=true;clearError();
  try{
   const folders=[];
@@ -57,6 +76,8 @@ function refresh(){
   tabs=(await chrome.tabs.query({})).filter(t=>/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(t.url||''));
   held=new Set((await navigator.locks.query()).held.map(lock=>lock.name));
   for(const record of visibleRecords()){
+    const actualRoot=await read(queueKey(record.id,'root'));
+    if(actualRoot)record.label=actualRoot.name;
     let snapshot=live.get(record.id);
     if(!held.has('smart-banner-workspace:'+record.id)){live.delete(record.id);snapshot=null;}
     // A live controller already broadcasts its summary. Avoid cloning every
@@ -74,7 +95,7 @@ function refresh(){
 }
 let renderedState='';
 function render(){
- const signature=JSON.stringify([records,tabs,[...held],[...starting],waiting,[...rowErrors]]);
+ const signature=JSON.stringify([records,tabs,[...held],[...starting],waiting,[...rowErrors],[...changingChats]]);
  if(signature===renderedState)return;renderedState=signature;
  const visible=visibleRecords();$('batch-empty').hidden=!!visible.length;
  for(const[id,row]of views)if(!visible.some(r=>r.id===id)){row.tr.remove();views.delete(id);}
@@ -90,14 +111,15 @@ function render(){
     const progress=text('strong',''),status=text('span',''),note=text('small','');cells[3].append(progress);cells[4].append(status,note);
     const open=text('button','Open controls','secondary'),pause=text('button','Pause','secondary'),hide=text('button','Hide','text-button');cells[5].append(open,pause,hide);
     selected.onchange=()=>updateRecord(record.id,{selected:selected.checked}).catch(fail);
-    select.onchange=()=>updateRecord(record.id,{tabId:Number(select.value)||null}).catch(fail);
-    newChat.onclick=async()=>{try{const tab=await chrome.tabs.create({url:'https://chatgpt.com/',active:true});await updateRecord(record.id,{tabId:tab.id});}catch(e){fail(e);}};
+    select.onchange=()=>selectChat(record.id,Number(select.value)||null).catch(fail);
+    newChat.onclick=async()=>{try{const tab=await chrome.tabs.create({url:'https://chatgpt.com/',active:true});await selectChat(record.id,tab.id);}catch(e){fail(e);}};
     open.onclick=()=>inspect(record.id).catch(fail);
     pause.onclick=()=>pauseQueue(record.id).catch(fail);
     hide.onclick=()=>updateRecord(record.id,{hidden:true}).catch(fail);
-    row={tr,selected,current,select,newChat,progress,status,note,open,pause,hide};views.set(record.id,row);$('batch-rows').append(tr);
+    row={tr,name,selected,current,select,newChat,progress,status,note,open,pause,hide};views.set(record.id,row);$('batch-rows').append(tr);
   }
   const s=record.summary||{},busy=isBusy(record.id),queued=waiting.includes(record.id);
+  row.name.textContent=record.label;row.selected.setAttribute('aria-label','Include '+record.label);row.select.setAttribute('aria-label','Chat for '+record.label);
   row.selected.checked=record.selected!==false;row.selected.disabled=busy||queued;
   row.current.textContent=s.current||'';row.progress.textContent=`${s.ready||0} / ${s.total||0} ready${s.skipped?' · '+s.skipped+' skipped':''}`;
   row.status.textContent=queued?'WAITING FOR SLOT':busy?(starting.has(record.id)?'PREPARING':'RUNNING'):(s.status||'idle').toUpperCase();
@@ -107,11 +129,12 @@ function render(){
   const signature=JSON.stringify(options);
   if(row.select.dataset.options!==signature){row.select.replaceChildren(...options.map(([value,label])=>new Option(label,value)));row.select.dataset.options=signature;}
   if(document.activeElement!==row.select)row.select.value=String(record.actualTabId||'');
-  row.select.disabled=busy||queued;row.newChat.disabled=busy||queued;row.hide.disabled=busy||queued;row.pause.disabled=!busy&&!queued;
+  row.select.disabled=busy||queued||changingChats.has(record.id);row.newChat.disabled=busy||queued||changingChats.has(record.id);row.hide.disabled=busy||queued;row.pause.disabled=!busy&&!queued;
  }
  const running=visible.filter(r=>isBusy(r.id)).length;
  $('batch-summary').textContent=`${visible.length} folders · ${running} active · ${waiting.length} waiting · ${visible.reduce((n,r)=>n+(r.summary?.ready||0),0)} formats ready`;
  $('batch-pause').disabled=running===0&&waiting.length===0;
+ $('batch-start').disabled=changingChats.size>0;
 }
 function send(id,command,config){
  const requestId=crypto.randomUUID();

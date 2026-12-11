@@ -3,12 +3,14 @@ export function generationFailure(text){
  const s=String(text||'').replace(/\s+/g,' ').trim();
  if(policyRefusal(s))return 'Policy refusal';
  if(/(?:rate limit|usage limit|daily limit|too many requests|try again later|sign in|log in|verify your|unusual activity)/i.test(s))return '';
+ if(/(?:previous |the )?image[ -]generation (?:attempt )?(?:was |has been )?(?:unsuccessful|failed)|I (?:couldn't|could not|cannot|can't) (?:create|provide|generate) the requested .{0,100}(?:file|png|image)/i.test(s))return 'Image generation failed';
  return /(?:error (?:while|when) (?:generating|creating)|(?:image generation|generating (?:the |this |your )?image) (?:failed|error)|(?:could not|couldn't|unable to|cannot|can't) (?:generate|create|produce) (?:the |this |your |an? )?image|(?:something went wrong|an error occurred).{0,80}(?:image|generat))/i.test(s)?'Image generation failed':'';
 }
 export const isReviewFolder=name=>/^(?:manual[ _-]*review|skipped[ _-]*images)$/i.test(name.trim());
 export function policyRefusal(text){
   const s=String(text||'').replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
   if(/(?:does not|doesn't|do not|don't) violate|no policy violation/i.test(s))return false;
+  if(/\b(?:the|this|your) (?:prompt|request|image) may violate (?:our |the )?(?:content|safety) polic(?:y|ies)\b/i.test(s))return true;
   if(/\bimage we (?:created|generated) may violate our guardrails\b/i.test(s))return true;
   if(/\b(?:this|your|the) (?:image generation )?(?:request|prompt) (?:did not follow|does not comply with|violates?) (?:our |the )?(?:content|safety|image generation) polic(?:y|ies)\b/i.test(s))return true;
   const refusal=/\b(?:I|we) (?:can't|cannot|can not|am unable to|are unable to|won't) (?:help (?:with|create|generate)|create|generate|produce|make|fulfil|fulfill|assist)|\b(?:unable to|cannot|can't) (?:generate|create|produce) (?:this|that|the|an?) (?:image|request|content)|\b(?:image generation|this request|your request) (?:was |has been )?(?:blocked|rejected)|\b(?:couldn't|could not) (?:generate|create) (?:this|that|the) image/i.test(s);

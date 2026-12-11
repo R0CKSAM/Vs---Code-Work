@@ -267,7 +267,7 @@ async function run(){
   });
   } finally {looping=false;render();}
 }
-function action(id,fn){actions.set(id,fn);$(id).addEventListener('click',async()=>{clearError();try{if(!controller&&id!=='testAlert')throw Error('This queue is controlled in another workspace.');await fn();}catch(e){showError(e);if(id==='start')await announce('error',e.message||String(e));}});}
+function action(id,fn){actions.set(id,fn);$(id).addEventListener('click',async()=>{clearError();try{if(!controller&&id!=='testAlert')throw Error('This queue is controlled in another workspace.');await fn();}catch(e){if(id==='start')await pauseWithError(e);else showError(e);}});}
 async function launchQueue(){
   state.status='running';state.runId=crypto.randomUUID();state.message=state.pending?'Resuming the saved job; checking ChatGPT and existing files.':'Starting the next queued image.';delete state.lastError;active=true;
   desktopMessage({type:'BANNER_ALERT_CLEAR'}).catch(()=>{});
@@ -330,9 +330,9 @@ action('scan',async()=>{
 });
 action('start',async()=>{
   await folderAccess();state.tabId=Number($('tab').value);if(!state.tabId)throw Error('Choose the dedicated ChatGPT tab.');
-  const check=await rpc('BANNER_CHECK');if(!check.ready)throw Error('Open and sign into ChatGPT first.');
+  const check=await rpc('BANNER_CHECK');if(check.loadError&&!state.pending)throw Error(check.loadError);if(!check.ready)throw Error(check.loadError||'Open and sign into ChatGPT first.');
   if(!state.pending&&(!check.clean||!check.idle))throw Error('Use an idle conversation with no unsent draft or attachment.');
-  if(check.version!=='1.4.4')throw Error('Reload this ChatGPT tab to activate Smart Banner Gen 1.4.4 before starting.');
+  if(check.version!=='1.4.6')throw Error('Reload this ChatGPT tab to activate Smart Banner Gen 1.4.6 before starting.');
   state.direction=$('direction').value;
   if(state.pending){state.pending.started=Date.now();if(check.draftToken===state.pending.token)state.pending.resumedDraft=false;}
   await launchQueue();
@@ -352,7 +352,7 @@ action('skip',async()=>{
       try{
         await folderAccess();
         const check=await rpc('BANNER_CHECK');
-        if(check.version!=='1.4.4')throw Error('Reload the ChatGPT tab to activate Smart Banner Gen 1.4.4.');
+        if(check.version!=='1.4.6')throw Error('Reload the ChatGPT tab to activate Smart Banner Gen 1.4.6.');
         if(!check.ready||!check.clean||!check.idle||check.working){
           state.message+=' Queue paused: wait for ChatGPT to finish, clear any unsent draft/attachment, then choose Start / Resume.';
         }else continueRun=true;
@@ -410,10 +410,35 @@ channel.onmessage=async event=>{
         }
         if(ticket!==pauseGeneration){state.status='paused';state.message='Start cancelled by Pause all.';await persist();return {type:'reply',requestId:m.requestId,id:queueId,ok:true,...snapshot()};}
         await actions.get('start')();
+      }else if(m.command==='change-chat'){
+        if(active||looping||busy)throw Error('Pause this folder before changing its chat.');
+        const config=m.config||{},tab=(await chrome.tabs.query({})).find(t=>t.id===config.tabId);
+        if(!tab||!/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(tab.url||''))throw Error('Choose an open ChatGPT tab.');
+        busy=true;render();
+        try{await navigator.locks.request(queueLock(queueId),{ifAvailable:true},async lock=>{
+          if(!lock)throw Error('This folder is running in another workspace. Pause it first.');
+          const different=state.pending&&(state.pending.path?new URL(tab.url).pathname!==state.pending.path:state.tabId!==tab.id);
+          if(different){
+            if(!config.confirmedSkip||state.pending.token!==config.expectedToken)throw Error('The pending job changed. Select the chat again to confirm the switch.');
+            await folderAccess();const j=nextJob(state.jobs);
+            if(!j||state.pending.jobId!==j.id)throw Error('Checkpoint mismatch; chat was not changed.');
+            if(await outputExists(j)){j.status='existing';j.note='Existing exact-size output found before changing chat.';state.pending=null;}
+            else{
+              const reason='Switched to a different chat while the previous image was unfinished.',review=await quarantineSource(await categoryHandle(j),j,reason,{...state.pending},'Skipped Images');
+              const proposal=skipCurrent(state,{scope:'image',reason});
+              for(const job of proposal.jobs)if(job.status==='skipped'&&(job.category||'').toLowerCase()===(j.category||'').toLowerCase()&&job.key.toLowerCase()===j.key.toLowerCase()){job.manualReview=true;job.reviewFile=review.reviewName;}
+              state=proposal;
+            }
+          }
+          state.tabId=tab.id;delete state.lastError;
+          state.status=nextJob(state.jobs)?'paused':state.jobs.length?'complete':'idle';
+          state.message='Chat selection saved. '+(different?'Previous checkpoint retained in history; completed outputs kept. ':'')+'Use Start assigned folders to continue.';
+          await tabs();$('tab').value=String(tab.id);clearError();await persist();
+        });}finally{busy=false;render();}
       }else if(m.command==='pause'){pauseGeneration++;await actions.get('pause')();}
       else throw Error('Unsupported queue command.');
       return {type:'reply',requestId:m.requestId,id:queueId,ok:true,...snapshot()};
-    }catch(error){showError(error);await announce('error',error.message);return {type:'reply',requestId:m.requestId,id:queueId,ok:false,error:error.message};}
+    }catch(error){if(m.command==='start')await pauseWithError(error);else{showError(error);await announce('error',error.message);}return {type:'reply',requestId:m.requestId,id:queueId,ok:false,error:error.message};}
   })();
   commands.set(m.requestId,work);if(commands.size>100)commands.delete(commands.keys().next().value);
   channel.postMessage(await work);

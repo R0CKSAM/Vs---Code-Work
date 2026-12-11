@@ -2,7 +2,7 @@ export const DEFAULT_QUEUE='default';
 export function validQueueId(value){return typeof value==='string'&&/^[a-z0-9-]{1,80}$/.test(value);}
 export function queueKey(id,key){if(!validQueueId(id))throw Error('Invalid folder queue.');return id===DEFAULT_QUEUE?key:`queue:${id}:${key}`;}
 export function queueLock(id){return id===DEFAULT_QUEUE?'smart-banner-generation':`smart-banner-generation:${id}`;}
-export function isAccountLimit(message){return /(?:rate|usage|generation|image|upload).{0,30}limit|(?:limit|quota).{0,25}(?:reached|exceeded)|too many requests|try again later/i.test(message||'');}
+export function isAccountLimit(message){if(/temporar(?:y|ily).{0,60}(?:load|loading).{0,30}(?:chat|conversation)|temporar(?:y|ily).{0,60}(?:chat|conversation).{0,30}(?:load|loading)|maximum length for this conversation/i.test(message||''))return false;return /(?:rate|usage|generation|image|upload).{0,30}limit|(?:limit|quota).{0,25}(?:reached|exceeded)|too many requests|try again later/i.test(message||'');}
 export function chatIdentity(tab){
   if(!tab||!Number.isSafeInteger(tab.id))throw Error('Choose an open ChatGPT tab.');
   const url=new URL(tab.url);

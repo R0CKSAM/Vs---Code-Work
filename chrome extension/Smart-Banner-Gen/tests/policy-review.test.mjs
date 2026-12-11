@@ -43,3 +43,5 @@ test('missing review copy on replay never deletes a restored original',async()=>
  await assert.rejects(()=>quarantineSource(cat,{name:'key.png',key:'key'},'policy',{}),/copy is missing/);
  assert.equal(await cat.files.get('key.png').text(),'restored');
 });
+
+test('live ChatGPT policy notice is recognized',()=>{assert.equal(policyRefusal('We?re so sorry, but the prompt may violate our content policies. If you think we got it wrong, please retry or edit your prompt.'),true);});
