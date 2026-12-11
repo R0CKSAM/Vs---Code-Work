@@ -29,9 +29,11 @@
   svg.setAttribute('data-chart-hover-target','');svg.setAttribute('aria-describedby','chart-tooltip');
   svg.append(node('title',{},'Total unique IP users by time interval'));
   svg.append(node('desc',{},'Exact unique IP counts per selected interval, with gaps where no local requests have loaded. Use the data table for all values.'));
-  const recentStart=Math.max(start,end-300);
+  const recentStart=Math.max(start,DashboardRange.now()-300);
+  if(recentStart<end){
   svg.append(node('rect',{x:x(recentStart),y:top,width:Math.max(0,x(end)-x(recentStart)),height:h,class:'chart-provisional-band'}));
   svg.append(node('text',{x:width-right,y:13,'text-anchor':'end',class:'chart-provisional-label'},'Recent logs may still arrive'));
+  }
   for(let i=0;i<=4;i++){
    const yy=top+h-i*h/4;
    svg.append(node('line',{x1:left,y1:yy,x2:width-right,y2:yy,class:'chart-grid'}),node('text',{x:left-10,y:yy+4,'text-anchor':'end',class:'chart-axis'},number(ceiling*i/4)));
@@ -54,6 +56,7 @@
   $('chart-empty').hidden=values.length>0;
   $('chart-empty').textContent='No matching requests have loaded for this time range yet.';
   svg.onpointermove=event=>{
+   if(!data.points.length)return;
    const rect=svg.getBoundingClientRect(),stamp=start+((event.clientX-rect.left)/rect.width*width-left)/w*span;
    tip(Math.round((stamp-data.points[0].time)/data.interval_seconds));
   };
@@ -66,7 +69,7 @@
   const values=data.points.filter(p=>p.users!==null),latest=values.at(-1);
   $('chart-peak').textContent=data.peak?'Peak: '+number(data.peak.users)+' unique IPs at '+time(data.peak.time)+' IST':'Peak: —';
   $('chart-latest').textContent=latest?'Latest loaded interval: '+number(latest.users)+' at '+time(latest.time)+' IST'+(provisional(latest)?' · provisional':''):'Latest interval: —';
-  $('chart-note').textContent='Times are IST · exact unique IPs per '+data.interval_seconds/60+' minute interval · graph range '+time(data.from_ts)+'–'+time(data.to_ts_exclusive)+' IST. The last 5 minutes are provisional: delayed S3 logs can make the newest points look low. Backfill may also change older points.';
+  $('chart-note').textContent='Times are IST · exact unique IPs per '+data.interval_seconds/60+' minute interval · graph range '+time(data.from_ts)+'–'+time(data.to_ts_exclusive)+' IST. The most recent 5 minutes of live data are provisional: delayed S3 logs can make the newest points look low. Backfill may also change older points.';
   $('chart-csv').disabled=!values.length;
   $('audience-panel').dataset.filtercount=String(filters.length);
   const rows=document.createDocumentFragment();

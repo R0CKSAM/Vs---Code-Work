@@ -1,4 +1,4 @@
-"""Today's STREAM dashboard. One process owns the local database and ingestion."""
+"""Rolling STREAM dashboard. One process owns the local database and ingestion."""
 import argparse
 import concurrent.futures as futures
 import datetime as dt
@@ -93,20 +93,25 @@ class Store:
         with self.lock:
             if day == self.day:
                 return
-            removed = self.con.execute('DELETE FROM requests WHERE _ts < ?', [start]).fetchone()[0]
-            # Preserve inventory for retained UTC folders so restarts cannot
-            # redownload their completed files and duplicate retained requests.
-            cutoff = dt.datetime.fromtimestamp(start, dt.timezone.utc).date().isoformat()
-            self.con.execute('DELETE FROM objects WHERE partition_day < ?', [cutoff])
+            # Expiry and its bookkeeping must commit together. A failed cleanup
+            # leaves the previous day marker intact so the next loop retries.
+            self.con.execute('BEGIN TRANSACTION')
+            try:
+                removed = self.con.execute('DELETE FROM requests WHERE _ts < ?', [start]).fetchone()[0]
+                cutoff = dt.datetime.fromtimestamp(start, dt.timezone.utc).date().isoformat()
+                self.con.execute('DELETE FROM objects WHERE partition_day < ?', [cutoff])
+                values = [('days', str(self.retention_days)), ('last_cleanup', str(time.time())),
+                          ('last_cleanup_removed', str(removed))]
+                self.con.executemany("INSERT INTO retention_state VALUES (?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", values)
+                self.con.execute('COMMIT')
+            except Exception:
+                self.con.execute('ROLLBACK')
+                raise
             self.day = day
             self.revision += 1
             self.cache.clear()
-            self.con.execute("INSERT INTO retention_state VALUES ('days',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", [str(self.retention_days)])
-            self.con.execute("INSERT INTO retention_state VALUES ('last_cleanup',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", [str(time.time())])
-            self.con.execute("INSERT INTO retention_state VALUES ('last_cleanup_removed',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", [str(removed)])
             if removed:
-                # Publish the deletion so DuckDB can reuse freed blocks. This is
-                # not a full-file compaction and need not shrink the file size.
+                # Freed blocks can be reused; this need not shrink the file.
                 self.con.execute('CHECKPOINT')
 
     def discover(self, rows):
@@ -197,10 +202,11 @@ class Store:
             result = dict(zip(['discovered_files','processed_files','pending_files','failed_files',
                                'rejected_rows','stored_rows','outside_today_rows'], row))
             _, start, _ = bounds()
-            result['current_requests'] = self.con.execute(
-                'SELECT count(*) FROM requests WHERE _ts>=? AND _ts<=?', [start,time.time()]).fetchone()[0]
-            retained, oldest, latest = self.con.execute(
-                'SELECT count(*),min(_ts),max(_ts) FILTER(WHERE _ts<=?) FROM requests', [time.time()]).fetchone()
+            # Collect retention and today's counts in one scan as history grows.
+            current, retained, oldest, latest = self.con.execute(
+                'SELECT count(*) FILTER(WHERE _ts>=? AND _ts<=?),count(*),min(_ts),'
+                'max(_ts) FILTER(WHERE _ts<=?) FROM requests', [start,time.time(),time.time()]).fetchone()
+            result['current_requests'] = current
             _, retained_start, _ = retention_bounds(self.retention_days)
             result.update(retention_days=self.retention_days, retention_from=retained_start,
                           retention_enabled_at=self.retention_enabled_at, retained_requests=retained,
@@ -533,7 +539,7 @@ def serve(settings, offline=False):
             thread = threading.Thread(target=method, daemon=True)
             thread.start(); threads.append(thread)
     (ROOT / 'data' / 'server.pid').write_text(str(os.getpid()))
-    LOG.info('Serving http://127.0.0.1:%s (today in IST)', port)
+    LOG.info('Serving http://127.0.0.1:%s (%s IST calendar days)', port, store.retention_days)
     print(f'Live Dash: http://127.0.0.1:{port}', flush=True)
 
     shutdown_started=threading.Event()

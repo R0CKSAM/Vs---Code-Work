@@ -140,7 +140,6 @@ function renderStatus(s,m){
    const opt=document.createElement('option');opt.value=field;opt.textContent=labels[field]||field;select.append(opt);
   }fieldsLoaded=true;loadOptions();
  }
- DashboardRange.update(s,m);
  const latest=s.latest_retained_request??m.latest_request;
  const lag=latest ? s.server_time-latest:null;
  const scanAge=s.last_scan ? s.server_time-s.last_scan:Infinity;
@@ -174,12 +173,18 @@ function renderStatus(s,m){
  document.body.classList.remove('stale');lastData=m;renderRefreshControls();
 }
 async function refresh(){
- if(busy)return;busy=true;document.body.classList.add('busy');$('refresh').disabled=true;
+ if(busy)return;DashboardRange.ensureValid();busy=true;document.body.classList.add('busy');$('refresh').disabled=true;
  const finishLoading=DashboardLoading.begin('Updating your dashboard',lastData?$('view-overview'):null);
  const serial=++requestSerial, snapshot=querySignature(),filterSnapshot=JSON.stringify(filters);
  try{
-  const m=await api('/api/metrics',{filters:filterSnapshot});const s=await api('/api/status');
+  const s=await api('/api/status');
   if(serial!==requestSerial||snapshot!==querySignature())return;
+  DashboardRange.update(s,null);
+  if(snapshot!==querySignature())return;
+  const m=await api('/api/metrics',{filters:filterSnapshot});
+  if(serial!==requestSerial||snapshot!==querySignature())return;
+  DashboardRange.update(s,m);
+  if(snapshot!==querySignature())return;
   renderStatus(s,m);
   finishLoading(); // Charts have their own section feedback; keep the page usable.
   await refreshSections(m.to_ts_exclusive);

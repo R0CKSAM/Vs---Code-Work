@@ -1,0 +1,41 @@
+﻿STREAM LIVE CODE AUDIT - 11 DECEMBER 2026
+
+Scope: rolling retention, ingestion/retry behavior, analytics date scope,
+server validation, authentication regression tests, charts, CSVs and responsive UI.
+
+Fixed
+- Daily request expiry, object-ledger expiry and cleanup metadata now commit in
+  one transaction. Failed cleanup rolls back and retries on the next loop.
+- Expired custom date selections reset before queries. If server time or retention
+  changes during refresh, superseded results are discarded before rendering.
+- Server time is checked before analytics, preventing a fast/slow PC clock from
+  requesting an invalid future date range.
+- Invalid persisted future custom dates fall back to Today.
+- Historical charts no longer shade their final five minutes as provisional.
+  Provisional shading follows the most recent five minutes of actual live time.
+- Empty audience-chart pointer interaction is guarded.
+- Date-picker separators use explicit Unicode escapes to prevent garbled text.
+- Retained-history and current-day status totals use one request-table scan.
+- Startup log identifies the configured retention window.
+
+Validation
+81 Python tests: access, channels, clients, geography, networks, VOD/catalogue,
+CMS fixture handling, ingestion, metrics, source panels and retention.
+New cleanup interruption test confirms rollback, unchanged day marker and retry.
+Browser checks: Today/Yesterday/week/custom, exact weekly distincts, all nine
+analytics endpoints, seven-day CSV dates, expired selection recovery, invalid
+saved dates, one-day client clock drift, no JavaScript errors, responsive layout.
+Existing Grafana UI regression suite: 34 panel definitions, filters, menus,
+loading, failure recovery, exports and viewport sizes 1920 through 320 pixels.
+All browser tests use synthetic data and isolated accounts/databases.
+
+Practical limits
+This audit does not guarantee absence of every bug. A real full seven-day traffic
+load is not available locally yet, so full-volume weekly query latency and memory
+usage remain to be measured as history accumulates. Exact distinct counts require
+scanning relevant retained data; a week can cost more than one day.
+Previously deleted history is not backfilled. Watch hours remain segment-based
+estimates. New/returning device groups are session-count groups in the selected
+period, not lifetime identity cohorts. LAN access from another device and CDN/S3
+coverage versus Grafana are separate checks and are not certified by these tests.
+Accounts and CMS records are outside request-retention cleanup.

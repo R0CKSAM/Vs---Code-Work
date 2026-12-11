@@ -65,7 +65,8 @@
   ChartHover.hide(panel.tooltip);highlight(panel,null);panel.svg.setAttribute('data-chart-hover-target','');
   panel.svg.setAttribute('viewBox',`0 0 ${width} ${height}`);panel.svg.replaceChildren();
   panel.svg.append(svgNode('title',{},panel.title),svgNode('desc',{},'One line per channel. Use the legend buttons to show, hide or isolate channels. Times are IST. Data for the newest five minutes is provisional.'));
-  panel.svg.append(svgNode('rect',{x:x(Math.max(start,end-300)),y:top,width:x(end)-x(Math.max(start,end-300)),height:h,class:'chart-provisional-band'}));
+  const recentStart=Math.max(start,DashboardRange.now()-300);
+  if(recentStart<end)panel.svg.append(svgNode('rect',{x:x(recentStart),y:top,width:x(end)-x(recentStart),height:h,class:'chart-provisional-band'}));
   for(let i=0;i<=4;i++){
    const yy=top+h-h*i/4;
    panel.svg.append(svgNode('line',{x1:left,x2:width-right,y1:yy,y2:yy,class:'chart-grid'}),svgNode('text',{x:left-9,y:yy+4,'text-anchor':'end',class:'chart-axis'},format(ceiling*i/4,panel.id==='playtime')));

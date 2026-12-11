@@ -75,6 +75,8 @@ def main():
                 page.locator('#date-range').select_option('yesterday')
                 ready('Yesterday')
                 assert page.locator('#ips').inner_text()=='2'
+                assert page.locator('#audience-chart .chart-provisional-band').count()==0
+                result['historical_provisional_warning_removed']=True
                 yesterday=page.evaluate('DashboardRange.date(DashboardRange.range().from)')
                 page.locator('#date-range').select_option('week')
                 ready('Last 7 days')
@@ -107,6 +109,33 @@ def main():
                 ready(yesterday+' to '+yesterday)
                 assert page.locator('#ips').inner_text()=='2'
                 result['custom_single_day']=True
+                # Simulate a saved selection expiring when the server narrows retention.
+                # KPIs and chart requests must switch together, without mixing ranges.
+                def narrow_retention(route):
+                    response=route.fetch()
+                    status=response.json()
+                    status['retention_days']=1
+                    status['retention_from']=start
+                    route.fulfill(response=response,json=status)
+                page.route('**/api/status*',narrow_retention)
+                page.locator('#refresh').click()
+                ready('Today')
+                assert page.locator('#date-range').input_value()=='today'
+                assert page.locator('#ips').inner_text()=='2'
+                result['expired_range_recovered']=True
+                page.unroute('**/api/status*',narrow_retention)
+                # A tampered/stale future To value must not survive page reload.
+                page.evaluate('''()=>localStorage.setItem('stream-date-range',JSON.stringify({preset:'custom',from:DashboardRange.date(DashboardRange.now()),to:DashboardRange.date(DashboardRange.now()+86400)}))''')
+                page.reload()
+                ready('Today')
+                assert page.locator('#date-range').input_value()=='today'
+                result['future_saved_dates_rejected']=True
+                # Client clock drift must not request tomorrow before server-time sync.
+                page.add_init_script('Date.now=(()=>{const real=Date.now.bind(Date);return ()=>real()+86400000;})()')
+                page.reload()
+                ready('Today')
+                assert page.locator('#ips').inner_text()=='2'
+                result['client_clock_drift_corrected']=True
                 page.locator('#date-range').select_option('today')
                 ready('Today')
                 for width in (1440,768,390):

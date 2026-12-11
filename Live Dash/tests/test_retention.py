@@ -95,6 +95,27 @@ class RetentionChecks(unittest.TestCase):
             self.assertEqual(self.store.con.execute('SELECT cliIP FROM requests').fetchall(), [('recent',)])
             self.assertEqual(self.store.metrics([], start=self.cutoff+86400)['ips'], 1)
 
+    def test_failed_cleanup_rolls_back_and_retries(self):
+        self.store.con.execute("INSERT INTO requests(_ts,_file,cliIP) VALUES (?,?,?)", [self.cutoff-1,'expired.gz','old'])
+        original = self.store.con
+        class FailingCleanup:
+            def execute(self, sql, *args):
+                if sql.startswith('DELETE FROM objects'):
+                    raise RuntimeError('Simulated cleanup interruption')
+                return original.execute(sql, *args)
+        self.store.day = ''
+        self.store.con = FailingCleanup()
+        try:
+            with self.assertRaisesRegex(RuntimeError, 'cleanup interruption'):
+                self.store.roll_day()
+        finally:
+            self.store.con = original
+        self.assertEqual(self.store.day, '')
+        self.assertEqual(original.execute('SELECT count(*) FROM requests').fetchone()[0], 1)
+        self.store.roll_day()
+        self.assertEqual(original.execute('SELECT count(*) FROM requests').fetchone()[0], 0)
+        self.assertEqual(self.store.status()['last_cleanup_removed'], 1)
+
     def test_fetch_accepts_retained_history_and_rejects_expired_future(self):
         rows = [{'reqTimeSec': str(t), 'reqPath': '/chunk_1.ts'} for t in (self.cutoff,self.now,self.cutoff-1,self.end)]
         payload = ('\n'.join(json.dumps(r) for r in rows)+'\n{bad}\n').encode()

@@ -28,7 +28,7 @@
   for(const option of document.querySelectorAll('option[value="0"]'))if(option.closest('.chart-controls,.geo-controls'))option.textContent='Selected range';
   $('date-range').querySelector('option[value="week"]').textContent=`Last ${days} days`;
   if($('custom-range').hidden||$('date-range').value!=='custom')$('date-range').value=state.preset;
-  $('date-range').title=label()+' · Asia/Kolkata';
+  $('date-range').title=label()+' \u00b7 Asia/Kolkata';
   $('range-note').textContent=message;$('range-note').hidden=!message;
   document.body.dataset.multiDay=String(multi);
   const today=date(now()),earliest=date(Math.floor((now()+offset)/daySeconds)*daySeconds-offset-(days-1)*daySeconds);
@@ -45,24 +45,30 @@
   message='';save();render();$('custom-range').hidden=true;
   window.dispatchEvent(new Event('dashboard-range-change'));return true;
  }
+ function ensureValid(){
+  const r=range(),limit=Math.floor((now()+offset)/daySeconds)*daySeconds-offset-(days-1)*daySeconds;
+  if(r.from<limit||r.from>=(r.at||now())||(state.preset==='custom'&&midnight(state.to)>midnight(date(now())))){
+   state={preset:'today'};save();message='Saved dates expired; showing Today.';render();return true;
+  }
+  return false;
+ }
  function update(status,metrics){
   if(status.server_time)serverOffset=status.server_time-Date.now()/1000;
   days=status.retention_days||7;
-  if(state.preset==='custom'&&midnight(state.from)<status.retention_from){state={preset:'today'};save();message='Saved dates expired; showing Today.';}
-  else message='';
+  message='';ensureValid();
   const earliest=status.oldest_retained_request;
-  if(earliest&&metrics.from_ts+60<earliest){
+  if(earliest&&metrics&&metrics.from_ts+60<earliest){
    message=metrics.to_ts_exclusive<=earliest?'No local history for this range yet. Previously deleted days are not automatically reloaded.':`Local history starts ${timestamp(earliest)} IST; the earlier part of this range is unavailable.`;
   }
   const info=$('retention-info');
-  if(info)info.textContent=`Rolling ${days} IST calendar days · automatic daily cleanup · database ${((status.database_bytes||0)/1024**3).toFixed(2)} GiB. Accounts and CMS catalogue are kept separately. Older deleted data is not backfilled automatically.`;
+  if(info)info.textContent=`Rolling ${days} IST calendar days \u00b7 automatic daily cleanup \u00b7 database ${((status.database_bytes||0)/1024**3).toFixed(2)} GiB. Accounts and CMS catalogue are kept separately. Older deleted data is not backfilled automatically.`;
   render();
  }
  function apply(query){const r=range();query.from=r.from;if(query.at===undefined&&r.at!==undefined&&state.preset!=='today'&&!(state.preset==='custom'&&state.to===date(now())))query.at=r.at;return query;}
  function time(ts){return ((range().at||now())-range().from>daySeconds?longFormatter:shortFormatter).format(new Date(ts*1000));}
  function timestamp(ts){const p=Object.fromEntries(exportFormatter.formatToParts(new Date(ts*1000)).map(v=>[v.type,v.value]));return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`;}
- window.DashboardRange={apply,update,label,time,timestamp,date,now,key:()=>JSON.stringify([state,date(now())]),range};
- try{const saved=JSON.parse(localStorage.getItem('stream-date-range')||'null');if(saved&&['today','yesterday','week','custom'].includes(saved.preset)){state=saved;const r=range(),limit=Math.floor((now()+offset)/daySeconds)*daySeconds-offset-(days-1)*daySeconds;if(!Number.isFinite(r.from)||r.from<limit||r.from>=(r.at||now()))state={preset:'today'};}}catch{state={preset:'today'};}
+ window.DashboardRange={apply,update,label,time,timestamp,date,now,key:()=>JSON.stringify([state,date(now())]),range,ensureValid};
+ try{const saved=JSON.parse(localStorage.getItem('stream-date-range')||'null');if(saved&&['today','yesterday','week','custom'].includes(saved.preset)){state=saved;const r=range(),limit=Math.floor((now()+offset)/daySeconds)*daySeconds-offset-(days-1)*daySeconds;if(!Number.isFinite(r.from)||r.from<limit||r.from>=(r.at||now())||(state.preset==='custom'&&midnight(state.to)>midnight(date(now()))))state={preset:'today'};}}catch{state={preset:'today'};}
  $('date-range').onchange=()=>{if($('date-range').value==='custom'){$('custom-range').hidden=false;$('range-from').focus();}else choose({preset:$('date-range').value});};
  $('range-apply').onclick=()=>choose({preset:'custom',from:$('range-from').value,to:$('range-to').value});
  render();
