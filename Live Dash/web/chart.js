@@ -2,9 +2,9 @@
 (()=>{
  const $=id=>document.getElementById(id), ns='http://www.w3.org/2000/svg';
  const number=n=>new Intl.NumberFormat('en-IN').format(n);
- const time=(stamp,seconds=false)=>new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',...(seconds?{second:'2-digit'}:{})}).format(new Date(stamp*1000));
+ const time=(stamp,seconds=false)=>seconds?DashboardRange.timestamp(stamp):DashboardRange.time(stamp);
  let data=null, filters=[], generation=0, controller=null, selected=0,geometry=null;
- const provisional=p=>p.time+data.interval_seconds>data.to_ts_exclusive-300;
+ const provisional=p=>p.time+data.interval_seconds>DashboardRange.now()-300;
  function node(tag,attrs={},text){const n=document.createElementNS(ns,tag);for(const [k,v]of Object.entries(attrs))n.setAttribute(k,String(v));if(text!==undefined)n.textContent=text;return n;}
  function tip(index){
   if(!data?.points.length)return;
@@ -82,7 +82,7 @@
   try{
    const query={filters:JSON.stringify(filters),interval:$('chart-interval').value,window:$('chart-window').value};
    if(end)query.at=String(end);
-   const response=await fetch('/api/series?'+new URLSearchParams(query),{signal:activeController.signal}),result=await response.json();
+   const response=await fetch('/api/series?'+new URLSearchParams(DashboardRange.apply(query)),{signal:activeController.signal}),result=await response.json();
    if(!response.ok)throw Error(result.error||'Could not load the graph.');
    if(current!==generation)return;
    data=result;render();
@@ -96,7 +96,7 @@
  $('chart-csv').onclick=()=>{
   if(!data)return;
   const lines=['interval_start_ist,unique_ips,requests,partial_interval,provisional_recent_logs'];
-  for(const p of data.points)lines.push(`${data.day} ${time(p.time)},${p.users??''},${p.requests},${p.partial},${provisional(p)}`);
+  for(const p of data.points)lines.push(`${DashboardRange.timestamp(p.time)},${p.users??''},${p.requests},${p.partial},${provisional(p)}`);
   const url=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=`STREAM_unique_IPs_${data.day}_${data.interval_seconds/60}min.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
  };
  $('audience-chart').addEventListener('focus',()=>tip(selected));

@@ -1,3 +1,21 @@
+SEVEN-DAY HISTORY UPDATE - 11 DECEMBER 2026
+Today, Yesterday, Last 7 days and Custom dates are available in the header.
+The selected range applies to KPIs, charts, filter suggestions and CSV exports.
+Weekly unique IP/device/session totals are recalculated across the entire range;
+they are not sums of daily distinct counts. New/returning device classification
+still describes session groups in the selected period, not lifetime cohorts.
+
+settings.json retention_days is 7: today plus six previous IST calendar dates.
+Automatic daily cleanup removes expired requests and their old file inventory.
+CHECKPOINT allows freed database blocks to be reused; file size may not shrink.
+The filename data/today.duckdb remains unchanged. Accounts and CMS catalogue are
+separate stores and are not removed by this cleanup. Shared S3/lake files are untouched.
+Previously deleted dates are not restored automatically. S3 discovery continues
+following today's source folders; late rows within retention are accepted.
+The UI flags unavailable/partial history. The seven-day window fills from now.
+A full week can use roughly seven daily volumes at comparable traffic; actual
+storage depends on traffic and compression. Keep adequate free disk space.
+
 STREAM TEAM WORKSPACE - LAN deployment update, 7 December 2026
 
 LOCAL: http://127.0.0.1:8788/login
@@ -145,9 +163,9 @@ SCOPE AND DATA
 - File errors retry automatically. Parse failures and incomplete scans are shown.
 - Completed scan/backlog does not guarantee S3 delivery coverage against Grafana.
   CDN delivery delays or a different feed can still cause differences.
-- At midnight IST yesterday's local request rows are removed. The database can
+- At midnight IST request rows older than today plus six previous dates are removed. The database can
   reuse its allocated disk space; its physical file need not shrink immediately.
-- Original S3 logs are not changed. This is a today-only local store, not a new
+- Original S3 logs are not changed. This is a rolling seven-day local store, not a new
   permanent historical lake. Raw gz streams are not saved as duplicate downloads.
 - Runtime data, scratch, logs, tests, UI and configuration are all in this folder.
   Python packages and the existing rclone credential configuration are reused.
@@ -310,7 +328,7 @@ Keep the service private; see the deployment update above for the LAN setup.
 
 
 VOD PERFORMANCE AND CMS CATALOGUE (8 December 2026)
-  Open the dashboard's VOD tab. Performance currently covers today in IST only.
+  Open the dashboard's VOD tab. Performance follows the selected retained IST date range.
   Content rows show video key/CDN host, current title, category, successful master
   playlist request counts (Views), distinct client IPs, and estimated watch hours.
   Categories count IPs distinctly across their videos; their IP counts are not additive.
@@ -349,8 +367,8 @@ VOD PERFORMANCE AND CMS CATALOGUE (8 December 2026)
   Click a content title to inspect catalogue history. Dates are snapshot observations,
   not exact historical edit times. CMS category is a placement and can differ from genre.
 
-  Catalogue snapshots persist across days; today's request rows still expire at IST
-  midnight. The CMS export does not restore missing request history, deleted videos,
+  Catalogue snapshots persist independently; request rows expire outside the seven-day
+  IST window. The CMS export does not restore missing request history, deleted videos,
   earlier titles, or video keys that are absent from the export. Unknowns remain visible.
   Refresh is user initiated, not a scheduled daily job. No shared lake files are changed.
 

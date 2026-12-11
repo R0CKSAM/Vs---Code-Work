@@ -23,10 +23,10 @@
   for(const[label,value]of [['Videos with activity',number(result.videos)],['Views (master requests)',number(total.views)],['Unique client IPs',number(total.cliip)],['Estimated watch hours',number(total.hours,2)]]){
    const card=node('article','','vod-stat');card.append(node('span',label),node('strong',value));$('vod-summary').append(card);
   }
-  $('vod-meta').textContent='Today | '+result.day+' | '+number(total.requests)+' VOD requests'+(category?' | Category: '+category:'')+' | Calculated '+date(result.calculated_at);
+  $('vod-meta').textContent=DashboardRange.label()+' | '+DashboardRange.timestamp(result.from_ts)+' to '+DashboardRange.timestamp(result.to_ts_exclusive)+' | '+number(total.requests)+' VOD requests'+(category?' | Category: '+category:'')+' | Calculated '+date(result.calculated_at);
   $('vod-categories').replaceChildren();
   for(const item of result.categories){const tr=document.createElement('tr'),td=cell(tr,'');const button=node('button',item.category,'text-button');button.type='button';button.onclick=()=>{category=item.category;refresh(lastFilters,lastEnd);};td.append(button);for(const value of [number(item.videos),number(item.views),number(item.cliip),number(item.hours,2)])cell(tr,value);$('vod-categories').append(tr);}
-  if(!result.categories.length)empty($('vod-categories'),5,'No matching VOD activity in today\'s available logs.');
+  if(!result.categories.length)empty($('vod-categories'),5,'No matching VOD activity in the selected period\'s available logs.');
   $('vod-content').replaceChildren();
   for(const item of result.content){const tr=document.createElement('tr');const key=cell(tr,item.video_key||'Unresolved path');key.append(node('small',item.host));
    const title=cell(tr,''),button=node('button',item.title,'text-button');button.type='button';button.onclick=()=>history(item);title.append(button);
@@ -60,7 +60,7 @@
   lastFilters=filters;lastEnd=end;const request=++serial;$('vod-meta').textContent='Loading VOD performance...';error('vod-error','');
   controller?.abort();const active=controller=new AbortController();
   const finish=DashboardLoading.begin('Loading VOD performance',$('view-vod'));
-  try{const query={filters:JSON.stringify(filters),search:$('vod-search').value.trim(),category,sort:$('vod-sort').value};if(Number.isFinite(end))query.at=end;const result=await Session.api('/api/vod?'+new URLSearchParams(query),{signal:active.signal});
+  try{const query={filters:JSON.stringify(filters),search:$('vod-search').value.trim(),category,sort:$('vod-sort').value};if(Number.isFinite(end))query.at=end;const result=await Session.api('/api/vod?'+new URLSearchParams(DashboardRange.apply(query)),{signal:active.signal});
    if(request!==serial)return;render(result);await catalogueStatus();
   }catch(e){if(request===serial){error('vod-error',e.message+' Displayed values, if any, are from the last successful refresh.');$('vod-meta').textContent='VOD could not refresh.';$('vod-export').disabled=true;}}
   finally{finish();}

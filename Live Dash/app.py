@@ -19,7 +19,7 @@ import duckdb
 import orjson
 import pyarrow as pa
 
-from metrics import RAW_FIELDS, EXTRA_FIELDS, bounds, calculate, calculate_series, calculate_channel_series, filter_sql, normalize, quote
+from metrics import RAW_FIELDS, EXTRA_FIELDS, IST, bounds, retention_bounds, calculate, calculate_series, calculate_channel_series, filter_sql, normalize, quote
 from source_panels import calculate_source_panels
 from source import connect, object_stamp, partitions
 from channels import DERIVED_FIELDS,current_mapper
@@ -34,6 +34,9 @@ LOG = logging.getLogger('live-dash')
 
 class Store:
     def __init__(self, path, settings):
+        self.path = Path(path)
+        self.retention_days = settings.get('retention_days', 1)
+        retention_bounds(self.retention_days)
         self.lock = threading.RLock()
         self.con = duckdb.connect(str(path), config={
             'memory_limit': settings.get('memory_limit', '3GB'),
@@ -52,6 +55,9 @@ class Store:
         self.revision = 0
         self.cache = OrderedDict()
         self.day = ''
+        self.con.execute('CREATE TABLE IF NOT EXISTS retention_state (name VARCHAR PRIMARY KEY, value VARCHAR)')
+        self.con.execute("INSERT INTO retention_state VALUES ('enabled_at',?) ON CONFLICT DO NOTHING", [str(time.time())])
+        self.retention_enabled_at = float(self.con.execute("SELECT value FROM retention_state WHERE name='enabled_at'").fetchone()[0])
         self.roll_day()
         self.enrich_channels()
 
@@ -83,17 +89,25 @@ class Store:
         LOG.info('Channel tags ready in %.2fs (%s host/path pairs)',time.time()-started,dimensions)
 
     def roll_day(self):
-        day, start, _ = bounds()
+        day, start, _ = retention_bounds(self.retention_days)
         with self.lock:
             if day == self.day:
                 return
-            self.con.execute('DELETE FROM requests WHERE _ts < ?', [start])
-            # Only UTC folders intersecting today are relevant, including on rollover.
+            removed = self.con.execute('DELETE FROM requests WHERE _ts < ?', [start]).fetchone()[0]
+            # Preserve inventory for retained UTC folders so restarts cannot
+            # redownload their completed files and duplicate retained requests.
             cutoff = dt.datetime.fromtimestamp(start, dt.timezone.utc).date().isoformat()
             self.con.execute('DELETE FROM objects WHERE partition_day < ?', [cutoff])
             self.day = day
             self.revision += 1
             self.cache.clear()
+            self.con.execute("INSERT INTO retention_state VALUES ('days',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", [str(self.retention_days)])
+            self.con.execute("INSERT INTO retention_state VALUES ('last_cleanup',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", [str(time.time())])
+            self.con.execute("INSERT INTO retention_state VALUES ('last_cleanup_removed',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", [str(removed)])
+            if removed:
+                # Publish the deletion so DuckDB can reuse freed blocks. This is
+                # not a full-file compaction and need not shrink the file size.
+                self.con.execute('CHECKPOINT')
 
     def discover(self, rows):
         if not rows:
@@ -121,20 +135,24 @@ class Store:
               ORDER BY stamp DESC LIMIT ?''', [time.time(), limit]).fetchall()
 
     def publish(self, results):
-        day, start, _ = bounds()
         self.roll_day()
         incoming, successful, failures = [], [], []
         for key, etag, generation, rows, rejected, outside, error in results:
             if error:
                 failures.append((error[:500], time.time() + 90, key, generation))
             else:
-                incoming.extend(r for r in rows if r['_ts'] >= start)
+                incoming.extend(rows)
                 successful.append((key, generation, len(rows), rejected, outside))
                 if rejected:
                     LOG.warning('Rejected %s invalid rows in %s', rejected, key)
             if error:
                 LOG.warning('Will retry %s: %s', key, error)
         with self.lock:
+            # A download can span midnight. Recheck the cutoff while holding
+            # the write lock so an old batch cannot reinsert expired requests.
+            self.roll_day()
+            _, start, end = retention_bounds(self.retention_days)
+            incoming = [r for r in incoming if start <= r['_ts'] < end]
             additions = sorted({k for row in incoming for k in row if not k.startswith('_')} - set(self.fields))
             for field in additions:
                 self.con.execute('ALTER TABLE requests ADD COLUMN ' + quote(field) + ' VARCHAR')
@@ -181,16 +199,26 @@ class Store:
             _, start, _ = bounds()
             result['current_requests'] = self.con.execute(
                 'SELECT count(*) FROM requests WHERE _ts>=? AND _ts<=?', [start,time.time()]).fetchone()[0]
+            retained, oldest, latest = self.con.execute(
+                'SELECT count(*),min(_ts),max(_ts) FILTER(WHERE _ts<=?) FROM requests', [time.time()]).fetchone()
+            _, retained_start, _ = retention_bounds(self.retention_days)
+            result.update(retention_days=self.retention_days, retention_from=retained_start,
+                          retention_enabled_at=self.retention_enabled_at, retained_requests=retained,
+                          oldest_retained_request=oldest, latest_retained_request=latest,
+                          database_bytes=self.path.stat().st_size if self.path.exists() else 0,
+                          last_cleanup=float(self.con.execute("SELECT value FROM retention_state WHERE name='last_cleanup'").fetchone()[0]),
+                          last_cleanup_removed=int(self.con.execute("SELECT value FROM retention_state WHERE name='last_cleanup_removed'").fetchone()[0]))
             return result
 
     def query_range(self, at=None, start=None):
         now = time.time()
         day, midnight, _ = bounds(now)
+        _, retained_start, _ = retention_bounds(self.retention_days, now)
         end = now if at is None else float(at)
         begin = midnight if start is None else float(start)
-        if not (midnight <= begin < end <= now):
-            raise ValueError('Choose a time window within today in IST, ending no later than now.')
-        return day, begin, end
+        if not (math.isfinite(begin) and math.isfinite(end) and retained_start <= begin < end <= now):
+            raise ValueError(f'Choose a time window within the last {self.retention_days} IST calendar days, ending no later than now.')
+        return dt.datetime.fromtimestamp(begin, IST).date().isoformat(), begin, end
 
     def metrics(self, filters, at=None, start=None):
         self.roll_day()
@@ -235,19 +263,20 @@ class Store:
                 while len(self.cache)>32:self.cache.popitem(last=False)
             return self.cache[key]
 
-    def options(self, field, search, filters):
+    def options(self, field, search, filters, at=None, start=None):
+        self.roll_day()
+        _, start, end = self.query_range(at, start)
         with self.lock:
             if field not in self.fields:
                 raise ValueError('Choose an available field.')
             clause, params = filter_sql(filters, self.fields)
-            _, start, _ = bounds()
             column = quote(field)
             rows = self.con.execute(f'''SELECT {column},count(*) AS n FROM requests
-                WHERE _ts >= ? AND _ts <= ? {clause}
+                WHERE _ts >= ? AND _ts < ? {clause}
                 AND {column} IS NOT NULL AND {column} != ''
                 AND contains(lower({column}),lower(?))
                 GROUP BY {column} ORDER BY n DESC LIMIT 100''',
-                [start, time.time(), *params, search[:200]]).fetchall()
+                [start, end, *params, search[:200]]).fetchall()
             return [{'value': value, 'requests': count} for value, count in rows]
 
     def channel_series(self,filters,interval=60,window=0,group='mapped_channel',at=None,start=None):
@@ -398,7 +427,7 @@ class Pipeline:
     def fetch(self, item):
         key, etag, generation = item
         rows, rejected, outside = [], 0, 0
-        _, start, end = bounds()
+        _, start, end = retention_bounds(self.store.retention_days)
         body = None
         try:
             response = self.client.get_object(Bucket=self.bucket, Key=key, IfMatch='"'+etag+'"')

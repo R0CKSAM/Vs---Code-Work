@@ -2,7 +2,7 @@
 (()=>{
  const $=id=>document.getElementById(id),ns='http://www.w3.org/2000/svg';
  const format=n=>new Intl.NumberFormat('en-IN').format(n);
- const time=t=>new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}).format(new Date(t*1000));
+ const time=t=>DashboardRange.time(t);
  const node=(tag,attrs={},text)=>{const el=document.createElementNS(ns,tag);for(const[k,v]of Object.entries(attrs))el.setAttribute(k,String(v));if(text!==undefined)el.textContent=text;return el;};
  let data=null,filters=[],generation=0,controller=null;
  function selected(){const term=$('network-search').value.trim().toLowerCase();return data.groups.filter(row=>!term||[row.name,...row.providers,...row.asns.map(n=>'AS'+n)].some(value=>value.toLowerCase().includes(term)));}
@@ -50,7 +50,7 @@
   filters=JSON.parse(JSON.stringify(nextFilters));const current=++generation;controller?.abort();const active=controller=new AbortController(),timer=setTimeout(()=>active.abort(),60000);$('network-error').hidden=true;
   try{
    const args={filters:JSON.stringify(filters),group:$('network-group').value,window:$('network-window').value};if(end)args.at=String(end);
-   const response=await fetch('/api/networks?'+new URLSearchParams(args),{signal:active.signal}),result=await response.json();if(!response.ok)throw Error(result.error||'Could not load network data.');
+   const response=await fetch('/api/networks?'+new URLSearchParams(DashboardRange.apply(args)),{signal:active.signal}),result=await response.json();if(!response.ok)throw Error(result.error||'Could not load network data.');
    if(current!==generation)return;data=result;render();
   }catch(error){if(current!==generation)return;$('network-error').hidden=false;$('network-error').textContent='Network insights could not refresh. '+(error.name==='AbortError'?'The request timed out.':error.message)+' Use Refresh now to retry. Any displayed values are from the last successful refresh.';}
   finally{clearTimeout(timer);finishLoading();}

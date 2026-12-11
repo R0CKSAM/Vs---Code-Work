@@ -3,7 +3,7 @@
  const $=id=>document.getElementById(id),{node,format}=PanelPlots;
  const specs=[['device-series',4,1,60],['device-series',67,1,300],['session-series',39,2,60],['session-series',69,2,300],['views-series',3,3,60],['views-series',70,6,300],['ip-series',9,4,60],['ip-series',71,4,300],['ipua-series',38,5,60],['ipua-series',72,5,300],['viewership',17,7,60]];
  const source=new Map(GRAFANA_SOURCE_LAYOUT.rows.flatMap(r=>r.panels).map(p=>[p.id,p]));
- const panels=[],time=t=>new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}).format(new Date(t*1000));
+ const panels=[],time=t=>DashboardRange.time(t);
  let data=null,serial=0,controller=null,pending=null,pendingKey='';
  function csv(name,rows){const cell=v=>{let t=String(v??'');if(/^\s*[=+@-]/.test(t))t="'"+t;return '"'+t.replaceAll('"','""')+'"';};const u=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),5000);}
  for(const[group,id,column,step]of specs){
@@ -17,7 +17,7 @@
   const svg=section.querySelector('svg');svg.setAttribute('aria-label',title);const tooltip=section.querySelector('[role=tooltip]');tooltip.id='source-tooltip-'+id;svg.setAttribute('aria-describedby',tooltip.id);
   (id===17?$('source-viewership-minutes'):$('source-'+group)).append(section);
   const p={group,id,column,step,section,svg,tooltip,title,select:section.querySelector('select'),empty:section.querySelector('.chart-empty'),selected:0,visible:[]};panels.push(p);
-  p.select.onchange=()=>draw(p);section.querySelector('button').onclick=()=>csv('STREAM_panel_'+id+'_'+data.day+'.csv',[['time_ist','value','source_panel','provisional'],...points(p).map(v=>[data.day+' '+time(v[0]),v[column],id,v[0]+step>data.to_ts_exclusive-300])]);
+  p.select.onchange=()=>draw(p);section.querySelector('button').onclick=()=>csv('STREAM_panel_'+id+'_'+data.day+'.csv',[['time_ist','value','source_panel','provisional'],...points(p).map(v=>[DashboardRange.timestamp(v[0]),v[column],id,v[0]+step>DashboardRange.now()-300])]);
   section.querySelector('details').ontoggle=()=>table(p);svg.onkeydown=e=>{if(e.key==='Escape')ChartHover.hide(tooltip);else if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();inspect(p,e.key==='Home'?0:e.key==='End'?p.visible.length-1:p.selected+(e.key==='ArrowRight'?1:-1));}};
   svg.onfocus=()=>inspect(p,p.selected);svg.onblur=()=>ChartHover.hide(tooltip);svg.onpointerleave=()=>ChartHover.hide(tooltip);
   new ResizeObserver(()=>{if(data)draw(p);}).observe(section.querySelector('.source-series-plot'));
@@ -26,7 +26,7 @@
  function inspect(p,index){
   if(!data||!p.visible?.length)return;p.selected=Math.max(0,Math.min(p.visible.length-1,index));const v=p.visible[p.selected],x=p.x(v[0]),y=p.y(v[p.column]);
   const cursor=p.svg.querySelector('.source-cursor');cursor.setAttribute('x1',x);cursor.setAttribute('x2',x);cursor.style.opacity=1;
-  p.tooltip._clearHighlight=()=>{cursor.style.opacity=0;};ChartHover.show(p.tooltip,{title:time(v[0])+' IST',value:format(v[p.column],p.column===7?1:0),label:p.title, note:v[0]+p.step>data.to_ts_exclusive-300?'Provisional · recent S3 logs may still arrive':''},ChartHover.point(p.svg,x,y));
+  p.tooltip._clearHighlight=()=>{cursor.style.opacity=0;};ChartHover.show(p.tooltip,{title:time(v[0])+' IST',value:format(v[p.column],p.column===7?1:0),label:p.title, note:v[0]+p.step>DashboardRange.now()-300?'Provisional · recent S3 logs may still arrive':''},ChartHover.point(p.svg,x,y));
  }
  function draw(p){
   if(!data)return;const values=points(p),svg=p.svg,width=Math.max(320,svg.parentElement.clientWidth),height=230,left=56,right=20,top=20,bottom=35;
@@ -56,11 +56,11 @@
  }
  $('popular-csv').onclick=()=>csv('STREAM_popular_content_'+data.day+'.csv',[['content_title','unique_ips','unique_devices','session_ids','views'],...data.content.map(r=>[r.title,r.ips,r.devices,r.sessions,r.views])]);
  async function refresh(filters,end){
-  const key=JSON.stringify([filters,end]);if(pending&&pendingKey===key)return pending;
+  const key=JSON.stringify([filters,end,DashboardRange.key()]);if(pending&&pendingKey===key)return pending;
   const current=++serial;controller?.abort();const active=controller=new AbortController();pendingKey=key;
   const timer=setTimeout(()=>active.abort(),60000);
   const groups=['device-series','session-series','views-series','ip-series','ipua-series','viewership'].map(id=>$('view-'+id)).filter(s=>s.open),releases=groups.map(s=>DashboardLoading.begin('Loading graph parameters',s));
-  pending=(async()=>{try{const q={filters:JSON.stringify(filters)};if(end)q.at=end;const r=await fetch('/api/source-panels?'+new URLSearchParams(q),{signal:active.signal}),value=await r.json();if(!r.ok)throw Error(value.error||'Could not load source panels');if(current!==serial)return;data=value;for(const el of document.querySelectorAll('.source-panel-error'))el.remove();render();}catch(e){if(current!==serial)return;for(const s of groups){let error=s.querySelector('.source-panel-error');if(!error){error=document.createElement('p');error.className='error source-panel-error';s.querySelector('.section-content').prepend(error);}error.textContent='Could not refresh graph parameters. '+(e.name==='AbortError'?'Request timed out.':e.message)+' Use Refresh now to retry.'+(data?' Values shown are from the last successful refresh.':'');}}finally{clearTimeout(timer);for(const release of releases)release();if(current===serial)pending=null;}})();return pending;
+  pending=(async()=>{try{const q={filters:JSON.stringify(filters)};if(end)q.at=end;const r=await fetch('/api/source-panels?'+new URLSearchParams(DashboardRange.apply(q)),{signal:active.signal}),value=await r.json();if(!r.ok)throw Error(value.error||'Could not load source panels');if(current!==serial)return;data=value;for(const el of document.querySelectorAll('.source-panel-error'))el.remove();render();}catch(e){if(current!==serial)return;for(const s of groups){let error=s.querySelector('.source-panel-error');if(!error){error=document.createElement('p');error.className='error source-panel-error';s.querySelector('.section-content').prepend(error);}error.textContent='Could not refresh graph parameters. '+(e.name==='AbortError'?'Request timed out.':e.message)+' Use Refresh now to retry.'+(data?' Values shown are from the last successful refresh.':'');}}finally{clearTimeout(timer);for(const release of releases)release();if(current===serial)pending=null;}})();return pending;
  }
  function invalidate(){serial++;controller?.abort();pending=null;data=null;for(const p of panels){p.visible=[];ChartHover.hide(p.tooltip);p.svg.replaceChildren();p.empty.hidden=false;p.empty.textContent='Updating for your filters...';p.section.querySelector('.source-series-summary').textContent='';p.section.querySelector('tbody').replaceChildren();p.section.querySelector('button').disabled=true;}for(const[,key]of statSpecs)$('source-stat-'+key).textContent='…';$('popular-rows').replaceChildren();$('popular-note').textContent='Updating for your filters...';$('popular-csv').disabled=true;}
  window.GrafanaPanels={refresh,invalidate};

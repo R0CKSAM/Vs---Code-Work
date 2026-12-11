@@ -330,3 +330,6 @@ body.dashboard-body{
  .dashboard-body .dashboard-shell #filter-panel #value{font-size:16px}
  .dashboard-body .dashboard-shell #filter-panel .chip button{height:30px;min-height:30px}
 }
+
+/* Rolling date-range controls follow the existing compact Grafana toolbar. */
+.dashboard-range-tools{position:relative;display:flex;align-items:center;gap:6px}.dashboard-range-tools select{min-width:132px;color-scheme:dark}.custom-range{position:absolute;right:0;top:calc(100% + 8px);z-index:100;background:#181b1f;border:1px solid #454b54;border-radius:5px;padding:12px;box-shadow:0 8px 24px #0006;display:flex;gap:8px;align-items:end}.custom-range[hidden]{display:none}.custom-range label{display:grid;gap:5px;font-size:12px}.custom-range input{color-scheme:dark;min-width:130px}.range-note{margin:8px 0;padding:8px 12px;background:#332b16;border:1px solid #806320;color:#ffe7a5;font-size:12px;border-radius:4px}.retention-info{max-width:100%;line-height:1.5}@media(max-width:600px){.custom-range{position:fixed;left:12px;right:12px;top:110px;flex-wrap:wrap}.custom-range input{min-width:120px}.dashboard-range-tools select{min-width:115px}}

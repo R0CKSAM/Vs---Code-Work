@@ -87,7 +87,7 @@ def calculate_vod(con, start, end, filters, allowed, catalogue, search='', categ
     return {'content': content[:500], 'categories': categories, 'total': total,
             'videos': sum(bool(r['video_key']) for r in content), 'matched_rows': len(content),
             'truncated': len(content) > 500, 'from_ts': start, 'to_ts_exclusive': end,
-            'scope': 'Today in IST; main filters apply. Catalogue persists across days; request history is today only.',
+            'scope': 'Selected IST time range; main filters apply. Catalogue persists independently of request retention.',
             'definitions': 'Views = successful master/index/main/playlist.m3u8 requests, not confirmed starts. '
                 'Watch hours = successful TS requests x 6 seconds; actual segment duration is not yet verified. '
                 'Retries and partial/ABR transfers can inflate estimates. Unique IPs are not verified people and are not additive. '

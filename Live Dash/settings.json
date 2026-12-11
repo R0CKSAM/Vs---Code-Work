@@ -2,6 +2,7 @@
   "remote": "veto:veto-stream-logs/veto-stream-logs",
   "port": 8788,
   "refresh_seconds": 30,
+  "retention_days": 7,
   "discovery_seconds": 30,
   "download_workers": 16,
   "listing_workers": 4,

@@ -59,7 +59,7 @@ def create_app(root,store,pipeline,access,settings,offline=False,catalogue_path=
     cache=AnalyticsCache()
     hosts={'127.0.0.1','localhost',*settings.get('allowed_hosts',[])}
     networks=[ipaddress.ip_network(v) for v in settings.get('allowed_networks',['127.0.0.0/8','::1/128'])]
-    assets={'grafana-layout.js','panel-plots.js','source-panels.js','dashboard-theme.css','app.js','chart.js','channel-charts.js','geo-charts.js','client-charts.js','network-charts.js','vod.js','style.css','auth.js','login.js','admin.js','veto-logo.png'}
+    assets={'range.js','grafana-layout.js','panel-plots.js','source-panels.js','dashboard-theme.css','app.js','chart.js','channel-charts.js','geo-charts.js','client-charts.js','network-charts.js','vod.js','style.css','auth.js','login.js','admin.js','veto-logo.png'}
 
     def page(name):return Response((web/name).read_bytes(),content_type='text/html; charset=utf-8')
     def body():
@@ -249,7 +249,7 @@ def create_app(root,store,pipeline,access,settings,offline=False,catalogue_path=
             if kind=='options':
                 field=args.get('field','')
                 if field in SENSITIVE_FIELDS:raise AccessError('That field is not available in the dashboard.')
-                return {'values':store.options(field,args.get('search',''),filters)}
+                return {'values':store.options(field,args.get('search',''),filters,at,start)}
             raise AccessError('Not found.',404)
         catalogue_version=(catalogue.status()['last_import'] or {}).get('id',0) if kind=='vod' else 0
         key=(bounds()[0],kind,tuple(sorted(args.items())),str(at),catalogue_version)

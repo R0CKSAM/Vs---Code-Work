@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
  const $=id=>document.getElementById(id),ns='http://www.w3.org/2000/svg';
- const time=t=>new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}).format(new Date(t*1000));
+ const time=t=>DashboardRange.time(t);
  const format=(n,minutes=false)=>new Intl.NumberFormat('en-IN',{maximumFractionDigits:minutes?1:0}).format(n);
  const specs=[{id:'playtime',title:'Playtime by Channel',column:2,total:'total_minutes',unit:'mins',description:'Estimated playtime minutes in each interval · 6 seconds per eligible TS request.'},
               {id:'channel-users',title:'Total Users (Based on Uniq IP)',column:1,total:'total_users',unit:'IPs',description:'Unique IPs per channel in each interval. Legend totals are deduplicated across the selected range.'}];
@@ -123,7 +123,7 @@
   $('channel-series-error').hidden=true;
   try{
    const query={filters:JSON.stringify(filters),interval:$('channel-interval').value,window:$('channel-window').value,group:$('channel-group').value};if(end)query.at=String(end);
-   const response=await fetch('/api/channel-series?'+new URLSearchParams(query),{signal:activeController.signal}),result=await response.json();
+   const response=await fetch('/api/channel-series?'+new URLSearchParams(DashboardRange.apply(query)),{signal:activeController.signal}),result=await response.json();
    if(!response.ok)throw Error(result.error||'Channel data could not be loaded.');
    if(current!==generation)return;data=result;render();
   }catch(error){if(current!==generation)return;$('channel-series-error').hidden=false;$('channel-series-error').textContent='Channel charts could not refresh. '+(error.name==='AbortError'?'The request timed out.':error.message)+' Use Refresh now to retry. Displayed data may be from the previous successful refresh.';}
@@ -134,7 +134,7 @@
  const csvCell=v=>{let text=String(v??'');if(/^\s*[=+\-@]/.test(text))text="'"+text;return '"'+text.replaceAll('"','""')+'"';};
  $('channel-export').onclick=()=>{
   if(!data)return;const lines=[['interval_start_ist','channel','unique_ips','estimated_playtime_minutes','requests','provisional_recent_logs','partial_interval'].map(csvCell).join(',')];
-  for(const c of data.channels)for(const p of c.points)lines.push([data.day+' '+time(p[0]),c.name,p[1],p[2],p[3],p[0]+data.interval_seconds>data.to_ts_exclusive-300,p[0]<data.from_ts||p[0]+data.interval_seconds>data.to_ts_exclusive].map(csvCell).join(','));
+  for(const c of data.channels)for(const p of c.points)lines.push([DashboardRange.timestamp(p[0]),c.name,p[1],p[2],p[3],p[0]+data.interval_seconds>DashboardRange.now()-300,p[0]<data.from_ts||p[0]+data.interval_seconds>data.to_ts_exclusive].map(csvCell).join(','));
   const blob=new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`STREAM_channels_${data.day}_${data.interval_seconds/60}min.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
  };
  window.ChannelCharts={refresh,invalidate};

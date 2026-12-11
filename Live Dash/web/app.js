@@ -4,8 +4,8 @@ const definitions = [
  ['devices','Total Users','Device ID · app data','','Distinct devices with an ID'],
  ['sessions','Total Sessions','Session ID · app data','','Distinct app session IDs'],
  ['ips','Total Users','Unique IP','','Distinct client IP addresses'],
- ['new_devices','Total New Users','Device ID · app data','','One app session today'],
- ['returning_devices','Total Returning Users','Device ID · app data','','More than one app session today'],
+ ['new_devices','Total New Users','Device ID · app data','','One app session in selected period'],
+ ['returning_devices','Total Returning Users','Device ID · app data','','More than one app session in selected period'],
  ['ip_ua_sessions','Total Sessions','Unique IP + User Agent','','Distinct IP and UA pairs'],
  ['views','Total Views','Master manifest requests','','All matching HTTP statuses'],
  ['hours','Total Session Duration','Estimated from 6-second TS requests','hours','Numbered TS segments · all HTTP statuses'],
@@ -122,7 +122,9 @@ function renderDuration(m){
  const note=node.parentElement.querySelector('.note');note.textContent=all?'Numbered TS segments · all HTTP statuses':'Numbered TS segments · HTTP 200 / 206';
  note.title='Estimated at six seconds per matching numbered .ts request. The HTTP selection applies to this KPI and respects the dashboard filters.';
 }
+const querySignature=()=>JSON.stringify([filters,DashboardRange.key()]);
 async function api(path,query={}){
+ if(['/api/metrics','/api/options'].includes(path))DashboardRange.apply(query);
  const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),60000);
  try{const response=await fetch(path+'?'+new URLSearchParams(query),{signal:controller.signal});
  const data=await response.json(); if(!response.ok)throw new Error(data.error||'Request failed');return data;
@@ -138,7 +140,9 @@ function renderStatus(s,m){
    const opt=document.createElement('option');opt.value=field;opt.textContent=labels[field]||field;select.append(opt);
   }fieldsLoaded=true;loadOptions();
  }
- const lag=m.latest_request ? s.server_time-m.latest_request:null;
+ DashboardRange.update(s,m);
+ const latest=s.latest_retained_request??m.latest_request;
+ const lag=latest ? s.server_time-latest:null;
  const scanAge=s.last_scan ? s.server_time-s.last_scan:Infinity;
  const failed=s.last_scan_ok===false||s.failed_files>0||s.rejected_rows>0||!!s.ingest_error;
  const stale=lag!==null&&lag>600;
@@ -149,18 +153,18 @@ function renderStatus(s,m){
  $('pipeline-status').dataset.severity=failed?'error':stale?'delayed':'normal';
  if(failed)$('pipeline-status').open=true;
  $('progress').textContent=`${fmt(s.processed_files)} / ${fmt(s.discovered_files)} files processed · ${fmt(s.pending_files)} pending${s.listing?' · scanning S3…':''}${s.failed_files?' · '+fmt(s.failed_files)+' need retry':''}${s.rejected_rows?' · '+fmt(s.rejected_rows)+' invalid rows':''}. ${s.backfill_complete?'All files from the last completed scan processed.':'Initial / late-file totals may be partial.'}`;
- $('watermark').textContent='Latest request: '+clock(m.latest_request)+(lag!==null?' · '+fmt(Math.max(0,lag/60),1)+' min behind':'');
- $('scope').textContent='Today · '+s.day+' · 00:00 IST to now'+(filters.length?' · '+filters.length+' active filter'+(filters.length>1?'s':''):' · All channels');
+ $('watermark').textContent='Latest request: '+clock(latest)+(lag!==null?' · '+fmt(Math.max(0,lag/60),1)+' min behind':'');
+ $('scope').textContent=DashboardRange.label()+' · '+DashboardRange.timestamp(m.from_ts)+' to '+DashboardRange.timestamp(m.to_ts_exclusive)+' IST'+(filters.length?' · '+filters.length+' active filter'+(filters.length>1?'s':''):' · All channels');
  $('matched').textContent=fmt(m.matched_requests)+' matching requests';
  $('source-table-ips').textContent=fmt(m.ips);$('source-table-sessions').textContent=fmt(m.ip_ua_sessions);
  const messages=[s.scan_error,s.ingest_error,s.failed_files?'Some files failed to load and will retry automatically. Totals may be incomplete.':'',s.rejected_rows?'Some log rows could not be parsed. See logs/live-dash.log.':''].filter(Boolean);
  showError(messages.join(' '));
  for(const [key,,,unit] of definitions){
   const node=$(key);
-  setKpiNumber(node,!s.current_requests&&!s.backfill_complete?'—':m[key]===null?'N/A':fmt(m[key],key==='hours'||key==='avg_minutes'?2:0));
+  setKpiNumber(node,!(s.retained_requests??s.current_requests)&&!s.backfill_complete?'—':m[key]===null?'N/A':fmt(m[key],key==='hours'||key==='avg_minutes'?2:0));
   if(unit&&m.matched_requests>0&&m[key]!==null){const span=document.createElement('span');span.className='unit';span.textContent=unit;node.append(span);}
  }
- durationEmpty=!s.current_requests&&!s.backfill_complete;renderDuration(m);
+ durationEmpty=!(s.retained_requests??s.current_requests)&&!s.backfill_complete;renderDuration(m);
  const averageNote=$('avg_minutes').parentElement.querySelector('.note');
  averageNote.textContent=m.eligible_segments?'Channel-name coverage: '+fmt(m.segments_with_channel_name/m.eligible_segments*100,2)+'% of eligible segments':'No eligible channel segments loaded';
  const limited=m.eligible_segments>0&&m.segments_with_channel_name/m.eligible_segments<.95;
@@ -172,10 +176,10 @@ function renderStatus(s,m){
 async function refresh(){
  if(busy)return;busy=true;document.body.classList.add('busy');$('refresh').disabled=true;
  const finishLoading=DashboardLoading.begin('Updating your dashboard',lastData?$('view-overview'):null);
- const serial=++requestSerial, snapshot=JSON.stringify(filters);
+ const serial=++requestSerial, snapshot=querySignature(),filterSnapshot=JSON.stringify(filters);
  try{
-  const m=await api('/api/metrics',{filters:snapshot});const s=await api('/api/status');
-  if(serial!==requestSerial||snapshot!==JSON.stringify(filters))return;
+  const m=await api('/api/metrics',{filters:filterSnapshot});const s=await api('/api/status');
+  if(serial!==requestSerial||snapshot!==querySignature())return;
   renderStatus(s,m);
   finishLoading(); // Charts have their own section feedback; keep the page usable.
   await refreshSections(m.to_ts_exclusive);
@@ -184,7 +188,7 @@ async function refresh(){
   $('state').textContent='Could not refresh · displayed values may be old';$('dot').className='status-dot bad';document.body.classList.add('stale');
  }finally{
   busy=false;document.body.classList.remove('busy');$('refresh').disabled=false;finishLoading();
-  if(snapshot!==JSON.stringify(filters)){reopenedSections.clear();refresh();}
+  if(snapshot!==querySignature()){reopenedSections.clear();refresh();}
   else if(reopenedSections.size){const names=[...reopenedSections];reopenedSections.clear();refreshSections(lastData?.to_ts_exclusive,names).catch(e=>showError(e.message));}
  }
 }
@@ -230,7 +234,7 @@ function filtersChanged(){
  lastData=null;durationEmpty=true;
  for(const id of ['source-table-ips','source-table-sessions'])$(id).textContent='…';
  $('matched').textContent='Updating for your filters…';
- $('scope').textContent='Today · Updating '+filters.length+' active filters';
+ $('scope').textContent=DashboardRange.label()+' · Updating '+filters.length+' active filters';
  window.GrafanaPanels.invalidate(filters);
  window.ChannelCharts.invalidate(filters);
  window.GeoCharts.invalidate(filters);
@@ -241,11 +245,11 @@ function filtersChanged(){
 }
 async function loadOptions(){
  if(!fieldsLoaded||$('value').disabled)return;
- const serial=++optionSerial,field=$('field').value,search=$('value').value;
+ const serial=++optionSerial,field=$('field').value,search=$('value').value,rangeKey=DashboardRange.key();
  valueMenu.setStatus('Loading…',true);
  try{
   const data=await api('/api/options',{field,search,filters:JSON.stringify(filters.filter(f=>f.field!==field))});
-  if(serial!==optionSerial||field!==$('field').value||search!==$('value').value)return;
+  if(serial!==optionSerial||rangeKey!==DashboardRange.key()||field!==$('field').value||search!==$('value').value)return;
   valueMenu.setItems(data.values.map(item=>({value:item.value,label:String(item.value)})));
  }catch(e){if(serial===optionSerial)valueMenu.setStatus('Suggestions unavailable. Enter a value.');}
 }
@@ -299,6 +303,7 @@ $('refresh-interval').onchange=()=>{
  renderRefreshControls();scheduleRefresh();
 };
 document.addEventListener('visibilitychange',()=>{scheduleRefresh();if(!document.hidden&&running&&sessionReady)refresh();});
+window.addEventListener('dashboard-range-change',()=>{++optionSerial;filtersChanged();loadOptions();});
 renderRefreshControls();
 const finishOpening=DashboardLoading.begin('Opening your dashboard');
 Session.ready.then(async()=>{sessionReady=true;scheduleRefresh();jumpToSection(location.hash.slice(1),{scroll:!!location.hash});finishOpening();await refresh();}).catch(()=>{

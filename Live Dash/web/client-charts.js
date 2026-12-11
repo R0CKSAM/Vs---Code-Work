@@ -2,7 +2,7 @@
 (()=>{
  const $=id=>document.getElementById(id),ns='http://www.w3.org/2000/svg';
  const format=n=>new Intl.NumberFormat('en-IN').format(n);
- const time=t=>new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}).format(new Date(t*1000));
+ const time=t=>DashboardRange.time(t);
  const node=(tag,attrs={},text)=>{const el=document.createElementNS(ns,tag);for(const [key,value]of Object.entries(attrs))el.setAttribute(key,String(value));if(text!==undefined)el.textContent=text;return el;};
  let data=null,filters=[],generation=0,controller=null;
  function hideTips(){for(const id of ['platform-devices','os-devices','platform-ips','os-ips'])ChartHover.hide($(id+'-panel').querySelector('.geo-card-tooltip'));}
@@ -30,7 +30,7 @@
   $('client-error').hidden=true;
   try{
    const args={filters:JSON.stringify(filters),window:$('client-window').value};if(end)args.at=String(end);
-   const response=await fetch('/api/clients?'+new URLSearchParams(args),{signal:active.signal}),result=await response.json();if(!response.ok)throw Error(result.error||'Could not load platform and OS data.');
+   const response=await fetch('/api/clients?'+new URLSearchParams(DashboardRange.apply(args)),{signal:active.signal}),result=await response.json();if(!response.ok)throw Error(result.error||'Could not load platform and OS data.');
    if(current!==generation)return;data=result;render();
   }catch(error){if(current!==generation)return;$('client-error').hidden=false;$('client-error').textContent='Platform and OS charts could not refresh. '+(error.name==='AbortError'?'Request timed out.':error.message)+' Use Refresh now to retry. Displayed values are from the last successful refresh.';}
   finally{clearTimeout(timer);finishLoading();}

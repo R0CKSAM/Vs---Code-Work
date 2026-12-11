@@ -35,6 +35,14 @@ def bounds(now=None):
     return moment.date().isoformat(), start.timestamp(), (start + dt.timedelta(days=1)).timestamp()
 
 
+def retention_bounds(days=7, now=None):
+    """IST calendar-day retention, including the current day."""
+    if isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= 31:
+        raise ValueError('Retention must be between 1 and 31 calendar days.')
+    day, start, end = bounds(now)
+    return day, start - (days - 1) * 86400, end
+
+
 def quote(name):
     return '"' + name.replace('"', '""') + '"'
 
