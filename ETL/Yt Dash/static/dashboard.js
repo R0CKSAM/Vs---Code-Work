@@ -330,39 +330,28 @@ function prepareChannelShareFrame(canvas, frame) {
 
 const shareSliceLabels = {
   id: "shareSliceLabels",
+  beforeDatasetsDraw(chart, _args, { colors }) {
+    const {ctx} = chart;
+    ctx.save();
+    chart.getDatasetMeta(0).data.forEach((arc, index) => {
+      const {x, y, outerRadius, startAngle, endAngle} = arc;
+      if (!outerRadius || endAngle <= startAngle) return;
+      const depth = Math.max(3, Math.min(7, outerRadius * .055));
+      ctx.beginPath();
+      ctx.moveTo(x, y + depth);
+      ctx.arc(x, y + depth, outerRadius, startAngle, endAngle);
+      ctx.closePath();
+      ctx.fillStyle = colors[index];
+      ctx.fill();
+      ctx.fillStyle = "rgba(21, 16, 30, .34)";
+      ctx.fill();
+    });
+    ctx.restore();
+  },
   afterDatasetsDraw(chart, _args, { percentages }) {
     const {ctx} = chart;
     const arcs = chart.getDatasetMeta(0).data;
-    const {x: centerX, y: centerY, outerRadius: rim} = arcs[0] ?? {};
-    if (!rim) return;
-    const outside = {left: [], right: []};
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(centerX, centerY, rim - 1, 0, Math.PI * 2);
-    ctx.clip();
-    const glass = ctx.createLinearGradient(centerX, centerY - rim, centerX, centerY + rim);
-    glass.addColorStop(0, "rgba(255, 255, 255, .27)");
-    glass.addColorStop(.48, "rgba(255, 255, 255, .05)");
-    glass.addColorStop(.7, "rgba(29, 21, 43, .07)");
-    glass.addColorStop(1, "rgba(29, 21, 43, .27)");
-    ctx.fillStyle = glass;
-    ctx.fillRect(centerX - rim, centerY - rim, rim * 2, rim * 2);
-
-    const reflection = ctx.createLinearGradient(centerX, centerY - rim, centerX, centerY + rim * .25);
-    reflection.addColorStop(0, "rgba(255, 255, 255, .44)");
-    reflection.addColorStop(.55, "rgba(255, 255, 255, .15)");
-    reflection.addColorStop(1, "rgba(255, 255, 255, 0)");
-    ctx.fillStyle = reflection;
-    ctx.beginPath();
-    ctx.ellipse(centerX - rim * .12, centerY - rim * .61, rim * 1.03, rim * .64, -.20, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "rgba(255, 255, 255, .54)";
-    ctx.lineWidth = 1.25;
-    ctx.beginPath();
-    ctx.arc(centerX, centerY, rim - 2, Math.PI * 1.06, Math.PI * 1.88);
-    ctx.stroke();
-    ctx.restore();
-
+    if (!arcs[0]?.outerRadius) return;
     ctx.save();
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -373,9 +362,11 @@ const shareSliceLabels = {
       const angle = startAngle + sweep / 2;
       const dx = Math.cos(angle);
       const dy = Math.sin(angle);
-      const radius = outerRadius * .60;
+      const narrow = sweep < Math.PI / 5;
+      const radius = outerRadius * (narrow ? .77 : .60);
       const label = percentages[index];
-      const size = Math.max(11, Math.min(24, outerRadius * .18));
+      const size = narrow ? Math.max(9, Math.min(13, outerRadius * .105))
+        : Math.max(11, Math.min(24, outerRadius * .18));
       ctx.font = `800 ${size}px system-ui, sans-serif`;
       const halfWidth = ctx.measureText(label).width / 2 + 3;
       const halfHeight = size / 2 + 2;
@@ -385,13 +376,7 @@ const shareSliceLabels = {
         return Math.abs(Math.atan2(across, along)) < sweep / 2
           && Math.hypot(along, across) < outerRadius - 3;
       }));
-      if (!fits) {
-        outside[dx < 0 ? "left" : "right"].push({
-          label, x: x + dx * (outerRadius - 4), y: y + dy * (outerRadius - 4),
-          bendX: x + dx * (outerRadius + 7), bendY: y + dy * (outerRadius + 7),
-        });
-        return;
-      }
+      if (!fits && !narrow) return;
       const left = x + dx * radius;
       const top = y + dy * radius;
       ctx.save();
@@ -402,32 +387,6 @@ const shareSliceLabels = {
       ctx.fillText(label, left, top);
       ctx.restore();
     });
-    ctx.font = "750 11px system-ui, sans-serif";
-    for (const [side, labels] of Object.entries(outside)) {
-      const left = side === "left";
-      const gap = 15;
-      labels.sort((a, b) => a.bendY - b.bendY);
-      let previous = 8 - gap;
-      labels.forEach((point, index) => {
-        const lastY = chart.height - 8 - (labels.length - 1 - index) * gap;
-        const y = Math.min(lastY, Math.max(previous + gap, point.bendY));
-        previous = y;
-        const rail = centerX + (left ? -1 : 1) * (rim + 10);
-        ctx.strokeStyle = "#756d81";
-        ctx.fillStyle = "#31283f";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(point.x, point.y);
-        ctx.lineTo(point.bendX, point.bendY);
-        ctx.lineTo(rail, y);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(point.x, point.y, 2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.textAlign = left ? "right" : "left";
-        ctx.fillText(point.label, rail + (left ? -3 : 3), y);
-      });
-    }
     ctx.restore();
   },
 };
@@ -452,29 +411,30 @@ async function refreshChannelShare(params, request) {
     }
     const colors = slices.map(row => channelColor(row.key, row.name));
     const percentages = slices.map(row => sharePercent.format(row.count / data.total));
-    const labels = slices.map((row, index) => row.name + " · " + percentages[index]);
+    const positiveCount = slices.filter(row => row.count > 0).length;
+    const minimumAngle = Math.min(18, 144 / positiveCount);
+    // Reserve room for small labels, then divide the remaining angle by actual share.
+    const displayAngles = slices.map(row => row.count > 0
+      ? minimumAngle + (360 - minimumAngle * positiveCount) * row.count / data.total : 0);
     const timestamp = formatChartTime(data.date + "T" + data.time);
     statusLine.textContent = timestamp + " · " + format(data.total) + " across " + slices.length + " channels shown";
     const canvas = el("channelShareChart");
     const frame = el("channelShareFrame");
     const legend = prepareChannelShareFrame(canvas, frame);
-    canvas.setAttribute("aria-label", "Channel share pie chart at " + timestamp);
+    canvas.setAttribute("aria-label", "Channel share pie chart at " + timestamp + ". Small slices are widened for readability.");
     frame.hidden = false;
     channelShareChart = new Chart(canvas, {
       type: "pie",
       plugins: [shareSliceLabels],
-      data: {labels, datasets: [{data: slices.map(row => row.count),
-        backgroundColor: colors, hoverBackgroundColor: colors,
-        borderColor: "rgba(49, 40, 63, .65)", hoverBorderColor: "rgba(49, 40, 63, .65)",
-        borderWidth: 1.15, hoverBorderWidth: 1.15, hoverOffset: 0}]},
+      data: {labels: slices.map(row => row.name), datasets: [{data: displayAngles,
+        backgroundColor: colors, borderColor: "rgba(49, 40, 63, .65)", borderWidth: 1.15}]},
       options: {
-        responsive: true, maintainAspectRatio: false, animation: false,
-        layout: {padding: {left: 48, right: 48, top: 14, bottom: 14}},
+        responsive: true, maintainAspectRatio: false, animation: false, events: [],
+        layout: {padding: 14},
         plugins: {
           legend: {display: false},
-          shareSliceLabels: {percentages},
-          tooltip: {displayColors: false, backgroundColor: "#332b42", cornerRadius: 8, padding: 10,
-            callbacks: {title: () => "", label: item => labels[item.dataIndex] + " · " + format(item.raw) + " viewers"}},
+          shareSliceLabels: {percentages, colors},
+          tooltip: {enabled: false},
         },
       },
     });
