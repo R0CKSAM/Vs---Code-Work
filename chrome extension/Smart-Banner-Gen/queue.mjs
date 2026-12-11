@@ -11,6 +11,8 @@ export function resolveChatTab(tabs,preferredId,path){
 }
 export function completionMessage(jobs) {
   const skipped = jobs.filter(j => j.status === 'skipped').length;
+  const review=jobs.filter(j=>j.manualReview).length;
+  if(review)return `Queue finished: ${jobs.length-skipped} formats ready; ${review} formats need Manual Review${skipped>review?`; ${skipped-review} other formats skipped`:''}. Policy-refused images are excluded from automatic retries.`;
   return skipped
     ? `Queue finished: ${jobs.length - skipped} formats ready; ${skipped} skipped. Use Retry skipped to queue them again. Review artwork before publishing.`
     : 'All formats are saved. Review text, faces and branding before publishing.';
@@ -42,7 +44,7 @@ export function retrySkipped(state) {
   if (state.pending) throw Error('Finish or skip the current checkpoint before retrying skipped images.');
   let count = 0;
   const jobs = state.jobs.map(job => {
-    if (job.status !== 'skipped') return job;
+    if (job.status !== 'skipped' || job.manualReview) return job;
     count++;
     const next = {...job, status:'queued', note:'Queued again after skipping; previous reason remains in history.'};
     delete next.token;

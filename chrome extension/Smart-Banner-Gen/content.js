@@ -145,7 +145,7 @@
       if(m.type==='BANNER_POLL') return poll(m);
       if(m.type==='BANNER_ASSET') return {dataUrl:await asset(m.url)};
       if(m.type==='BANNER_CANCEL'){cancelled=true;return {};}
-      return {version:'1.4.1',draftLength:text(editor()).length,attachments:editor()?all('img',scope(editor())).filter(visible).length:0,draftToken:/Smart Banner Gen job ([a-zA-Z0-9-]+)/.exec(text(editor()))?.[1]||'',ready:!!editor(),clean:!!editor()&&!text(editor())&&!all('img',scope(editor())).some(visible),idle:idle(),working};
+      return {version:'1.4.2',draftLength:text(editor()).length,attachments:editor()?all('img',scope(editor())).filter(visible).length:0,draftToken:/Smart Banner Gen job ([a-zA-Z0-9-]+)/.exec(text(editor()))?.[1]||'',ready:!!editor(),clean:!!editor()&&!text(editor())&&!all('img',scope(editor())).some(visible),idle:idle(),working};
     })().then(result=>reply({ok:true,...result}),error=>reply({ok:false,error:error.message}));return true;
   });
 })();

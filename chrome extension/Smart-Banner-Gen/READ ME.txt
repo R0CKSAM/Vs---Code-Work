@@ -1,4 +1,4 @@
-SMART BANNER GEN 1.4.1
+SMART BANNER GEN 1.4.2
 
 SKIP UPDATE VERIFIED — 7 DECEMBER 2026
 Ten core/queue/download checks pass. Chrome fixture checks pass for format/image
@@ -296,3 +296,6 @@ including the two source passes), with no generation or PNG re-encoding.
 Exact generated PNG bytes matched saved bytes. Live ChatGPT speed still depends
 on the service, account limits, and network; this is not an end-to-end speed claim.
 Run: python tests/performance_browser_check.py
+
+POLICY REFUSAL AUTO-SKIP — 11 DECEMBER 2026
+Clear policy refusals on a finished, job-linked response with no image are automatically skipped. The source is copied and byte-verified in Category/Manual Review before its original is removed. A durable marker excludes the key from future scans even if Windows prevents removal. Remaining unsaved sizes of the same source are skipped; completed outputs stay unchanged. Manual Review entries are not included in Retry skipped. Other errors and quota limits still pause for attention. To retry deliberately, move the source back and remove its entry from Manual Review/_manual-review.json, then rescan. Pause current queues before reloading the extension and ChatGPT tab.

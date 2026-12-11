@@ -1,6 +1,7 @@
 import {SIZES,sizeFolder,stem,isSource,promptFor,correctionPrompt,MAX_CORRECTIONS} from './core.mjs';
 import {nextJob,completionMessage,skipCurrent,retrySkipped,resolveChatTab} from './queue.mjs';
 import {queueKey,queueLock,validQueueId,queueSummary,RunCoordinator} from './batches.mjs';
+import {policyRefusal,isReviewFolder,reviewKeys,quarantineSource} from './policy-review.mjs';
 const $=id=>document.getElementById(id);
 const queueId=new URL(location.href).searchParams.get('queue')||'default';
 if(!validQueueId(queueId))throw Error('Invalid folder queue.');
@@ -41,8 +42,9 @@ function render(){
   $('skip').disabled=!controller||active||busy||looping||!current;
   $('skipScope').disabled=active||busy||looping||!current;
   $('skipReason').disabled=active||busy||looping||!current;
-  $('retrySkipped').disabled=!controller||active||busy||looping||!!state.pending||!skipped;
-  $('retrySkipped').textContent=`Retry skipped${skipped?' ('+skipped+')':''}`;
+  const retryable=state.jobs.filter(j=>j.status==='skipped'&&!j.manualReview).length;
+  $('retrySkipped').disabled=!controller||active||busy||looping||!!state.pending||!retryable;
+  $('retrySkipped').textContent=`Retry skipped${retryable?' ('+retryable+')':''}`;
   const shown=state.jobs.slice(0,250),order=JSON.stringify([root?.name,state.jobs.length,...shown.map(j=>j.id)]);
   for(const j of shown){
     let row=queueRows.get(j.id);
@@ -95,7 +97,7 @@ async function pauseWithError(error){
   try{await persist();}catch(saveError){showError(Error(state.lastError+' Queue checkpoint could not be saved: '+saveError.message));}
   await announce('error',state.lastError);
 }
-async function folderAccess(){if(!root) throw Error('Choose your image folder first.');if(await root.queryPermission({mode:'readwrite'})!=='granted'&&await root.requestPermission({mode:'readwrite'})!=='granted')throw Error('Folder write permission is needed to save outputs.');}
+async function folderAccess(){if(!root) throw Error('Choose your image folder first.');if(isReviewFolder(root.name))throw Error('Manual Review is excluded from automation. Choose the original category folder.');if(await root.queryPermission({mode:'readwrite'})!=='granted'&&await root.requestPermission({mode:'readwrite'})!=='granted')throw Error('Folder write permission is needed to save outputs.');}
 async function categoryHandle(j){return j.category?root.getDirectoryHandle(j.category):root;}
 async function sourceFile(j){return (await (await categoryHandle(j)).getFileHandle(j.name)).getFile();}
 async function maybeFile(dir,name){try{return await(await dir.getFileHandle(name)).getFile();}catch(e){if(e.name==='NotFoundError')return null;throw e;}}
@@ -209,6 +211,19 @@ async function step(){
   if(!p.stableSince)p.stableSince=Date.now();
   if(Date.now()-p.stableSince<12000)return;
   if(!r.urls.length){
+    if(policyRefusal(r.text)){
+      if(!active)return;
+      const reason='ChatGPT policy refusal: '+r.text.slice(-1000);
+      const review=await quarantineSource(await categoryHandle(j),j,reason,{...p});
+      const proposal=skipCurrent(state,{scope:'image',reason});
+      for(const job of proposal.jobs)if(job.status==='skipped'&&(job.category||'').toLowerCase()===(j.category||'').toLowerCase()&&job.key.toLowerCase()===j.key.toLowerCase()){
+        job.manualReview=true;job.reviewFile=review.reviewName;job.note='Policy refusal — source saved in Manual Review; excluded from scans and Retry skipped.';
+      }
+      const remaining=nextJob(proposal.jobs);
+      state={...proposal,status:remaining?(active?'running':'paused'):'complete',message:`${j.name} saved in Manual Review after a policy refusal. ${remaining?(active?'Continuing with the next image.':'Queue paused.'):'Queue finished.'}`};
+      if(!remaining)active=false;
+      await persist();return;
+    }
     if(/(?:limit|try again later|unable to|cannot|can't|could not|please (?:clarify|confirm|provide)|what (?:text|size|style)|which (?:text|size|style))/i.test(r.text))throw Error('ChatGPT needs attention. '+r.text.slice(-700));
     await requestCorrection(j,p,r,'');return;
   }
@@ -269,9 +284,9 @@ action('expand',async()=>{
   await folderAccess();if(busy)return;busy=true;render();
   try{
     const sources=[];
-    async function collect(dir,category){const keys=new Set();for await(const [name,h]of dir.entries()){
+    async function collect(dir,category){if(isReviewFolder(dir.name))return;const excluded=await reviewKeys(dir);const keys=new Set();for await(const [name,h]of dir.entries()){
       if(h.kind!=='file'||!isSource(name))continue;
-      const key=stem(name);if(keys.has(key.toLowerCase()))throw Error(`Duplicate source key ${key}; resolve it before expanding.`);keys.add(key.toLowerCase());sources.push({name,key,category});
+      const key=stem(name);if(excluded.has(key.toLowerCase()))continue;if(keys.has(key.toLowerCase()))throw Error(`Duplicate source key ${key}; resolve it before expanding.`);keys.add(key.toLowerCase());sources.push({name,key,category});
     }}
     await collect(root,'');
     for await(const [name,h]of root.entries())if(h.kind==='directory'&&!/^(?:bin|1920\s*[×x]\s*1080 px|400\s*[×x]\s*711 px)$/i.test(name))await collect(h,name);
@@ -298,7 +313,7 @@ action('scan',async()=>{
   const sizes=SIZES.filter(s=>s.w===1920?$('landscape').checked:$('portrait').checked);if(!sizes.length)throw Error('Choose at least one output format.');
   busy=true;render();try{
     const sources=[];
-    async function collect(dir,category){const keys=new Set();for await(const [name,h]of dir.entries()){if(h.kind!=='file'||!isSource(name))continue;const key=stem(name);if(keys.has(key.toLowerCase()))throw Error(`Two sources share video key ${key} in ${category||root.name}. Resolve the duplicate before scanning.`);keys.add(key.toLowerCase());sources.push({name,key,category});}}
+    async function collect(dir,category){if(isReviewFolder(dir.name))return;const excluded=await reviewKeys(dir);const keys=new Set();for await(const [name,h]of dir.entries()){if(h.kind!=='file'||!isSource(name))continue;const key=stem(name);if(excluded.has(key.toLowerCase()))continue;if(keys.has(key.toLowerCase()))throw Error(`Two sources share video key ${key} in ${category||root.name}. Resolve the duplicate before scanning.`);keys.add(key.toLowerCase());sources.push({name,key,category});}}
     await collect(root,'');for await(const [name,h]of root.entries())if(h.kind==='directory'&&!/^(?:bin|1920\s*[×x]\s*1080 px|400\s*[×x]\s*711 px)$/i.test(name))await collect(h,name);
     sources.sort((a,b)=>(a.category+'/'+a.name).localeCompare(b.category+'/'+b.name));
     const limit=Number($('limit').value);
@@ -313,7 +328,7 @@ action('start',async()=>{
   await folderAccess();state.tabId=Number($('tab').value);if(!state.tabId)throw Error('Choose the dedicated ChatGPT tab.');
   const check=await rpc('BANNER_CHECK');if(!check.ready)throw Error('Open and sign into ChatGPT first.');
   if(!state.pending&&(!check.clean||!check.idle))throw Error('Use an idle conversation with no unsent draft or attachment.');
-  if(check.version!=='1.4.1')throw Error('Reload this ChatGPT tab to activate Smart Banner Gen 1.4.1 before starting.');
+  if(check.version!=='1.4.2')throw Error('Reload this ChatGPT tab to activate Smart Banner Gen 1.4.2 before starting.');
   state.direction=$('direction').value;
   if(state.pending){state.pending.started=Date.now();if(check.draftToken===state.pending.token)state.pending.resumedDraft=false;}
   await launchQueue();
@@ -333,7 +348,7 @@ action('skip',async()=>{
       try{
         await folderAccess();
         const check=await rpc('BANNER_CHECK');
-        if(check.version!=='1.4.1')throw Error('Reload the ChatGPT tab to activate Smart Banner Gen 1.4.1.');
+        if(check.version!=='1.4.2')throw Error('Reload the ChatGPT tab to activate Smart Banner Gen 1.4.2.');
         if(!check.ready||!check.clean||!check.idle||check.working){
           state.message+=' Queue paused: wait for ChatGPT to finish, clear any unsent draft/attachment, then choose Start / Resume.';
         }else continueRun=true;

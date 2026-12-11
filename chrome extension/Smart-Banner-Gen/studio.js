@@ -1,4 +1,5 @@
 import {isSource} from './core.mjs';
+import {isReviewFolder} from './policy-review.mjs';
 import {queueKey,queueLock,queueSummary,overlappingFolders,chatIdentity,isAccountLimit} from './batches.mjs';
 import {resolveChatTab} from './queue.mjs';
 const $=id=>document.getElementById(id),channel=new BroadcastChannel('smart-banner-batches');
@@ -19,11 +20,12 @@ function isBusy(id){return held.has(queueLock(id))||starting.has(id)||live.get(i
 function visibleRecords(){return records.filter(r=>!r.hidden);}
 async function addFolders(children){
  if(adding)return;const root=await showDirectoryPicker({mode:'readwrite',id:'smart-banner-batches'});
+ if(isReviewFolder(root.name))throw Error('Manual Review is excluded from automation. Choose the original category folder.');
  adding=true;$('batch-add').disabled=true;$('batch-add-children').disabled=true;clearError();
  try{
   const folders=[];
   if(children){for await(const[name,handle]of root.entries()){
-    if(handle.kind!=='directory'||/^(bin|1920\s*[×x]\s*1080 px|400\s*[×x]\s*711 px)$/i.test(name))continue;
+    if(handle.kind!=='directory'||isReviewFolder(name)||/^(bin|1920\s*[×x]\s*1080 px|400\s*[×x]\s*711 px)$/i.test(name))continue;
     for await(const[fileName,file]of handle.entries()){if(file.kind==='file'&&isSource(fileName)){folders.push(handle);break;}}
   }}else folders.push(root);
   if(!folders.length)throw Error('No image folders found. Choose a category containing JPG, PNG, WebP or AVIF sources.');
