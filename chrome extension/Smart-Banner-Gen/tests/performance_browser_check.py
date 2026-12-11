@@ -11,12 +11,13 @@ from studio_browser_check import ROOT, ARTIFACTS, FIXTURE
 
 METRICS = r'''(()=>{
  if(!location.href.startsWith('http://127.0.0.1'))return;
- window.perfCounts={entries:0,puts:0,reads:0,encodes:0};
+ window.perfCounts={entries:0,puts:0,reads:0,encodes:0,decodes:0};
  const entries=FileSystemDirectoryHandle.prototype.entries;
  FileSystemDirectoryHandle.prototype.entries=function(...args){perfCounts.entries++;return entries.apply(this,args);};
  const put=IDBObjectStore.prototype.put,get=IDBObjectStore.prototype.get;
  IDBObjectStore.prototype.put=function(value,key){if(/(?:^|:)state$/.test(key))perfCounts.puts++;return put.call(this,value,key);};
  IDBObjectStore.prototype.get=function(key){if(/(?:^|:)state$/.test(key))perfCounts.reads++;return get.call(this,key);};
+ const bitmap=window.createImageBitmap;window.createImageBitmap=function(...args){perfCounts.decodes++;return bitmap.apply(this,args);};
  const toBlob=HTMLCanvasElement.prototype.toBlob;
  HTMLCanvasElement.prototype.toBlob=function(...args){perfCounts.encodes++;return toBlob.apply(this,args);};
 })();'''
@@ -47,7 +48,7 @@ def main():
             page.locator('#batch-start').click()
             page.wait_for_function("BatchTest.messages.some(m=>m.type==='BANNER_POLL')", timeout=15000)
             frame = next(f for f in page.frames if 'embedded=1' in f.url)
-            frame.evaluate("window.firstQueueRow=document.querySelector('#queue').firstChild;perfCounts={entries:0,puts:0,reads:0,encodes:0}")
+            frame.evaluate("window.firstQueueRow=document.querySelector('#queue').firstChild;perfCounts={entries:0,puts:0,reads:0,encodes:0,decodes:0}")
             page.evaluate('perfCounts.reads=0')
             before = page.evaluate("BatchTest.messages.filter(m=>m.type==='BANNER_POLL').length")
             page.wait_for_timeout(11200)
@@ -62,6 +63,8 @@ def main():
             page.wait_for_function("document.querySelector('#batch-rows').innerText.includes('COMPLETE')", timeout=35000)
             final = frame.evaluate('perfCounts')
             assert final['encodes'] == 0, final
+            assert final['decodes'] == 2, final
+            result['exact_png_save_decodes']=final['decodes']
             preserved = page.evaluate('''async()=>{
               const folder=await BatchTest.a.getDirectoryHandle('1920 \\u00d7 1080 px');
               const file=await(await folder.getFileHandle('same_key.png')).getFile();
@@ -82,7 +85,7 @@ def main():
               const source=await(await BatchTest.a.getFileHandle('same_key.png')).getFile();
               const generated=await(await fetch(BatchTest.assets[101])).blob();
               for(let i=0;i<40;i++)for(const[dir,blob]of [[root,source],[output,generated]]){
-                const file=await dir.getFileHandle('key_'+i+'.png',{create:true}),stream=await file.createWritable();await stream.write(blob);await stream.close();
+                const file=await dir.getFileHandle(dir===output&&i===1?'KEY_1.PNG':'key_'+i+'.png',{create:true}),stream=await file.createWritable();await stream.write(blob);await stream.close();
               }
               BatchTest.pick.push(root);
             }''')
@@ -97,6 +100,16 @@ def main():
             assert not page.evaluate("BatchTest.messages.some(m=>m.type==='BANNER_RUN'&&m.id===102)")
             result['40_valid_outputs_scan'] = counts
             result['valid_existing_files_kept_without_generation'] = True
+            existing.evaluate("""async()=>{const id=new URL(location.href).searchParams.get('queue'),o=indexedDB.open('smart-banner-gen',1),db=await new Promise(resolve=>o.onsuccess=()=>resolve(o.result)),key='queue:'+id+':state',get=db.transaction('data').objectStore('data').get(key),s=await new Promise(resolve=>get.onsuccess=()=>resolve(get.result));s.jobs[0].status='queued';s.status='paused';s.pending=null;const tx=db.transaction('data','readwrite');tx.objectStore('data').put(s,key);await new Promise(resolve=>tx.oncomplete=resolve);} """)
+            existing.goto(existing.url)
+            page.wait_for_function("document.querySelectorAll('#batch-rows tr')[1]?.innerText.includes('PAUSED')")
+            existing.evaluate('perfCounts={entries:0,puts:0,reads:0,encodes:0,decodes:0}')
+            page.locator('#batch-start').click()
+            page.wait_for_function("document.querySelectorAll('#batch-rows tr')[1]?.innerText.includes('COMPLETE')",timeout=15000)
+            direct=existing.evaluate('perfCounts');assert direct['entries']==0,direct
+            assert not page.evaluate("BatchTest.messages.some(m=>m.type==='BANNER_RUN'&&m.id===102)")
+            result['resume_existing_png_without_directory_scan']=direct
+            result['case_insensitive_output_match']=True
             result['errors'] = errors
             assert not errors, errors
             browser.close()

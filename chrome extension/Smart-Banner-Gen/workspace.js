@@ -101,7 +101,8 @@ async function folderAccess(){if(!root) throw Error('Choose your image folder fi
 async function categoryHandle(j){return j.category?root.getDirectoryHandle(j.category):root;}
 async function sourceFile(j){return (await (await categoryHandle(j)).getFileHandle(j.name)).getFile();}
 async function maybeFile(dir,name){try{return await(await dir.getFileHandle(name)).getFile();}catch(e){if(e.name==='NotFoundError')return null;throw e;}}
-async function dimensions(blob){const bitmap=await createImageBitmap(blob);const dims={w:bitmap.width,h:bitmap.height};bitmap.close();return dims;}
+const dimensionCache=new WeakMap();
+async function dimensions(blob){const cached=dimensionCache.get(blob);if(cached)return cached;const bitmap=await createImageBitmap(blob);const dims={w:bitmap.width,h:bitmap.height};bitmap.close();dimensionCache.set(blob,dims);return dims;}
 async function outputExists(j,index=null){
   // Scan/expand enumerates each output directory once. Live save checks always
   // use fresh handles so a valid externally-created output stays untouched.
@@ -110,13 +111,19 @@ async function outputExists(j,index=null){
   if(!index?.has(key)){
     const cat=await categoryHandle(j);let dir;
     try{dir=await cat.getDirectoryHandle(sizeFolder(j));}catch(e){if(e.name!=='NotFoundError')throw e;index?.set(key,null);return false;}
+    // Most generated outputs have this exact name. Avoid listing every file on
+    // the shared drive just to check one PNG during a live job or Resume.
+    if(!index){
+      const exact=await maybeFile(dir,j.key+'.png');
+      if(exact){try{const d=await dimensions(exact);if(d.w===j.w&&d.h===j.h)return true;}catch{}}
+    }
     entries=new Map();
     for await(const [name,handle] of dir.entries())if(handle.kind==='file'&&isSource(name)){
-      const key=stem(name);if(!entries.has(key))entries.set(key,[]);entries.get(key).push(handle);
+      const key=stem(name).toLowerCase();if(!entries.has(key))entries.set(key,[]);entries.get(key).push(handle);
     }
     index?.set(key,entries);
   }
-  for(const handle of entries?.get(j.key)||[]){
+  for(const handle of entries?.get(j.key.toLowerCase())||[]){
     try{const d=await dimensions(await handle.getFile());if(d.w===j.w&&d.h===j.h)return true;}catch{}
   }return false;
 }
@@ -128,27 +135,26 @@ async function archive(cat,name,blob){
 }
 async function saveOutput(j,blob){
   if(await outputExists(j))return {status:'existing',note:'Valid output already exists; kept unchanged'};
-  const bitmap=await createImageBitmap(blob);let png;
-  const mismatch=bitmap.width!==j.w||bitmap.height!==j.h;
-  try{
-    if(mismatch)throw Error(`Refusing wrong-size output: ${bitmap.width} × ${bitmap.height}; expected ${j.w} × ${j.h}.`);
-    const cat=await categoryHandle(j);
-    // Preserve a decoded, exact-size PNG byte-for-byte, including its metadata.
-    // MIME labels can lie: check the file signature before taking this path.
-    const signature=new Uint8Array(await blob.slice(0,8).arrayBuffer());
-    if(signature.length===8&&[137,80,78,71,13,10,26,10].every((b,i)=>signature[i]===b))png=blob;
-    else{
+  const d=await dimensions(blob);
+  if(d.w!==j.w||d.h!==j.h)throw Error(`Refusing wrong-size output: ${d.w} x ${d.h}; expected ${j.w} x ${j.h}.`);
+  // Reuse the dimensions already decoded for this immutable Blob. Native PNGs
+  // remain byte-for-byte intact; only other formats require a canvas conversion.
+  const signature=new Uint8Array(await blob.slice(0,8).arrayBuffer());let png;
+  if(signature.length===8&&[137,80,78,71,13,10,26,10].every((b,i)=>signature[i]===b))png=blob;
+  else{
+    const bitmap=await createImageBitmap(blob);
+    try{
       const canvas=document.createElement('canvas');canvas.width=j.w;canvas.height=j.h;
       const ctx=canvas.getContext('2d');ctx.drawImage(bitmap,0,0);
       png=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PNG encoding failed.')),'image/png'));
-    }
-    const dir=await cat.getDirectoryHandle(sizeFolder(j),{create:true}),name=j.key+'.png',existing=await maybeFile(dir,name);
-    if(existing){await archive(cat,`${j.key}_${j.w}x${j.h}_previous.png`,existing);}
-    await write(dir,name,png);
-    const verified=await dimensions(await(await dir.getFileHandle(name)).getFile());
-    if(verified.w!==j.w||verified.h!==j.h)throw Error('Saved dimensions did not pass verification.');
-    return {status:'saved',note:'ChatGPT/source exact dimensions verified; no local resizing'};
-  } finally {bitmap.close();}
+    }finally{bitmap.close();}
+  }
+  const cat=await categoryHandle(j),dir=await cat.getDirectoryHandle(sizeFolder(j),{create:true}),name=j.key+'.png',existing=await maybeFile(dir,name);
+  if(existing)await archive(cat,`${j.key}_${j.w}x${j.h}_previous.png`,existing);
+  await write(dir,name,png);
+  const verified=await dimensions(await(await dir.getFileHandle(name)).getFile());
+  if(verified.w!==j.w||verified.h!==j.h)throw Error('Saved dimensions did not pass verification.');
+  return {status:'saved',note:'ChatGPT/source exact dimensions verified; no local resizing'};
 }
 async function tabs(){const selected=state.tabId||Number($('tab').value);const options=(await chrome.tabs.query({})).filter(t=>/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(t.url||''));$('tab').replaceChildren(new Option('Choose a dedicated ChatGPT conversation',''),...options.map(t=>new Option(t.title||t.url,t.id)));const recovered=resolveChatTab(options,selected,state.pending?.path);if(recovered){$('tab').value=recovered.id;state.tabId=recovered.id;}}
 async function rpc(type,payload={}){if(type==='BANNER_RUN')await coordinator.check(queueId);let r;try{r=await chrome.tabs.sendMessage(state.tabId,{type,...payload});}catch{throw Error('Cannot reach the selected ChatGPT tab. Reload it after installing the extension, then choose it again.');}if(!r?.ok)throw Error(r?.error||'ChatGPT did not respond.');return r;}
@@ -184,14 +190,19 @@ async function step(){
     if(exists){j.status='existing';state.pending=null;return;}
   }
   if(!state.pending){
-    const source=await sourceFile(j),d=await dimensions(source);
+    const source=await sourceFile(j);
+    if(source.size>20*1024*1024){await skipGeneration(j,'Source image exceeds the 20 MB upload limit.');return;}
+    let d;
+    try{d=await dimensions(source);}catch(error){
+      if(['InvalidStateError','EncodingError'].includes(error.name)){await skipGeneration(j,'Source image could not be decoded; review the original file.');return;}
+      throw error;
+    }
     if(!active)return;
     if(d.w===j.w&&d.h===j.h){Object.assign(j,await saveOutput(j,source));j.note='Source already matches exact dimensions; copied as PNG';return;}
     const token=crypto.randomUUID();j.token=token;j.status='waiting';
     state.pending={token,jobId:j.id,started:Date.now(),lastSignature:'',stableSince:0};
     state.message=`Uploading ${j.name} for ${sizeFolder(j)}. Waiting for a verified attachment.`;
     await persist(); // Save before any upload or send: uncertain submissions are never repeated.
-    if(source.size>20*1024*1024)throw Error('Source image exceeds 20 MB. Reduce it before uploading.');
     const upload=await dataUrl(source);
     if(!active)return;
     const result=await rpc('BANNER_RUN',{token,name:j.name,dataUrl:upload,prompt:promptFor(j,state.direction)});
@@ -218,7 +229,7 @@ async function step(){
   p.path=r.path;
   if(Date.now()-p.started>25*60*1000)throw Error('This job has waited 25 minutes. Check ChatGPT for limits or an incomplete generation; Resume will check the same job.');
   if(!r.idle){p.stableSince=0;return;}
-  const signature=JSON.stringify(r.urls);
+  const signature=JSON.stringify([r.urls,r.text||'']);
   if(p.lastSignature!==signature){p.lastSignature=signature;p.stableSince=Date.now();return;}
   if(!p.stableSince)p.stableSince=Date.now();
   if(Date.now()-p.stableSince<12000)return;
@@ -332,7 +343,7 @@ action('start',async()=>{
   await folderAccess();state.tabId=Number($('tab').value);if(!state.tabId)throw Error('Choose the dedicated ChatGPT tab.');
   const check=await rpc('BANNER_CHECK');if(check.loadError&&!state.pending)throw Error(check.loadError);if(!check.ready)throw Error(check.loadError||'Open and sign into ChatGPT first.');
   if(!state.pending&&(!check.clean||!check.idle))throw Error('Use an idle conversation with no unsent draft or attachment.');
-  if(check.version!=='1.4.6')throw Error('Reload this ChatGPT tab to activate Smart Banner Gen 1.4.6 before starting.');
+  if(check.version!=='1.4.7')throw Error('Reload this ChatGPT tab to activate Smart Banner Gen 1.4.7 before starting.');
   state.direction=$('direction').value;
   if(state.pending){state.pending.started=Date.now();if(check.draftToken===state.pending.token)state.pending.resumedDraft=false;}
   await launchQueue();
@@ -352,7 +363,7 @@ action('skip',async()=>{
       try{
         await folderAccess();
         const check=await rpc('BANNER_CHECK');
-        if(check.version!=='1.4.6')throw Error('Reload the ChatGPT tab to activate Smart Banner Gen 1.4.6.');
+        if(check.version!=='1.4.7')throw Error('Reload the ChatGPT tab to activate Smart Banner Gen 1.4.7.');
         if(!check.ready||!check.clean||!check.idle||check.working){
           state.message+=' Queue paused: wait for ChatGPT to finish, clear any unsent draft/attachment, then choose Start / Resume.';
         }else continueRun=true;
@@ -417,9 +428,11 @@ channel.onmessage=async event=>{
         busy=true;render();
         try{await navigator.locks.request(queueLock(queueId),{ifAvailable:true},async lock=>{
           if(!lock)throw Error('This folder is running in another workspace. Pause it first.');
+          let admitted=false;try{
           const different=state.pending&&(state.pending.path?new URL(tab.url).pathname!==state.pending.path:state.tabId!==tab.id);
           if(different){
             if(!config.confirmedSkip||state.pending.token!==config.expectedToken)throw Error('The pending job changed. Select the chat again to confirm the switch.');
+            await coordinator.claim({id:queueId,root,tabId:tab.id});admitted=true;
             await folderAccess();const j=nextJob(state.jobs);
             if(!j||state.pending.jobId!==j.id)throw Error('Checkpoint mismatch; chat was not changed.');
             if(await outputExists(j)){j.status='existing';j.note='Existing exact-size output found before changing chat.';state.pending=null;}
@@ -434,6 +447,7 @@ channel.onmessage=async event=>{
           state.status=nextJob(state.jobs)?'paused':state.jobs.length?'complete':'idle';
           state.message='Chat selection saved. '+(different?'Previous checkpoint retained in history; completed outputs kept. ':'')+'Use Start assigned folders to continue.';
           await tabs();$('tab').value=String(tab.id);clearError();await persist();
+          }finally{if(admitted)await coordinator.release(queueId);}
         });}finally{busy=false;render();}
       }else if(m.command==='pause'){pauseGeneration++;await actions.get('pause')();}
       else throw Error('Unsupported queue command.');

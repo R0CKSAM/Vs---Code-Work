@@ -1,0 +1,28 @@
+Smart Banner Gen v1.4.7 - Code and performance audit
+11 December 2026
+
+Assessment: tested workflows are ready for controlled internal use. This is not a guarantee against future ChatGPT UI changes, service limits or artwork mistakes.
+
+Fixed and optimized:
+1. Live output checks first look up the exact PNG filename. Normal Resume no longer enumerates the entire shared-drive output folder. Scans still enumerate each size folder once, and retain support for JPG/other formats and case variants.
+2. PNG saving reuses dimension checks for the same immutable Blob. Measured save path uses 2 decodes instead of 3; generated PNG bytes and metadata remain unchanged. Saved dimensions are independently rechecked.
+3. Native download cards have unique indices across assistant messages. The second downloadable image is now reachable instead of resolving to the first file.
+4. Response readiness includes text stability as well as file URLs. A still-changing response no longer triggers a premature follow-up or skip.
+5. Corrupt and >20 MB source images are verified into Skipped Images and the queue continues. Upload checkpoints are not created for known invalid sources. Missing files, permission failures and uncertain submissions still pause rather than silently discarding work.
+6. Skipped-file verification compares exact bytes in 1 MB chunks rather than buffering and hashing entire source/copy files. Conflicting filenames and changed originals remain protected.
+7. Switching a chat that requires filing an unfinished source now uses the same admission checks as generation, preventing writes into folders overlapping another running queue.
+
+Validation:
+- 33 unit tests passed, including bounded-memory verification and locked/colliding-file protection.
+- Full browser upload/download flow, draft recovery, native file handoff, two assistant download cards, wrong-size correction and automatic skipping passed.
+- Two native-folder workers completed with separate outputs, no duplicate sends; pause/resume, failure isolation, quotas, legacy checkpoints and responsive layouts passed.
+- Confirm/cancel chat switching, selection persistence, checkpoint history and safe source filing passed.
+- Corrupt/oversized sources were skipped; a healthy next source completed without an unnecessary upload.
+- Changing response text produced no premature follow-up; the eventual stable image saved with one submission.
+- Performance fixture: unchanged generation waits produced 0 directory listings, 0 state writes and 0 image decodes; direct existing-PNG Resume used 0 directory listings; PNG save used 2 decodes, 0 canvas re-encodes, and identical bytes. Forty valid outputs were recognized with one output-folder listing and no generation.
+
+Practical limits:
+ChatGPT generation time is outside this extension's control; fewer local checks do not imply a fixed percentage reduction in overall generation time. Keep the studio and assigned chats open. Browser throttling/sleep, ChatGPT conversation length, quotas, service failures, and content policies can still delay or pause a run. AI-generated artwork still needs human quality review.
+
+Evidence: tests/ and D:/Vs - Code Work/.tmp/banner-batch-qa/performance-result.json
+Live queue checkpoints and folder handles are backed up in extension IndexedDB under upgrade-backup-1.4.7 before activation.

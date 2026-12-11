@@ -115,14 +115,15 @@
     if(!idle())return {found:true,idle:false,path:location.pathname,urls:[],text:''};
     const following=e=>!!(user.compareDocumentPosition(e)&Node.DOCUMENT_POSITION_FOLLOWING);
     const responses=all(roleSelector('assistant')).filter(following);
-    const urls=[];
+    const urls=[],downloadButtons=[];
     for(const message of responses) {
       const container=message.closest('article')||message;
       const buttons=all('button[aria-label="Download file"]',container).filter(b=>!b.disabled);
-      for(let i=0;i<buttons.length;i++)urls.push(`banner-file:${m.token}:${i}`);
+      for(const button of buttons)if(!downloadButtons.includes(button))downloadButtons.push(button);
       for(const a of all('a[href]',container)) if(/\/api\/library\/files\/[^/]+\/download|\/backend-api\/(?:files|estuary)|\.(?:png|jpe?g|webp)(?:\?|$)/i.test(a.href)) urls.push(a.href);
       for(const img of all('img',container)) if(img.complete&&img.naturalWidth>=256&&img.naturalHeight>=128) urls.push(img.currentSrc||img.src);
     }
+    urls.unshift(...downloadButtons.map((_,i)=>`banner-file:${m.token}:${i}`));
     return {found:true,idle:true,path:location.pathname,urls:[...new Set(urls)],text:responses.map(e=>text(e.closest('article')||e)).join('\n').slice(-3000)};
   }
   async function asset(url) {
@@ -130,7 +131,7 @@
       const [,token,index]=url.split(':'),user=anchor(token);
       if(!user||users().at(-1)!==user)throw Error('The download no longer belongs to the current queue turn.');
       const responses=all(roleSelector('assistant')).filter(e=>user.compareDocumentPosition(e)&Node.DOCUMENT_POSITION_FOLLOWING);
-      const buttons=responses.flatMap(e=>all('button[aria-label="Download file"]',e.closest('article')||e)).filter(b=>!b.disabled);
+      const buttons=[...new Set(responses.flatMap(e=>all('button[aria-label="Download file"]',e.closest('article')||e)).filter(b=>!b.disabled))];
       const button=buttons[Number(index)];if(!button)throw Error('The expected downloadable file button disappeared.');
       let card=button.parentElement,preview=null;
       for(let i=0;i<8&&card&&!preview;i++,card=card.parentElement)preview=card.querySelector('button[aria-label^="Open preview of "]');
@@ -155,7 +156,7 @@
       if(m.type==='BANNER_POLL') return poll(m);
       if(m.type==='BANNER_ASSET') return {dataUrl:await asset(m.url)};
       if(m.type==='BANNER_CANCEL'){cancelled=true;return {};}
-      return {version:'1.4.6',loadError:chatLoadError(),draftLength:text(editor()).length,attachments:editor()?all('img',scope(editor())).filter(visible).length:0,draftToken:/Smart Banner Gen job ([a-zA-Z0-9-]+)/.exec(text(editor()))?.[1]||'',ready:!!editor(),clean:!!editor()&&!text(editor())&&!all('img',scope(editor())).some(visible),idle:idle(),working};
+      return {version:'1.4.7',loadError:chatLoadError(),draftLength:text(editor()).length,attachments:editor()?all('img',scope(editor())).filter(visible).length:0,draftToken:/Smart Banner Gen job ([a-zA-Z0-9-]+)/.exec(text(editor()))?.[1]||'',ready:!!editor(),clean:!!editor()&&!text(editor())&&!all('img',scope(editor())).some(visible),idle:idle(),working};
     })().then(result=>reply({ok:true,...result}),error=>reply({ok:false,error:error.message}));return true;
   });
 })();

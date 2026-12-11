@@ -45,3 +45,12 @@ test('missing review copy on replay never deletes a restored original',async()=>
 });
 
 test('live ChatGPT policy notice is recognized',()=>{assert.equal(policyRefusal('We?re so sorry, but the prompt may violate our content policies. If you think we got it wrong, please retry or edit your prompt.'),true);});
+
+test('review moves verify large files without whole-file buffering',async()=>{
+ const cat=new Dir('Large sources');
+ class ChunkOnlyBlob extends Blob{async arrayBuffer(){throw Error('Whole-file buffering is forbidden');}}
+ const source=new ChunkOnlyBlob([new Uint8Array(3*1024*1024+7)]);cat.files.set('large.png',source);
+ const result=await quarantineSource(cat,{key:'large',name:'large.png'},'Oversized source',{},'Skipped Images');
+ assert.equal(result.reviewName,'large.png');assert.equal(cat.files.has('large.png'),false);
+ assert.equal(cat.dirs.get('Skipped Images').files.get('large.png').size,source.size);
+});
