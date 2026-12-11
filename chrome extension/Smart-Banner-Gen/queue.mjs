@@ -12,7 +12,7 @@ export function resolveChatTab(tabs,preferredId,path){
 export function completionMessage(jobs) {
   const skipped = jobs.filter(j => j.status === 'skipped').length;
   const review=jobs.filter(j=>j.manualReview).length;
-  if(review)return `Queue finished: ${jobs.length-skipped} formats ready; ${review} formats need Manual Review${skipped>review?`; ${skipped-review} other formats skipped`:''}. Policy-refused images are excluded from automatic retries.`;
+  if(review)return `Queue finished: ${jobs.length-skipped} formats ready; ${review} formats need later review${skipped>review?`; ${skipped-review} other formats skipped`:''}. Automatically filed images are excluded from retries.`;
   return skipped
     ? `Queue finished: ${jobs.length - skipped} formats ready; ${skipped} skipped. Use Retry skipped to queue them again. Review artwork before publishing.`
     : 'All formats are saved. Review text, faces and branding before publishing.';

@@ -1,4 +1,11 @@
-export const isReviewFolder=name=>/^manual[ _-]*review$/i.test(name.trim());
+// Only completed, job-linked generation failures qualify; account/transport failures pause.
+export function generationFailure(text){
+ const s=String(text||'').replace(/\s+/g,' ').trim();
+ if(policyRefusal(s))return 'Policy refusal';
+ if(/(?:rate limit|usage limit|daily limit|too many requests|try again later|sign in|log in|verify your|unusual activity)/i.test(s))return '';
+ return /(?:error (?:while|when) (?:generating|creating)|(?:image generation|generating (?:the |this |your )?image) (?:failed|error)|(?:could not|couldn't|unable to|cannot|can't) (?:generate|create|produce) (?:the |this |your |an? )?image|(?:something went wrong|an error occurred).{0,80}(?:image|generat))/i.test(s)?'Image generation failed':'';
+}
+export const isReviewFolder=name=>/^(?:manual[ _-]*review|skipped[ _-]*images)$/i.test(name.trim());
 export function policyRefusal(text){
   const s=String(text||'').replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
   if(/(?:does not|doesn't|do not|don't) violate|no policy violation/i.test(s))return false;
@@ -12,13 +19,18 @@ async function optionalFile(dir,name){try{return await(await dir.getFileHandle(n
 async function put(dir,name,blob){const h=await dir.getFileHandle(name,{create:true}),w=await h.createWritable();try{await w.write(blob);await w.close();}catch(e){await w.abort().catch(()=>{});throw e;}}
 const hash=async file=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer()))).join(',');
 export async function reviewKeys(cat){
-  let dir;try{dir=await cat.getDirectoryHandle('Manual Review');}catch(e){if(e.name==='NotFoundError')return new Set();throw e;}
-  const file=await optionalFile(dir,'_manual-review.json');if(!file)return new Set();
-  const data=JSON.parse(await file.text());if(data.version!==1||!data.entries)throw Error('Manual Review manifest is invalid; repair it before scanning.');
-  return new Set(Object.keys(data.entries));
+ const keys=new Set();
+ for(const folder of ['Manual Review','Skipped Images']){
+  let dir;try{dir=await cat.getDirectoryHandle(folder);}catch(e){if(e.name==='NotFoundError')continue;throw e;}
+  const file=await optionalFile(dir,'_manual-review.json');if(!file)continue;
+  const data=JSON.parse(await file.text());if(data.version!==1||!data.entries)throw Error(folder+' manifest is invalid; repair it before scanning.');
+  for(const key of Object.keys(data.entries))keys.add(key.toLowerCase());
+ }
+ return keys;
 }
-export async function quarantineSource(cat,job,reason,checkpoint){
-  const dir=await cat.getDirectoryHandle('Manual Review',{create:true});
+export async function quarantineSource(cat,job,reason,checkpoint,folder='Manual Review'){
+  if(!['Manual Review','Skipped Images'].includes(folder))throw Error('Invalid skipped-image destination.');
+  const dir=await cat.getDirectoryHandle(folder,{create:true});
   const previous=await optionalFile(dir,'_manual-review.json');const manifest=previous?JSON.parse(await previous.text()):{version:1,entries:{}};
   if(manifest.version!==1||!manifest.entries)throw Error('Manual Review manifest is invalid.');
   const key=job.key.toLowerCase();let entry=manifest.entries[key];

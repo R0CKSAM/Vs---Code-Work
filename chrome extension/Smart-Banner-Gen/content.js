@@ -113,7 +113,7 @@
       for(const a of all('a[href]',container)) if(/\/api\/library\/files\/[^/]+\/download|\/backend-api\/(?:files|estuary)|\.(?:png|jpe?g|webp)(?:\?|$)/i.test(a.href)) urls.push(a.href);
       for(const img of all('img',container)) if(img.complete&&img.naturalWidth>=256&&img.naturalHeight>=128) urls.push(img.currentSrc||img.src);
     }
-    return {found:true,idle:true,path:location.pathname,urls:[...new Set(urls)],text:responses.map(text).join('\n').slice(-1500)};
+    return {found:true,idle:true,path:location.pathname,urls:[...new Set(urls)],text:responses.map(e=>text(e.closest('article')||e)).join('\n').slice(-3000)};
   }
   async function asset(url) {
     if(url.startsWith('banner-file:')){
@@ -145,7 +145,7 @@
       if(m.type==='BANNER_POLL') return poll(m);
       if(m.type==='BANNER_ASSET') return {dataUrl:await asset(m.url)};
       if(m.type==='BANNER_CANCEL'){cancelled=true;return {};}
-      return {version:'1.4.2',draftLength:text(editor()).length,attachments:editor()?all('img',scope(editor())).filter(visible).length:0,draftToken:/Smart Banner Gen job ([a-zA-Z0-9-]+)/.exec(text(editor()))?.[1]||'',ready:!!editor(),clean:!!editor()&&!text(editor())&&!all('img',scope(editor())).some(visible),idle:idle(),working};
+      return {version:'1.4.4',draftLength:text(editor()).length,attachments:editor()?all('img',scope(editor())).filter(visible).length:0,draftToken:/Smart Banner Gen job ([a-zA-Z0-9-]+)/.exec(text(editor()))?.[1]||'',ready:!!editor(),clean:!!editor()&&!text(editor())&&!all('img',scope(editor())).some(visible),idle:idle(),working};
     })().then(result=>reply({ok:true,...result}),error=>reply({ok:false,error:error.message}));return true;
   });
 })();

@@ -1,7 +1,7 @@
 import {SIZES,sizeFolder,stem,isSource,promptFor,correctionPrompt,MAX_CORRECTIONS} from './core.mjs';
 import {nextJob,completionMessage,skipCurrent,retrySkipped,resolveChatTab} from './queue.mjs';
 import {queueKey,queueLock,validQueueId,queueSummary,RunCoordinator} from './batches.mjs';
-import {policyRefusal,isReviewFolder,reviewKeys,quarantineSource} from './policy-review.mjs';
+import {generationFailure,policyRefusal,isReviewFolder,reviewKeys,quarantineSource} from './policy-review.mjs';
 const $=id=>document.getElementById(id);
 const queueId=new URL(location.href).searchParams.get('queue')||'default';
 if(!validQueueId(queueId))throw Error('Invalid folder queue.');
@@ -97,7 +97,7 @@ async function pauseWithError(error){
   try{await persist();}catch(saveError){showError(Error(state.lastError+' Queue checkpoint could not be saved: '+saveError.message));}
   await announce('error',state.lastError);
 }
-async function folderAccess(){if(!root) throw Error('Choose your image folder first.');if(isReviewFolder(root.name))throw Error('Manual Review is excluded from automation. Choose the original category folder.');if(await root.queryPermission({mode:'readwrite'})!=='granted'&&await root.requestPermission({mode:'readwrite'})!=='granted')throw Error('Folder write permission is needed to save outputs.');}
+async function folderAccess(){if(!root) throw Error('Choose your image folder first.');if(isReviewFolder(root.name))throw Error('Skipped Images and Manual Review are excluded from automation. Choose the original category folder.');if(await root.queryPermission({mode:'readwrite'})!=='granted'&&await root.requestPermission({mode:'readwrite'})!=='granted')throw Error('Folder write permission is needed to save outputs.');}
 async function categoryHandle(j){return j.category?root.getDirectoryHandle(j.category):root;}
 async function sourceFile(j){return (await (await categoryHandle(j)).getFileHandle(j.name)).getFile();}
 async function maybeFile(dir,name){try{return await(await dir.getFileHandle(name)).getFile();}catch(e){if(e.name==='NotFoundError')return null;throw e;}}
@@ -162,6 +162,18 @@ async function fetchCandidate(url){
     const blob=await r.blob();if(blob.size>30*1024*1024)throw Error('Output exceeds 30 MB.');return blob;
   }
 }
+async function skipGeneration(j,reason){
+ if(!active)return;
+ const review=await quarantineSource(await categoryHandle(j),j,reason,{...state.pending},'Skipped Images');
+ const proposal=skipCurrent(state,{scope:'image',reason});
+ for(const job of proposal.jobs)if(job.status==='skipped'&&(job.category||'').toLowerCase()===(j.category||'').toLowerCase()&&job.key.toLowerCase()===j.key.toLowerCase()){
+  job.manualReview=true;job.reviewFile=review.reviewName;job.note='Automatically skipped; source saved in Skipped Images for later review.';
+ }
+ const remaining=nextJob(proposal.jobs);
+ state={...proposal,status:remaining?(active?'running':'paused'):'complete',message:`${j.name} saved in Skipped Images: ${reason}. ${remaining?(active?'Continuing automatically.':'Queue paused.'):'Queue finished.'}`};
+ if(!remaining)active=false;
+ await persist();
+}
 async function step(){
   const j=nextJob(state.jobs);
   if(!j){state.status='complete';state.message=completionMessage(state.jobs);active=false;return;}
@@ -213,17 +225,9 @@ async function step(){
   if(!r.urls.length){
     if(policyRefusal(r.text)){
       if(!active)return;
-      const reason='ChatGPT policy refusal: '+r.text.slice(-1000);
-      const review=await quarantineSource(await categoryHandle(j),j,reason,{...p});
-      const proposal=skipCurrent(state,{scope:'image',reason});
-      for(const job of proposal.jobs)if(job.status==='skipped'&&(job.category||'').toLowerCase()===(j.category||'').toLowerCase()&&job.key.toLowerCase()===j.key.toLowerCase()){
-        job.manualReview=true;job.reviewFile=review.reviewName;job.note='Policy refusal — source saved in Manual Review; excluded from scans and Retry skipped.';
-      }
-      const remaining=nextJob(proposal.jobs);
-      state={...proposal,status:remaining?(active?'running':'paused'):'complete',message:`${j.name} saved in Manual Review after a policy refusal. ${remaining?(active?'Continuing with the next image.':'Queue paused.'):'Queue finished.'}`};
-      if(!remaining)active=false;
-      await persist();return;
+      await skipGeneration(j,'ChatGPT policy refusal: '+r.text.slice(-1000));return;
     }
+    if(generationFailure(r.text)){await skipGeneration(j,generationFailure(r.text)+': '+r.text.slice(-700));return;}
     if(/(?:limit|try again later|unable to|cannot|can't|could not|please (?:clarify|confirm|provide)|what (?:text|size|style)|which (?:text|size|style))/i.test(r.text))throw Error('ChatGPT needs attention. '+r.text.slice(-700));
     await requestCorrection(j,p,r,'');return;
   }
@@ -241,7 +245,7 @@ async function step(){
   Object.assign(j,await saveOutput(j,chosen));state.pending=null;state.message=`Saved ${j.key}.png · ${sizeFolder(j)} · ${j.note}`;
 }
 async function requestCorrection(j,p,r,observed){
-  if((p.corrections||0)>=MAX_CORRECTIONS)throw Error(`ChatGPT has not supplied a verified ${j.w} × ${j.h} file after ${MAX_CORRECTIONS} follow-ups. Wrong-size outputs remain in bin; no final image was accepted. Inspect the conversation and Resume after correcting its downloadable file.`);
+  if((p.corrections||0)>=MAX_CORRECTIONS){await skipGeneration(j,`No verified ${j.w} x ${j.h} downloadable image after ${MAX_CORRECTIONS} follow-ups; rejected outputs remain in bin.`);return;}
   if(!active)return;
   const token=crypto.randomUUID();
   state.pending={token,parentToken:p.token,jobId:j.id,path:r.path,followup:true,needsSend:true,corrections:(p.corrections||0)+1,started:Date.now(),lastSignature:'',stableSince:0,prompt:correctionPrompt(j,token,observed)};
@@ -328,7 +332,7 @@ action('start',async()=>{
   await folderAccess();state.tabId=Number($('tab').value);if(!state.tabId)throw Error('Choose the dedicated ChatGPT tab.');
   const check=await rpc('BANNER_CHECK');if(!check.ready)throw Error('Open and sign into ChatGPT first.');
   if(!state.pending&&(!check.clean||!check.idle))throw Error('Use an idle conversation with no unsent draft or attachment.');
-  if(check.version!=='1.4.2')throw Error('Reload this ChatGPT tab to activate Smart Banner Gen 1.4.2 before starting.');
+  if(check.version!=='1.4.4')throw Error('Reload this ChatGPT tab to activate Smart Banner Gen 1.4.4 before starting.');
   state.direction=$('direction').value;
   if(state.pending){state.pending.started=Date.now();if(check.draftToken===state.pending.token)state.pending.resumedDraft=false;}
   await launchQueue();
@@ -348,7 +352,7 @@ action('skip',async()=>{
       try{
         await folderAccess();
         const check=await rpc('BANNER_CHECK');
-        if(check.version!=='1.4.2')throw Error('Reload the ChatGPT tab to activate Smart Banner Gen 1.4.2.');
+        if(check.version!=='1.4.4')throw Error('Reload the ChatGPT tab to activate Smart Banner Gen 1.4.4.');
         if(!check.ready||!check.clean||!check.idle||check.working){
           state.message+=' Queue paused: wait for ChatGPT to finish, clear any unsent draft/attachment, then choose Start / Resume.';
         }else continueRun=true;

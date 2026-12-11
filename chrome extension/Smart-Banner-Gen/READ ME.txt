@@ -299,3 +299,7 @@ Run: python tests/performance_browser_check.py
 
 POLICY REFUSAL AUTO-SKIP — 11 DECEMBER 2026
 Clear policy refusals on a finished, job-linked response with no image are automatically skipped. The source is copied and byte-verified in Category/Manual Review before its original is removed. A durable marker excludes the key from future scans even if Windows prevents removal. Remaining unsaved sizes of the same source are skipped; completed outputs stay unchanged. Manual Review entries are not included in Retry skipped. Other errors and quota limits still pause for attention. To retry deliberately, move the source back and remove its entry from Manual Review/_manual-review.json, then rescan. Pause current queues before reloading the extension and ChatGPT tab.
+
+11 December 2026 - v1.4.3: Completed image-generation failures and exhausted exact-size corrections automatically skip the failed format and continue. Source files stay available; skipped reasons are saved in history. Policy refusals still preserve originals in Manual Review automatically, without an approval step. Account limits, connection failures and uncertain submissions pause safely. Reload extension and workspace tabs between jobs to activate.
+
+11 December 2026 - v1.4.4: Automatically skipped images, including policy refusals, are moved to Skipped Images after a verified copy. All unfinished sizes for that source are skipped; completed outputs stay intact. Skipped Images and legacy Manual Review are excluded from scans and automatic retries.

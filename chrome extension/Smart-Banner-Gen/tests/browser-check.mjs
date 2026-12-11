@@ -13,7 +13,7 @@ window.testReady=(async()=>{window.testRoot=new Dir('Test category');const f=awa
 const originalPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(v,k){return originalPut.call(this,k==='root'?{test:true}:v,k);};
 window.showDirectoryPicker=async()=>{await testReady;return testRoot;};window.confirm=()=>true;
 window.calls=[];window.messages=[];window.runtimeMessages=[];window.followup=false;
-window.chrome={tabs:{query:async()=>[{id:42,title:'Dedicated test conversation',url:'https://chatgpt.com/c/fixture'}],sendMessage:async(id,m)=>{calls.push(m.type);messages.push(m);if(m.type==='BANNER_CHECK')return {ok:true,version:'1.4.2',ready:true,clean:true,idle:true,...window.checkState};if(m.type==='BANNER_RUN'){if(window.failRun)return {ok:false,error:'Fixture upload failed'};if(m.followup&&!window.exhaust){window.followup=true;const b=await picture(1920,1080);window.assetData=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b);});}return {ok:true,submitted:true,path:'/c/fixture'};}if(m.type==='BANNER_POLL')return {ok:true,found:true,idle:true,path:'/c/fixture',urls:['https://chatgpt.com/fixture.png']};if(m.type==='BANNER_ASSET')return {ok:true,dataUrl:assetData};return {ok:true};}},runtime:{sendMessage:async m=>{runtimeMessages.push(m);return m.type==='BANNER_ALERT_STATUS'?{ok:true,enabled:true,permission:'granted'}:{ok:true,shown:m.type==='BANNER_NOTIFY'};},getURL:s=>location.origin+'/'+s}};
+window.chrome={tabs:{query:async()=>[{id:42,title:'Dedicated test conversation',url:'https://chatgpt.com/c/fixture'}],sendMessage:async(id,m)=>{calls.push(m.type);messages.push(m);if(m.type==='BANNER_CHECK')return {ok:true,version:'1.4.4',ready:true,clean:true,idle:true,...window.checkState};if(m.type==='BANNER_RUN'){if(window.failRun)return {ok:false,error:'Fixture upload failed'};if(m.followup&&!window.exhaust){window.followup=true;const b=await picture(1920,1080);window.assetData=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b);});}return {ok:true,submitted:true,path:'/c/fixture'};}if(m.type==='BANNER_POLL')return {ok:true,found:true,idle:true,path:'/c/fixture',urls:['https://chatgpt.com/fixture.png']};if(m.type==='BANNER_ASSET')return {ok:true,dataUrl:assetData};return {ok:true};}},runtime:{sendMessage:async m=>{runtimeMessages.push(m);return m.type==='BANNER_ALERT_STATUS'?{ok:true,enabled:true,permission:'granted'}:{ok:true,shown:m.type==='BANNER_NOTIFY'};},getURL:s=>location.origin+'/'+s}};
 })();`;
 const server=http.createServer((req,res)=>{const name=req.url.split('?')[0];const full=path.resolve(directory,'.'+name);if(!full.startsWith(directory+path.sep)){res.writeHead(403).end();return;}try{const data=fs.readFileSync(full);res.setHeader('Content-Type',name.endsWith('.js')||name.endsWith('.mjs')?'text/javascript':name.endsWith('.css')?'text/css':'text/html');res.end(data);}catch{res.writeHead(404).end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -37,12 +37,12 @@ try{
   (await testRoot.getFileHandle('z-next.png',{create:true})).data=await new Promise(r=>canvas.toBlob(r,'image/png'));
   const old=chrome.tabs.sendMessage;chrome.tabs.sendMessage=async(id,m)=>m.type==='BANNER_POLL'?{ok:true,found:true,idle:true,path:'/c/fixture',urls:[],text:"I cannot create this image because it violates our content policy."}:old(id,m);
   $('folder').click();await wait(()=>$('folderName').textContent==='Test category');$('portrait').checked=false;$('scan').click();await wait(()=>$('status').textContent.startsWith('READY'));$('tab').value='42';$('start').click();await wait(()=>$('status').textContent.startsWith('COMPLETE'));
-  const review=await testRoot.getDirectoryHandle('Manual Review');if(!review.files.has('refused.png')||testRoot.files.has('refused.png'))throw Error('Refused source was not moved safely');
+  const review=await testRoot.getDirectoryHandle('Skipped Images');if(!review.files.has('refused.png')||testRoot.files.has('refused.png'))throw Error('Refused source was not moved safely');
   if(!(await testRoot.getDirectoryHandle('1920 × 1080 px')).files.has('z-next.png'))throw Error('Next source did not finish');
-  if(!$('retrySkipped').disabled)throw Error('Manual Review was offered for automatic retry');
+  if(!$('retrySkipped').disabled)throw Error('Skipped Images was offered for automatic retry');
   $('scan').click();await wait(()=>$('status').textContent.startsWith('READY'));
-  if($('queue').children.length!==1||$('queue').textContent.includes('refused.png'))throw Error('Manual Review was included in a new scan');
-  $('expand').click();await wait(()=>!$('expand').disabled);if($('queue').children.length!==1)throw Error('Expand included Manual Review');
+  if($('queue').children.length!==1||$('queue').textContent.includes('refused.png'))throw Error('Skipped Images was included in a new scan');
+  $('expand').click();await wait(()=>!$('expand').disabled);if($('queue').children.length!==1)throw Error('Expand included Skipped Images');
   return 'PASS: policy refusal copied/verified/moved, next source completed, review excluded from rescan/expand/retry';
  })()`));
  }
