@@ -1,0 +1,50 @@
+{
+  "output": "D:\\Vs - Code Work\\Reports\\WebSeries_20261210_20261211\\WebSeries_Performance_2026-12-10.xlsx",
+  "date_ist": "2026-12-10",
+  "cms_series": 26,
+  "cms_seasons": 36,
+  "cms_video_keys": 233,
+  "full_episodes": {
+    "requests": 40059,
+    "ips": 441,
+    "active_keys": 85,
+    "active_series": 20,
+    "watch_hours": 66.765,
+    "successful_requests": 40052,
+    "successful_hours": 66.75333333333333
+  },
+  "teasers": {
+    "requests": 104220,
+    "ips": 257,
+    "active_keys": 34,
+    "active_series": 25,
+    "watch_hours": 173.7,
+    "successful_requests": 104220,
+    "successful_hours": 173.7
+  },
+  "all_mapped": {
+    "requests": 144279,
+    "ips": 591,
+    "active_keys": 119,
+    "active_series": 25,
+    "watch_hours": 240.465,
+    "successful_requests": 144272,
+    "successful_hours": 240.45333333333335
+  },
+  "ips_in_both_scopes": 107,
+  "validation": {
+    "CMS capture has no errors": true,
+    "All 26 discovered CMS series included": true,
+    "All 36 discovered seasons included": true,
+    "233 unique CMS video keys": true,
+    "Series requests add to episode total": true,
+    "Season requests add to episode total": true,
+    "Episode and teaser requests reconcile": true,
+    "Mapped and other VOD requests reconcile": true,
+    "Every mapped key matches dashboard requests": true,
+    "Every mapped key matches dashboard distinct IPs": true,
+    "Full-day IST filter contains every input row": true
+  },
+  "exact_full_row_duplicates": 0,
+  "file_bytes": 104174
+}
