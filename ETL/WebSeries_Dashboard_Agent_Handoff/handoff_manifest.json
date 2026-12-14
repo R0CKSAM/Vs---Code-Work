@@ -1,0 +1,74 @@
+{
+  "review_date": "2026-12-14",
+  "package_revision": 2,
+  "files": {
+    "AGENT-HANDOFF.txt": {
+      "bytes": 13919,
+      "sha256": "05f9fafeeffa5a563aa5d91f02dbdc4d37aa4b48b75aab33fc72fcdec4a28dbd"
+    },
+    "dashboard_webseries_query.sql": {
+      "bytes": 1509,
+      "sha256": "be476327520a9ba23b720b3a6adb86333bd646f02018a15e314a6d3fad591f29"
+    },
+    "dashboard_scope_totals.sql": {
+      "bytes": 970,
+      "sha256": "5ff82b9141d6aadef4fb32f74c42307aebcdd520be4264ddb94a221feae9ceff"
+    },
+    "verify_handoff.py": {
+      "bytes": 4165,
+      "sha256": "2bf2523fb7b289ec5f8ef9dabe15f6d305e198476faf94d1cb9c1518928f7976"
+    },
+    "requirements-handoff.txt": {
+      "bytes": 226,
+      "sha256": "fbffe9b1cabb107f63f3d9ddd9ced291d00ae063980a977d141ae71a1aeea1f7"
+    },
+    "cms_capture_reference.js": {
+      "bytes": 3825,
+      "sha256": "7d6d1551b8945d33f2f229635c9c1e5a5ec7b63f63134df7be719f0ad9ec66fd"
+    },
+    "pagination_probe.json": {
+      "bytes": 5966,
+      "sha256": "3ab37636fc9c67c3a07e3ff89924e84a56a4a622636a192884bb3b190106e989"
+    },
+    "handoff_query_checks.json": {
+      "bytes": 367,
+      "sha256": "50f94a848e4b614a308514ab56043886676a92eeb1edf0696c8676a8000ad6f0"
+    },
+    "cms_webseries_catalogue.json": {
+      "bytes": 144366,
+      "sha256": "a080cd92e9cdecbc73bf17136c427421566d6f7347271a59a325a530ef11bcab"
+    },
+    "webseries_analysis.duckdb": {
+      "bytes": 54538240,
+      "sha256": "9a8dd31ddcf19098c77f4c1f1be594198c042fcfe57edc51fe6d41414fc96489"
+    },
+    "WebSeries_Performance_2026-12-10.xlsx": {
+      "bytes": 104174,
+      "sha256": "a3e12aca12ad46e715dbb1883c0e3bacfc23c730c1ad5ca98772302dca6c7b2c"
+    },
+    "report_validation.json": {
+      "bytes": 1555,
+      "sha256": "11e5bef0b760bc33516371c8f8723b09a644a12cc494a211b1be70ba4cac306d"
+    },
+    "raw_coverage.json": {
+      "bytes": 850,
+      "sha256": "8bce46e59bba0277e843308ef6f96e720e2ca910f008503b953295894b1c4e2a"
+    },
+    "extract_raw.py": {
+      "bytes": 3555,
+      "sha256": "44f36dccb255e8a332aa44e4f2fbe476f0ba8feb73f78afd1969adba636ab7bb"
+    },
+    "check_duplicates.py": {
+      "bytes": 1600,
+      "sha256": "9e41fcef791e6d177c8c19ca65ccaa0665ab2e0e36ad5cee0da265730d30c21b"
+    },
+    "compare_dashboard.py": {
+      "bytes": 1905,
+      "sha256": "7aaa86671296d1470614a3acb9eb10f328412b06ed3da06018c14bdc71759b3d"
+    },
+    "build_workbook.py": {
+      "bytes": 22499,
+      "sha256": "f2e969a2e99c9b0bb5baf94ff68bd4e7c3a9d10d1c9d7c6b12d6484c5446d545"
+    }
+  }
+}

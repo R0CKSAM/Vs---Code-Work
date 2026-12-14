@@ -1,0 +1,28 @@
+{
+  "total_rows": 17461563,
+  "invalid_timestamps": 0,
+  "first_epoch": 1796841000.0,
+  "last_epoch": 1796927399.998,
+  "rows_in_day": 17461563,
+  "first_ist": "2026-12-10T00:00:00+05:30",
+  "last_ist": "2026-12-10T23:59:59.998000+05:30",
+  "files": [
+    {
+      "path": "Y:\\Veto Logs Backup\\DO NOT DELETE\\source=stream\\year=2026\\month=12\\day=10\\part_stream_2026_12_09_0.parquet",
+      "bytes": 50826522
+    },
+    {
+      "path": "Y:\\Veto Logs Backup\\DO NOT DELETE\\source=stream\\year=2026\\month=12\\day=10\\part_stream_2026_12_10_0.parquet",
+      "bytes": 620415968
+    }
+  ],
+  "vod_scope": {
+    "segment_requests": 889885,
+    "distinct_cliip": 8368,
+    "video_keys": 912,
+    "successful_requests": 889807,
+    "missing_ip": 0,
+    "exact_duplicate_request_rows": 52,
+    "elapsed_seconds": 16.68
+  }
+}
