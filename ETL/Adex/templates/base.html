@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{% block title %}Adex Dashboard{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}">
+</head>
+<body>
+<header class="site-header">
+  <div class="header-bar">
+  <a class="brand" href="{{ url_for('overview') }}">VETO <span>Adex</span></a>
+  {% block header_filters %}{% endblock %}
+  {% if g.user %}
+  <details class="account-menu" id="accountMenu">
+    <summary aria-label="Account menu" title="Account menu">{{ g.user.username[0] | upper }}</summary>
+    <div class="account-panel">
+      <div class="account-details"><strong>{{ g.user.username }}</strong><span>{{ 'Administrator' if g.user.role == 'admin' else 'Viewer' }}</span></div>
+      <nav aria-label="Account navigation">
+        <a href="{{ url_for('overview') }}" {% if request.endpoint == 'overview' %}aria-current="page"{% endif %}>Overview</a>
+        {% if g.user.role == 'admin' %}<a href="{{ url_for('admin') }}" {% if request.endpoint == 'admin' %}aria-current="page"{% endif %}>Admin</a>{% endif %}
+        <form method="post" action="{{ url_for('logout') }}">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button type="submit">Sign out</button>
+        </form>
+      </nav>
+    </div>
+  </details>
+  <script src="{{ url_for('static',filename='account.js') }}" defer></script>
+  {% endif %}
+  </div>
+</header>
+<main>{% block content %}{% endblock %}</main>
+</body>
+</html>

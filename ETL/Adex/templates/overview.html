@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block header_filters %}
+<div class="filter-header">
+  <div class="filter-toolbar">
+    <button class="filter-button date-trigger" id="openDates" type="button" aria-expanded="false" aria-controls="datePanel"><span>Date range</span> <strong id="dateLabel">All months</strong></button>
+    {% for field in ['channel', 'zone', 'advertiser', 'master_agency'] %}
+    <button class="filter-button" data-field="{{ field }}" type="button" aria-expanded="false" aria-controls="filterValues">{{ dimensions[field] }}</button>
+    {% endfor %}
+    <button class="filter-button" id="openFilters" type="button" aria-expanded="false" aria-controls="allFields">More filters</button>
+    <button class="secondary" id="resetFilters" type="button">Clear</button>
+    <button id="applyFilters" type="button">Apply filters</button>
+  </div>
+  <div class="selections" id="selections" aria-label="Selected filters"></div>
+  <div class="filter-panel date-panel" id="datePanel" hidden>
+    <div class="panel-head"><h2>Date range</h2><button class="secondary panel-close" id="cancelDates" type="button">Cancel</button></div>
+    <div class="date-layout">
+      <div>
+        <div class="date-year"><button class="secondary" id="prevYear" type="button" aria-label="Previous year">‹</button><strong id="calendarYear"></strong><button class="secondary" id="nextYear" type="button" aria-label="Next year">›</button></div>
+        <div id="monthGrid" class="month-grid" aria-label="Available months"></div>
+        <p id="dateSummary" role="status"></p>
+      </div>
+      <div><h3>Quick ranges</h3><div id="datePresets" class="date-presets"></div></div>
+    </div>
+    <div class="actions date-actions"><button id="clearDates" class="secondary" type="button">Clear dates</button><button id="doneDates" type="button">Done</button></div>
+  </div>
+  <div class="filter-panel" id="allFields" hidden>
+    <div class="panel-head"><h2>More filters</h2><button class="secondary panel-close" id="closeFields" type="button" aria-label="Close more filters">Close</button></div>
+    <label class="search-label">Find a field <input id="findField" type="search" autocomplete="off" placeholder="Search fields"></label>
+    <div class="field-groups">
+      {% for group, fields in filter_groups.items() %}
+      <section class="field-group" aria-label="{{ group }}">
+        <h3>{{ group }}</h3>
+        {% for field in fields %}
+        <button class="field-option" data-field="{{ field }}" type="button" aria-expanded="false" aria-controls="filterValues">{{ dimensions[field] }}</button>
+        {% endfor %}
+      </section>
+      {% endfor %}
+      <p id="noFields" hidden>No fields found.</p>
+    </div>
+  </div>
+  <div class="filter-panel" id="filterValues" hidden>
+    <div class="panel-head"><div><button class="back-button" id="backFields" type="button" hidden>All fields</button><h2 id="filterHeading">Filter values</h2></div><button class="secondary panel-close" id="closeFilters" type="button">Done</button></div>
+    <label class="search-label">Search values <input id="findValue" type="search" autocomplete="off" placeholder="Search values"></label>
+    <div class="option-summary"><p id="optionStatus" role="status"></p><label class="sort-values">Sort <select id="valueSort"><option value="asc">A–Z</option><option value="desc">Z–A</option></select></label><button id="clearField" class="back-button" type="button">Clear selection</button></div>
+    <div id="options" class="options"></div>
+    <button class="secondary" id="moreOptions" type="button" hidden>Show more</button>
+  </div>
+</div>
+{% endblock %}
+{% block content %}
+<nav class="analysis-nav" aria-label="Adex analysis views">
+  <button type="button" data-view="overview" aria-controls="overviewView" aria-pressed="true">Overview</button>
+  <button type="button" data-view="zones" aria-controls="zonesView" aria-pressed="false">Zones</button>
+  <button type="button" data-view="compare" aria-controls="compareView" aria-pressed="false">Compare</button>
+</nav>
+<div id="overviewView">
+<div class="page-head overview-heading">
+  <div><h1>Channel overview</h1><p id="reportStatus" role="status" aria-live="polite">Loading report…</p></div>
+  <div class="overview-total" id="marketTotal" hidden><span>Advertisers in scope</span><strong id="marketClients"></strong></div>
+</div>
+<section class="card channel-board" aria-labelledby="channelTableLabel">
+  <div class="page-head table-toolbar">
+    <h2 id="channelTableLabel">Channel performance</h2>
+    <div class="actions"><label class="table-search">Find channel <input id="channelSearch" type="search" autocomplete="off"></label><button class="secondary csv-export" id="overviewCsv" type="button" disabled>Download CSV</button></div>
+  </div>
+  <div class="table-scroll">
+    <table>
+      <thead><tr>
+        <th scope="col"><button type="button" data-sort="channel">Channel</button></th>
+        <th scope="col" class="number" aria-sort="descending"><button type="button" data-sort="fct_seconds">FCT sec.</button></th>
+        <th scope="col" class="number"><button type="button" data-sort="fct_share">FCT share %</button></th>
+        <th scope="col" class="number"><button type="button" data-sort="clients">Client count</button></th>
+        <th scope="col" class="number"><button type="button" data-sort="missed">Missed clients</button></th>
+      </tr></thead>
+      <tbody id="leaders"></tbody>
+    </table>
+  </div>
+  <p class="table-note">FCT sums recorded airtime seconds, including rows marked Inhouse unless filtered. Share uses total FCT in the applied filters. Missed clients are distinct advertisers on other channels in that scope who do not appear on the row’s channel. Find channel only narrows the display.</p>
+</section>
+</div>
+<div id="zonesView" hidden>
+  <div class="page-head overview-heading">
+    <div><h1>Zone performance</h1><p id="zoneStatus" role="status" aria-live="polite"></p></div>
+  </div>
+  <div id="zoneCards" class="analysis-cards"></div>
+  <section class="card channel-board" aria-labelledby="zoneHeading">
+    <div class="page-head table-toolbar"><h2 id="zoneHeading">Airtime by zone</h2><button class="secondary csv-export" id="zonesCsv" type="button" disabled>Download CSV</button></div>
+    <div class="table-scroll"><table>
+      <thead><tr><th scope="col">Zone</th><th scope="col" class="number">FCT sec.</th><th scope="col">FCT share</th><th scope="col" class="number">Client count</th><th scope="col" class="number">Channels</th></tr></thead>
+      <tbody id="zoneRows"></tbody>
+    </table></div>
+    <p class="table-note">Zones come from the workbook. Missing and unknown zone labels appear under Unassigned. An advertiser active in multiple zones can appear in each zone.</p>
+  </section>
+</div>
+<div id="compareView" hidden>
+  <div class="page-head overview-heading"><div><h1>Compare periods</h1><p id="compareStatus" role="status" aria-live="polite"></p></div></div>
+  <section class="card compare-controls" aria-label="Comparison periods">
+    <div><strong>Base period</strong><p id="compareBase">Select months using the header date range.</p></div>
+    <fieldset><legend>Compare with</legend><div id="compareYears" class="compare-years"></div></fieldset>
+  </section>
+  <div id="compareCards" class="analysis-cards"></div>
+  <section class="card channel-board" aria-labelledby="compareHeading">
+    <div class="page-head table-toolbar">
+      <h2 id="compareHeading">Channel FCT comparison</h2>
+      <div class="actions"><label class="table-search">Find channel <input id="compareSearch" type="search" autocomplete="off"></label><button class="secondary csv-export" id="compareCsv" type="button" disabled>Download CSV</button></div>
+    </div>
+    <div class="table-scroll"><table><thead id="compareHead"></thead><tbody id="compareRows"></tbody></table></div>
+    <p class="table-note">Each period uses the same month boundaries shifted to the selected year. Calendar sheet, Month / Year and Financial year filters are replaced by these periods. Changes are shown only when both periods have complete workbook coverage and the historical value is above zero.</p>
+  </section>
+</div>
+<script src="{{ url_for('static',filename='overview.js') }}" defer></script>
+{% endblock %}

@@ -1,0 +1,137 @@
+:root {
+  color-scheme: light;
+  font: 16px "Segoe UI", system-ui, sans-serif;
+  color: #173038;
+  background: #e9f1f0;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: clamp(16px, 4vw, 50px);
+  background: url("signin-broadcast.png") center center / cover no-repeat #d8eeed;
+}
+.signin {
+  width: min(100%, 1460px);
+  display: grid;
+  justify-items: end;
+  align-items: center;
+}
+.signin-brand {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  font-size: 1.65rem;
+  font-weight: 800;
+  letter-spacing: -.035em;
+  color: #075850;
+}
+.logo img { display: block; object-fit: contain; }
+.signin-brand span {
+  border-inline-start: 1px solid #7ca7a4;
+  padding-inline-start: 12px;
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  font-size: clamp(1.8rem, 4.2vw, 2.45rem);
+  font-weight: 850;
+  letter-spacing: -.045em;
+  line-height: 1.02;
+  color: #075850;
+  background: linear-gradient(120deg, #009b85 8%, #008574 53%, #006457 93%);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.signin-panel {
+  position: relative;
+  isolation: isolate;
+  z-index: 1;
+  width: min(100%, 510px);
+  min-width: 0;
+  margin-inline-end: clamp(0px, 3vw, 60px);
+  padding: clamp(24px, 3.8vw, 48px);
+  border: 1px solid #ffffffed;
+  border-radius: 33px;
+  background: conic-gradient(from 225deg at 100% 0%, #a8efda70, transparent 16%, #dcfff796 22%, transparent 28%),
+    radial-gradient(ellipse at 92% 7%, #bdeeeaba, transparent 57%),
+    linear-gradient(148deg, #ffffffed 8%, #f1fcfbe0 53%, #d0f1ede6 100%);
+  box-shadow: 0 28px 52px -25px #082e3a70, 0 7px 18px -12px #104b504d;
+  backdrop-filter: blur(16px) saturate(1.18);
+}
+.signin-panel::before {
+  content: "";
+  display: block;
+  position: absolute;
+  inset: 5px;
+  border: 1px solid #fff9;
+  border-radius: inherit;
+  background: linear-gradient(142deg, #ffffffb3 0%, #ffffff21 31%, transparent 46%);
+  pointer-events: none;
+  z-index: -1;
+}
+h1 { margin: 24px 0 21px; font-size: clamp(1.7rem, 3vw, 2.05rem); line-height: 1.1; letter-spacing: -.035em; text-align: center; }
+form { display: grid; gap: 7px; }
+label { font-size: .88rem; font-weight: 700; }
+label[for="password"] { margin-top: 9px; }
+button, input { font: inherit; }
+input {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 11px 13px;
+  border: 1px solid #9fbfc0;
+  border-radius: 11px;
+  background: #fffffff2;
+  color: #173038;
+}
+.password-field { position: relative; }
+.password-field:has(.password-toggle:not([hidden])) input { padding-inline-end: 76px; }
+.password-toggle {
+  position: absolute;
+  inset-block: 5px;
+  inset-inline-end: 5px;
+  padding-inline: 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #165b57;
+  font-size: .87rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.password-toggle:hover { background: #e3f2ee; }
+.submit {
+  min-height: 46px;
+  margin-top: 15px;
+  padding: 9px 14px;
+  border: 1px solid #075e57;
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 22% 0, #39e4b39c, transparent 59%),
+    linear-gradient(120deg, #087869, #054a49);
+  color: #fff;
+  font-weight: 750;
+  cursor: pointer;
+  border-top-color: #3bbfa6;
+}
+.submit::after { content: " →"; margin-inline-start: 5px; }
+.submit:hover { background: radial-gradient(ellipse at 22% 0, #32cfa38a, transparent 59%), linear-gradient(120deg, #096b60, #073f42); }
+.submit:disabled { cursor: wait; opacity: .8; }
+:focus-visible { outline: 3px solid #28816f; outline-offset: 3px; }
+.error {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border: 1px solid #e8b7ad;
+  border-radius: 8px;
+  color: #85271d;
+  background: #fff2ee;
+  line-height: 1.4;
+}
+@media (max-width: 760px) {
+  body { background-position: 37% center; }
+  .signin { justify-items: center; }
+  .signin-panel { width: min(100%, 420px); margin: 0; border-radius: 20px; }
+  .logo img { width: 86px; height: 32px; }
+}

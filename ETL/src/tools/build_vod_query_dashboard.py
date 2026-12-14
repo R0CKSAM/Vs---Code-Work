@@ -25,6 +25,7 @@ HERE = Path(__file__).resolve().parent
 ETL_ROOT = HERE.parents[1]
 DEFAULT_EVENTS = ETL_ROOT / "output" / "exports" / "vod_stream_query_events.csv"
 DEFAULT_OUTPUT = ETL_ROOT / "output" / "exports" / "vod_stream_query_analysis_dashboard.html"
+WEB_SERIES_CATALOGUE = ETL_ROOT / "WebSeries_Dashboard_Agent_Handoff" / "cms_webseries_catalogue.json"
 URL_DECODE_FIELDS = {
     "content_title", "category_name", "content_type", "channel", "platform",
     "device", "country", "state", "city",
@@ -599,6 +600,8 @@ async function loadPayload(encoded){
   return JSON.parse(await new Response(stream).text());
 }
 const dashboardIndex=__DASHBOARD_INDEX__;
+const customCatalogue=__CUSTOM_CATALOGUE__;
+const customEpisodes=new Map(customCatalogue.episodes);
 const dataDirectory=__DATA_DIRECTORY__;
 window.__vodDayPayloads=Object.assign(window.__vodDayPayloads||{},__INLINE_PAYLOADS__);
 const by=id=>document.getElementById(id);
@@ -1321,6 +1324,51 @@ function renderLedger(){
   by('ledger').innerHTML=rowsHtml(rows,row=>`<tr><td>${esc(row.request_ist)}</td><td class="num">${countFmt.format(segmentCount(row))}</td><td>${esc(row.content_title)}</td><td>${esc(row.category_name)}</td><td>${esc(row.status_code)}</td><td>${esc(row.channel)}</td><td>${esc(decodedDeviceLabel(row))}</td><td>${esc([row.platform,row.device].filter(Boolean).join(' / '))}</td><td>${esc(row.cli_ip)}</td><td>${esc(row.device_id)}</td><td>${esc(row.session_id)}</td><td>${esc([row.country,row.state,row.city].filter(Boolean).join(' / '))}</td><td>${esc([row.req_host,row.req_path].filter(Boolean).join(' / '))}</td></tr>`,13);
 }
 
+function renderCustom(rows){
+  const series=new Map(), banners=new Map();
+  const known=value=>{
+    const text=String(value??'').trim();
+    return /^(?:-|null|undefined|unknown(?: *[/].*)?|n[/]?a)$/i.test(text)?'':text;
+  };
+  const collect=(groups,key,metadata,ip,ua,segments)=>{
+    if(!groups.has(key))groups.set(key,{...metadata,ips:new Set(),pairs:new Map(),segments:0});
+    const group=groups.get(key);
+    group.segments+=segments;
+    if(!ip)return;
+    group.ips.add(ip);
+    if(!ua)return;
+    if(!group.pairs.has(ip))group.pairs.set(ip,new Set());
+    group.pairs.get(ip).add(ua);
+  };
+  for(const row of rows){
+    const code=normalized(row.content_code);
+    const episode=customEpisodes.get(code);
+    const banner=/(?:^|[^a-z0-9])banner(?:$|[^a-z0-9])/i.test(row.category_name||'');
+    if(!episode&&!banner)continue;
+    const segments=segmentCount(row);
+    const ip=normalized(known(row.cli_ip)),ua=known(row.user_agent);
+    if(episode)collect(series,JSON.stringify(episode.slice(0,2)),{name:episode[2],season:episode[3]},ip,ua,segments);
+    if(banner){
+      const title=known(row.content_title);
+      const key=known(code)||normalized(title);
+      collect(banners,key,{name:title||known(code)||'Unknown / Unmarked'},ip,ua,segments);
+      if(title&&banners.get(key).name===code)banners.get(key).name=title;
+    }
+  }
+  const ordered=groups=>[...groups.values()].sort((a,b)=>b.segments-a.segments||a.name.localeCompare(b.name));
+  const metrics=group=>{
+    const pairs=[...group.pairs.values()].reduce((sum,agents)=>sum+agents.size,0);
+    return `<td class="num">${countFmt.format(group.ips.size)}</td><td class="num">${countFmt.format(pairs)}</td><td class="num">${(group.segments/600).toLocaleString('en-IN',{maximumFractionDigits:2,minimumFractionDigits:2})}</td>`;
+  };
+  const seriesHtml=ordered(series).map((group,i)=>`<tr><td class="num">${i+1}</td><td>${esc(group.name)}</td><td>${esc(group.season)}</td>${metrics(group)}</tr>`).join('');
+  const bannerHtml=ordered(banners).map((group,i)=>`<tr><td class="num">${i+1}</td><td>${esc(group.name)}</td>${metrics(group)}</tr>`).join('');
+  by('customSeries').innerHTML=seriesHtml||'<tr><td colspan="6">No mapped full episodes match the filters.</td></tr>';
+  by('customBanners').innerHTML=bannerHtml||'<tr><td colspan="5">No banner-tagged activity matches the filters.</td></tr>';
+  by('customCatalogueDate').textContent=customCatalogue.captured_at
+    ? 'Web-series catalogue snapshot: '+customCatalogue.captured_at.slice(0,10)+'.'
+    : 'The web-series catalogue is unavailable.';
+}
+
 function render(){
   const version=++renderVersion;
   activeRows=selectedRows();
@@ -1336,6 +1384,7 @@ function render(){
     ()=>renderLedger(),
   ];
   if(davisMode)tasks.push(()=>renderDavisCup());
+  if(by('customView').open)tasks.push(()=>renderCustom(activeRows));
   const runNext=()=>{
     if(version!==renderVersion)return;
     const task=tasks.shift();
@@ -1385,6 +1434,12 @@ by('davisPreset').addEventListener('click',selectDavisCup);
 by('davisViewToggle').addEventListener('click',()=>setDavisMode(!davisMode));
 by('universalExportExcel').addEventListener('click',exportUniversalExcel);
 by('minuteExport').addEventListener('click',exportMinuteConcurrency);
+by('customView').addEventListener('toggle',()=>{if(by('customView').open)renderCustom(activeRows);});
+by('customJump').addEventListener('click',()=>{
+  by('customView').open=true;
+  by('customView').scrollIntoView({block:'start'});
+  by('customView').querySelector('summary').focus({preventScroll:true});
+});
 document.addEventListener('click',event=>{if(!event.composedPath().some(node=>node instanceof Element&&node.matches('.picker')))closePickers();});
 document.addEventListener('keydown',event=>{if(event.key==='Escape')closePickers();});
 renderDateAvailability();
@@ -1394,6 +1449,25 @@ await refreshData();
   console.error(error);
 });
 </script>"""
+
+
+def load_custom_catalogue() -> dict:
+    if not WEB_SERIES_CATALOGUE.exists():
+        return {"captured_at": "", "episodes": []}
+    catalogue = json.loads(WEB_SERIES_CATALOGUE.read_text(encoding="utf-8-sig"))
+    episodes = {}
+    seen = set()
+    for item in catalogue["records"]:
+        key = item["video_key"].strip().lower()
+        if key in seen:
+            raise ValueError(f"Duplicate CMS video key: {key}")
+        seen.add(key)
+        if not item["is_teaser"]:
+            episodes[key] = [
+                item["series_id"], item["season_id"], html.unescape(html.unescape(item["series_name"])),
+                html.unescape(html.unescape(item["season_name"])),
+            ]
+    return {"captured_at": catalogue["captured_at"], "episodes": list(episodes.items())}
 
 
 def render_dashboard_html(
@@ -1426,7 +1500,7 @@ main{max-width:1440px;margin:auto;padding:16px}.kpis{display:grid;grid-template-
 <div class="picker" id="categoryPicker"><button class="picker-toggle" id="categoryToggle" type="button" aria-haspopup="listbox" aria-expanded="false">All categories</button><div class="picker-menu"><input class="picker-search" id="categorySearch" type="search" autocomplete="off" placeholder="Search categories" aria-label="Search category options"><div class="picker-actions"><button id="categoryAll" type="button">Select all</button><button id="categoryClear" type="button">Clear</button><span class="picker-result-count" id="categoryResultCount"></span></div><div class="picker-options" id="categoryOptions" role="listbox" aria-multiselectable="true"></div></div><select class="native-filter" id="categoryFilter" multiple aria-hidden="true" tabindex="-1"></select></div>
 <div class="picker" id="codePicker"><button class="picker-toggle" id="codeToggle" type="button" aria-haspopup="listbox" aria-expanded="false">All video keys</button><div class="picker-menu"><input class="picker-search" id="codeSearch" type="search" autocomplete="off" placeholder="Search video keys" aria-label="Search video key options"><div class="picker-actions"><button id="codeAll" type="button">Select all</button><button id="codeClear" type="button">Clear</button><span class="picker-result-count" id="codeResultCount"></span></div><div class="picker-options" id="codeOptions" role="listbox" aria-multiselectable="true"></div></div><select class="native-filter" id="codeFilter" multiple aria-hidden="true" tabindex="-1"></select></div>
 </div><details class="date-availability"><summary id="dateAvailabilitySummary">Available data dates</summary><span class="date-selection-status" id="dateSelectionStatus"></span><div class="available-date-list" id="availableDateList"></div></details><div class="davis-header-status" id="davisHeaderStatus">Video performance follows the active filters</div></header>
-<main><div class="view-bar"><span class="load-status busy" id="loadStatus" role="status" aria-live="polite">Preparing dashboard...</span><button class="export-button" id="universalExportExcel" type="button">Export selected Excel</button><button class="preset-button" id="davisPreset" type="button">Select Davis Cup</button><button class="view-toggle" id="davisViewToggle" type="button" aria-pressed="false">Video performance</button></div><div id="overviewView"><div class="kpis" id="kpis"></div><div class="grid">
+<main><div class="view-bar"><span class="load-status busy" id="loadStatus" role="status" aria-live="polite">Preparing dashboard...</span><button class="export-button" id="universalExportExcel" type="button">Export selected Excel</button><button class="preset-button" id="davisPreset" type="button">Select Davis Cup</button><button class="view-toggle" id="davisViewToggle" type="button" aria-pressed="false">Video performance</button><button class="view-toggle" id="customJump" type="button">Custom</button></div><div id="overviewView"><div class="kpis" id="kpis"></div><div class="grid">
 <section><h2>Content Titles</h2><div class="table-wrap"><table><thead><tr><th>Title / Category</th><th class="num">Segments</th><th class="num">CLI IPs</th><th class="num">Watch time</th><th class="num">Devices</th><th class="num">Sessions</th></tr></thead><tbody id="titles"></tbody></table></div></section>
 <section><h2>Regions</h2><div class="table-wrap"><table><thead><tr><th>Country / State</th><th class="num">CLI IPs</th><th class="num">Sessions</th><th class="num">Devices</th><th class="num">Watch time</th></tr></thead><tbody id="regions"></tbody></table></div></section>
 <section><h2>Decoded Device and Platform</h2><div class="table-wrap"><table><thead><tr><th>Device type / Brand and model / OS / App platform</th><th class="num">CLI IPs</th><th class="num">Device IDs</th><th class="num">Sessions</th><th class="num">Watch time</th><th class="num">Segments</th></tr></thead><tbody id="devices"></tbody></table></div></section>
@@ -1445,7 +1519,16 @@ main{max-width:1440px;margin:auto;padding:16px}.kpis{display:grid;grid-template-
 </div>
 <section class="wide-section"><h2>Video Performance</h2><div class="table-wrap davis-table"><table><thead id="davisTitlesHead"></thead><tbody id="davisTitles"></tbody></table></div></section>
 <p class="note davis-note"><strong>First seen</strong> is the earliest CDN request date available in this dashboard and is used as the upload-date proxy; it is not CMS upload metadata. Estimated watch time counts all mapped .ts requests at 6 seconds each. Peak concurrency is the largest distinct CLI IP count observed in one IST minute.</p>
-</div></main>
+</div>
+<details id="customView" class="wide-section" style="scroll-margin-top: 110px">
+<summary class="view-toggle">Custom</summary>
+<section aria-labelledby="customSeriesHeading"><h2 id="customSeriesHeading">Video Performance · Web Series</h2>
+<div class="table-wrap"><table><thead><tr><th class="num">S.No.</th><th>Web series</th><th>Season</th><th class="num">Distinct CLI IPs</th><th class="num">Distinct IP + UA</th><th class="num">Est. watch hours</th></tr></thead><tbody id="customSeries"></tbody></table></div></section>
+<section aria-labelledby="customBannerHeading"><h2 id="customBannerHeading">Banner Performance</h2>
+<div class="table-wrap"><table><thead><tr><th class="num">S.No.</th><th>Title</th><th class="num">Distinct CLI IPs</th><th class="num">Distinct IP + UA</th><th class="num">Est. watch hours</th></tr></thead><tbody id="customBanners"></tbody></table></div></section>
+<p class="note">The tables follow the dashboard filters. Web series include full episodes. Banners use the logged category tags. Watch hours estimate six seconds per .ts request across all HTTP statuses. IP + UA counts require both values.</p>
+<p class="note" id="customCatalogueDate"></p>
+</details></main>
 __SCRIPT__
 </body></html>"""
     return (
@@ -1460,6 +1543,7 @@ __SCRIPT__
             if index.get('partial_dates') else ''
         ), 1).replace("__SCRIPT__", dashboard_script())
         .replace("__DASHBOARD_INDEX__", script_json(index))
+        .replace("__CUSTOM_CATALOGUE__", script_json(load_custom_catalogue()))
         .replace("__INLINE_PAYLOADS__", script_json(inline_payloads))
         .replace("__DATA_DIRECTORY__", script_json(data_directory))
         .replace("__DAVIS_WORKBOOK__", davis_workbook_name)

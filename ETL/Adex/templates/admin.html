@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Admin · Adex{% endblock %}
+{% block content %}
+<h1>Admin</h1>
+{% if message %}<p class="notice" role="status">{{ message }}</p>{% endif %}
+<div class="grid">
+  <section class="card">
+    <h2>Workbook snapshot</h2>
+    <p>{{ timestamp or 'The first snapshot is pending.' }}</p>
+    {% if import_status is not none and import_status != 0 %}<p role="alert">The last refresh failed. See the local import log.</p>{% endif %}
+    <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button name="operation" value="refresh">Refresh from workbook</button></form>
+  </section>
+  <section class="card">
+    <h2>Manage access</h2>
+    <form method="post" class="stack">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Email <input type="email" name="email" required maxlength="254"></label>
+      <label>Password for create or reset <input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="256"></label>
+      <div class="actions">
+        <button name="operation" value="add">Create viewer</button>
+        <button class="secondary" name="operation" value="reset">Reset password</button>
+        <button class="secondary" name="operation" value="disable">Disable viewer</button>
+        <button class="secondary" name="operation" value="enable">Enable viewer</button>
+      </div>
+    </form>
+  </section>
+</div>
+<section class="card">
+  <h2>Accounts</h2>
+  <div class="table-scroll"><table><thead><tr><th>Email</th><th>Role</th><th>Status</th></tr></thead>
+  <tbody>{% for account in accounts %}<tr><td>{{ account.username }}</td><td>{{ account.role }}</td><td>{{ 'Disabled' if account.disabled else 'Active' }}</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endblock %}
