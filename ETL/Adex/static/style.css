@@ -98,9 +98,11 @@ thead th,thead th.number{text-align:center;text-transform:uppercase;letter-spaci
 .activity-toolbar,.activity-actions{align-items:center}
 .activity-actions{margin-inline-start:auto;justify-content:flex-end;gap:8px}
 .activity-actions .table-search{display:flex;align-items:center;gap:8px}
-.activity-actions .csv-export,#activityStatusFilter{min-height:36px}
+.activity-actions .csv-export,#activityStatusFilter,.activity-column-actions button{min-height:36px}
+.activity-column-actions,.activity-column-controls{display:flex;align-items:center;justify-content:center;gap:5px}
+.activity-column-actions button{min-width:36px;padding-inline:8px;font-weight:750}
 @media (max-width:420px){
-  .activity-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;width:100%;margin-inline-start:0}
+  .activity-actions{display:grid;grid-template-columns:minmax(0,1fr) auto auto;width:100%;margin-inline-start:0}
   .activity-actions .table-search{min-width:0}
   .activity-actions .table-search span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .activity-actions #activityStatusFilter{width:100%}
@@ -112,6 +114,10 @@ thead th,thead th.number{text-align:center;text-transform:uppercase;letter-spaci
 .activity-table thead button.activity-channel:not([aria-expanded=true]){background:#fff}
 .activity-table thead button.activity-channel:hover{background:#edf6f4}
 .activity-table thead button.activity-channel[aria-expanded=true]{background:#e0f2ed;border-color:#408981}
+.activity-table thead .activity-column-controls .activity-sort{flex:none;width:36px;min-height:36px;padding:4px;border:1px solid #b8cccd;border-radius:7px;background:white;font-size:1rem}
+.activity-table thead .activity-column-controls .activity-sort:hover,
+.activity-table thead th[aria-sort] .activity-column-controls .activity-sort{background:#e6f5ef;color:#075952}
+.activity-table thead th[aria-sort] .activity-column-controls .activity-sort::after{content:none}
 .activity-channel{width:100%;max-width:220px}
 #activityStatusFilter{width:auto}
 .activity-picker{position:fixed;inset:auto;margin:0;color:#17343c;max-height:calc(100dvh - 16px);overflow:auto}

@@ -739,6 +739,7 @@ function clientCount(item, status) {
   button.setAttribute("aria-label", `View ${label.toLowerCase()} for ${item.channel}`);
   button.onclick = () => {
     activityColumns = [item.channel];
+    activitySort = null;
     setActivityStatus(status);
     el("activityTab").click();
   };
@@ -752,8 +753,12 @@ function clientCountCell(item) {
 }
 
 let activityColumns = [];
+let activityColumnCount = 4;
+let activitySort = null;
 let activityOptions = [];
 let activityRows = [];
+let activityScope;
+let activityOrder;
 let activityPage = 0;
 const activityPageSize = 100;
 const activityStatuses = new Map([["all", "All clients"], ["active", "Active clients"], ["missed", "Missed clients"]]);
@@ -842,10 +847,48 @@ activityPicker.addEventListener("keydown", event => {
   options[next].focus();
 });
 
+function orderedActivityRows() {
+  if (activityOrder) return activityOrder;
+  const sort = activitySort || {channel: activityColumns[0], direction: -1};
+  const value = item => !activitySort && activityStatus === "missed" ? item.total : activitySeconds(item, sort.channel);
+  activityOrder = [...activityRows].sort((a, b) => {
+    const order = activitySort && !sort.channel ? a.name.localeCompare(b.name) : value(a) - value(b);
+    return sort.direction * order || a.name.localeCompare(b.name);
+  });
+  return activityOrder;
+}
+
+function activitySeconds(item, channel) {
+  return Object.hasOwn(item.by_channel, channel) ? item.by_channel[channel] : 0;
+}
+
+function activitySortButton(cell, label, channel = null) {
+  const current = activitySort?.channel === channel;
+  const direction = current ? -activitySort.direction : channel ? -1 : 1;
+  const description = channel ? `Sort ${channel} by FCT seconds` : "Sort by advertiser";
+  const icon = current ? (activitySort.direction === 1 ? "↑" : "↓") : "↕";
+  const button = node("button", channel ? icon : label, "activity-sort");
+  button.type = "button";
+  button.setAttribute("aria-label", `${description}, ${direction === 1 ? "ascending" : "descending"}`);
+  button.title = button.getAttribute("aria-label");
+  if (current) cell.setAttribute("aria-sort", activitySort.direction === 1 ? "ascending" : "descending");
+  button.onclick = () => {
+    activitySort = {channel, direction};
+    activityOrder = null;
+    activityPage = 0;
+    const index = channel ? activityColumns.indexOf(channel) + 1 : 0;
+    renderActivity();
+    el("activityHead").querySelectorAll(".activity-sort")[index]?.focus();
+  };
+  return button;
+}
+
 function renderActivity() {
   if (activityPicker.matches(":popover-open")) activityPicker.hidePopover();
   const head = node("tr", "");
-  head.append(node("th", "Advertiser"));
+  const advertiser = node("th", "");
+  advertiser.append(activitySortButton(advertiser, "Advertiser"));
+  head.append(advertiser);
   activityColumns.forEach((channel, index) => {
     const cell = node("th", "");
     const select = node("button", channel, "filter-button activity-channel");
@@ -854,29 +897,37 @@ function renderActivity() {
     const options = activityOptions.filter(option => option === channel || !activityColumns.includes(option));
     bindSinglePicker(select, label, options.map(option => [option, option]), channel, value => {
       activityColumns[index] = value;
+      if (activitySort?.channel === channel) {
+        activitySort.channel = value;
+        activityOrder = null;
+      }
       if (index === 0) loadActivity();
       else {
         renderActivity();
         el("activityHead").querySelectorAll(".activity-channel")[index]?.focus();
       }
     });
-    cell.append(select);
+    const controls = node("div", "", "activity-column-controls");
+    controls.append(select, activitySortButton(cell, "", channel));
+    cell.append(controls);
     head.append(cell);
   });
   for (const cell of head.children) cell.scope = "col";
   el("activityHead").replaceChildren(head);
   const start = activityPage * activityPageSize;
-  const page = activityRows.slice(start, start + activityPageSize);
+  const page = orderedActivityRows().slice(start, start + activityPageSize);
   el("activityRows").replaceChildren(...page.map(item => {
     const row = node("tr", "");
     row.append(node("td", item.name));
     for (const channel of activityColumns) {
-      row.append(node("td", fct.format(item.by_channel[channel] ?? 0), "number"));
+      row.append(node("td", fct.format(activitySeconds(item, channel)), "number"));
     }
     return row;
   }));
   if (!page.length) tableMessage(el("activityRows"), head.children.length, "No matching advertisers.");
   el("activityCsv").disabled = !activityRows.length;
+  el("activityAdd").disabled = activityColumns.length >= activityOptions.length;
+  el("activityRemove").disabled = activityColumns.length <= 1;
   el("activityPrev").disabled = activityPage === 0;
   el("activityNext").disabled = start + page.length >= activityRows.length;
   el("activityPage").textContent = page.length
@@ -886,29 +937,34 @@ function renderActivity() {
 async function loadActivity() {
   reportRequest?.abort();
   const current = reportRequest = new AbortController();
-  el("activityMessage").textContent = "Loading client activity…";
-  el("activityCsv").disabled = true;
-  el("activityPrev").disabled = el("activityNext").disabled = true;
-  el("activityPage").textContent = "";
-  el("activityRows").replaceChildren();
-  el("activityHead").replaceChildren();
   try {
-    const scope = await get("/api/report?" + active, current.signal);
-    if (current !== reportRequest || view !== "activity") return;
-    const ranked = scope.channels.map(item => item.channel);
-    activityOptions = [...ranked].sort((a, b) => a.localeCompare(b));
+    const key = active.toString();
+    if (activityScope?.key !== key || activityScope.revision !== revision) {
+      el("activityMessage").textContent = "Loading client activity…";
+      el("activityCsv").disabled = true;
+      el("activityAdd").disabled = el("activityRemove").disabled = true;
+      el("activityPrev").disabled = el("activityNext").disabled = true;
+      el("activityPage").textContent = "";
+      el("activityRows").replaceChildren();
+      el("activityHead").replaceChildren();
+      const scope = await get("/api/channel-clients?" + key, current.signal);
+      if (current !== reportRequest || view !== "activity") return;
+      activityScope = {...scope, key};
+      revision = scope.revision;
+      activityOptions = [...scope.channels].sort((a, b) => a.localeCompare(b));
+    }
+    const ranked = activityScope.channels;
     activityColumns = activityColumns.filter(channel => ranked.includes(channel));
     if (!activityColumns.length && ranked.length) {
       activityColumns = [ranked.find(channel => channel.toLowerCase() === "india tv") || ranked[0]];
     }
     activityColumns.push(...ranked.filter(channel => !activityColumns.includes(channel))
-      .slice(0, Math.max(0, 4 - activityColumns.length)));
-    const params = new URLSearchParams(active);
-    params.set("focus", activityColumns[0] || "");
-    params.set("status", activityStatus);
-    const result = ranked.length ? await get("/api/channel-clients?" + params, current.signal) : {clients: []};
-    if (current !== reportRequest || view !== "activity") return;
-    activityRows = result.clients;
+      .slice(0, Math.max(0, activityColumnCount - activityColumns.length)));
+    if (activitySort?.channel && !activityColumns.includes(activitySort.channel)) activitySort = null;
+    const focus = activityColumns[0];
+    activityRows = activityStatus === "all" ? activityScope.clients : activityScope.clients.filter(item =>
+      Object.hasOwn(item.by_channel, focus) === (activityStatus === "active"));
+    activityOrder = null;
     activityPage = 0;
     el("activityMessage").textContent = activityColumns.length
       ? `FCT seconds · Active and missed status is relative to ${activityColumns[0]} within the applied filters.`
@@ -926,10 +982,30 @@ function bindActivityStatus() {
   }, false);
 }
 bindActivityStatus();
+el("activityAdd").onclick = () => {
+  const channel = activityOptions.find(option => !activityColumns.includes(option));
+  if (!channel) return;
+  activityColumns.push(channel);
+  activityColumnCount = activityColumns.length;
+  renderActivity();
+  el("activityHead").querySelector("th:last-child .activity-channel")?.click();
+};
+el("activityRemove").onclick = () => {
+  if (activityColumns.length <= 1) return;
+  const removed = activityColumns.pop();
+  activityColumnCount = activityColumns.length;
+  if (activitySort?.channel === removed) {
+    activitySort = null;
+    activityOrder = null;
+    activityPage = 0;
+  }
+  renderActivity();
+  if (el("activityRemove").disabled) el("activityAdd").focus();
+};
 el("activityPrev").onclick = () => { activityPage--; renderActivity(); };
 el("activityNext").onclick = () => { activityPage++; renderActivity(); };
 el("activityCsv").onclick = () => downloadCsv("Adex Client Activity.csv", ["Advertiser", ...activityColumns],
-  activityRows.map(item => [item.name, ...activityColumns.map(channel => item.by_channel[channel] ?? 0)]));
+  orderedActivityRows().map(item => [item.name, ...activityColumns.map(channel => activitySeconds(item, channel))]));
 
 async function openDrill(title, field, value) {
   drillRequest?.abort();

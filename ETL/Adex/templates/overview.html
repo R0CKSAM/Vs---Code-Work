@@ -133,6 +133,10 @@
       <div class="table-search"><span id="activityStatusLabel">Client status</span>
         <button class="filter-button" id="activityStatusFilter" type="button" aria-labelledby="activityStatusLabel activityStatusFilter">All clients</button>
       </div>
+      <div class="activity-column-actions" role="group" aria-label="Comparison columns">
+        <button class="secondary" id="activityRemove" type="button" aria-label="Remove last comparison channel" title="Remove last comparison channel" disabled>−</button>
+        <button class="secondary" id="activityAdd" type="button" aria-label="Add comparison channel" title="Add comparison channel" disabled>+</button>
+      </div>
       <button class="secondary csv-export" id="activityCsv" type="button" disabled>Download CSV</button>
     </div>
   </div>
@@ -158,5 +162,5 @@
     <div class="actions pager"><button type="submit">Use period</button></div>
   </form>
 </dialog>
-<script src="{{ url_for('static',filename='overview.js',v='adex-pickers-2') }}" defer></script>
+<script src="{{ url_for('static',filename='overview.js',v='activity-scope-1') }}" defer></script>
 {% endblock %}

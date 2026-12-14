@@ -4,6 +4,7 @@ import argparse
 import importlib.util
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
+from gzip import compress
 from ipaddress import ip_address
 from pathlib import Path
 import re
@@ -325,30 +326,35 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
     def channel_clients():
         if not snapshot.is_file():
             return jsonify(error="The first workbook import is still pending."), 503
-        focus = request.args.get("focus", "").strip()
-        status = request.args.get("status")
-        if not focus or status not in {"all", "active", "missed"}:
-            return jsonify(error="Choose a channel and client status."), 400
+        revision_id = str(snapshot.stat().st_mtime_ns)
         where, args = filter_scope(request.args)
+        where += (" AND " if where else " WHERE ") + "nullif(trim(channel), '') IS NOT NULL"
         with duckdb.connect(config={"threads": 2}) as db:
             rows = db.execute(f"""
                 WITH scoped AS (
                     SELECT {CLIENT_SQL} AS client, trim(advertiser) AS label,
-                           nullif(trim(channel), '') AS channel, airtime
+                           trim(channel) AS channel, airtime
                     FROM read_parquet(?) {where}
                 ), by_channel AS (
-                    SELECT client, channel, min(label) AS label, sum(airtime) AS seconds
-                    FROM scoped WHERE client IS NOT NULL AND channel IS NOT NULL
-                    GROUP BY client, channel
+                    SELECT client, channel, min(label) AS label, sum(airtime) AS seconds,
+                           grouping(client) AS channel_total
+                    FROM scoped GROUP BY GROUPING SETS ((client, channel), (channel))
                 )
-                SELECT min(label), map(list(channel), list(seconds))
-                FROM by_channel GROUP BY client
-                HAVING ? OR bool_or(channel = ?) = ?
-                ORDER BY CASE WHEN ? THEN sum(seconds) ELSE sum(seconds) FILTER (WHERE channel = ?) END DESC NULLS LAST,
-                         1, client
-            """, [str(snapshot), *args, status == "all", focus, status == "active", status == "missed", focus]).fetchall()
-        return jsonify(clients=[{"name": name, "by_channel": by_channel}
-                                for name, by_channel in rows])
+                SELECT client, min(label), map(list(channel), list(seconds)), sum(seconds)
+                FROM by_channel
+                WHERE channel_total = 1 OR client IS NOT NULL
+                GROUP BY client ORDER BY client NULLS FIRST
+            """, [str(snapshot), *args]).fetchall()
+        totals = rows[0][2] if rows else {}
+        channels = sorted(totals, key=lambda channel: (-totals[channel], channel.lower(), channel))
+        response = jsonify(channels=channels, revision=revision_id,
+                           clients=[{"name": name, "by_channel": by_channel, "total": total}
+                                    for _, name, by_channel, total in rows[1:]])
+        response.vary.add("Accept-Encoding")
+        if response.content_length >= 16_384 and request.accept_encodings["gzip"] > 0:
+            response.set_data(compress(response.get_data(), compresslevel=3, mtime=0))
+            response.headers["Content-Encoding"] = "gzip"
+        return response
 
     @app.get("/api/advertisers")
     @auth.require_login
