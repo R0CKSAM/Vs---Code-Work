@@ -330,24 +330,6 @@ function prepareChannelShareFrame(canvas, frame) {
 
 const shareSliceLabels = {
   id: "shareSliceLabels",
-  beforeDatasetsDraw(chart, _args, { colors }) {
-    const {ctx} = chart;
-    ctx.save();
-    chart.getDatasetMeta(0).data.forEach((arc, index) => {
-      const {x, y, outerRadius, startAngle, endAngle} = arc;
-      if (!outerRadius || endAngle <= startAngle) return;
-      const depth = Math.max(3, Math.min(7, outerRadius * .055));
-      ctx.beginPath();
-      ctx.moveTo(x, y + depth);
-      ctx.arc(x, y + depth, outerRadius, startAngle, endAngle);
-      ctx.closePath();
-      ctx.fillStyle = colors[index];
-      ctx.fill();
-      ctx.fillStyle = "rgba(21, 16, 30, .34)";
-      ctx.fill();
-    });
-    ctx.restore();
-  },
   afterDatasetsDraw(chart, _args, { percentages }) {
     const {ctx} = chart;
     const arcs = chart.getDatasetMeta(0).data;
@@ -362,28 +344,34 @@ const shareSliceLabels = {
       const angle = startAngle + sweep / 2;
       const dx = Math.cos(angle);
       const dy = Math.sin(angle);
-      const narrow = sweep < Math.PI / 5;
+      const narrow = sweep < Math.PI / 2.5;
       const radius = outerRadius * (narrow ? .77 : .60);
       const label = percentages[index];
-      const size = narrow ? Math.max(9, Math.min(13, outerRadius * .105))
+      let size = narrow ? Math.max(9, Math.min(13, outerRadius * .105))
         : Math.max(11, Math.min(24, outerRadius * .18));
-      ctx.font = `800 ${size}px system-ui, sans-serif`;
-      const halfWidth = ctx.measureText(label).width / 2 + 3;
-      const halfHeight = size / 2 + 2;
-      const fits = [-halfWidth, halfWidth].every(px => [-halfHeight, halfHeight].every(py => {
-        const along = radius + px * dx + py * dy;
-        const across = py * dx - px * dy;
-        return Math.abs(Math.atan2(across, along)) < sweep / 2
-          && Math.hypot(along, across) < outerRadius - 3;
-      }));
-      if (!fits && !narrow) return;
+      const fits = () => {
+        ctx.font = `700 ${Math.round(size)}px "Segoe UI", Arial, sans-serif`;
+        const halfWidth = ctx.measureText(label).width / 2 + 2;
+        const halfHeight = size / 2 + 1;
+        return [-halfWidth, halfWidth].every(px => [-halfHeight, halfHeight].every(py => {
+          const along = radius + px * dx + py * dy;
+          const across = py * dx - px * dy;
+          return Math.abs(Math.atan2(across, along)) < sweep / 2
+            && Math.hypot(along, across) < outerRadius - 2;
+        }));
+      };
+      while (!fits()) {
+        if (size <= 9) return;
+        size = Math.max(9, size - 1);
+      }
       const left = x + dx * radius;
       const top = y + dy * radius;
       ctx.save();
-      ctx.shadowColor = "rgba(20, 13, 37, .75)";
-      ctx.shadowBlur = 4;
-      ctx.shadowOffsetY = 1;
-      ctx.fillStyle = "#fff";
+      ctx.strokeStyle = "#b8b5be";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = Math.max(1.4, size * .09);
+      ctx.strokeText(label, left, top);
+      ctx.fillStyle = "#000";
       ctx.fillText(label, left, top);
       ctx.restore();
     });
@@ -410,6 +398,11 @@ async function refreshChannelShare(params, request) {
       return;
     }
     const colors = slices.map(row => channelColor(row.key, row.name));
+    const sliceColors = colors.map(color => {
+      const channels = color.slice(1).match(/../g);
+      return "#" + channels.map(channel =>
+        Math.round(parseInt(channel, 16) * .86).toString(16).padStart(2, "0")).join("");
+    });
     const percentages = slices.map(row => sharePercent.format(row.count / data.total));
     const positiveCount = slices.filter(row => row.count > 0).length;
     const minimumAngle = Math.min(18, 144 / positiveCount);
@@ -417,7 +410,8 @@ async function refreshChannelShare(params, request) {
     const displayAngles = slices.map(row => row.count > 0
       ? minimumAngle + (360 - minimumAngle * positiveCount) * row.count / data.total : 0);
     const timestamp = formatChartTime(data.date + "T" + data.time);
-    statusLine.textContent = timestamp + " · " + format(data.total) + " across " + slices.length + " channels shown";
+    statusLine.textContent = timestamp + " · " + format(data.total) + " across " + slices.length
+      + " channels shown" + (positiveCount > 1 ? " · Slice widths adjusted for readability" : "");
     const canvas = el("channelShareChart");
     const frame = el("channelShareFrame");
     const legend = prepareChannelShareFrame(canvas, frame);
@@ -427,13 +421,14 @@ async function refreshChannelShare(params, request) {
       type: "pie",
       plugins: [shareSliceLabels],
       data: {labels: slices.map(row => row.name), datasets: [{data: displayAngles,
-        backgroundColor: colors, borderColor: "rgba(49, 40, 63, .65)", borderWidth: 1.15}]},
+        backgroundColor: sliceColors, borderColor: "rgba(49, 40, 63, .45)", borderWidth: 1,
+        borderJoinStyle: "round"}]},
       options: {
         responsive: true, maintainAspectRatio: false, animation: false, events: [],
         layout: {padding: 14},
         plugins: {
           legend: {display: false},
-          shareSliceLabels: {percentages, colors},
+          shareSliceLabels: {percentages},
           tooltip: {enabled: false},
         },
       },

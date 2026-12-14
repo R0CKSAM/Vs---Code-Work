@@ -463,11 +463,10 @@ td a { color: var(--accent-strong); text-decoration-color: #b79cd9; overflow-wra
   padding: .65rem;
   border: 1px solid var(--line);
   border-radius: .85rem;
-  background: radial-gradient(ellipse at 15% 5%, #f9f7ff, transparent 72%), linear-gradient(145deg, #f2eff7, #eae7ef);
+  background: linear-gradient(145deg, #f5f3f8, #edebf2);
   box-shadow: inset 0 1px 0 #ffffffb8;
 }
 .channel-share-plot { position: relative; min-width: 0; height: clamp(13rem, 42cqi, 20rem); }
-.channel-share-plot canvas { filter: brightness(.92) drop-shadow(0 7px 8px rgba(41, 25, 65, .16)); }
 .channel-share-legend {
   list-style: none;
   margin: 0;
@@ -488,7 +487,7 @@ td a { color: var(--accent-strong); text-decoration-color: #b79cd9; overflow-wra
   font-weight: 650;
   overflow-wrap: anywhere;
 }
-.channel-share-legend li + li { border-top: 1px solid var(--line); }
+.channel-share-legend li + li { border-top: 1px solid #40305518; }
 .channel-share-legend strong { font-size: .88rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .channel-share-swatch { width: .7rem; height: .7rem; border-radius: .2rem; box-shadow: inset 0 0 0 1px #24183c30; }
 @container (max-width: 500px) {
