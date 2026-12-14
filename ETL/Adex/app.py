@@ -4,6 +4,7 @@ import argparse
 import importlib.util
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
+from ipaddress import ip_address
 from pathlib import Path
 import re
 import secrets
@@ -15,6 +16,7 @@ from time import time
 import duckdb
 from flask import Flask, abort, g, jsonify, redirect, render_template, request, send_file, session, url_for
 from waitress import serve
+from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from import_data import FIELDS, LABELS, ROOT, SNAPSHOT, WORKBOOK
@@ -36,6 +38,7 @@ FILTER_GROUPS = {
                           "length_seconds", "con", "inhouse"),
 }
 MONTH = re.compile(r"\d{4}-(?:0[1-9]|1[0-2])")
+PERIOD_FILTERS = ("sheet", "month_year", "fy")
 CLIENT_SQL = """CASE WHEN lower(trim(advertiser)) NOT IN
     ('', '-', 'na', 'n.a', 'n/a', '#n/a', 'unknown', 'null')
     THEN lower(trim(advertiser)) END"""
@@ -49,6 +52,7 @@ ZONE_SQL = """CASE lower(trim(coalesce(zone,'')))
     WHEN 'null' THEN 'Unassigned' ELSE trim(zone) END"""
 DIMENSION_SQL = {
     "zone": ZONE_SQL,
+    "con": "replace(con, '&amp;', '&')",
     "client_type": """CASE WHEN upper(trim(client_type)) IN ('CORPORATE','SME','RETAIL','GOVT')
                        THEN upper(trim(client_type)) ELSE client_type END""",
     "master_agency": "CASE WHEN lower(trim(master_agency))='direct' THEN 'Direct' ELSE master_agency END",
@@ -77,13 +81,18 @@ def filter_scope(params, skip=None):
             continue
         if len(options) > 300:
             abort(400, "Choose at most 300 values per filter.")
-        column = DIMENSION_SQL.get(name, name)
-        conditions.append(f"coalesce({column}, '') IN (SELECT unnest(?))")
+        if name == "advertiser":
+            conditions.append("lower(trim(coalesce(advertiser, ''))) IN (SELECT lower(trim(unnest(?))))")
+        elif name == "con":
+            conditions.append(f"coalesce({DIMENSION_SQL[name]}, '') IN (SELECT replace(unnest(?), '&amp;', '&'))")
+        else:
+            column = DIMENSION_SQL.get(name, name)
+            conditions.append(f"coalesce({column}, '') IN (SELECT unnest(?))")
         values.append(options)
     for name, operator in (("from", ">="), ("to", "<=")):
         month = params.get(name, "")
         if month:
-            if not MONTH.fullmatch(month):
+            if not MONTH.fullmatch(month) or month.startswith("0000"):
                 abort(400, "Invalid report month.")
             conditions.append(f"report_month {operator} CAST(? AS DATE)")
             values.append(month + "-01")
@@ -92,7 +101,52 @@ def filter_scope(params, skip=None):
     return (" WHERE " + " AND ".join(conditions) if conditions else ""), values
 
 
-def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None):
+def login_client():
+    peer = request.remote_addr or "local"
+    # The LAN proxy replaces both headers, and the app only listens on loopback.
+    if peer in {"127.0.0.1", "::1"} and request.headers.get("X-Forwarded-Proto") == "https":
+        try:
+            return str(ip_address(request.headers.get("X-Forwarded-For", "")))
+        except ValueError:
+            pass
+    return peer
+
+
+def comparison_windows(params):
+    explicit = params.getlist("period")
+    if explicit:
+        if len(explicit) > 5 or len(set(explicit)) != len(explicit):
+            raise ValueError("Choose up to five different periods.")
+        ranges = []
+        for key in explicit:
+            start, _, end = key.partition(":")
+            ranges.append((key, start, end))
+    else:
+        start, end = params.get("from", ""), params.get("to", "")
+        if not MONTH.fullmatch(start) or not MONTH.fullmatch(end):
+            raise ValueError("Choose a valid month range to compare.")
+        base, through = int(start[:4]), int(end[:4])
+        years = params.getlist("year")
+        if any(not re.fullmatch(r"[0-9]{4}", year) or not 1900 <= int(year) < base for year in years):
+            raise ValueError("Comparison years must precede the selected period.")
+        years = [base, *sorted({int(year) for year in years}, reverse=True)]
+        if len(years) > 5:
+            raise ValueError("Choose up to four historical years.")
+        ranges = [(year, f"{year:04d}{start[4:]}", f"{year + through - base:04d}{end[4:]}") for year in years]
+    windows = []
+    for key, start, end in ranges:
+        if not MONTH.fullmatch(start) or not MONTH.fullmatch(end) or start > end or int(start[:4]) < 1900:
+            raise ValueError("Choose a valid start and end month for every period.")
+        begin = datetime.fromisoformat(start + "-01").date()
+        finish = datetime.fromisoformat(end + "-01").date()
+        length = (finish.year - begin.year) * 12 + finish.month - begin.month + 1
+        if length > 36:
+            raise ValueError("Each comparison period can contain up to 36 months.")
+        windows.append((key, begin, finish, length))
+    return windows
+
+
+def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbook=WORKBOOK):
     directory = Path(directory)
     snapshot = Path(snapshot)
     database, secret = auth.initialize(directory)
@@ -140,6 +194,12 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None):
             response.headers["Cache-Control"] = "no-store"
         return response
 
+    @app.errorhandler(HTTPException)
+    def request_error(error):
+        if request.path.startswith("/api/"):
+            return jsonify(error=error.description), error.code
+        return error
+
     @app.route("/login", methods=["GET", "POST"])
     def login():
         if g.user:
@@ -149,7 +209,7 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None):
             email = auth.normalize_email(request.form.get("email", ""))
             password = request.form.get("password", "")
             now = time()
-            client = request.remote_addr or "local"
+            client = login_client()
             with g.db:
                 g.db.execute("DELETE FROM login_failures WHERE time<?", (now - auth.LOGIN_WINDOW,))
                 attempts = g.db.execute("SELECT count(*) FROM login_failures WHERE client=?", (client,)).fetchone()[0]
@@ -214,6 +274,23 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None):
             """, [str(snapshot)]).fetchall()
         return jsonify(months=[month for (month,) in available])
 
+    @app.get("/api/compare-period")
+    @auth.require_login
+    def compare_period():
+        if not snapshot.is_file():
+            return jsonify(month=None)
+        params = request.args.copy()
+        for field in list(params):
+            if field not in PERIOD_FILTERS:
+                params.poplist(field)
+        where, args = filter_scope(params)
+        with duckdb.connect(config={"threads": 2}) as db:
+            month, = db.execute(
+                "SELECT strftime(max(report_month), '%Y-%m') FROM read_parquet(?)" + where,
+                [str(snapshot), *args],
+            ).fetchone()
+        return jsonify(month=month)
+
     @app.get("/api/report")
     @auth.require_login
     def report():
@@ -243,11 +320,75 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None):
         return jsonify(market_seconds=market_seconds, market_clients=market_clients,
                        records=records, through=through, channels=channels, revision=revision_id)
 
+    @app.get("/api/advertisers")
+    @auth.require_login
+    def advertisers():
+        if not snapshot.is_file():
+            return jsonify(error="The first workbook import is still pending."), 503
+        revision_id = str(snapshot.stat().st_mtime_ns)
+        where, args = filter_scope(request.args)
+        with duckdb.connect(config={"threads": 2}) as db:
+            rows = db.execute(f"""
+                WITH scoped AS (
+                    SELECT {CLIENT_SQL} AS client, trim(advertiser) AS label,
+                           nullif(trim(channel),'') AS channel, airtime, report_month
+                    FROM read_parquet(?) {where}
+                ), by_channel AS (
+                    SELECT client, channel, min(label) AS label, sum(airtime) AS seconds,
+                           count(*) AS records, max(report_month) AS through
+                    FROM scoped WHERE client IS NOT NULL AND channel IS NOT NULL
+                    GROUP BY client, channel
+                )
+                SELECT client, min(label), sum(seconds), count(*),
+                       first(channel ORDER BY seconds DESC, channel), sum(records),
+                       strftime(max(through), '%Y-%m')
+                FROM by_channel GROUP BY client ORDER BY 3 DESC, client
+            """, [str(snapshot), *args]).fetchall()
+        market_seconds = sum(row[2] for row in rows)
+        return jsonify(market_seconds=market_seconds, market_clients=len(rows),
+                       records=sum(row[5] for row in rows),
+                       through=max((row[6] for row in rows), default=None), revision=revision_id,
+                       advertisers=[{
+                           "key": key, "advertiser": name, "fct_seconds": seconds,
+                           "fct_share": 100 * seconds / market_seconds if market_seconds else None,
+                           "channels_reached": channels, "top_channel": top_channel,
+                       } for key, name, seconds, channels, top_channel, _, _ in rows])
+
+    @app.get("/api/advertiser-channels")
+    @auth.require_login
+    def advertiser_channels():
+        if not snapshot.is_file():
+            return jsonify(error="The first workbook import is still pending."), 503
+        client = request.args.get("client", "").strip().lower()
+        if not client or len(client) > 1000:
+            return jsonify(error="Choose an advertiser."), 400
+        where, args = filter_scope(request.args)
+        with duckdb.connect(config={"threads": 2}) as db:
+            rows = db.execute(f"""
+                WITH scoped AS (
+                    SELECT {CLIENT_SQL} AS client, nullif(trim(channel),'') AS channel, airtime
+                    FROM read_parquet(?) {where}
+                )
+                SELECT channel, sum(airtime) FILTER (WHERE client = ?) AS seconds
+                FROM scoped WHERE channel IS NOT NULL
+                GROUP BY channel ORDER BY seconds DESC NULLS LAST, channel
+            """, [str(snapshot), *args, client]).fetchall()
+        active = [(channel, seconds) for channel, seconds in rows if seconds is not None]
+        total = sum(seconds for _, seconds in active)
+        india_tv = [seconds for channel, seconds in rows if channel.lower() == "india tv"]
+        india_tv_selected = any(channel.strip().lower() == "india tv" for channel in request.args.getlist("channel"))
+        return jsonify(channels=[{"name": channel, "seconds": seconds,
+                                  "share": seconds / total if total else None}
+                                 for channel, seconds in active],
+                       missed_india_tv=bool(active and (india_tv_selected or india_tv)
+                                            and not any(seconds is not None for seconds in india_tv)))
+
     @app.get("/api/zones")
     @auth.require_login
     def zones():
         if not snapshot.is_file():
             return jsonify(error="The first workbook import is still pending."), 503
+        revision_id = str(snapshot.stat().st_mtime_ns)
         where, args = filter_scope(request.args)
         with duckdb.connect(config={"threads": 2}) as db:
             rows = db.execute(f"""
@@ -263,35 +404,60 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None):
                 ORDER BY 1 DESC, 3 DESC, region
             """, [str(snapshot), *args]).fetchall()
         _, _, total, clients, channels, records = rows[0]
-        return jsonify(seconds=total, clients=clients, channels=channels, records=records, zones=[
+        return jsonify(seconds=total, clients=clients, channels=channels, records=records, revision=revision_id, zones=[
             {"name": name, "seconds": seconds, "share": seconds / total if total else None,
              "clients": advertisers, "channels": feeds, "records": count}
             for _, name, seconds, advertisers, feeds, count in rows[1:]
         ])
+
+    @app.get("/api/zone-advertisers")
+    @auth.require_login
+    def zone_advertisers():
+        if not snapshot.is_file():
+            return jsonify(error="The first workbook import is still pending."), 503
+        zone = request.args.get("region", "").strip()
+        if not zone or len(zone) > 200:
+            return jsonify(error="Choose a zone."), 400
+        where, args = filter_scope(request.args)
+        with duckdb.connect(config={"threads": 2}) as db:
+            total, = db.execute(f"""
+                SELECT coalesce(sum(airtime),0) FROM read_parquet(?) {where}
+                {"AND" if where else "WHERE"} ({ZONE_SQL}) = ? AND nullif(trim(channel),'') IS NOT NULL
+            """, [str(snapshot), *args, zone]).fetchone()
+            rows = db.execute(f"""
+                WITH scoped AS (
+                    SELECT {CLIENT_SQL} AS client, trim(advertiser) AS label, airtime,
+                           nullif(trim(channel),'') AS channel
+                    FROM read_parquet(?) {where} {"AND" if where else "WHERE"} ({ZONE_SQL}) = ?
+                )
+                SELECT min(label), sum(airtime), count(DISTINCT channel), count(*) OVER ()
+                FROM scoped WHERE client IS NOT NULL AND channel IS NOT NULL
+                GROUP BY client ORDER BY 2 DESC, 1 LIMIT 25
+            """, [str(snapshot), *args, zone]).fetchall()
+        return jsonify(advertisers=[{"name": name, "seconds": seconds, "channels": channels,
+                                     "share": seconds / total if total else None}
+                                    for name, seconds, channels, _ in rows],
+                       count=rows[0][3] if rows else 0)
 
     @app.get("/api/compare")
     @auth.require_login
     def compare():
         if not snapshot.is_file():
             return jsonify(error="The first workbook import is still pending."), 503
-        start, end = request.args.get("from", ""), request.args.get("to", "")
-        if not MONTH.fullmatch(start) or not MONTH.fullmatch(end) or start > end:
-            return jsonify(error="Choose a valid month range to compare."), 400
-        base, through = int(start[:4]), int(end[:4])
-        if base < 1900 or through - base > 2:
-            return jsonify(error="Choose a comparison window of up to three calendar years."), 400
-        years = request.args.getlist("year")
-        if any(not re.fullmatch(r"[0-9]{4}", year) or not 1900 <= int(year) < base for year in years):
-            return jsonify(error="Comparison years must precede the selected period."), 400
-        years = [base, *sorted({int(year) for year in years}, reverse=True)]
-        if len(years) > 5:
-            return jsonify(error="Choose up to four historical years."), 400
-        starts = [f"{year:04d}{start[4:]}-01" for year in years]
-        ends = [f"{year + through - base:04d}{end[4:]}-01" for year in years]
+        revision_id = str(snapshot.stat().st_mtime_ns)
+        try:
+            windows = comparison_windows(request.args)
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        keys, starts, ends, _ = map(list, zip(*windows))
         params = request.args.copy()
-        for field in ("from", "to", "sheet", "month_year", "fy"):
+        for field in ("from", "to", *PERIOD_FILTERS):
             params.poplist(field)
         where, args = filter_scope(params)
+        by_advertiser = request.args.get("by") == "advertiser"
+        entity = "client" if by_advertiser else "channel"
+        entity_label = "min(label)" if by_advertiser else "channel"
+        known_client = "AND client IS NOT NULL" if by_advertiser else ""
         with duckdb.connect(config={"threads": 2}) as db:
             available = {row[0] for row in db.execute(
                 "SELECT DISTINCT report_month FROM read_parquet(?)", [str(snapshot)]
@@ -301,30 +467,33 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None):
                     SELECT unnest(?) AS period, CAST(unnest(?) AS DATE) AS start_month,
                            CAST(unnest(?) AS DATE) AS end_month
                 ), scoped AS (
-                    SELECT report_month, trim(channel) AS channel, airtime, {CLIENT_SQL} AS client
+                    SELECT report_month, trim(channel) AS channel, airtime, {CLIENT_SQL} AS client,
+                           trim(advertiser) AS label
                     FROM read_parquet(?) {where}
                 )
-                SELECT period, grouping(channel), channel, coalesce(sum(airtime),0),
-                       count(DISTINCT client), count(*)
+                SELECT period, grouping({entity}), {entity}, coalesce(sum(airtime),0),
+                       count(DISTINCT client), count(*), {entity_label}
                 FROM periods JOIN scoped ON report_month BETWEEN start_month AND end_month
-                WHERE nullif(channel,'') IS NOT NULL
-                GROUP BY GROUPING SETS ((period),(period,channel))
-            """, [years, starts, ends, str(snapshot), *args]).fetchall()
-        market = {year: (seconds, clients, records) for year, total, _, seconds, clients, records in rows if total}
+                WHERE nullif(channel,'') IS NOT NULL {known_client}
+                GROUP BY GROUPING SETS ((period),(period,{entity}))
+            """, [keys, starts, ends, str(snapshot), *args]).fetchall()
+        market = {year: (seconds, clients, records) for year, total, _, seconds, clients, records, _ in rows if total}
         channels = {}
-        for year, total, channel, seconds, clients, _ in rows:
+        labels = {}
+        for year, total, channel, seconds, clients, _, label in rows:
             if not total:
                 channels.setdefault(channel, {})[year] = {"seconds": seconds, "clients": clients}
+                labels[channel] = min(labels.get(channel, label), label)
         periods = []
-        for year, first, last in zip(years, starts, ends):
-            begin, finish = datetime.fromisoformat(first).date(), datetime.fromisoformat(last).date()
-            expected = (finish.year - begin.year) * 12 + finish.month - begin.month + 1
+        for key, begin, finish, expected in windows:
             covered = sum(begin <= month <= finish for month in available if month)
-            seconds, clients, records = market.get(year, (0, 0, 0))
-            periods.append({"year": year, "from": first[:7], "to": last[:7], "covered": covered,
+            seconds, clients, records = market.get(key, (0, 0, 0))
+            periods.append({"key": key, "year": begin.year, "from": begin.isoformat()[:7], "to": finish.isoformat()[:7], "covered": covered,
                             "expected": expected, "seconds": seconds if covered else None,
                             "clients": clients if covered else None, "records": records if covered else None})
-        return jsonify(periods=periods, channels=channels)
+        if by_advertiser:
+            return jsonify(periods=periods, advertisers=channels, advertiser_labels=labels, revision=revision_id)
+        return jsonify(periods=periods, channels=channels, revision=revision_id)
 
     @app.get("/api/options/<field>")
     @auth.require_login
@@ -342,11 +511,17 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None):
         if not 0 <= offset <= 500000:
             abort(400)
         column = DIMENSION_SQL.get(field, field)
+        if field == "advertiser":
+            column = "trim(advertiser)"
         where += (" AND " if where else " WHERE ") + f"contains(lower(coalesce({column}, '')), lower(?))"
+        label_expression = f"coalesce({column}, '')"
+        selection = f"min({label_expression})" if field == "advertiser" else f"DISTINCT {label_expression}"
+        grouping = f"GROUP BY lower({label_expression})" if field == "advertiser" else ""
         with duckdb.connect(config={"threads": 2}) as db:
             rows = db.execute(f"""
-                SELECT DISTINCT coalesce({column}, '') AS label
+                SELECT {selection} AS label
                 FROM read_parquet(?) {where}
+                {grouping}
                 ORDER BY lower(label) {order}, label {order} LIMIT 101 OFFSET ?
             """, [str(snapshot), *args, query, offset]).fetchall()
         return jsonify(values=[row[0] for row in rows[:100]], more=len(rows) > 100)
@@ -367,13 +542,16 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None):
                     else:
                         with (directory / "import.log").open("a", encoding="utf-8") as log:
                             import_process = subprocess.Popen(
-                                [sys.executable, "-u", str(ROOT / "import_data.py")],
+                                [sys.executable, "-u", str(ROOT / "import_data.py"),
+                                 "--source", str(workbook), "--output", str(snapshot)],
                                 stdout=log, stderr=subprocess.STDOUT, cwd=ROOT,
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                             )
                         message = "Refresh started. The dashboard will use the new snapshot after validation."
             elif auth.valid_email(email) and op in {"add", "reset", "disable", "enable"}:
+                reset_self = False
                 with g.db:
+                    g.db.execute("BEGIN IMMEDIATE")
                     account = g.db.execute("SELECT role FROM users WHERE username=?", (email,)).fetchone()
                     if op == "add" and account is None and 8 <= len(password) <= auth.MAX_PASSWORD_LENGTH:
                         g.db.execute("INSERT INTO users VALUES (?, ?, 'viewer')", (email, generate_password_hash(password)))
@@ -382,6 +560,7 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None):
                         g.db.execute("UPDATE users SET password=? WHERE username=?", (generate_password_hash(password), email))
                         g.db.execute("DELETE FROM sessions WHERE username=?", (email,))
                         message = "Password updated. Previous sessions were signed out."
+                        reset_self = email == g.user["username"]
                     elif op in {"disable", "enable"} and account and account["role"] == "viewer":
                         if op == "disable":
                             g.db.execute("INSERT OR IGNORE INTO disabled_viewers VALUES (?)", (email,))
@@ -392,6 +571,9 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None):
                     else:
                         message = "Check the email, account role, and password length."
                     auth.audit(g.db, g.user["username"], f"adex_{op}")
+                if reset_self:
+                    session.clear()
+                    return redirect(url_for("login"))
             else:
                 message = "Check the account email and requested action."
         accounts = g.db.execute("""
@@ -400,8 +582,10 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None):
         """).fetchall()
         imported = snapshot.stat().st_mtime if snapshot.is_file() else None
         timestamp = datetime.fromtimestamp(imported, timezone(timedelta(hours=5, minutes=30))).strftime("%d %b %Y, %H:%M IST") if imported else ""
+        import_status = import_process.poll() if import_process is not None else None
         return render_template("admin.html", csrf=session["csrf"], accounts=accounts, message=message,
-                               timestamp=timestamp, import_status=None if import_process is None else import_process.poll())
+                               timestamp=timestamp, import_status=import_status,
+                               refreshing=import_process is not None and import_status is None)
 
     return app
 

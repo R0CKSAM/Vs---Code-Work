@@ -11,6 +11,7 @@ let active = new URLSearchParams();
 let draft = new URLSearchParams();
 let reportRequest;
 let optionRequest;
+let dateRequest;
 let optionOffset = 0;
 let searchTimer;
 let revision;
@@ -22,11 +23,26 @@ let order = "fct_seconds";
 let direction = -1;
 const sortButtons = [...document.querySelectorAll("[data-sort]")];
 const viewButtons = [...document.querySelectorAll("[data-view]")];
+const basisButtons = [...document.querySelectorAll("[data-basis]")];
 let view = "overview";
-let comparisonYear;
-let comparisonYears = new Set();
+let basis = "channel";
+let overviewPage = 0;
+let comparePage = 0;
+const pageSize = 75;
+let drillRequest;
+let drillExport;
+const channelNote = el("overviewNote").textContent;
+let comparisonSeed;
+let comparisonPeriods = [];
+let draggedPeriod = null;
+let editingPeriod = null;
 let comparisonData;
 let zoneData = [];
+let zoneOrder = "seconds";
+let zoneDirection = -1;
+let compareOrder = "base";
+let compareDirection = -1;
+const zoneSortButtons = [...document.querySelectorAll("[data-zone-sort]")];
 const monthFormat = new Intl.DateTimeFormat("en-GB", {month: "short", year: "numeric", timeZone: "UTC"});
 let months = [];
 let calendarYear;
@@ -83,7 +99,8 @@ function dateLabel(start, end) {
 function updateDraft() {
   drawSelections(el("selections"), draft, true);
   el("dateLabel").textContent = dateLabel(draft.get("from"), draft.get("to"));
-  const changed = draft.toString() !== active.toString();
+  const selectionKey = params => JSON.stringify([...params].map(entry => JSON.stringify(entry)).sort());
+  const changed = selectionKey(draft) !== selectionKey(active);
   el("applyFilters").classList.toggle("pending", changed);
   for (const button of fieldButtons) {
     const count = draft.getAll(button.dataset.field).length;
@@ -117,6 +134,11 @@ async function loadOptions(append = false) {
       box.type = "checkbox";
       box.checked = draft.getAll(selectedField).includes(value);
       box.onchange = () => {
+        if (box.checked && draft.getAll(selectedField).length >= 300) {
+          box.checked = false;
+          el("optionStatus").textContent = "Choose up to 300 values for this field.";
+          return;
+        }
         if (box.checked) draft.append(selectedField, value);
         else draft.delete(selectedField, value);
         updateDraft();
@@ -135,31 +157,54 @@ async function loadOptions(append = false) {
 
 function visibleChannels() {
   const query = el("channelSearch").value.trim().toLowerCase();
-  const rows = channels.filter(row => row.channel.toLowerCase().includes(query));
+  const advertiser = basis === "advertiser";
+  const name = row => advertiser ? row.advertiser : row.channel;
+  const key = advertiser ? ({channel:"advertiser", clients:"channels_reached", missed:"top_channel"}[order] || order) : order;
+  const rows = channels.filter(row => name(row).toLowerCase().includes(query));
   rows.sort((a, b) => {
-    if (order === "channel") return direction * a.channel.localeCompare(b.channel);
-    return direction * ((a[order] ?? -1) - (b[order] ?? -1)) || a.channel.localeCompare(b.channel);
+    if (typeof a[key] === "string") return direction * a[key].localeCompare(b[key]) || name(a).localeCompare(name(b));
+    return direction * ((a[key] ?? -1) - (b[key] ?? -1)) || name(a).localeCompare(name(b));
   });
   return rows;
 }
 
+function pageRows(rows, id, page) {
+  const paged = basis === "advertiser" && rows.length > pageSize;
+  el(id+"Pager").hidden = !paged;
+  if (!paged) return rows;
+  const start = page * pageSize;
+  const end = Math.min(start + pageSize, rows.length);
+  el(id+"Page").textContent = `${number.format(start+1)}–${number.format(end)} of ${number.format(rows.length)}`;
+  el(id+"Prev").disabled = start === 0;
+  el(id+"Next").disabled = end >= rows.length;
+  return rows.slice(start, end);
+}
+
 function renderTable() {
   const rows = visibleChannels();
+  const advertiser = basis === "advertiser";
   el("overviewCsv").disabled = !rows.length;
-  el("leaders").replaceChildren(...rows.map(item => {
+  el("leaders").replaceChildren(...pageRows(rows, "overview", overviewPage).map(item => {
     const row = node("tr", "");
-    const channel = node("th", item.channel);
-    channel.scope = "row";
-    const missed = node("td", "", "number");
-    missed.append(node("span", number.format(item.missed), item.missed ? "missed" : "missed zero"));
-    row.append(channel, node("td", fct.format(item.fct_seconds), "number"),
+    const heading = node("th", advertiser ? "" : item.channel);
+    heading.scope = "row";
+    const last = node("td", advertiser ? item.top_channel : "", advertiser ? "" : "number");
+    if (advertiser) {
+      const button = node("button", item.advertiser, "drill-link");
+      button.onclick = () => openDrill(item.advertiser, "client", item.key);
+      heading.append(button);
+    } else {
+      last.append(node("span", number.format(item.missed), item.missed ? "missed" : "missed zero"));
+    }
+    row.append(heading, node("td", fct.format(item.fct_seconds), "number"),
       node("td", item.fct_share === null ? "—" : share.format(item.fct_share / 100), "number share"),
-      node("td", number.format(item.clients), "number"), missed);
+      node("td", number.format(advertiser ? item.channels_reached : item.clients), "number"), last);
     return row;
   }));
   if (!rows.length) {
     const row = node("tr", "");
-    const cell = node("td", el("channelSearch").value.trim() ? "No channels match this search." : "No channels in this selection.", "empty");
+    const noun = advertiser ? "advertisers" : "channels";
+    const cell = node("td", el("channelSearch").value.trim() ? `No ${noun} match this search.` : `No ${noun} in this selection.`, "empty");
     cell.colSpan = 5;
     row.append(cell);
     el("leaders").append(row);
@@ -177,32 +222,33 @@ async function report() {
   const current = reportRequest;
   el("overviewCsv").disabled = true;
   channels = [];
+  overviewPage = 0;
   el("reportStatus").textContent = "Loading report…";
   try {
-    const result = await get("/api/report?" + active, current.signal);
+    const advertiser = basis === "advertiser";
+    const result = await get((advertiser ? "/api/advertisers?" : "/api/report?") + active, current.signal);
     if (current !== reportRequest) return;
     revision = result.revision;
-    channels = result.channels;
+    channels = advertiser ? result.advertisers : result.channels;
     el("marketTotal").hidden = false;
     el("marketClients").textContent = number.format(result.market_clients);
     renderTable();
     el("reportStatus").textContent = result.records
-      ? `${number.format(channels.length)} channels · ${fct.format(result.market_seconds)} FCT sec. · Data through ${result.through}`
+      ? `${number.format(channels.length)} ${advertiser ? "advertisers" : "channels"} · ${fct.format(result.market_seconds)} FCT sec. · Data through ${result.through}`
       : "No records match these filters.";
   } catch (error) {
     if (!current.signal.aborted) {
       el("reportStatus").textContent = error.message;
       channels = [];
       el("marketTotal").hidden = true;
-      renderTable();
+      tableMessage(el("leaders"), 5, error.message);
     }
   }
 }
 
-function metricCard(name, value, tone, detail = "") {
+function metricCard(name, value, tone) {
   const card = node("div", "", "analysis-card " + tone);
   card.append(node("span", name), node("strong", value));
-  if (detail) card.append(node("small", detail));
   return card;
 }
 
@@ -214,14 +260,66 @@ function tableMessage(body, colspan, message) {
   body.replaceChildren(row);
 }
 
+function sortMetric(a, b, direction) {
+  if (a == null) return b == null ? 0 : 1;
+  if (b == null) return -1;
+  return (a - b) * direction;
+}
+
+function sortedZones() {
+  return [...zoneData].sort((a,b) => zoneOrder === "name" ? zoneDirection * a.name.localeCompare(b.name)
+    : sortMetric(a[zoneOrder], b[zoneOrder], zoneDirection) || a.name.localeCompare(b.name));
+}
+
+function renderZonesTable() {
+  const rows = sortedZones().map(zone => {
+    const row = node("tr", "");
+    const title = node("th", basis === "advertiser" ? "" : zone.name);
+    title.scope = "row";
+    if (basis === "advertiser") {
+      const button = node("button", zone.name, "drill-link");
+      button.onclick = () => openDrill(zone.name + " · Top advertisers", "region", zone.name);
+      title.append(button);
+    }
+    const shareCell = node("td", "", "zone-share");
+    if (zone.share !== null) {
+      const bar = node("meter", "");
+      bar.min = 0;
+      bar.max = 1;
+      bar.value = zone.share;
+      bar.setAttribute("aria-label", zone.name + " FCT share");
+      shareCell.append(bar, node("span", share.format(zone.share), "number"));
+    } else shareCell.textContent = "—";
+    row.append(title, node("td", fct.format(zone.seconds), "number"), shareCell,
+      node("td", number.format(zone.clients), "number"), node("td", number.format(zone.channels), "number"));
+    return row;
+  });
+  el("zoneRows").replaceChildren(...rows);
+  if (!rows.length) tableMessage(el("zoneRows"), 5, "No zones in this selection.");
+  for (const button of zoneSortButtons) {
+    const header = button.closest("th");
+    if (button.dataset.zoneSort === zoneOrder) header.setAttribute("aria-sort", zoneDirection > 0 ? "ascending" : "descending");
+    else header.removeAttribute("aria-sort");
+  }
+}
+
+for (const button of zoneSortButtons) button.onclick = () => {
+  const key = button.dataset.zoneSort;
+  zoneDirection = key === zoneOrder ? -zoneDirection : key === "name" ? 1 : -1;
+  zoneOrder = key;
+  renderZonesTable();
+};
+
 async function zonesReport() {
   reportRequest?.abort();
   const current = reportRequest = new AbortController();
   el("zonesCsv").disabled = true;
+  zoneData = [];
   el("zoneStatus").textContent = "Loading zone performance…";
   try {
     const result = await get("/api/zones?" + active, current.signal);
     if (current !== reportRequest) return;
+    revision = result.revision;
     zoneData = result.zones;
     el("zonesCsv").disabled = !zoneData.length;
     el("zoneStatus").textContent = result.records
@@ -232,75 +330,87 @@ async function zonesReport() {
       metricCard("Distinct advertisers", number.format(result.clients), "blue"),
       metricCard("Channels", number.format(result.channels), "gold"),
     );
-    const rows = result.zones.map(zone => {
-      const row = node("tr", "");
-      const title = node("th", zone.name);
-      title.scope = "row";
-      const shareCell = node("td", "", "zone-share");
-      if (zone.share !== null) {
-        const bar = node("meter", "");
-        bar.min = 0;
-        bar.max = 1;
-        bar.value = zone.share;
-        bar.setAttribute("aria-label", zone.name + " FCT share");
-        shareCell.append(bar, node("span", share.format(zone.share), "number"));
-      } else shareCell.textContent = "—";
-      row.append(title, node("td", fct.format(zone.seconds), "number"), shareCell,
-        node("td", number.format(zone.clients), "number"), node("td", number.format(zone.channels), "number"));
-      return row;
-    });
-    el("zoneRows").replaceChildren(...rows);
-    if (!rows.length) tableMessage(el("zoneRows"), 5, "No zones in this selection.");
+    renderZonesTable();
   } catch (error) {
     if (!current.signal.aborted) {
       zoneData = [];
       el("zoneStatus").textContent = error.message;
       el("zoneCards").replaceChildren();
-      tableMessage(el("zoneRows"), 5, "Zone data unavailable.");
+      tableMessage(el("zoneRows"), 5, error.message);
     }
   }
 }
 
 function visibleComparisonChannels() {
-  const {periods: [base], channels: data} = comparisonData;
+  const {periods} = comparisonData;
+  const advertiser = basis === "advertiser";
+  const data = advertiser ? comparisonData.advertisers : comparisonData.channels;
+  const label = key => advertiser ? comparisonData.advertiser_labels[key] : key;
   const query = el("compareSearch").value.trim().toLowerCase();
-  return Object.entries(data).filter(([name]) => name.toLowerCase().includes(query))
-    .sort(([a, one], [b, two]) => (two[base.year]?.seconds ?? 0) - (one[base.year]?.seconds ?? 0) || a.localeCompare(b));
+  const period = periods.find(item => periodKey(item) === compareOrder) || periods[0];
+  const value = results => period.covered ? (results[periodKey(period)]?.seconds ?? 0) : null;
+  return Object.entries(data).map(([key, results]) => [label(key), results])
+    .filter(([name]) => name.toLowerCase().includes(query))
+    .sort(([a, one], [b, two]) => compareOrder === "name" ? compareDirection * a.localeCompare(b)
+      : sortMetric(value(one), value(two), compareDirection) || a.localeCompare(b));
 }
 
 function comparisonChange(base, period, current, previous) {
-  if (period === base || previous <= 0 || base.covered !== base.expected || period.covered !== period.expected) return null;
+  if (period === base || previous <= 0 || base.expected !== period.expected ||
+      base.covered !== base.expected || period.covered !== period.expected) return null;
   return (current - previous) / previous;
 }
+
+const periodKey = period => String(period.key ?? period.year ?? `${period.from}:${period.to}`);
 
 function renderComparisonTable() {
   if (!comparisonData) return;
   const {periods} = comparisonData;
   const base = periods[0];
+  if (compareOrder !== "name" && compareOrder !== "base" && !periods.some(p => periodKey(p) === compareOrder && p.covered)) {
+    compareOrder = "base";
+    compareDirection = -1;
+  }
   const header = node("tr", "");
-  const channel = node("th", "Channel");
-  channel.scope = "col";
-  header.append(channel);
-  for (const period of periods) {
-    const heading = node("th", dateLabel(period.from, period.to), "number");
+  const sortHeader = (label, key, className, disabled = false) => {
+    const heading = node("th", "", className);
     heading.scope = "col";
-    header.append(heading);
+    const button = node("button", label);
+    button.type = "button";
+    button.dataset.compareSort = key;
+    button.disabled = disabled;
+    if (key === compareOrder) heading.setAttribute("aria-sort", compareDirection > 0 ? "ascending" : "descending");
+    button.onclick = () => {
+      compareDirection = key === compareOrder ? -compareDirection : key === "name" ? 1 : -1;
+      compareOrder = key;
+      comparePage = 0;
+      renderComparisonTable();
+      el("compareHead").querySelector(`[data-compare-sort="${key}"]`)?.focus();
+    };
+    heading.append(button);
+    return heading;
+  };
+  header.append(sortHeader(basis === "advertiser" ? "Advertiser" : "Channel", "name"));
+  for (const period of periods) {
+    header.append(sortHeader(dateLabel(period.from, period.to), period === base ? "base" : periodKey(period),
+      "number", !period.covered));
   }
   el("compareHead").replaceChildren(header);
   const rows = visibleComparisonChannels();
   el("compareCsv").disabled = !rows.length;
   if (!rows.length) {
-    tableMessage(el("compareRows"), periods.length + 1, "No channels match this comparison.");
+    el("comparePager").hidden = true;
+    tableMessage(el("compareRows"), periods.length + 1, basis === "advertiser" ? "No advertisers match this comparison." : "No channels match this comparison.");
     return;
   }
-  el("compareRows").replaceChildren(...rows.map(([name, results]) => {
+  el("compareRows").replaceChildren(...pageRows(rows, "compare", comparePage).map(([name, results]) => {
     const row = node("tr", "");
     const heading = node("th", name);
     heading.scope = "row";
     row.append(heading);
-    const current = results[base.year]?.seconds ?? 0;
+    const current = results[periodKey(base)]?.seconds ?? 0;
     for (const period of periods) {
-      const value = results[period.year]?.seconds ?? 0;
+      const value = results[periodKey(period)]?.seconds ?? 0;
       const cell = node("td", period.covered ? fct.format(value) : "—", "number");
       const change = comparisonChange(base, period, current, value);
       if (change !== null) {
@@ -314,15 +424,109 @@ function renderComparisonTable() {
   }));
 }
 
-function paintComparisonYears(years) {
-  el("compareYears").replaceChildren(...years.map(year => {
+function shiftPeriod(base, year) {
+  const offset = Number(year) - Number(base.from.slice(0, 4));
+  return {
+    from: year + base.from.slice(4),
+    to: String(Number(base.to.slice(0, 4)) + offset) + base.to.slice(4),
+  };
+}
+
+function movePeriod(from, to) {
+  if (from === to || !comparisonPeriods[from] || !comparisonPeriods[to]) return;
+  const [moved] = comparisonPeriods.splice(from, 1);
+  comparisonPeriods.splice(to, 0, moved);
+  el("compareOrderStatus").textContent = dateLabel(moved.from, moved.to) +
+    (to === 0 ? " set as the base period." : ` moved to position ${to + 1}.`);
+  paintComparisonControls();
+  el("comparePeriods").children[to]?.querySelector("button")?.focus();
+  compareReport();
+}
+
+function periodAction(text, handler) {
+  const button = node("button", text, "secondary");
+  button.type = "button";
+  button.onclick = handler;
+  return button;
+}
+
+function paintComparisonControls() {
+  const base = comparisonPeriods[0];
+  const selected = new Set(comparisonPeriods.map(periodKey));
+  el("addComparePeriod").disabled = !months.length || comparisonPeriods.length >= 5;
+  el("comparePeriods").replaceChildren(...comparisonPeriods.map((period, index) => {
+    const row = node("li", "", "compare-period");
+    row.draggable = true;
+    row.classList.toggle("base-period", index === 0);
+    const label = dateLabel(period.from, period.to);
+    const title = node("div", "", "compare-period-title");
+    const grip = node("span", "⠿", "period-grip");
+    grip.setAttribute("aria-hidden", "true");
+    title.append(grip, node("strong", label));
+    if (!index) title.append(node("span", "Base", "period-tag"));
+    const actions = node("div", "", "compare-period-actions");
+    if (index > 0) actions.append(periodAction("Make base", () => movePeriod(index, 0)));
+    if (index < comparisonPeriods.length - 1) {
+      const down = periodAction("↓", () => movePeriod(index, index + 1));
+      down.setAttribute("aria-label", "Move " + label + " later");
+      actions.append(down);
+    }
+    actions.append(periodAction("Edit", () => editComparisonPeriod(index)));
+    if (comparisonPeriods.length > 1) {
+      const remove = periodAction("Remove", () => {
+        comparisonPeriods.splice(index, 1);
+        paintComparisonControls();
+        el("addComparePeriod").focus();
+        compareReport();
+      });
+      remove.setAttribute("aria-label", "Remove " + label);
+      actions.append(remove);
+    }
+    row.append(title, actions);
+    row.ondragstart = event => {
+      draggedPeriod = index;
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", String(index));
+    };
+    row.ondragover = event => {
+      if (draggedPeriod === null || draggedPeriod === index) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      row.classList.add("drop-target");
+    };
+    row.ondragleave = event => {
+      if (!row.contains(event.relatedTarget)) row.classList.remove("drop-target");
+    };
+    row.ondragend = () => {
+      draggedPeriod = null;
+      for (const item of el("comparePeriods").children) item.classList.remove("drop-target");
+    };
+    row.ondrop = event => {
+      event.preventDefault();
+      const previous = draggedPeriod;
+      draggedPeriod = null;
+      row.classList.remove("drop-target");
+      if (previous !== null) movePeriod(previous, index);
+    };
+    return row;
+  }));
+  const years = base ? [...new Set(months.map(month => month.slice(0,4)))].reverse()
+    .filter(year => year !== base.from.slice(0,4))
+    .map(year => [year, shiftPeriod(base, year)])
+    .filter(([, period]) => months.some(month => month >= period.from && month <= period.to)) : [];
+  el("compareYearRow").hidden = !years.length;
+  el("compareYears").replaceChildren(...years.map(([year, period]) => {
     const label = node("label", "");
     const input = node("input", "");
+    const key = periodKey(period);
     input.type = "checkbox";
-    input.checked = comparisonYears.has(year);
+    input.checked = selected.has(key);
+    input.disabled = !input.checked && comparisonPeriods.length >= 5;
     input.onchange = () => {
-      if (input.checked) comparisonYears.add(year);
-      else comparisonYears.delete(year);
+      if (input.checked) comparisonPeriods.push(period);
+      else comparisonPeriods = comparisonPeriods.filter(item => periodKey(item) !== key);
+      paintComparisonControls();
+      [...el("compareYears").querySelectorAll("label")].find(item => item.textContent === year)?.querySelector("input")?.focus();
       compareReport();
     };
     label.append(input, node("span", year));
@@ -330,11 +534,82 @@ function paintComparisonYears(years) {
   }));
 }
 
+function editComparisonPeriod(index = null) {
+  editingPeriod = index;
+  const period = index === null ? {from: months.at(-1), to: months.at(-1)} : comparisonPeriods[index];
+  el("periodEditorTitle").textContent = index === null ? "Add custom period" : "Edit period";
+  for (const id of ["periodFrom", "periodTo"]) {
+    const selected = id === "periodFrom" ? period.from : period.to;
+    const choices = [...new Set([...months, selected])].sort();
+    el(id).replaceChildren(...choices.map(month => {
+      const option = node("option", monthLabel(month));
+      option.value = month;
+      return option;
+    }));
+    el(id).value = selected;
+  }
+  el("periodEditorStatus").textContent = "";
+  el("comparePeriodEditor").showModal();
+}
+
+el("addComparePeriod").onclick = () => editComparisonPeriod();
+el("cancelPeriodEdit").onclick = () => el("comparePeriodEditor").close();
+el("periodEditorForm").onsubmit = event => {
+  event.preventDefault();
+  const period = {from: el("periodFrom").value, to: el("periodTo").value};
+  if (period.from > period.to) {
+    el("periodEditorStatus").textContent = "Choose an end month on or after the start month.";
+    return;
+  }
+  if (comparisonPeriods.some((item, index) => index !== editingPeriod && periodKey(item) === periodKey(period))) {
+    el("periodEditorStatus").textContent = "This period is already in the comparison.";
+    return;
+  }
+  if (editingPeriod === null) comparisonPeriods.push(period);
+  else comparisonPeriods[editingPeriod] = period;
+  el("comparePeriodEditor").close();
+  paintComparisonControls();
+  const index = editingPeriod ?? comparisonPeriods.length - 1;
+  el("comparePeriods").children[index]?.querySelector("button")?.focus();
+  compareReport();
+};
+
+function comparisonCards(periods) {
+  const base = periods[0];
+  const tones = ["teal", "blue", "gold", "violet", "blue"];
+  return periods.map((period, index) => {
+    const periodName = dateLabel(period.from, period.to);
+    const card = metricCard(periodName, period.covered ? fct.format(period.seconds) : "—", tones[index]);
+    card.classList.add("period-card");
+    if (index === 0) card.firstElementChild.append(node("b", "Base", "period-tag"));
+    card.querySelector("strong").append(node("small", " FCT sec.", "period-unit"));
+    const footer = node("div", "", "period-footer");
+    if (period.covered) {
+      const clients = node("span", "");
+      clients.append(node("b", number.format(period.clients)), document.createTextNode(" advertisers"));
+      footer.append(clients);
+      if (period.covered !== period.expected) {
+        footer.append(node("span", `${period.covered}/${period.expected} months available`, "coverage-tag"));
+      } else if (index > 0) {
+        const change = comparisonChange(base, period, base.seconds, period.seconds);
+        if (change !== null) footer.append(node("span",
+          (change > 0 ? "+" : "") + share.format(change) + " base vs period",
+          change > 0 ? "delta up" : change < 0 ? "delta down" : "delta"));
+      }
+    } else {
+      footer.append(node("span", "No workbook coverage", "coverage-tag"));
+    }
+    card.append(footer);
+    return card;
+  });
+}
+
 async function compareReport() {
   reportRequest?.abort();
   const current = reportRequest = new AbortController();
   el("compareCsv").disabled = true;
   comparisonData = null;
+  comparePage = 0;
   el("compareStatus").textContent = "Loading comparable periods…";
   try {
     if (!months.length) {
@@ -343,42 +618,51 @@ async function compareReport() {
       months = result.months;
     }
     if (!months.length) throw new Error("No workbook months are available.");
-    const start = active.get("from") || active.get("to") || months.at(-1);
-    const end = active.get("to") || active.get("from") || months.at(-1);
-    const year = start.slice(0, 4);
-    const availableYears = [...new Set(months.map(month => month.slice(0, 4)))].filter(y => y < year).reverse();
-    if (year !== comparisonYear) {
-      comparisonYear = year;
-      comparisonYears = new Set(availableYears.slice(0, 4));
-      paintComparisonYears(availableYears.slice(0, 4));
+    let start = active.get("from");
+    let end = active.get("to");
+    if (!start && !end) {
+      const periodFilters = new URLSearchParams();
+      for (const field of ["sheet", "month_year", "fy"]) {
+        for (const value of active.getAll(field)) periodFilters.append(field, value);
+      }
+      if (periodFilters.size) {
+        const scoped = await get("/api/compare-period?" + periodFilters, current.signal);
+        if (current !== reportRequest) return;
+        if (!scoped.month) throw new Error("No workbook months match these period filters.");
+        start = end = scoped.month;
+      } else start = end = months.at(-1);
+    } else {
+      start ||= months[0];
+      end ||= months.at(-1);
     }
-    el("compareBase").textContent = dateLabel(start, end);
+    const seed = periodKey({from:start, to:end});
+    if (seed !== comparisonSeed) {
+      comparisonSeed = seed;
+      const base = {from:start, to:end};
+      const years = [...new Set(months.map(month => month.slice(0,4)))].reverse();
+      comparisonPeriods = [base, ...years.filter(year => year < start.slice(0,4))
+        .map(year => shiftPeriod(base, year))
+        .filter(period => months.some(month => month >= period.from && month <= period.to)).slice(0,4)];
+      paintComparisonControls();
+    }
     const params = new URLSearchParams(active);
-    params.set("from", start);
-    params.set("to", end);
-    for (const previous of comparisonYears) params.append("year", previous);
+    if (basis === "advertiser") params.set("by", basis);
+    for (const period of comparisonPeriods) params.append("period", periodKey(period));
     const result = await get("/api/compare?" + params, current.signal);
     if (current !== reportRequest) return;
+    revision = result.revision;
     comparisonData = result;
-    el("compareStatus").textContent = availableYears.length
-      ? "FCT seconds and distinct advertisers for the same months."
-      : "The workbook has no earlier year for this base period.";
-    const tones = ["teal", "blue", "gold", "violet", "blue"];
-    el("compareCards").replaceChildren(...result.periods.map((period, index) => {
-      const name = (index ? "" : "Base · ") + dateLabel(period.from, period.to);
-      const detail = period.covered
-        ? `${number.format(period.clients)} advertisers · ${period.covered}/${period.expected} months available`
-        : "No workbook coverage";
-      return metricCard(name, period.covered ? fct.format(period.seconds) + " sec." : "—", tones[index], detail);
-    }));
+    el("compareStatus").textContent = `${result.periods.length} comparison periods loaded.`;
+    el("compareCards").replaceChildren(...comparisonCards(result.periods));
     renderComparisonTable();
   } catch (error) {
     if (!current.signal.aborted) {
       comparisonData = null;
       el("compareStatus").textContent = error.message;
+      el("comparePager").hidden = true;
       el("compareCards").replaceChildren();
       el("compareHead").replaceChildren();
-      tableMessage(el("compareRows"), 1, "Comparison unavailable.");
+      tableMessage(el("compareRows"), 1, error.message);
     }
   }
 }
@@ -404,17 +688,22 @@ function downloadCsv(filename, headings, rows) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-el("overviewCsv").onclick = () => downloadCsv("Adex Channel Overview.csv",
-  ["Channel", "FCT seconds", "FCT share (%)", "Client count", "Missed clients"],
-  visibleChannels().map(row => [row.channel, row.fct_seconds, row.fct_share, row.clients, row.missed]));
+el("overviewCsv").onclick = () => {
+  const advertiser = basis === "advertiser";
+  downloadCsv(advertiser ? "Adex Advertiser Overview.csv" : "Adex Channel Overview.csv",
+    [advertiser ? "Advertiser" : "Channel", "FCT seconds", "FCT share (%)",
+      advertiser ? "Channels reached" : "Client count", advertiser ? "Top channel" : "Missed clients"],
+    visibleChannels().map(row => [advertiser ? row.advertiser : row.channel, row.fct_seconds, row.fct_share,
+      advertiser ? row.channels_reached : row.clients, advertiser ? row.top_channel : row.missed]));
+};
 el("zonesCsv").onclick = () => downloadCsv("Adex Zone Performance.csv",
   ["Zone", "FCT seconds", "FCT share (%)", "Client count", "Channels"],
-  zoneData.map(zone => [zone.name, zone.seconds, zone.share === null ? null : zone.share * 100, zone.clients, zone.channels]));
+  sortedZones().map(zone => [zone.name, zone.seconds, zone.share === null ? null : zone.share * 100, zone.clients, zone.channels]));
 el("compareCsv").onclick = () => {
   if (!comparisonData) return;
   const {periods} = comparisonData;
   const base = periods[0];
-  const headings = ["Channel"];
+  const headings = [basis === "advertiser" ? "Advertiser" : "Channel"];
   for (const period of periods) {
     const label = dateLabel(period.from, period.to);
     headings.push(label + " FCT seconds", label + " months available", label + " months selected");
@@ -422,9 +711,9 @@ el("compareCsv").onclick = () => {
   }
   const rows = visibleComparisonChannels().map(([channel, results]) => {
     const values = [channel];
-    const current = results[base.year]?.seconds ?? 0;
+    const current = results[periodKey(base)]?.seconds ?? 0;
     for (const period of periods) {
-      const value = results[period.year]?.seconds ?? 0;
+      const value = results[periodKey(period)]?.seconds ?? 0;
       values.push(period.covered ? value : null, period.covered, period.expected);
       if (period !== base) {
         const change = comparisonChange(base, period, current, value);
@@ -433,12 +722,71 @@ el("compareCsv").onclick = () => {
     }
     return values;
   });
-  downloadCsv("Adex Period Comparison.csv", headings, rows);
+  downloadCsv(basis === "advertiser" ? "Adex Advertiser Period Comparison.csv" : "Adex Period Comparison.csv", headings, rows);
+};
+
+async function openDrill(title, field, value) {
+  drillRequest?.abort();
+  const current = drillRequest = new AbortController();
+  const forZone = field === "region";
+  const headings = [forZone ? "Advertiser" : "Channel", "FCT seconds", "FCT share (%)"];
+  if (forZone) headings.push("Channels reached");
+  const head = node("tr", "");
+  for (const [i, text] of headings.entries()) {
+    const cell = node("th", text, i ? "number" : "");
+    cell.scope = "col";
+    head.append(cell);
+  }
+  el("drillTitle").textContent = title;
+  el("drillHead").replaceChildren(head);
+  el("drillRows").replaceChildren();
+  el("drillStatus").textContent = "Loading…";
+  el("drillCsv").disabled = true;
+  drillExport = null;
+  if (!el("advertiserDrill").open) el("advertiserDrill").showModal();
+  const params = new URLSearchParams(active);
+  params.set(field, value);
+  try {
+    const data = await get((forZone ? "/api/zone-advertisers?" : "/api/advertiser-channels?") + params, current.signal);
+    if (current !== drillRequest || !el("advertiserDrill").open) return;
+    const entries = forZone ? data.advertisers : data.channels;
+    el("drillRows").replaceChildren(...entries.map(item => {
+      const row = node("tr", "");
+      row.append(node("td", item.name), node("td", fct.format(item.seconds), "number"),
+        node("td", item.share === null ? "—" : share.format(item.share), "number"));
+      if (forZone) row.append(node("td", number.format(item.channels), "number"));
+      return row;
+    }));
+    el("drillStatus").textContent = forZone
+      ? `Showing ${number.format(entries.length)} of ${number.format(data.count)} advertisers. Share uses total zone airtime.`
+      : data.missed_india_tv ? "Active on other channels in scope, with no recorded airtime on India TV." : "Channel breakdown for the applied filters.";
+    if (!entries.length) tableMessage(el("drillRows"), headings.length, "No matching activity.");
+    else {
+      drillExport = {headings, name: forZone ? "Adex Zone Top Advertisers.csv" : "Adex Advertiser Channels.csv",
+        rows: entries.map(item => [
+          item.name, item.seconds, item.share === null ? null : item.share * 100,
+          ...(forZone ? [item.channels] : []),
+        ])};
+      el("drillCsv").disabled = false;
+    }
+  } catch (error) {
+    if (!current.signal.aborted) el("drillStatus").textContent = error.message;
+  }
+}
+
+el("closeDrill").onclick = () => el("advertiserDrill").close();
+el("advertiserDrill").addEventListener("close", () => {
+  drillRequest?.abort();
+  drillExport = null;
+});
+el("drillCsv").onclick = () => {
+  if (drillExport) downloadCsv(drillExport.name, drillExport.headings, drillExport.rows);
 };
 
 function closePanels(restoreFocus = false) {
   clearTimeout(searchTimer);
   optionRequest?.abort();
+  dateRequest?.abort();
   el("allFields").hidden = el("filterValues").hidden = el("datePanel").hidden = true;
   el("openDates").setAttribute("aria-expanded", "false");
   el("openFilters").setAttribute("aria-expanded", "false");
@@ -451,7 +799,7 @@ function closePanels(restoreFocus = false) {
 
 function placePanel(panel, anchor) {
   const bounds = document.querySelector(".filter-header").getBoundingClientRect();
-  const target = anchor.getBoundingClientRect();
+  const target = (anchor?.getClientRects().length ? anchor : el("openFilters")).getBoundingClientRect();
   const gutter = 12;
   panel.style.insetInlineStart = Math.max(gutter, Math.min(
     target.left - bounds.left, bounds.width - panel.offsetWidth - gutter
@@ -563,14 +911,15 @@ el("openDates").onclick = async () => {
   el("openDates").setAttribute("aria-expanded", "true");
   placePanel(el("datePanel"), el("openDates"));
   el("dateSummary").textContent = "Loading available months…";
+  const current = dateRequest = new AbortController();
   try {
-    const result = await get("/api/months");
-    if (el("datePanel").hidden) return;
+    const result = await get("/api/months", current.signal);
+    if (current !== dateRequest || current.signal.aborted) return;
     months = result.months;
     calendarYear = (rangeEnd || rangeStart || months.at(-1))?.slice(0, 4);
     paintDates();
   } catch (error) {
-    if (!el("datePanel").hidden) el("dateSummary").textContent = error.message;
+    if (!current.signal.aborted) el("dateSummary").textContent = error.message;
   }
 };
 el("prevYear").onclick = () => moveYear(-1);
@@ -651,11 +1000,12 @@ el("applyFilters").onclick = () => {
   closePanels();
   refreshView();
 };
-el("channelSearch").oninput = renderTable;
+el("channelSearch").oninput = () => { overviewPage = 0; renderTable(); };
 for (const button of sortButtons) button.onclick = () => {
   const key = button.dataset.sort;
   direction = order === key ? -direction : key === "channel" ? 1 : -1;
   order = key;
+  overviewPage = 0;
   renderTable();
 };
 for (const button of viewButtons) button.onclick = () => {
@@ -668,17 +1018,42 @@ for (const button of viewButtons) button.onclick = () => {
   closePanels();
   refreshView();
 };
-el("compareSearch").oninput = renderComparisonTable;
+el("compareSearch").oninput = () => { comparePage = 0; renderComparisonTable(); };
+el("overviewPrev").onclick = () => { overviewPage--; renderTable(); };
+el("overviewNext").onclick = () => { overviewPage++; renderTable(); };
+el("comparePrev").onclick = () => { comparePage--; renderComparisonTable(); };
+el("compareNext").onclick = () => { comparePage++; renderComparisonTable(); };
+for (const button of basisButtons) button.onclick = () => {
+  if (button.dataset.basis === basis) return;
+  basis = button.dataset.basis;
+  const advertiser = basis === "advertiser";
+  for (const control of basisButtons) control.setAttribute("aria-pressed", String(control === button));
+  el("channelTableLabel").textContent = advertiser ? "Advertiser performance" : "Channel performance";
+  el("overviewSearchLabel").textContent = advertiser ? "Find advertiser" : "Find channel";
+  el("zoneHeading").textContent = advertiser ? "Advertisers by zone" : "Airtime by zone";
+  el("compareHeading").textContent = advertiser ? "Advertiser FCT comparison" : "Channel FCT comparison";
+  el("compareSearchLabel").textContent = advertiser ? "Find advertiser" : "Find channel";
+  el("overviewNote").textContent = advertiser
+    ? "FCT sums recorded airtime seconds, including Inhouse unless filtered. Share uses total airtime for identified advertisers in the applied filters. Click an advertiser for its channel breakdown."
+    : channelNote;
+  sortButtons.find(control => control.dataset.sort === "channel").textContent = advertiser ? "Advertiser" : "Channel";
+  sortButtons.find(control => control.dataset.sort === "clients").textContent = advertiser ? "Channels reached" : "Client count";
+  sortButtons.find(control => control.dataset.sort === "missed").textContent = advertiser ? "Top channel" : "Missed clients";
+  el("channelSearch").value = el("compareSearch").value = "";
+  order = "fct_seconds";
+  direction = -1;
+  closePanels();
+  refreshView();
+};
 
 report();
 setInterval(async () => {
-  if (document.hidden || !el("filterValues").hidden || !el("allFields").hidden || !el("datePanel").hidden) return;
+  if (document.hidden || el("advertiserDrill").open || el("comparePeriodEditor").open ||
+      !el("filterValues").hidden || !el("allFields").hidden || !el("datePanel").hidden) return;
   try {
     const result = await get("/api/revision");
     if (result.revision && result.revision !== revision) {
-      revision = result.revision;
       months = [];
-      comparisonYear = undefined;
       refreshView();
     }
   } catch {

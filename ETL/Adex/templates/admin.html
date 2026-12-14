@@ -7,8 +7,8 @@
   <section class="card">
     <h2>Workbook snapshot</h2>
     <p>{{ timestamp or 'The first snapshot is pending.' }}</p>
-    {% if import_status is not none and import_status != 0 %}<p role="alert">The last refresh failed. See the local import log.</p>{% endif %}
-    <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button name="operation" value="refresh">Refresh from workbook</button></form>
+    {% if refreshing %}<p role="status">Workbook refresh is running.</p>{% elif import_status is not none and import_status != 0 %}<p role="alert">The last refresh failed. See the local import log.</p>{% endif %}
+    <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button name="operation" value="refresh"{% if refreshing %} disabled{% endif %}>Refresh from workbook</button></form>
   </section>
   <section class="card">
     <h2>Manage access</h2>

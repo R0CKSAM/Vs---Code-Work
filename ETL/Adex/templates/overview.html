@@ -48,20 +48,24 @@
 </div>
 {% endblock %}
 {% block content %}
+<div class="analysis-controls">
 <nav class="analysis-nav" aria-label="Adex analysis views">
   <button type="button" data-view="overview" aria-controls="overviewView" aria-pressed="true">Overview</button>
   <button type="button" data-view="zones" aria-controls="zonesView" aria-pressed="false">Zones</button>
   <button type="button" data-view="compare" aria-controls="compareView" aria-pressed="false">Compare</button>
 </nav>
-<div id="overviewView">
-<div class="page-head overview-heading">
-  <div><h1>Channel overview</h1><p id="reportStatus" role="status" aria-live="polite">Loading report…</p></div>
-  <div class="overview-total" id="marketTotal" hidden><span>Advertisers in scope</span><strong id="marketClients"></strong></div>
+<div class="analysis-nav view-basis" role="group" aria-label="Group results by">
+  <span>View by</span>
+  <button type="button" data-basis="channel" aria-pressed="true">Channel</button>
+  <button type="button" data-basis="advertiser" aria-pressed="false">Advertiser</button>
 </div>
+</div>
+<div id="overviewView">
+<p class="sr-only" id="reportStatus" role="status" aria-live="polite">Loading report…</p>
 <section class="card channel-board" aria-labelledby="channelTableLabel">
   <div class="page-head table-toolbar">
-    <h2 id="channelTableLabel">Channel performance</h2>
-    <div class="actions"><label class="table-search">Find channel <input id="channelSearch" type="search" autocomplete="off"></label><button class="secondary csv-export" id="overviewCsv" type="button" disabled>Download CSV</button></div>
+    <div class="actions"><h2 id="channelTableLabel">Channel performance</h2><div class="overview-total" id="marketTotal" hidden><strong id="marketClients"></strong><span>advertisers in scope</span></div></div>
+    <div class="actions"><label class="table-search"><span id="overviewSearchLabel">Find channel</span> <input id="channelSearch" type="search" autocomplete="off"></label><button class="secondary csv-export" id="overviewCsv" type="button" disabled>Download CSV</button></div>
   </div>
   <div class="table-scroll">
     <table>
@@ -75,38 +79,68 @@
       <tbody id="leaders"></tbody>
     </table>
   </div>
-  <p class="table-note">FCT sums recorded airtime seconds, including rows marked Inhouse unless filtered. Share uses total FCT in the applied filters. Missed clients are distinct advertisers on other channels in that scope who do not appear on the row’s channel. Find channel only narrows the display.</p>
+  <div class="actions pager" id="overviewPager" hidden><button type="button" class="secondary" id="overviewPrev">Previous</button><span id="overviewPage" aria-live="polite"></span><button type="button" class="secondary" id="overviewNext">Next</button></div>
+  <p class="table-note" id="overviewNote">FCT sums recorded airtime seconds, including rows marked Inhouse unless filtered. Share uses total FCT in the applied filters. Missed clients are distinct advertisers on other channels in that scope who do not appear on the row’s channel. Find channel only narrows the display.</p>
 </section>
 </div>
 <div id="zonesView" hidden>
-  <div class="page-head overview-heading">
-    <div><h1>Zone performance</h1><p id="zoneStatus" role="status" aria-live="polite"></p></div>
-  </div>
+  <p class="sr-only" id="zoneStatus" role="status" aria-live="polite"></p>
   <div id="zoneCards" class="analysis-cards"></div>
   <section class="card channel-board" aria-labelledby="zoneHeading">
     <div class="page-head table-toolbar"><h2 id="zoneHeading">Airtime by zone</h2><button class="secondary csv-export" id="zonesCsv" type="button" disabled>Download CSV</button></div>
     <div class="table-scroll"><table>
-      <thead><tr><th scope="col">Zone</th><th scope="col" class="number">FCT sec.</th><th scope="col">FCT share</th><th scope="col" class="number">Client count</th><th scope="col" class="number">Channels</th></tr></thead>
+      <thead><tr>
+        <th scope="col"><button type="button" data-zone-sort="name">Zone</button></th>
+        <th scope="col" class="number" aria-sort="descending"><button type="button" data-zone-sort="seconds">FCT sec.</button></th>
+        <th scope="col"><button type="button" data-zone-sort="share">FCT share</button></th>
+        <th scope="col" class="number"><button type="button" data-zone-sort="clients">Client count</button></th>
+        <th scope="col" class="number"><button type="button" data-zone-sort="channels">Channels</button></th>
+      </tr></thead>
       <tbody id="zoneRows"></tbody>
     </table></div>
     <p class="table-note">Zones come from the workbook. Missing and unknown zone labels appear under Unassigned. An advertiser active in multiple zones can appear in each zone.</p>
   </section>
 </div>
 <div id="compareView" hidden>
-  <div class="page-head overview-heading"><div><h1>Compare periods</h1><p id="compareStatus" role="status" aria-live="polite"></p></div></div>
+  <p class="sr-only" id="compareStatus" role="status" aria-live="polite"></p>
   <section class="card compare-controls" aria-label="Comparison periods">
-    <div><strong>Base period</strong><p id="compareBase">Select months using the header date range.</p></div>
-    <fieldset><legend>Compare with</legend><div id="compareYears" class="compare-years"></div></fieldset>
+    <div class="page-head compare-toolbar">
+      <h2>Comparison periods</h2>
+      <button type="button" class="secondary" id="addComparePeriod" disabled>Add custom period</button>
+    </div>
+    <ol id="comparePeriods" class="compare-periods" aria-label="Ordered comparison periods"></ol>
+    <div class="compare-year-row" id="compareYearRow" hidden>
+      <strong>Same months in</strong><div id="compareYears" class="compare-years"></div>
+    </div>
+    <p id="compareOrderStatus" class="sr-only" role="status" aria-live="polite"></p>
   </section>
   <div id="compareCards" class="analysis-cards"></div>
   <section class="card channel-board" aria-labelledby="compareHeading">
     <div class="page-head table-toolbar">
       <h2 id="compareHeading">Channel FCT comparison</h2>
-      <div class="actions"><label class="table-search">Find channel <input id="compareSearch" type="search" autocomplete="off"></label><button class="secondary csv-export" id="compareCsv" type="button" disabled>Download CSV</button></div>
+      <div class="actions"><label class="table-search"><span id="compareSearchLabel">Find channel</span> <input id="compareSearch" type="search" autocomplete="off"></label><button class="secondary csv-export" id="compareCsv" type="button" disabled>Download CSV</button></div>
     </div>
     <div class="table-scroll"><table><thead id="compareHead"></thead><tbody id="compareRows"></tbody></table></div>
-    <p class="table-note">Each period uses the same month boundaries shifted to the selected year. Calendar sheet, Month / Year and Financial year filters are replaced by these periods. Changes are shown only when both periods have complete workbook coverage and the historical value is above zero.</p>
+    <div class="actions pager" id="comparePager" hidden><button type="button" class="secondary" id="comparePrev">Previous</button><span id="comparePage" aria-live="polite"></span><button type="button" class="secondary" id="compareNext">Next</button></div>
+    <p class="table-note">The first period is the base. Date filters seed the comparison, and the other filters apply across all periods. Changes require equal-length periods, complete coverage, and a comparison value above zero.</p>
   </section>
 </div>
+<dialog id="advertiserDrill" aria-labelledby="drillTitle">
+  <div class="page-head table-toolbar"><h2 id="drillTitle"></h2><button id="closeDrill" class="secondary" type="button">Close</button></div>
+  <p class="table-note" id="drillStatus" role="status"></p>
+  <div class="table-scroll"><table><thead id="drillHead"></thead><tbody id="drillRows"></tbody></table></div>
+  <div class="actions pager"><button class="secondary csv-export" id="drillCsv" type="button" disabled>Download CSV</button></div>
+</dialog>
+<dialog id="comparePeriodEditor" aria-labelledby="periodEditorTitle">
+  <form id="periodEditorForm">
+    <div class="page-head table-toolbar"><h2 id="periodEditorTitle">Custom period</h2><button class="secondary" id="cancelPeriodEdit" type="button">Cancel</button></div>
+    <div class="period-editor-fields">
+      <label>From month <select id="periodFrom" required></select></label>
+      <label>To month <select id="periodTo" required></select></label>
+    </div>
+    <p id="periodEditorStatus" class="table-note" role="status"></p>
+    <div class="actions pager"><button type="submit">Use period</button></div>
+  </form>
+</dialog>
 <script src="{{ url_for('static',filename='overview.js') }}" defer></script>
 {% endblock %}

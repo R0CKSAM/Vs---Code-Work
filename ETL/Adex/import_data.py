@@ -1,8 +1,13 @@
 """Load the Adex workbook into an atomic, read-only dashboard snapshot."""
 
+import argparse
+from contextlib import closing
 import csv
+from html import unescape
 from pathlib import Path
+import sqlite3
 from tempfile import TemporaryDirectory
+from time import sleep
 from zipfile import ZipFile
 
 import duckdb
@@ -77,7 +82,7 @@ def copy_sheet(archive, sheet, strings, writer):
                     raise ValueError(f"Unsupported or uncached cell in {sheet.title} at {row_number}")
                 if value and value[1]:
                     row[column[0] - ord("A")] = (
-                        strings[int(value[1])] if b' t="s"' in attributes else value[1].decode()
+                        strings[int(value[1])] if b' t="s"' in attributes else unescape(value[1].decode())
                     )
     if last_row > 1:
         writer.writerow([sheet.title, *row])
@@ -88,7 +93,19 @@ def copy_sheet(archive, sheet, strings, writer):
     return count
 
 
-def build_snapshot(source=WORKBOOK, target=SNAPSHOT):
+def copy_inline_sheet(sheet, writer):
+    validate_headers(sheet)
+    count = 0
+    for values in sheet.iter_rows(min_row=2, values_only=True):
+        writer.writerow([sheet.title, *values])
+        count += 1
+    if count != sheet.max_row - 1:
+        raise ValueError(f"Row count mismatch in {sheet.title}")
+    print(f"{sheet.title}: {count:,} data rows staged", flush=True)
+    return count
+
+
+def _build_snapshot(source, target):
     target.parent.mkdir(parents=True, exist_ok=True)
     original = source.stat()
     book = load_workbook(source, read_only=True, data_only=True, keep_links=False)
@@ -97,12 +114,16 @@ def build_snapshot(source=WORKBOOK, target=SNAPSHOT):
             directory = Path(directory)
             staged = directory / "source.csv"
             partial = directory / "adex.parquet"
-            with ZipFile(source) as archive, archive.open("xl/sharedStrings.xml") as shared:
-                strings = read_string_table(shared)
+            with ZipFile(source) as archive:
                 with staged.open("w", newline="", encoding="utf-8") as handle:
                     writer = csv.writer(handle)
                     writer.writerow(["sheet", *FIELDS])
-                    expected = sum(copy_sheet(archive, sheet, strings, writer) for sheet in book)
+                    if "xl/sharedStrings.xml" in archive.namelist():
+                        with archive.open("xl/sharedStrings.xml") as shared:
+                            strings = read_string_table(shared)
+                        expected = sum(copy_sheet(archive, sheet, strings, writer) for sheet in book)
+                    else:
+                        expected = sum(copy_inline_sheet(sheet, writer) for sheet in book)
             final = source.stat()
             if (original.st_size, original.st_mtime_ns) != (final.st_size, final.st_mtime_ns):
                 raise RuntimeError("Workbook changed during import.")
@@ -118,13 +139,41 @@ def build_snapshot(source=WORKBOOK, target=SNAPSHOT):
                 """, [str(partial)]).fetchone()
             if actual != expected:
                 raise RuntimeError(f"Snapshot row count mismatch: {actual:,} vs {expected:,}")
+            if not actual:
+                raise ValueError("Workbook has no data rows. Import stopped before publishing.")
             if invalid:
                 raise ValueError(f"{invalid:,} rows have invalid airtime. Import stopped before publishing.")
-            partial.replace(target)
+            for attempt in range(20):
+                try:
+                    partial.replace(target)
+                    break
+                except PermissionError:
+                    if attempt == 19:
+                        raise
+                    sleep(.25)
             print(f"Published {actual:,} rows to {target}", flush=True)
     finally:
         book.close()
 
 
+def build_snapshot(source=WORKBOOK, target=SNAPSHOT):
+    source = Path(source).resolve(strict=True)
+    target = Path(target).resolve()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    lock = target.with_suffix(".import-lock.sqlite3")
+    with closing(sqlite3.connect(lock, timeout=0)) as db, db:
+        try:
+            db.execute("BEGIN IMMEDIATE")
+        except sqlite3.OperationalError as error:
+            if error.sqlite_errorcode == sqlite3.SQLITE_BUSY:
+                raise RuntimeError("A workbook refresh is already running for this snapshot.") from error
+            raise
+        _build_snapshot(source, target)
+
+
 if __name__ == "__main__":
-    build_snapshot()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=Path, default=WORKBOOK)
+    parser.add_argument("--output", type=Path, default=SNAPSHOT)
+    args = parser.parse_args()
+    build_snapshot(args.source, args.output)

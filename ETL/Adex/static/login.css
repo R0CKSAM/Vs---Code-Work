@@ -12,7 +12,8 @@ body {
   min-height: 100svh;
   display: grid;
   place-items: center;
-  padding: clamp(16px, 4vw, 50px);
+  padding-block: clamp(12px, 4svh, 50px);
+  padding-inline: clamp(12px, 4vw, 50px);
   background: url("signin-broadcast.png") center center / cover no-repeat #d8eeed;
 }
 .signin {
@@ -41,7 +42,7 @@ body {
   letter-spacing: -.045em;
   line-height: 1.02;
   color: #075850;
-  background: linear-gradient(120deg, #009b85 8%, #008574 53%, #006457 93%);
+  background: linear-gradient(120deg, #007d69 8%, #007263 53%, #005049 93%);
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
@@ -49,15 +50,15 @@ body {
   position: relative;
   isolation: isolate;
   z-index: 1;
-  width: min(100%, 510px);
+  width: min(100%, clamp(380px, 54vw, 510px));
   min-width: 0;
   margin-inline-end: clamp(0px, 3vw, 60px);
   padding: clamp(24px, 3.8vw, 48px);
   border: 1px solid #ffffffed;
   border-radius: 33px;
-  background: conic-gradient(from 225deg at 100% 0%, #a8efda70, transparent 16%, #dcfff796 22%, transparent 28%),
-    radial-gradient(ellipse at 92% 7%, #bdeeeaba, transparent 57%),
-    linear-gradient(148deg, #ffffffed 8%, #f1fcfbe0 53%, #d0f1ede6 100%);
+  background: conic-gradient(from 225deg at 100% 0%, #a8efda54, transparent 16%, #dcfff770 22%, transparent 28%),
+    radial-gradient(ellipse at 92% 7%, #c9f1e99c, transparent 57%),
+    linear-gradient(148deg, #fffffffa 8%, #f7fdfcf5 53%, #e8f7f3f0 100%);
   box-shadow: 0 28px 52px -25px #082e3a70, 0 7px 18px -12px #104b504d;
   backdrop-filter: blur(16px) saturate(1.18);
 }
@@ -82,10 +83,10 @@ input {
   min-width: 0;
   min-height: 48px;
   padding: 11px 13px;
-  border: 1px solid #9fbfc0;
+  border: 1px solid #648b84;
   border-radius: 11px;
-  background: #fffffff2;
-  color: #173038;
+  background: #fff;
+  color: #102e2b;
 }
 .password-field { position: relative; }
 .password-field:has(.password-toggle:not([hidden])) input { padding-inline-end: 76px; }
@@ -109,15 +110,15 @@ input {
   padding: 9px 14px;
   border: 1px solid #075e57;
   border-radius: 12px;
-  background: radial-gradient(ellipse at 22% 0, #39e4b39c, transparent 59%),
-    linear-gradient(120deg, #087869, #054a49);
+  background: radial-gradient(ellipse at 22% 0, #28ab8b66, transparent 59%),
+    linear-gradient(120deg, #076558, #064747);
   color: #fff;
   font-weight: 750;
   cursor: pointer;
   border-top-color: #3bbfa6;
 }
 .submit::after { content: " →"; margin-inline-start: 5px; }
-.submit:hover { background: radial-gradient(ellipse at 22% 0, #32cfa38a, transparent 59%), linear-gradient(120deg, #096b60, #073f42); }
+.submit:hover { background: radial-gradient(ellipse at 22% 0, #219e8266, transparent 59%), linear-gradient(120deg, #085e53, #063d40); }
 .submit:disabled { cursor: wait; opacity: .8; }
 :focus-visible { outline: 3px solid #28816f; outline-offset: 3px; }
 .error {
@@ -129,9 +130,30 @@ input {
   background: #fff2ee;
   line-height: 1.4;
 }
-@media (max-width: 760px) {
-  body { background-position: 37% center; }
+@media (max-width: 1536px), (max-height: 820px) and (max-width: 1750px) {
+  body { background-image: url("signin-laptop.png"); }
+}
+@media (max-width: 760px), (orientation: portrait) and (max-width: 1100px) {
+  body { background-image: url("signin-portrait.png"); background-position: center; }
   .signin { justify-items: center; }
-  .signin-panel { width: min(100%, 420px); margin: 0; border-radius: 20px; }
+  .signin-panel { width: min(100%, 440px); margin: 0; border-radius: 20px; }
   .logo img { width: 86px; height: 32px; }
+}
+@media (max-height: 650px) {
+  .signin-panel { padding-block: 20px; }
+  h1 { margin-block: 17px; }
+}
+@media (max-height: 480px) {
+  body { padding-block: 10px; }
+  .signin-panel { padding-block: 14px; border-radius: 20px; }
+  .logo img { width: 88px; height: 33px; }
+  .signin-brand span { font-size: 1.8rem; }
+  h1 { margin-block: 10px 12px; font-size: 1.55rem; }
+  form { gap: 5px; }
+  label[for="password"] { margin-top: 4px; }
+  input { min-height: 44px; padding-block: 8px; }
+  .submit { min-height: 44px; margin-top: 7px; }
+}
+@media (max-width: 400px) {
+  .signin-panel { padding-inline: 18px; }
 }
