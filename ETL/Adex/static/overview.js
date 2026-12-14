@@ -123,7 +123,7 @@ async function loadOptions(append = false) {
   const params = new URLSearchParams(draft);
   params.set("q", el("findValue").value);
   params.set("offset", optionOffset);
-  params.set("sort", el("valueSort").value);
+  params.set("sort", valueDirection);
   el("optionStatus").textContent = "Loading values…";
   try {
     const result = await get("/api/options/" + selectedField + "?" + params, current.signal);
@@ -194,11 +194,12 @@ function renderTable() {
       button.onclick = () => openDrill(item.advertiser, "client", item.key);
       heading.append(button);
     } else {
-      last.append(node("span", number.format(item.missed), item.missed ? "missed" : "missed zero"));
+      last.append(clientCount(item, "missed"));
     }
     row.append(heading, node("td", fct.format(item.fct_seconds), "number"),
       node("td", item.fct_share === null ? "—" : share.format(item.fct_share / 100), "number share"),
-      node("td", number.format(advertiser ? item.channels_reached : item.clients), "number"), last);
+      advertiser ? node("td", number.format(item.channels_reached), "number")
+        : clientCountCell(item), last);
     return row;
   }));
   if (!rows.length) {
@@ -541,12 +542,14 @@ function editComparisonPeriod(index = null) {
   for (const id of ["periodFrom", "periodTo"]) {
     const selected = id === "periodFrom" ? period.from : period.to;
     const choices = [...new Set([...months, selected])].sort();
-    el(id).replaceChildren(...choices.map(month => {
-      const option = node("option", monthLabel(month));
-      option.value = month;
-      return option;
-    }));
-    el(id).value = selected;
+    const button = el(id);
+    const options = choices.map(month => [month, monthLabel(month)]);
+    function setMonth(month) {
+      button.value = month;
+      button.textContent = monthLabel(month);
+      bindSinglePicker(button, id === "periodFrom" ? "From month" : "To month", options, month, setMonth, "Find month");
+    }
+    setMonth(selected);
   }
   el("periodEditorStatus").textContent = "";
   el("comparePeriodEditor").showModal();
@@ -670,6 +673,7 @@ async function compareReport() {
 function refreshView() {
   if (view === "zones") zonesReport();
   else if (view === "compare") compareReport();
+  else if (view === "activity") loadActivity();
   else report();
 }
 
@@ -725,6 +729,208 @@ el("compareCsv").onclick = () => {
   downloadCsv(basis === "advertiser" ? "Adex Advertiser Period Comparison.csv" : "Adex Period Comparison.csv", headings, rows);
 };
 
+function clientCount(item, status) {
+  const missed = status === "missed";
+  const count = missed ? item.missed : item.clients;
+  if (!count) return node("span", "0", missed ? "missed zero" : "");
+  const label = missed ? "Missed clients" : "Active clients";
+  const button = node("button", number.format(count), "drill-link");
+  button.type = "button";
+  button.setAttribute("aria-label", `View ${label.toLowerCase()} for ${item.channel}`);
+  button.onclick = () => {
+    activityColumns = [item.channel];
+    setActivityStatus(status);
+    el("activityTab").click();
+  };
+  return button;
+}
+
+function clientCountCell(item) {
+  const cell = node("td", "", "number");
+  cell.append(clientCount(item, "active"));
+  return cell;
+}
+
+let activityColumns = [];
+let activityOptions = [];
+let activityRows = [];
+let activityPage = 0;
+const activityPageSize = 100;
+const activityStatuses = new Map([["all", "All clients"], ["active", "Active clients"], ["missed", "Missed clients"]]);
+let activityStatus = "all";
+const activityPicker = node("div", "", "filter-panel activity-picker");
+activityPicker.id = "activityPicker";
+activityPicker.setAttribute("popover", "auto");
+activityPicker.setAttribute("role", "group");
+document.body.append(activityPicker);
+let activityPickerAnchor;
+
+function setActivityStatus(status) {
+  activityStatus = status;
+  el("activityStatusFilter").textContent = activityStatuses.get(status);
+  bindActivityStatus();
+}
+
+function bindSinglePicker(button, label, options, selected, onSelect, searchLabel = "Find channel") {
+  button.type = "button";
+  button.setAttribute("aria-controls", activityPicker.id);
+  button.setAttribute("aria-expanded", "false");
+  button.onclick = () => {
+    if (activityPicker.matches(":popover-open")) {
+      activityPicker.hidePopover();
+      if (activityPickerAnchor === button) return;
+    }
+    activityPickerAnchor = button;
+    (button.closest("dialog") || document.body).append(activityPicker);
+    activityPicker.setAttribute("aria-label", label);
+    const search = node("input", "");
+    search.type = "search";
+    search.placeholder = searchLabel;
+    search.setAttribute("aria-label", searchLabel);
+    const list = node("div", "", "activity-picker-list");
+    function renderOptions() {
+      const query = search.value.trim().toLowerCase();
+      const matches = options.filter(([, name]) => name.toLowerCase().includes(query));
+      list.replaceChildren(...matches.map(([key, name]) => {
+        const option = node("button", name, "activity-picker-option");
+        option.type = "button";
+        option.setAttribute("aria-pressed", String(key === selected));
+        option.onclick = () => {
+          activityPicker.hidePopover();
+          button.focus();
+          if (key !== selected) onSelect(key);
+        };
+        return option;
+      }));
+      if (!matches.length) list.append(node("p", "No matches.", "table-note"));
+    }
+    search.oninput = renderOptions;
+    activityPicker.replaceChildren(...(searchLabel ? [search, list] : [list]));
+    renderOptions();
+    const anchor = button.getBoundingClientRect();
+    const width = Math.min(searchLabel ? 320 : 220, document.documentElement.clientWidth - 16);
+    activityPicker.style.width = `${width}px`;
+    activityPicker.style.left = `${Math.max(8, Math.min(anchor.left, document.documentElement.clientWidth - width - 8))}px`;
+    activityPicker.style.top = `${anchor.bottom + 5}px`;
+    activityPicker.showPopover();
+    if (activityPicker.getBoundingClientRect().bottom > window.innerHeight - 8) {
+      activityPicker.style.top = `${Math.max(8, anchor.top - activityPicker.offsetHeight - 5)}px`;
+    }
+    button.setAttribute("aria-expanded", "true");
+    (searchLabel ? search : list.querySelector('[aria-pressed="true"]'))?.focus();
+  };
+}
+
+activityPicker.addEventListener("beforetoggle", event => {
+  if (event.newState === "closed") activityPickerAnchor?.setAttribute("aria-expanded", "false");
+});
+activityPicker.addEventListener("keydown", event => {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    event.stopPropagation();
+    activityPicker.hidePopover();
+    activityPickerAnchor?.focus();
+    return;
+  }
+  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+  const options = [...activityPicker.querySelectorAll(".activity-picker-option")];
+  if (!options.length) return;
+  const current = options.indexOf(document.activeElement);
+  const step = event.key === "ArrowDown" ? 1 : -1;
+  const next = current < 0 ? (step === 1 ? 0 : options.length - 1) : (current + step + options.length) % options.length;
+  event.preventDefault();
+  options[next].focus();
+});
+
+function renderActivity() {
+  if (activityPicker.matches(":popover-open")) activityPicker.hidePopover();
+  const head = node("tr", "");
+  head.append(node("th", "Advertiser"));
+  activityColumns.forEach((channel, index) => {
+    const cell = node("th", "");
+    const select = node("button", channel, "filter-button activity-channel");
+    const label = index ? `Comparison channel ${index}` : "Focus channel";
+    select.setAttribute("aria-label", `${label}: ${channel}`);
+    const options = activityOptions.filter(option => option === channel || !activityColumns.includes(option));
+    bindSinglePicker(select, label, options.map(option => [option, option]), channel, value => {
+      activityColumns[index] = value;
+      if (index === 0) loadActivity();
+      else {
+        renderActivity();
+        el("activityHead").querySelectorAll(".activity-channel")[index]?.focus();
+      }
+    });
+    cell.append(select);
+    head.append(cell);
+  });
+  for (const cell of head.children) cell.scope = "col";
+  el("activityHead").replaceChildren(head);
+  const start = activityPage * activityPageSize;
+  const page = activityRows.slice(start, start + activityPageSize);
+  el("activityRows").replaceChildren(...page.map(item => {
+    const row = node("tr", "");
+    row.append(node("td", item.name));
+    for (const channel of activityColumns) {
+      row.append(node("td", fct.format(item.by_channel[channel] ?? 0), "number"));
+    }
+    return row;
+  }));
+  if (!page.length) tableMessage(el("activityRows"), head.children.length, "No matching advertisers.");
+  el("activityCsv").disabled = !activityRows.length;
+  el("activityPrev").disabled = activityPage === 0;
+  el("activityNext").disabled = start + page.length >= activityRows.length;
+  el("activityPage").textContent = page.length
+    ? `${number.format(start + 1)}–${number.format(start + page.length)} of ${number.format(activityRows.length)}` : "0 advertisers";
+}
+
+async function loadActivity() {
+  reportRequest?.abort();
+  const current = reportRequest = new AbortController();
+  el("activityMessage").textContent = "Loading client activity…";
+  el("activityCsv").disabled = true;
+  el("activityPrev").disabled = el("activityNext").disabled = true;
+  el("activityPage").textContent = "";
+  el("activityRows").replaceChildren();
+  el("activityHead").replaceChildren();
+  try {
+    const scope = await get("/api/report?" + active, current.signal);
+    if (current !== reportRequest || view !== "activity") return;
+    const ranked = scope.channels.map(item => item.channel);
+    activityOptions = [...ranked].sort((a, b) => a.localeCompare(b));
+    activityColumns = activityColumns.filter(channel => ranked.includes(channel));
+    if (!activityColumns.length && ranked.length) {
+      activityColumns = [ranked.find(channel => channel.toLowerCase() === "india tv") || ranked[0]];
+    }
+    activityColumns.push(...ranked.filter(channel => !activityColumns.includes(channel))
+      .slice(0, Math.max(0, 4 - activityColumns.length)));
+    const params = new URLSearchParams(active);
+    params.set("focus", activityColumns[0] || "");
+    params.set("status", activityStatus);
+    const result = ranked.length ? await get("/api/channel-clients?" + params, current.signal) : {clients: []};
+    if (current !== reportRequest || view !== "activity") return;
+    activityRows = result.clients;
+    activityPage = 0;
+    el("activityMessage").textContent = activityColumns.length
+      ? `FCT seconds · Active and missed status is relative to ${activityColumns[0]} within the applied filters.`
+      : "No channels match the applied filters.";
+    renderActivity();
+  } catch (error) {
+    if (!current.signal.aborted && view === "activity") el("activityMessage").textContent = error.message;
+  }
+}
+
+function bindActivityStatus() {
+  bindSinglePicker(el("activityStatusFilter"), "Client status", [...activityStatuses], activityStatus, value => {
+    setActivityStatus(value);
+    loadActivity();
+  }, false);
+}
+bindActivityStatus();
+el("activityPrev").onclick = () => { activityPage--; renderActivity(); };
+el("activityNext").onclick = () => { activityPage++; renderActivity(); };
+el("activityCsv").onclick = () => downloadCsv("Adex Client Activity.csv", ["Advertiser", ...activityColumns],
+  activityRows.map(item => [item.name, ...activityColumns.map(channel => item.by_channel[channel] ?? 0)]));
+
 async function openDrill(title, field, value) {
   drillRequest?.abort();
   const current = drillRequest = new AbortController();
@@ -747,7 +953,8 @@ async function openDrill(title, field, value) {
   const params = new URLSearchParams(active);
   params.set(field, value);
   try {
-    const data = await get((forZone ? "/api/zone-advertisers?" : "/api/advertiser-channels?") + params, current.signal);
+    const endpoint = forZone ? "/api/zone-advertisers?" : "/api/advertiser-channels?";
+    const data = await get(endpoint + params, current.signal);
     if (current !== drillRequest || !el("advertiserDrill").open) return;
     const entries = forZone ? data.advertisers : data.channels;
     el("drillRows").replaceChildren(...entries.map(item => {
@@ -784,6 +991,7 @@ el("drillCsv").onclick = () => {
 };
 
 function closePanels(restoreFocus = false) {
+  if (activityPickerAnchor === el("valueSort") && activityPicker.matches(":popover-open")) activityPicker.hidePopover();
   clearTimeout(searchTimer);
   optionRequest?.abort();
   dateRequest?.abort();
@@ -974,7 +1182,8 @@ document.addEventListener("keydown", event => {
   else if (!el("datePanel").hidden) { closePanels(); el("openDates").focus(); }
 });
 document.addEventListener("click", event => {
-  if (!event.composedPath().includes(el("openDates").closest(".filter-header"))) closePanels();
+  const path = event.composedPath();
+  if (!path.includes(activityPicker) && !path.includes(el("openDates").closest(".filter-header"))) closePanels();
 });
 window.addEventListener("resize", () => {
   if (!el("allFields").hidden) placePanel(el("allFields"), el("openFilters"));
@@ -986,7 +1195,18 @@ el("findValue").oninput = () => {
   optionRequest?.abort();
   searchTimer = setTimeout(loadOptions, 180);
 };
-el("valueSort").onchange = () => loadOptions();
+const valueDirections = new Map([["asc", "A–Z"], ["desc", "Z–A"]]);
+let valueDirection = "asc";
+function bindValueSort() {
+  const button = el("valueSort");
+  button.textContent = valueDirections.get(valueDirection);
+  bindSinglePicker(button, "Sort options", [...valueDirections], valueDirection, value => {
+    valueDirection = value;
+    bindValueSort();
+    loadOptions();
+  }, false);
+}
+bindValueSort();
 el("moreOptions").onclick = () => loadOptions(true);
 el("resetFilters").onclick = () => {
   draft = new URLSearchParams();
@@ -1009,7 +1229,9 @@ for (const button of sortButtons) button.onclick = () => {
   renderTable();
 };
 for (const button of viewButtons) button.onclick = () => {
+  if (activityPicker.matches(":popover-open")) activityPicker.hidePopover();
   view = button.dataset.view;
+  document.querySelector(".view-basis").hidden = view === "activity";
   for (const tab of viewButtons) {
     const selected = tab === button;
     tab.setAttribute("aria-pressed", String(selected));

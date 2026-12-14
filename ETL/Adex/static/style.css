@@ -47,7 +47,7 @@ thead th,thead th.number{text-align:center;text-transform:uppercase;letter-spaci
 .field-option{display:block;width:100%;text-align:left;border:0;padding:7px;background:white;color:#17343c;font-weight:600;font-size:.86rem}
 .field-option[hidden]{display:none}.back-button{background:transparent;border:0;padding:4px;color:#086552;font-size:.79rem}
 .option-summary p{font-size:.78rem;margin:5px 0}
-.sort-values{display:flex;align-items:center;gap:5px;margin-left:auto;color:#456268;font-size:.78rem}.sort-values select{width:auto;padding:3px 6px;font-size:.78rem}
+.sort-values{display:flex;align-items:center;gap:5px;margin-left:auto;color:#456268;font-size:.78rem}.sort-values button{width:auto;padding:3px 7px;font-size:.78rem}
 .options{max-height:min(38vh,320px);overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:8px}
 .options label{display:flex;align-items:center;border-bottom:1px solid #e8eeee;padding:7px 9px;gap:8px;overflow-wrap:anywhere;font-size:.88rem;cursor:pointer}
 .options label:hover{background:#f0f7f5}.options label:has(:checked){background:#e8f5ef}
@@ -94,6 +94,33 @@ thead th,thead th.number{text-align:center;text-transform:uppercase;letter-spaci
 .pager[hidden]{display:none}.pager button:disabled{opacity:.5;cursor:default}
 .drill-link{padding:0;border:0;background:transparent;color:#086456;text-align:left;font:inherit;text-decoration:underline;text-underline-offset:.18em}
 #advertiserDrill,#comparePeriodEditor{width:min(720px,calc(100vw - 22px));padding:0;border:1px solid var(--line);border-radius:13px;color:#15242c}
+#activityView[hidden]{display:none}
+.activity-toolbar,.activity-actions{align-items:center}
+.activity-actions{margin-inline-start:auto;justify-content:flex-end;gap:8px}
+.activity-actions .table-search{display:flex;align-items:center;gap:8px}
+.activity-actions .csv-export,#activityStatusFilter{min-height:36px}
+@media (max-width:420px){
+  .activity-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;width:100%;margin-inline-start:0}
+  .activity-actions .table-search{min-width:0}
+  .activity-actions .table-search span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .activity-actions #activityStatusFilter{width:100%}
+}
+.activity-table th:first-child,.activity-table td:first-child{min-width:180px}
+.activity-table th:not(:first-child){min-width:145px}
+.activity-channel,#activityStatusFilter{min-height:36px;font-weight:700;text-align:left}
+.activity-table thead button.activity-channel{border:1px solid #b8cccd;text-transform:none;letter-spacing:normal;padding:7px 11px}
+.activity-table thead button.activity-channel:not([aria-expanded=true]){background:#fff}
+.activity-table thead button.activity-channel:hover{background:#edf6f4}
+.activity-table thead button.activity-channel[aria-expanded=true]{background:#e0f2ed;border-color:#408981}
+.activity-channel{width:100%;max-width:220px}
+#activityStatusFilter{width:auto}
+.activity-picker{position:fixed;inset:auto;margin:0;color:#17343c;max-height:calc(100dvh - 16px);overflow:auto}
+.activity-picker-list{display:grid;gap:3px;max-height:min(280px,52dvh);overflow:auto;overscroll-behavior:contain;padding:4px}
+.activity-picker input + .activity-picker-list{margin-top:6px}
+.activity-picker-option{background:white;color:inherit;border-color:transparent;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.activity-picker-option:hover{background:#edf6f4}
+.activity-picker-option[aria-pressed=true]{background:#e6f5ef;border-color:#74aaa1;color:#075952;font-weight:700}
+.view-basis[hidden]{display:none}
 #comparePeriodEditor{width:min(480px,calc(100vw - 22px))}
 #advertiserDrill::backdrop,#comparePeriodEditor::backdrop{background:#12343b70}
 .analysis-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:8px;margin:0 0 9px}
@@ -120,6 +147,7 @@ thead th,thead th.number{text-align:center;text-transform:uppercase;letter-spaci
 .compare-year-row[hidden]{display:none}
 .period-grip{cursor:grab;color:#48736f;font-size:1rem}
 .period-editor-fields{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:11px 12px}
+.period-month-field{display:grid;gap:5px;min-width:0;font-weight:600}
 .compare-years{display:flex;gap:6px;flex-wrap:wrap}
 .compare-years label{display:flex;align-items:center;gap:4px;padding:4px 9px;border-radius:6px;border:1px solid #c8d8da;background:#f5f8f8;color:#24434b}
 .compare-years label:has(:checked){background:#e3f2ee;border-color:#86b6ab}.compare-years input{width:auto;accent-color:#086552}

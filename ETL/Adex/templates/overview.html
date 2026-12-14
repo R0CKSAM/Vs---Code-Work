@@ -41,7 +41,7 @@
   <div class="filter-panel" id="filterValues" hidden>
     <div class="panel-head"><div><button class="back-button" id="backFields" type="button" hidden>All fields</button><h2 id="filterHeading">Filter values</h2></div><button class="secondary panel-close" id="closeFilters" type="button">Done</button></div>
     <label class="search-label">Search values <input id="findValue" type="search" autocomplete="off" placeholder="Search values"></label>
-    <div class="option-summary"><p id="optionStatus" role="status"></p><label class="sort-values">Sort <select id="valueSort"><option value="asc">A–Z</option><option value="desc">Z–A</option></select></label><button id="clearField" class="back-button" type="button">Clear selection</button></div>
+    <div class="option-summary"><p id="optionStatus" role="status"></p><div class="sort-values"><span id="valueSortLabel">Sort</span><button id="valueSort" class="filter-button" type="button" aria-labelledby="valueSortLabel valueSort">A–Z</button></div><button id="clearField" class="back-button" type="button">Clear selection</button></div>
     <div id="options" class="options"></div>
     <button class="secondary" id="moreOptions" type="button" hidden>Show more</button>
   </div>
@@ -53,6 +53,7 @@
   <button type="button" data-view="overview" aria-controls="overviewView" aria-pressed="true">Overview</button>
   <button type="button" data-view="zones" aria-controls="zonesView" aria-pressed="false">Zones</button>
   <button type="button" data-view="compare" aria-controls="compareView" aria-pressed="false">Compare</button>
+  <button type="button" data-view="activity" id="activityTab" aria-controls="activityView" aria-pressed="false">Activity</button>
 </nav>
 <div class="analysis-nav view-basis" role="group" aria-label="Group results by">
   <span>View by</span>
@@ -125,6 +126,21 @@
     <p class="table-note">The first period is the base. Date filters seed the comparison, and the other filters apply across all periods. Changes require equal-length periods, complete coverage, and a comparison value above zero.</p>
   </section>
 </div>
+<section id="activityView" class="card channel-board" aria-labelledby="activityTitle" hidden>
+  <div class="page-head table-toolbar activity-toolbar">
+    <h2 id="activityTitle">Client Activity</h2>
+    <div class="actions activity-actions">
+      <div class="table-search"><span id="activityStatusLabel">Client status</span>
+        <button class="filter-button" id="activityStatusFilter" type="button" aria-labelledby="activityStatusLabel activityStatusFilter">All clients</button>
+      </div>
+      <button class="secondary csv-export" id="activityCsv" type="button" disabled>Download CSV</button>
+    </div>
+  </div>
+  <p class="table-note" id="activityMessage" role="status"></p>
+  <div class="table-scroll"><table class="activity-table"><thead id="activityHead"></thead><tbody id="activityRows"></tbody></table></div>
+  <div class="actions pager"><button type="button" class="secondary" id="activityPrev" disabled>Previous</button><span id="activityPage" aria-live="polite"></span><button type="button" class="secondary" id="activityNext" disabled>Next</button></div>
+</section>
+
 <dialog id="advertiserDrill" aria-labelledby="drillTitle">
   <div class="page-head table-toolbar"><h2 id="drillTitle"></h2><button id="closeDrill" class="secondary" type="button">Close</button></div>
   <p class="table-note" id="drillStatus" role="status"></p>
@@ -135,12 +151,12 @@
   <form id="periodEditorForm">
     <div class="page-head table-toolbar"><h2 id="periodEditorTitle">Custom period</h2><button class="secondary" id="cancelPeriodEdit" type="button">Cancel</button></div>
     <div class="period-editor-fields">
-      <label>From month <select id="periodFrom" required></select></label>
-      <label>To month <select id="periodTo" required></select></label>
+      <div class="period-month-field"><span id="periodFromLabel">From month</span><button class="filter-button" type="button" id="periodFrom" aria-labelledby="periodFromLabel periodFrom"></button></div>
+      <div class="period-month-field"><span id="periodToLabel">To month</span><button class="filter-button" type="button" id="periodTo" aria-labelledby="periodToLabel periodTo"></button></div>
     </div>
     <p id="periodEditorStatus" class="table-note" role="status"></p>
     <div class="actions pager"><button type="submit">Use period</button></div>
   </form>
 </dialog>
-<script src="{{ url_for('static',filename='overview.js') }}" defer></script>
+<script src="{{ url_for('static',filename='overview.js',v='adex-pickers-2') }}" defer></script>
 {% endblock %}

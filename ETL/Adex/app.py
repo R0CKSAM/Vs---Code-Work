@@ -320,6 +320,36 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
         return jsonify(market_seconds=market_seconds, market_clients=market_clients,
                        records=records, through=through, channels=channels, revision=revision_id)
 
+    @app.get("/api/channel-clients")
+    @auth.require_login
+    def channel_clients():
+        if not snapshot.is_file():
+            return jsonify(error="The first workbook import is still pending."), 503
+        focus = request.args.get("focus", "").strip()
+        status = request.args.get("status")
+        if not focus or status not in {"all", "active", "missed"}:
+            return jsonify(error="Choose a channel and client status."), 400
+        where, args = filter_scope(request.args)
+        with duckdb.connect(config={"threads": 2}) as db:
+            rows = db.execute(f"""
+                WITH scoped AS (
+                    SELECT {CLIENT_SQL} AS client, trim(advertiser) AS label,
+                           nullif(trim(channel), '') AS channel, airtime
+                    FROM read_parquet(?) {where}
+                ), by_channel AS (
+                    SELECT client, channel, min(label) AS label, sum(airtime) AS seconds
+                    FROM scoped WHERE client IS NOT NULL AND channel IS NOT NULL
+                    GROUP BY client, channel
+                )
+                SELECT min(label), map(list(channel), list(seconds))
+                FROM by_channel GROUP BY client
+                HAVING ? OR bool_or(channel = ?) = ?
+                ORDER BY CASE WHEN ? THEN sum(seconds) ELSE sum(seconds) FILTER (WHERE channel = ?) END DESC NULLS LAST,
+                         1, client
+            """, [str(snapshot), *args, status == "all", focus, status == "active", status == "missed", focus]).fetchall()
+        return jsonify(clients=[{"name": name, "by_channel": by_channel}
+                                for name, by_channel in rows])
+
     @app.get("/api/advertisers")
     @auth.require_login
     def advertisers():
