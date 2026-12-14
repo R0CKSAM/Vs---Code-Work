@@ -1,0 +1,20 @@
+[
+  {
+    "include_teasers": false,
+    "successful_only": false,
+    "series_rows": 26,
+    "hours": 66.765
+  },
+  {
+    "include_teasers": false,
+    "successful_only": true,
+    "series_rows": 26,
+    "hours": 66.75333333333333
+  },
+  {
+    "include_teasers": true,
+    "successful_only": false,
+    "series_rows": 26,
+    "hours": 240.465
+  }
+]

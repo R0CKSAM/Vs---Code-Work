@@ -1,0 +1,213 @@
+WEB-SERIES DASHBOARD IMPLEMENTATION HANDOFF
+Prepared 14 December 2026. Validated sample day: 10 December 2026, Asia/Kolkata.
+
+TASK FOR THE OTHER AGENT
+Add a Web Series section to the existing VOD/STREAM analysis dashboard.
+Reuse its ingestion, filters, authentication and UI. Reproduce the reference
+sample below before extending to other days. Do not modify shared lake files.
+Treat this folder as a reference implementation, not a deployed live feed.
+
+WHAT TO TRANSFER
+1. This handoff and dashboard_webseries_query.sql.
+2. cms_webseries_catalogue.json: complete captured series/season/episode mapping.
+3. webseries_analysis.duckdb: self-contained one-day sample, approximately 54.5 MB.
+4. WebSeries_Performance_2026-12-10.xlsx: reviewed output and definitions.
+5. report_validation.json and raw_coverage.json: expected results and coverage.
+6. Reference scripts: extract_raw.py, check_duplicates.py, compare_dashboard.py,
+   build_workbook.py. They contain hard-coded paths/day and replace local tables;
+   inspect and parameterize them before integrating or running on another PC.
+
+ORIGINAL SOURCES
+- Shared request lake:
+  Y:\Veto Logs Backup\DO NOT DELETE\source=stream\year=2026\month=12\day=10
+  Read every Parquet file in the selected partition, not only the first file.
+- Original dashboard:
+  Z:\Vs - Code Work\ETL\output\exports\vod_stream_query_analysis_dashboard.html
+- Comparison export:
+  Z:\Vs - Code Work\ETL\output\exports\vod_stream_query_events_2026-12-10.csv
+- CMS: https://betacms.vetoworld.com/veto/list-series-video
+Drive letters can differ on the other PC. Use its corresponding mapped share.
+
+DATA MODEL AND KEY JOIN
+CMS snapshot has 26 series, 36 seasons and 233 UNIQUE video keys:
+193 full episodes and 40 teaser/trailer entries. Do not merge by content title.
+Keep IDs: video_key, cms_video_id, series_id, season_id, episode_no;
+labels: content_title, series_name, season_name;
+flags/metadata: is_teaser, cms_status, published_at, modified_at, listing_url,
+snapshot captured_at. Preserve CMS season labels and teaser classification.
+
+The snapshot has a top-level records list plus series and seasons lists.
+The sample database already contains:
+- cms: 233 unique video-key mappings.
+- series_catalogue: 26 series, including series with zero matching activity.
+- season_catalogue: 36 seasons.
+- vod_segments: 889,885 VOD-scope TS request rows, including non-series VOD.
+  Fields: epoch DOUBLE, host/path/cliip VARCHAR, status INTEGER,
+  request_id VARCHAR, video_key VARCHAR.
+- mapped: 144,279 request rows joined to cms on video_key; includes CMS fields.
+- dashboard_series: comparison export at video-key/IP grain with segment counts.
+
+Resolve log video_key using the tested precedence in extract_raw.py:
+1. Fourth component of the normalized path, when exactly 8 alphanumeric chars.
+2. An 8-character key prefix followed by '_' in the final filename.
+3. Host prefix matching <8-character-key>veto-vod.<suffix>.
+Lowercase/trim host, lowercase path and strip its query suffix for matching.
+Do not confuse a CDN host token with a series or episode title.
+These patterns are observed legacy layouts; surface unmatched/ambiguous keys
+rather than inventing mappings when new layouts appear.
+
+Enforce one selected CMS mapping per video_key before joining. Duplicate mapping
+rows can multiply requests and hours. For future conflicting memberships, flag
+the conflict and select an explicit snapshot/version; do not silently duplicate.
+An unmatched VOD key is not automatically a missing log or missing series.
+Keep it under Other/Unmapped VOD with its traffic totals and mapping coverage.
+
+TIME AND METRIC CONTRACT
+- Use the request epoch, reqTimeSec, not the partition label alone.
+- Filter [2026-12-10 00:00:00 IST, 2026-12-11 00:00:00 IST).
+  Lower bound inclusive, upper bound exclusive. All filters use the same scope.
+- Reference TS scope: any normalized path ending in .ts. This sample does NOT
+  apply the narrower numbered-segment pattern used by some live KPI code.
+- Primary scope includes ALL HTTP statuses. Also expose HTTP 200/206 totals or
+  an explicit toggle; retain these distinct definitions in API/UI/export labels.
+- Estimated watch hours = TS REQUEST COUNT * 6.0 / 3600.
+  Use 6 seconds, not 0.6. Retried/error segment requests are included in the
+  all-status estimate, which must be labelled as an estimate.
+- Unique client IPs = COUNT(DISTINCT normalized cliip) among selected TS rows.
+  '', '-', 'null', 'undefined', 'unknown', 'unknown / na' normalize to NULL.
+  NULL IPs are excluded from unique IPs but their requests still count.
+- CLIIP is a network identifier, not a verified person/device.
+- Count distinct IPs independently at episode, season, series and global scope.
+  NEVER sum episode/series/day unique-IP totals to obtain a larger-scope total.
+  Date-range uniques require deduplication across the entire selected range.
+- Main series/season view defaults to full episodes only (NOT is_teaser).
+  Show teasers separately, and offer Episodes / Teasers / Both selection.
+- Do not label TS request counts as Views. The sample is TS-only; real manifest
+  request/view metrics require the appropriate manifest rows and a separate rule.
+- Six-second segment estimates are not player-measured viewing time. Requests
+  do not prove uninterrupted viewing, completion, retention or concurrent viewers.
+
+DEDUPLICATION
+The sample found 52 repeated VOD request signatures, but their full original
+rows differed. Additional rows removed: ZERO. Do not dedupe this report by
+IP+timestamp+path, request_id alone, or the reduced vod_segments columns.
+Make file ingestion idempotent using file/object identity. If record-level
+dedupe is later required, specify and validate the full identity first.
+
+CMS REFRESH AND HISTORICAL LABELS
+Snapshot captured: 2026-12-11T09:46:00.019Z (15:16 IST).
+This is CURRENT CMS metadata observed after the report day; it does not prove
+the same title/status/membership applied on 10 December.
+Store appended catalogue snapshots/observed timestamps and a selected mapping
+version separately from request data. Do not overwrite title history silently.
+Published/modified text in CMS is not a complete title-change history.
+Allow admin refresh via authenticated CMS access; users sign in themselves.
+No passwords, browser cookies or tokens belong in the dashboard package/code.
+
+Catalogue fetch must enumerate ALL available series, their seasons and pages,
+with no status filter when collecting the complete reference catalogue.
+The season dropdown uses POST /veto/get-season-list with series_id.
+The listing uses srid=<series_id>&sid=<season_id> and pageLimit offsets 0,10,...
+in the observed UI. Four seasons had hidden additional pages despite no ordinary
+next-page hyperlink. Pagination recovered 8 extra keys: initial 225 -> 233.
+Follow the actual returned content; stop on empty/repeated pages, retain fetch
+errors, and do not publish an incomplete refresh as a complete catalogue.
+Include published, deactivated and WIP entries in the mapping snapshot.
+Deleted/unlisted historical content may still be absent.
+
+SUGGESTED UI
+- Web Series tab/section; date range, series, season, episode/content search,
+  Episodes/Teasers/Both and All HTTP/200+206 filters.
+- KPI cards: unique client IPs, estimated watch hours, selected TS requests,
+  active series and active video keys. Recompute each for the selected scope.
+- Series -> Season -> Episode drill-down with title, video key, unique IPs,
+  estimated hours and both status totals; show zero-activity catalogue entries.
+- Top series by estimated hours, series by unique IPs, selected content trend.
+- CSV/XLSX exports follow exactly the same filters and definitions as the UI.
+- Display source date coverage, CMS snapshot timestamp, unmapped traffic and
+  partial/error states. Unknown labels must stay visible.
+
+STORAGE / PERFORMANCE
+Preserve at least epoch, cliip, video_key, status and request counts at a grain
+that still supports exact range-level uniques. Daily aggregated IP counts alone
+cannot reproduce multi-day audience. The sample database has individual rows;
+the existing comparison export has IP/key counts and can support uniques only
+while IP membership remains available. Keep exact IP membership or clearly label
+any approximate counting method. Never sum rounded hours for final totals.
+Cache queries by selected time bounds, filters, teaser/status mode, data revision
+and catalogue version. Clear invalid snapshots when any of these change.
+Publish refreshed catalogues/derived outputs atomically after validation.
+
+EXPECTED RESULTS FOR 10 DECEMBER 2026 IST
+Scope                Unique IPs   TS requests   Est hours ALL   Est hours 200/206
+Full episodes               441        40,059          66.765          66.7533333333
+Teasers/trailers             257       104,220         173.700         173.7000000000
+All mapped content          591       144,279         240.465         240.4533333333
+107 IPs occur in both episode and teaser scopes; 441+257 is NOT the combined KPI.
+Active mapped video keys: 119 (85 episodes, 34 teasers).
+Active series: 20 for full episodes; 25 for both scopes.
+Full-episode successful TS requests: 40,052; all mapped successful: 144,272.
+The entire processed day input has 17,461,563 rows spanning midnight to the end
+of the IST day. Full timestamp span is not independent proof of S3 completeness.
+
+ACCEPTANCE CHECKS
+1. Reproduce the three scope totals above from this sample before rollout.
+2. Per-key TS requests AND distinct IPs match the existing daily dashboard CSV:
+   all 119 active mapped keys had ZERO differences in the original validation.
+3. No duplicate CMS video keys or multiplication of counts after the join.
+4. Series/season/episode request totals reconcile; IP totals are deduped afresh.
+5. Test mixed scopes with 107 overlapping IPs and a multi-day repeated IP.
+6. Verify exact IST midnight inclusivity/exclusivity and both status modes.
+7. Missing keys, empty dates, no matching records and failed CMS refreshes have
+   explicit UI states. No silent loss of unmapped traffic.
+8. The supplied reference SQL runs read-only with parameterized bounds/modes.
+
+REFERENCE SQL USAGE
+con = duckdb.connect('webseries_analysis.duckdb', read_only=True)
+begin = datetime(2026,12,10,tzinfo=ZoneInfo('Asia/Kolkata')).timestamp()
+end = datetime(2026,12,11,tzinfo=ZoneInfo('Asia/Kolkata')).timestamp()
+rows = con.execute(sql_text, [begin,end,False,False]).fetchall()
+The SQL retains all 26 catalogue series, including zero-activity rows.
+The GLOBAL unique-IP KPI needs a separate COUNT(DISTINCT cliip) on the scoped
+facts; do not sum the 26 per-series unique_client_ips returned by the query.
+
+This one-day sample is not evidence that the other machine already has the
+same source data, CMS session, mappings or date coverage. Confirm those locally.
+
+SECOND REVIEW - ADDITIONS, 14 DECEMBER 2026
+- cms_capture_reference.js is the reusable browser capture reference. Inspect it
+  first, then run ONLY in the signed-in CMS web-series page's Chrome DevTools
+  console. It checks hostname/controls, reads using the existing same-origin
+  session, follows pagination and copies the resulting JSON to the clipboard.
+  It does not contain login credentials. Its "complete" audit status means the
+  run finished; errors must still be empty and the mapping must be validated
+  before it replaces a published catalogue. Do not run the legacy cms_series.js
+  as a collector: that is the CMS page's own event-handler script.
+- dashboard_scope_totals.sql supplies a GLOBAL KPI query for episodes, teasers
+  or both. Its third parameter is a STRING, unlike the boolean third parameter
+  of dashboard_webseries_query.sql. Both take the HTTP-success boolean fourth.
+  For a teaser-only series table, adapt the grouped query to the same scope CASE;
+  do not use include_teasers=true to mean teasers-only (it means BOTH).
+- Run python verify_handoff.py after unpacking. It opens the database read-only,
+  needs no CMS/cloud login and checks all scopes, HTTP modes, zero activity,
+  range exclusion, duplicate mapping, full-row duplicates and per-key agreement.
+- requirements-handoff.txt records the tested installed library versions.
+  Recommended Python 3.11+; Python 3.14 was used here. On Windows install tzdata
+  if ZoneInfo cannot find Asia/Kolkata. The test uses its own directory for paths.
+- IMPORTANT: raw_coverage.json contains a PRELIMINARY field named
+  vod_scope.exact_duplicate_request_rows=52. That name is misleading: it counted
+  repeated REDUCED signatures BEFORE the full-original-field comparison. Do not
+  use it as an instruction to remove 52 rows. The later report_validation.json
+  exact_full_row_duplicates=0 and duplicate_audit table are authoritative for
+  this sample. The raw coverage JSON is retained unchanged as original evidence.
+- The sample vod_segments table is a REDUCED request projection, not the complete
+  source schema. It lacks device_id/session_id, UA, geo and most request fields.
+  It supports these web-series IP/segment KPIs only. Do not claim it powers all
+  Grafana device/geo/platform/session panels or prove complete-field deduplication
+  from it alone. The full-row audit was performed against the original Parquet.
+- The dashboard comparison proves agreement with the EXISTING LOCAL event export,
+  not an independent LIVE Grafana comparison. No fresh Grafana query was made
+  for this handoff, and agreement does not establish complete S3 delivery.
+- This is an IMPLEMENTATION REFERENCE PACKAGE, not a plugin/drop-in patch to the
+  other agent's app. The other agent must inspect that app's code, API routes,
+  data dates, deployment and filters, implement integration and test there.
