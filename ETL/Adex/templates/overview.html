@@ -1,16 +1,26 @@
 {% extends "base.html" %}
+{% block body_attributes %} class="adex-workspace"{% endblock %}
+{% block header_account %}{% endblock %}
+{% block header_brand %}{% endblock %}
 {% block header_filters %}
 <div class="filter-header">
-  <div class="filter-toolbar">
-    <button class="filter-button date-trigger" id="openDates" type="button" aria-expanded="false" aria-controls="datePanel"><span>Date range</span> <strong id="dateLabel">All months</strong></button>
-    {% for field in ['channel', 'zone', 'advertiser', 'master_agency'] %}
-    <button class="filter-button" data-field="{{ field }}" type="button" aria-expanded="false" aria-controls="filterValues">{{ dimensions[field] }}</button>
-    {% endfor %}
-    <button class="filter-button" id="openFilters" type="button" aria-expanded="false" aria-controls="allFields">More filters</button>
-    <button class="secondary" id="resetFilters" type="button">Clear</button>
-    <button id="applyFilters" type="button">Apply filters</button>
+  <div class="filter-sidebar-heading" id="filterSidebarHeading"><h2>Filters</h2></div>
+  <div class="filter-controls">
+    <div class="filter-toolbar">
+      <button class="filter-button date-trigger" id="openDates" type="button" aria-expanded="false" aria-controls="datePanel"><span>Date range</span> <strong id="dateLabel">All months</strong></button>
+      {% set primary = ['channel', 'zone', 'advertiser', 'master_agency'] %}
+      {% set excluded = primary + ['month_year', 'fy', 'quarter', 'length_seconds'] %}
+      {% for field in primary + (dimensions | reject('in', excluded) | list) %}
+      <button class="filter-button" data-field="{{ field }}" type="button" aria-expanded="false" aria-controls="filterValues">{{ dimensions[field] }}</button>
+      {% endfor %}
+      <div class="filter-actions" id="filterActions">
+        <button class="secondary" id="resetFilters" type="button" hidden>Reset filters</button>
+        <button id="applyFilters" type="button">Apply filters</button>
+      </div>
+    </div>
+    <div class="selections" id="selections" aria-label="Selected filters"></div>
   </div>
-  <div class="selections" id="selections" aria-label="Selected filters"></div>
+  <div class="filter-footer" id="filterFooter"></div>
   <div class="filter-panel date-panel" id="datePanel" hidden>
     <div class="panel-head"><h2>Date range</h2><button class="secondary panel-close" id="cancelDates" type="button">Cancel</button></div>
     <div class="date-layout">
@@ -23,38 +33,34 @@
     </div>
     <div class="actions date-actions"><button id="clearDates" class="secondary" type="button">Clear dates</button><button id="doneDates" type="button">Done</button></div>
   </div>
-  <div class="filter-panel" id="allFields" hidden>
-    <div class="panel-head"><h2>More filters</h2><button class="secondary panel-close" id="closeFields" type="button" aria-label="Close more filters">Close</button></div>
-    <label class="search-label">Find a field <input id="findField" type="search" autocomplete="off" placeholder="Search fields"></label>
-    <div class="field-groups">
-      {% for group, fields in filter_groups.items() %}
-      <section class="field-group" aria-label="{{ group }}">
-        <h3>{{ group }}</h3>
-        {% for field in fields %}
-        <button class="field-option" data-field="{{ field }}" type="button" aria-expanded="false" aria-controls="filterValues">{{ dimensions[field] }}</button>
-        {% endfor %}
-      </section>
-      {% endfor %}
-      <p id="noFields" hidden>No fields found.</p>
-    </div>
-  </div>
   <div class="filter-panel" id="filterValues" hidden>
-    <div class="panel-head"><div><button class="back-button" id="backFields" type="button" hidden>All fields</button><h2 id="filterHeading">Filter values</h2></div><button class="secondary panel-close" id="closeFilters" type="button">Done</button></div>
-    <label class="search-label">Search values <input id="findValue" type="search" autocomplete="off" placeholder="Search values"></label>
+    <div class="panel-head"><h2 id="filterHeading">Filter values</h2><button class="secondary panel-close" id="closeFilters" type="button">Done</button></div>
+    <label class="search-label"><span class="sr-only">Search values</span><input id="findValue" type="search" autocomplete="off" placeholder="Search values"></label>
     <div class="option-summary"><p id="optionStatus" role="status"></p><div class="sort-values"><span id="valueSortLabel">Sort</span><button id="valueSort" class="filter-button" type="button" aria-labelledby="valueSortLabel valueSort">A–Z</button></div><button id="clearField" class="back-button" type="button">Clear selection</button></div>
-    <div id="options" class="options"></div>
+    <div class="options-frame"><div id="options" class="options"></div></div>
     <button class="secondary" id="moreOptions" type="button" hidden>Show more</button>
   </div>
 </div>
 {% endblock %}
-{% block content %}
-<div class="analysis-controls">
-<nav class="analysis-nav" aria-label="Adex analysis views">
-  <button type="button" data-view="overview" aria-controls="overviewView" aria-pressed="true">Overview</button>
-  <button type="button" data-view="zones" aria-controls="zonesView" aria-pressed="false">Zones</button>
-  <button type="button" data-view="compare" aria-controls="compareView" aria-pressed="false">Compare</button>
-  <button type="button" data-view="activity" id="activityTab" aria-controls="activityView" aria-pressed="false">Activity</button>
+{% block side_navigation %}
+<aside class="workspace-rail">
+<div class="workspace-identity">
+  <img src="{{ url_for('india_tv_white_logo') }}" alt="India TV" width="132" height="36">
+  <span>Adex</span>
+</div>
+<div class="workspace-rail-inner">
+<nav class="analysis-nav workspace-nav" aria-label="Adex analysis views">
+  <button type="button" data-view="overview" aria-controls="overviewView" aria-pressed="true"><span class="workspace-icon" aria-hidden="true"></span>Overview</button>
+  <button type="button" data-view="zones" aria-controls="zonesView" aria-pressed="false"><span class="workspace-icon" aria-hidden="true"></span>Zones</button>
+  <button type="button" data-view="compare" aria-controls="compareView" aria-pressed="false"><span class="workspace-icon" aria-hidden="true"></span>Year on Year</button>
+  <button type="button" data-view="activity" id="activityTab" aria-controls="activityView" aria-pressed="false"><span class="workspace-icon" aria-hidden="true"></span>Advertisers</button>
 </nav>
+{{ account_menu(layout_switch=true) }}
+</div>
+</aside>
+{% endblock %}
+{% block content %}
+<div class="analysis-controls" id="viewControls">
 <div class="analysis-nav view-basis" role="group" aria-label="Group results by">
   <span>View by</span>
   <button type="button" data-basis="channel" aria-pressed="true">Channel</button>
@@ -64,10 +70,7 @@
 <div id="overviewView">
 <p class="sr-only" id="reportStatus" role="status" aria-live="polite">Loading report…</p>
 <section class="card channel-board" aria-labelledby="channelTableLabel">
-  <div class="page-head table-toolbar">
-    <div class="actions"><h2 id="channelTableLabel">Channel performance</h2><div class="overview-total" id="marketTotal" hidden><strong id="marketClients"></strong><span>advertisers in scope</span></div></div>
-    <div class="actions"><label class="table-search"><span id="overviewSearchLabel">Find channel</span> <input id="channelSearch" type="search" autocomplete="off"></label><button class="secondary csv-export" id="overviewCsv" type="button" disabled>Download CSV</button></div>
-  </div>
+  <h2 id="channelTableLabel" class="sr-only">Channel performance</h2>
   <div class="table-scroll">
     <table>
       <thead><tr>
@@ -75,13 +78,20 @@
         <th scope="col" class="number" aria-sort="descending"><button type="button" data-sort="fct_seconds">FCT sec.</button></th>
         <th scope="col" class="number"><button type="button" data-sort="fct_share">FCT share %</button></th>
         <th scope="col" class="number"><button type="button" data-sort="clients">Client count</button></th>
-        <th scope="col" class="number"><button type="button" data-sort="missed">Missed clients</button></th>
+        <th scope="col" class="number">
+          <div class="overview-header-actions">
+            <button type="button" data-sort="missed">Missed clients</button>
+            <button type="button" id="overviewActions" popovertarget="overviewExportMenu" aria-label="Overview actions" title="Overview actions">⋮</button>
+          </div>
+        </th>
       </tr></thead>
       <tbody id="leaders"></tbody>
     </table>
   </div>
+  <div class="filter-panel overview-export-menu" id="overviewExportMenu" popover>
+    <button class="secondary csv-export" id="overviewCsv" type="button" disabled>Download CSV</button>
+  </div>
   <div class="actions pager" id="overviewPager" hidden><button type="button" class="secondary" id="overviewPrev">Previous</button><span id="overviewPage" aria-live="polite"></span><button type="button" class="secondary" id="overviewNext">Next</button></div>
-  <p class="table-note" id="overviewNote">FCT sums recorded airtime seconds, including rows marked Inhouse unless filtered. Share uses total FCT in the applied filters. Missed clients are distinct advertisers on other channels in that scope who do not appear on the row’s channel. Find channel only narrows the display.</p>
 </section>
 </div>
 <div id="zonesView" hidden>
@@ -89,7 +99,7 @@
   <div id="zoneCards" class="analysis-cards"></div>
   <section class="card channel-board" aria-labelledby="zoneHeading">
     <div class="page-head table-toolbar"><h2 id="zoneHeading">Airtime by zone</h2><button class="secondary csv-export" id="zonesCsv" type="button" disabled>Download CSV</button></div>
-    <div class="table-scroll"><table>
+    <div class="table-scroll" tabindex="0" role="region" aria-labelledby="zoneHeading"><table class="report-matrix">
       <thead><tr>
         <th scope="col"><button type="button" data-zone-sort="name">Zone</button></th>
         <th scope="col" class="number" aria-sort="descending"><button type="button" data-zone-sort="seconds">FCT sec.</button></th>
@@ -104,44 +114,30 @@
 </div>
 <div id="compareView" hidden>
   <p class="sr-only" id="compareStatus" role="status" aria-live="polite"></p>
-  <section class="card compare-controls" aria-label="Comparison periods">
-    <div class="page-head compare-toolbar">
-      <h2>Comparison periods</h2>
-      <button type="button" class="secondary" id="addComparePeriod" disabled>Add custom period</button>
-    </div>
-    <ol id="comparePeriods" class="compare-periods" aria-label="Ordered comparison periods"></ol>
-    <div class="compare-year-row" id="compareYearRow" hidden>
-      <strong>Same months in</strong><div id="compareYears" class="compare-years"></div>
-    </div>
-    <p id="compareOrderStatus" class="sr-only" role="status" aria-live="polite"></p>
-  </section>
-  <div id="compareCards" class="analysis-cards"></div>
   <section class="card channel-board" aria-labelledby="compareHeading">
-    <div class="page-head table-toolbar">
-      <h2 id="compareHeading">Channel FCT comparison</h2>
-      <div class="actions"><label class="table-search"><span id="compareSearchLabel">Find channel</span> <input id="compareSearch" type="search" autocomplete="off"></label><button class="secondary csv-export" id="compareCsv" type="button" disabled>Download CSV</button></div>
+    <h2 id="compareHeading" class="sr-only">Channel FCT year on year</h2>
+    <div class="page-head table-toolbar compare-report-toolbar">
+      <div class="actions compare-report-filters">
+        <button class="filter-button" id="openCompareSettings" type="button" aria-haspopup="dialog" aria-controls="compareSettings">Compare years</button>
+        <label class="table-search"><span class="sr-only" id="compareSearchLabel">Find channel</span><input id="compareSearch" type="search" placeholder="Find channel" autocomplete="off"></label>
+      </div>
+      <div class="actions"><button class="secondary csv-export" id="compareCsv" type="button" disabled>Download CSV</button></div>
     </div>
-    <div class="table-scroll"><table><thead id="compareHead"></thead><tbody id="compareRows"></tbody></table></div>
+    <div class="table-scroll" tabindex="0" role="region" aria-labelledby="compareHeading"><table class="report-matrix"><thead id="compareHead"></thead><tbody id="compareRows"></tbody></table></div>
     <div class="actions pager" id="comparePager" hidden><button type="button" class="secondary" id="comparePrev">Previous</button><span id="comparePage" aria-live="polite"></span><button type="button" class="secondary" id="compareNext">Next</button></div>
-    <p class="table-note">The first period is the base. Date filters seed the comparison, and the other filters apply across all periods. Changes require equal-length periods, complete coverage, and a comparison value above zero.</p>
   </section>
 </div>
 <section id="activityView" class="card channel-board" aria-labelledby="activityTitle" hidden>
   <div class="page-head table-toolbar activity-toolbar">
-    <h2 id="activityTitle">Client Activity</h2>
+    <div class="activity-caption"><h2 id="activityTitle">Client Activity</h2><p class="table-note" id="activityMessage" role="status"></p></div>
     <div class="actions activity-actions">
       <div class="table-search"><span id="activityStatusLabel">Client status</span>
         <button class="filter-button" id="activityStatusFilter" type="button" aria-labelledby="activityStatusLabel activityStatusFilter">All clients</button>
       </div>
-      <div class="activity-column-actions" role="group" aria-label="Comparison columns">
-        <button class="secondary" id="activityRemove" type="button" aria-label="Remove last comparison channel" title="Remove last comparison channel" disabled>−</button>
-        <button class="secondary" id="activityAdd" type="button" aria-label="Add comparison channel" title="Add comparison channel" disabled>+</button>
-      </div>
       <button class="secondary csv-export" id="activityCsv" type="button" disabled>Download CSV</button>
     </div>
   </div>
-  <p class="table-note" id="activityMessage" role="status"></p>
-  <div class="table-scroll"><table class="activity-table"><thead id="activityHead"></thead><tbody id="activityRows"></tbody></table></div>
+  <div class="table-scroll" tabindex="0" role="region" aria-labelledby="activityTitle"><table class="report-matrix"><thead id="activityHead"></thead><tbody id="activityRows"></tbody></table></div>
   <div class="actions pager"><button type="button" class="secondary" id="activityPrev" disabled>Previous</button><span id="activityPage" aria-live="polite"></span><button type="button" class="secondary" id="activityNext" disabled>Next</button></div>
 </section>
 
@@ -151,6 +147,36 @@
   <div class="table-scroll"><table><thead id="drillHead"></thead><tbody id="drillRows"></tbody></table></div>
   <div class="actions pager"><button class="secondary csv-export" id="drillCsv" type="button" disabled>Download CSV</button></div>
 </dialog>
+<dialog id="compareSettings" aria-labelledby="compareSettingsTitle">
+  <div class="page-head table-toolbar">
+    <h2 id="compareSettingsTitle">Year on Year comparison</h2>
+    <form method="dialog"><button class="secondary" type="submit" autofocus>Close</button></form>
+  </div>
+  <div class="compare-controls">
+    <div class="compare-quick">
+      <div class="compare-period-actions"><span>Reporting period <strong id="compareAnchorLabel">—</strong></span>
+        <button type="button" class="back-button" id="compareChangeDates">Change dates</button>
+      </div>
+      <div class="compare-period-actions" role="group" aria-label="Quick comparisons">
+        <button type="button" class="secondary" id="comparePreviousYear" aria-pressed="false" disabled>Previous year</button>
+        <button type="button" class="secondary" id="compareAllYears" aria-pressed="false" disabled>All prior years</button>
+      </div>
+    </div>
+    <div class="compare-year-row" id="compareYearRow" hidden>
+      <strong id="compareYearsLabel">Show same months in</strong>
+      <div id="compareYears" class="compare-years" role="group" aria-labelledby="compareYearsLabel"></div>
+    </div>
+    <p class="sr-only" id="compareUpdate" role="status"></p>
+    <div id="compareCards" class="analysis-cards"></div>
+    <details class="compare-custom" id="compareCustom">
+      <summary>Custom date ranges</summary>
+      <div class="compare-period-actions"><button type="button" class="secondary" id="addComparePeriod" disabled>Add custom period</button></div>
+      <ol id="comparePeriods" class="compare-periods" aria-label="Custom comparison periods"></ol>
+    </details>
+    <p class="compare-note">YoY compares the same months one year earlier. Growth is shown when both periods are complete and prior-year airtime is above zero.</p>
+  </div>
+</dialog>
+
 <dialog id="comparePeriodEditor" aria-labelledby="periodEditorTitle">
   <form id="periodEditorForm">
     <div class="page-head table-toolbar"><h2 id="periodEditorTitle">Custom period</h2><button class="secondary" id="cancelPeriodEdit" type="button">Cancel</button></div>
@@ -162,5 +188,11 @@
     <div class="actions pager"><button type="submit">Use period</button></div>
   </form>
 </dialog>
-<script src="{{ url_for('static',filename='overview.js',v='activity-scope-1') }}" defer></script>
+<div id="reportLoading" class="report-loading" hidden>
+  <div class="report-loading-card" role="status">
+    <span class="loading-spinner" aria-hidden="true"></span>
+    <strong id="reportLoadingLabel"></strong>
+  </div>
+</div>
+<script src="{{ url_for('static',filename='overview.js',v='quick-yoy-1') }}" defer></script>
 {% endblock %}

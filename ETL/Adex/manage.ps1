@@ -56,7 +56,7 @@ function Get-AdexWorker {
     }
     if ($worker.CommandLine -notmatch [regex]::Escape($app)) {
         $login = Invoke-WebRequest -UseBasicParsing 'http://127.0.0.1:8842/login' -TimeoutSec 4
-        if ($login.Content -notmatch 'Veto Adex') { throw 'The legacy listener could not be verified as Adex.' }
+        if ($login.Content -notmatch '(?:Veto|India TV) Adex') { throw 'The legacy listener could not be verified as Adex.' }
     }
     return $worker
 }
@@ -91,8 +91,11 @@ if (!(Get-AdexWorker)) {
     if (Get-NetTCPConnection -State Listen -LocalPort 8842 -ErrorAction SilentlyContinue) {
         throw 'Port 8842 is already in use.'
     }
-    if (!(Test-Path -LiteralPath (Join-Path $instance 'accounts.sqlite3') -PathType Leaf)) {
-        throw 'The Adex account database is missing.'
+    $accountDatabase = Join-Path $instance 'accounts.sqlite3'
+    $bootstrapDatabase = Join-Path $repo 'ETL\Yt Dash\instance\accounts.sqlite3'
+    if (!(Test-Path -LiteralPath $accountDatabase -PathType Leaf) -and
+        !(Test-Path -LiteralPath $bootstrapDatabase -PathType Leaf)) {
+        throw 'An Adex account database or the existing Veto admin account database is required for first start.'
     }
     Start-Process -FilePath $python -ArgumentList @('-u', ('"{0}"' -f $app), '--port', '8842') `
         -WorkingDirectory $PSScriptRoot -WindowStyle Hidden `

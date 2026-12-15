@@ -5,7 +5,6 @@ import importlib.util
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from gzip import compress
-from ipaddress import ip_address
 from pathlib import Path
 import re
 import secrets
@@ -20,7 +19,7 @@ from waitress import serve
 from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from import_data import FIELDS, LABELS, ROOT, SNAPSHOT, WORKBOOK
+from import_data import FIELDS, LABELS, LOOKUP_DIMENSIONS, ROOT, SNAPSHOT, WORKBOOK
 
 YT_ROOT = ROOT.parent / "Yt Dash"
 sys.path.insert(0, str(YT_ROOT))
@@ -29,15 +28,7 @@ auth = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(auth)
 sys.path.remove(str(YT_ROOT))
 
-DIMENSIONS = dict(zip(("sheet", *FIELDS), ("Calendar sheet", *LABELS)))
-FILTER_GROUPS = {
-    "Period": ("sheet", "month_year", "fy", "quarter"),
-    "Channel & market": ("channel", "network", "genre", "genre_new", "language", "zone"),
-    "Advertiser & agency": ("advertiser", "advertiser_group", "brand", "sector", "category",
-                           "client_type", "master_agency", "sister_agency"),
-    "Placement details": ("description", "promo_category", "promo_network", "notes",
-                          "length_seconds", "con", "inhouse"),
-}
+DIMENSIONS = {"sheet": "Calendar sheet", **dict(zip(FIELDS, LABELS)), **LOOKUP_DIMENSIONS}
 MONTH = re.compile(r"\d{4}-(?:0[1-9]|1[0-2])")
 PERIOD_FILTERS = ("sheet", "month_year", "fy")
 CLIENT_SQL = """CASE WHEN lower(trim(advertiser)) NOT IN
@@ -46,7 +37,7 @@ CLIENT_SQL = """CASE WHEN lower(trim(advertiser)) NOT IN
 ZONE_SQL = """CASE lower(trim(coalesce(zone,'')))
     WHEN 'north' THEN 'North' WHEN 'south' THEN 'South'
     WHEN 'east' THEN 'East' WHEN 'west' THEN 'West'
-    WHEN 'govt' THEN 'GOVT' WHEN '' THEN 'Unassigned'
+    WHEN 'govt' THEN 'GOVT' WHEN 'govt.' THEN 'GOVT' WHEN '' THEN 'Unassigned'
     WHEN '-' THEN 'Unassigned' WHEN 'na' THEN 'Unassigned'
     WHEN 'n.a' THEN 'Unassigned' WHEN 'n/a' THEN 'Unassigned'
     WHEN '#n/a' THEN 'Unassigned' WHEN 'unknown' THEN 'Unassigned'
@@ -102,15 +93,14 @@ def filter_scope(params, skip=None):
     return (" WHERE " + " AND ".join(conditions) if conditions else ""), values
 
 
-def login_client():
-    peer = request.remote_addr or "local"
-    # The LAN proxy replaces both headers, and the app only listens on loopback.
-    if peer in {"127.0.0.1", "::1"} and request.headers.get("X-Forwarded-Proto") == "https":
-        try:
-            return str(ip_address(request.headers.get("X-Forwarded-For", "")))
-        except ValueError:
-            pass
-    return peer
+def compressed_json(**payload):
+    response = jsonify(**payload)
+    if response.content_length >= 16_384:
+        response.vary.add("Accept-Encoding")
+        if request.accept_encodings["gzip"] > 0:
+            response.set_data(compress(response.get_data(), compresslevel=3, mtime=0))
+            response.headers["Content-Encoding"] = "gzip"
+    return response
 
 
 def comparison_windows(params):
@@ -144,7 +134,13 @@ def comparison_windows(params):
         if length > 36:
             raise ValueError("Each comparison period can contain up to 36 months.")
         windows.append((key, begin, finish, length))
-    return windows
+    return sorted(windows, key=lambda window: (window[1], window[2]))
+
+
+def months_in_window(begin, length):
+    start = begin.year * 12 + begin.month - 1
+    return [datetime(index // 12, index % 12 + 1, 1).date()
+            for index in range(start, start + length)]
 
 
 def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbook=WORKBOOK):
@@ -164,7 +160,7 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
 
     @app.before_request
     def session_context():
-        if request.endpoint in {"static", "veto_logo"}:
+        if request.endpoint in {"static", "india_tv_logo", "india_tv_white_logo"}:
             return
         g.db = auth.connect(database)
         token = session.get("token")
@@ -191,7 +187,7 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
         )
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
-        if request.endpoint not in {"static", "veto_logo"}:
+        if request.endpoint not in {"static", "india_tv_logo", "india_tv_white_logo"}:
             response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -210,7 +206,7 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
             email = auth.normalize_email(request.form.get("email", ""))
             password = request.form.get("password", "")
             now = time()
-            client = login_client()
+            client = request.remote_addr or "local"
             with g.db:
                 g.db.execute("DELETE FROM login_failures WHERE time<?", (now - auth.LOGIN_WINDOW,))
                 attempts = g.db.execute("SELECT count(*) FROM login_failures WHERE client=?", (client,)).fetchone()[0]
@@ -236,9 +232,13 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
         return render_template("login.html", error=error, email=request.form.get("email", "")[:254],
                                csrf=session.setdefault("csrf", secrets.token_urlsafe(32))), status
 
-    @app.get("/assets/veto-logo.png")
-    def veto_logo():
-        return send_file(ROOT.parent / "RevenueLive" / "static" / "veto-logo.png", mimetype="image/png")
+    @app.get("/assets/india-tv-logo.png")
+    def india_tv_logo():
+        return send_file(ROOT / "INDIA TV LOGO BLACK.png", mimetype="image/png")
+
+    @app.get("/assets/india-tv-logo-white.png")
+    def india_tv_white_logo():
+        return send_file(ROOT / "india tv logo white.png", mimetype="image/png")
 
     @app.post("/logout")
     @auth.require_login
@@ -251,7 +251,7 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
     @app.get("/")
     @auth.require_login
     def overview():
-        return render_template("overview.html", dimensions=DIMENSIONS, filter_groups=FILTER_GROUPS,
+        return render_template("overview.html", dimensions=DIMENSIONS,
                                csrf=session["csrf"])
 
     @app.get("/health")
@@ -282,15 +282,15 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
             return jsonify(month=None)
         params = request.args.copy()
         for field in list(params):
-            if field not in PERIOD_FILTERS:
+            if field not in (*PERIOD_FILTERS, "from", "to"):
                 params.poplist(field)
         where, args = filter_scope(params)
         with duckdb.connect(config={"threads": 2}) as db:
-            month, = db.execute(
-                "SELECT strftime(max(report_month), '%Y-%m') FROM read_parquet(?)" + where,
+            first, last = db.execute(
+                "SELECT strftime(min(report_month), '%Y-%m'), strftime(max(report_month), '%Y-%m') FROM read_parquet(?)" + where,
                 [str(snapshot), *args],
             ).fetchone()
-        return jsonify(month=month)
+        return jsonify(first=first, last=last)
 
     @app.get("/api/report")
     @auth.require_login
@@ -318,8 +318,8 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
             "fct_share": 100 * seconds / market_seconds if market_seconds else None,
             "clients": clients, "missed": market_clients - clients,
         } for _, channel, seconds, clients, _, _ in rows[1:]]
-        return jsonify(market_seconds=market_seconds, market_clients=market_clients,
-                       records=records, through=through, channels=channels, revision=revision_id)
+        return compressed_json(market_seconds=market_seconds, market_clients=market_clients,
+                               records=records, through=through, channels=channels, revision=revision_id)
 
     @app.get("/api/channel-clients")
     @auth.require_login
@@ -347,14 +347,9 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
             """, [str(snapshot), *args]).fetchall()
         totals = rows[0][2] if rows else {}
         channels = sorted(totals, key=lambda channel: (-totals[channel], channel.lower(), channel))
-        response = jsonify(channels=channels, revision=revision_id,
-                           clients=[{"name": name, "by_channel": by_channel, "total": total}
-                                    for _, name, by_channel, total in rows[1:]])
-        response.vary.add("Accept-Encoding")
-        if response.content_length >= 16_384 and request.accept_encodings["gzip"] > 0:
-            response.set_data(compress(response.get_data(), compresslevel=3, mtime=0))
-            response.headers["Content-Encoding"] = "gzip"
-        return response
+        return compressed_json(channels=channels, revision=revision_id,
+                               clients=[{"name": name, "by_channel": by_channel, "total": total}
+                                        for _, name, by_channel, total in rows[1:]])
 
     @app.get("/api/advertisers")
     @auth.require_login
@@ -381,7 +376,7 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
                 FROM by_channel GROUP BY client ORDER BY 3 DESC, client
             """, [str(snapshot), *args]).fetchall()
         market_seconds = sum(row[2] for row in rows)
-        return jsonify(market_seconds=market_seconds, market_clients=len(rows),
+        return compressed_json(market_seconds=market_seconds, market_clients=len(rows),
                        records=sum(row[5] for row in rows),
                        through=max((row[6] for row in rows), default=None), revision=revision_id,
                        advertisers=[{
@@ -485,7 +480,6 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
             windows = comparison_windows(request.args)
         except ValueError as error:
             return jsonify(error=str(error)), 400
-        keys, starts, ends, _ = map(list, zip(*windows))
         params = request.args.copy()
         for field in ("from", "to", *PERIOD_FILTERS):
             params.poplist(field)
@@ -494,25 +488,52 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
         entity = "client" if by_advertiser else "channel"
         entity_label = "min(label)" if by_advertiser else "channel"
         known_client = "AND client IS NOT NULL" if by_advertiser else ""
+        period_params = request.args.copy()
+        for field in list(period_params):
+            if field not in (*PERIOD_FILTERS, "from", "to"):
+                period_params.poplist(field)
+        period_where, period_args = filter_scope(period_params)
+        anchor_key = request.args.get("anchor", "")
+        anchor_start, _, anchor_end = anchor_key.partition(":")
+        period_filtered = any(period_params.getlist(field) for field in PERIOD_FILTERS)
+        if period_filtered and not (MONTH.fullmatch(anchor_start) and MONTH.fullmatch(anchor_end)):
+            return jsonify(error="A selected month range is required for the period filters."), 400
+        anchor_match = period_where.removeprefix(" WHERE ") if period_filtered else "TRUE"
+        month_lists = {}
         with duckdb.connect(config={"threads": 2}) as db:
             available = {row[0] for row in db.execute(
                 "SELECT DISTINCT report_month FROM read_parquet(?)", [str(snapshot)]
             ).fetchall()}
+            selected_months = set()
+            if period_filtered:
+                selected_months = {month for (month,) in db.execute(
+                    "SELECT DISTINCT report_month FROM read_parquet(?)" + period_where,
+                    [str(snapshot), *period_args],
+                ).fetchall() if month}
+            pairs = []
+            for key, begin, finish, length in windows:
+                calendar = months_in_window(begin, length)
+                aligned = period_filtered and begin.isoformat()[5:7] == anchor_start[5:] and finish.isoformat()[5:7] == anchor_end[5:] and (
+                    finish.year - begin.year == int(anchor_end[:4]) - int(anchor_start[:4]))
+                offsets = [i for i, month in enumerate(calendar) if not aligned or
+                           month.replace(year=month.year + int(anchor_start[:4]) - begin.year) in selected_months]
+                month_lists[key] = (calendar, offsets)
+                pairs.extend((key, calendar[i]) for i in offsets)
             rows = db.execute(f"""
                 WITH periods AS (
-                    SELECT unnest(?) AS period, CAST(unnest(?) AS DATE) AS start_month,
-                           CAST(unnest(?) AS DATE) AS end_month
+                    SELECT unnest(?::VARCHAR[]) AS period, unnest(?::DATE[]) AS month
                 ), scoped AS (
                     SELECT report_month, trim(channel) AS channel, airtime, {CLIENT_SQL} AS client,
-                           trim(advertiser) AS label
+                           trim(advertiser) AS label, ({anchor_match}) AS in_anchor_scope
                     FROM read_parquet(?) {where}
                 )
                 SELECT period, grouping({entity}), {entity}, coalesce(sum(airtime),0),
                        count(DISTINCT client), count(*), {entity_label}
-                FROM periods JOIN scoped ON report_month BETWEEN start_month AND end_month
-                WHERE nullif(channel,'') IS NOT NULL {known_client}
+                FROM periods JOIN scoped ON report_month = month
+                WHERE nullif(channel,'') IS NOT NULL {known_client} AND (period <> ? OR in_anchor_scope)
                 GROUP BY GROUPING SETS ((period),(period,{entity}))
-            """, [keys, starts, ends, str(snapshot), *args]).fetchall()
+            """, [[str(key) for key, _ in pairs], [month for _, month in pairs],
+                  *(period_args if period_filtered else []), str(snapshot), *args, anchor_key]).fetchall()
         market = {year: (seconds, clients, records) for year, total, _, seconds, clients, records, _ in rows if total}
         channels = {}
         labels = {}
@@ -522,14 +543,16 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
                 labels[channel] = min(labels.get(channel, label), label)
         periods = []
         for key, begin, finish, expected in windows:
-            covered = sum(begin <= month <= finish for month in available if month)
-            seconds, clients, records = market.get(key, (0, 0, 0))
+            calendar, offsets = month_lists[key]
+            expected = len(offsets)
+            covered = sum(calendar[i] in available for i in offsets)
+            seconds, clients, records = market.get(str(key), (0, 0, 0))
             periods.append({"key": key, "year": begin.year, "from": begin.isoformat()[:7], "to": finish.isoformat()[:7], "covered": covered,
-                            "expected": expected, "seconds": seconds if covered else None,
+                            "expected": expected, "month_offsets": offsets, "seconds": seconds if covered else None,
                             "clients": clients if covered else None, "records": records if covered else None})
         if by_advertiser:
-            return jsonify(periods=periods, advertisers=channels, advertiser_labels=labels, revision=revision_id)
-        return jsonify(periods=periods, channels=channels, revision=revision_id)
+            return compressed_json(periods=periods, advertisers=channels, advertiser_labels=labels, revision=revision_id)
+        return compressed_json(periods=periods, channels=channels, revision=revision_id)
 
     @app.get("/api/options/<field>")
     @auth.require_login
@@ -630,4 +653,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8842)
     args = parser.parse_args()
-    serve(create_app(seed=YT_ROOT / "instance" / "accounts.sqlite3"), host="127.0.0.1", port=args.port, threads=4)
+    serve(create_app(seed=YT_ROOT / "instance" / "accounts.sqlite3"),
+          host="127.0.0.1", port=args.port, threads=4, trusted_proxy="127.0.0.1",
+          trusted_proxy_headers={"x-forwarded-for", "x-forwarded-proto"})

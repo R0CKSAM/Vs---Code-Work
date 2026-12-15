@@ -7,9 +7,20 @@ const number = new Intl.NumberFormat("en-IN");
 const fct = new Intl.NumberFormat("en-IN", {maximumFractionDigits: 2});
 const share = new Intl.NumberFormat("en-IN", {style: "percent", maximumFractionDigits: 2});
 const blank = value => value === "" ? "(Blank)" : value;
-let active = new URLSearchParams();
-let draft = new URLSearchParams();
+const accountName = document.querySelector(".account-details strong")?.textContent;
+const filterStorageKey = "adex.filters:" + accountName;
+const layoutStorageKey = "adex.layout:" + accountName;
+const filterHeader = document.querySelector(".filter-header");
+const filterControls = filterHeader.querySelector(".filter-controls");
+const filterToolbar = filterHeader.querySelector(".filter-toolbar");
+const filterSiteHeader = filterHeader.closest(".site-header");
+const workspaceRail = document.querySelector(".workspace-rail");
+const narrowReport = matchMedia("(max-width:720px)");
+const savedFilters = readSavedFilters();
+let active = savedFilters.active;
+let draft = savedFilters.draft;
 let reportRequest;
+let reportLoadingTimer;
 let optionRequest;
 let dateRequest;
 let optionOffset = 0;
@@ -17,7 +28,6 @@ let searchTimer;
 let revision;
 let field;
 let fieldOpener;
-let openedFromFields = false;
 let channels = [];
 let order = "fct_seconds";
 let direction = -1;
@@ -31,10 +41,9 @@ let comparePage = 0;
 const pageSize = 75;
 let drillRequest;
 let drillExport;
-const channelNote = el("overviewNote").textContent;
 let comparisonSeed;
 let comparisonPeriods = [];
-let draggedPeriod = null;
+let comparisonAnchor;
 let editingPeriod = null;
 let comparisonData;
 let zoneData = [];
@@ -96,12 +105,36 @@ function dateLabel(start, end) {
   return "All months";
 }
 
+function readSavedFilters() {
+  const parse = value => new URLSearchParams(
+    [...new URLSearchParams(typeof value === "string" ? value : "")]
+      .filter(([key]) => labels.has(key) || key === "from" || key === "to")
+  );
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(filterStorageKey));
+    return {active: parse(saved?.active), draft: parse(saved?.draft ?? saved?.active)};
+  } catch {
+    return {active: parse(""), draft: parse("")};
+  }
+}
+
 function updateDraft() {
   drawSelections(el("selections"), draft, true);
   el("dateLabel").textContent = dateLabel(draft.get("from"), draft.get("to"));
+  el("openDates").classList.toggle("has-selection", draft.has("from") || draft.has("to"));
   const selectionKey = params => JSON.stringify([...params].map(entry => JSON.stringify(entry)).sort());
   const changed = selectionKey(draft) !== selectionKey(active);
   el("applyFilters").classList.toggle("pending", changed);
+  el("resetFilters").hidden = !active.size && !draft.size;
+  try {
+    if (active.size || draft.size) {
+      sessionStorage.setItem(filterStorageKey, JSON.stringify({active: active.toString(), draft: draft.toString()}));
+    } else {
+      sessionStorage.removeItem(filterStorageKey);
+    }
+  } catch {
+    // Filters remain usable when browser storage is unavailable.
+  }
   for (const button of fieldButtons) {
     const count = draft.getAll(button.dataset.field).length;
     button.textContent = labels.get(button.dataset.field) + (count ? ` · ${count}` : "");
@@ -125,6 +158,7 @@ async function loadOptions(append = false) {
   params.set("offset", optionOffset);
   params.set("sort", valueDirection);
   el("optionStatus").textContent = "Loading values…";
+  el("optionStatus").classList.add("loading-inline");
   try {
     const result = await get("/api/options/" + selectedField + "?" + params, current.signal);
     if (current !== optionRequest) return;
@@ -152,15 +186,16 @@ async function loadOptions(append = false) {
     el("moreOptions").hidden = !result.more;
   } catch (error) {
     if (!current.signal.aborted) el("optionStatus").textContent = error.message;
+  } finally {
+    if (current === optionRequest) el("optionStatus").classList.remove("loading-inline");
   }
 }
 
 function visibleChannels() {
-  const query = el("channelSearch").value.trim().toLowerCase();
   const advertiser = basis === "advertiser";
   const name = row => advertiser ? row.advertiser : row.channel;
   const key = advertiser ? ({channel:"advertiser", clients:"channels_reached", missed:"top_channel"}[order] || order) : order;
-  const rows = channels.filter(row => name(row).toLowerCase().includes(query));
+  const rows = [...channels];
   rows.sort((a, b) => {
     if (typeof a[key] === "string") return direction * a[key].localeCompare(b[key]) || name(a).localeCompare(name(b));
     return direction * ((a[key] ?? -1) - (b[key] ?? -1)) || name(a).localeCompare(name(b));
@@ -205,7 +240,7 @@ function renderTable() {
   if (!rows.length) {
     const row = node("tr", "");
     const noun = advertiser ? "advertisers" : "channels";
-    const cell = node("td", el("channelSearch").value.trim() ? `No ${noun} match this search.` : `No ${noun} in this selection.`, "empty");
+    const cell = node("td", `No ${noun} in this selection.`, "empty");
     cell.colSpan = 5;
     row.append(cell);
     el("leaders").append(row);
@@ -217,10 +252,24 @@ function renderTable() {
   }
 }
 
-async function report() {
+function beginReport(message) {
   reportRequest?.abort();
-  reportRequest = new AbortController();
-  const current = reportRequest;
+  clearTimeout(reportLoadingTimer);
+  el("reportLoadingLabel").textContent = message;
+  if (el("reportLoading").hidden) {
+    reportLoadingTimer = setTimeout(() => { el("reportLoading").hidden = false; }, 180);
+  }
+  return reportRequest = new AbortController();
+}
+
+function finishReport(current) {
+  if (current !== reportRequest) return;
+  clearTimeout(reportLoadingTimer);
+  el("reportLoading").hidden = true;
+}
+
+async function report() {
+  const current = beginReport("Loading Overview…");
   el("overviewCsv").disabled = true;
   channels = [];
   overviewPage = 0;
@@ -231,8 +280,6 @@ async function report() {
     if (current !== reportRequest) return;
     revision = result.revision;
     channels = advertiser ? result.advertisers : result.channels;
-    el("marketTotal").hidden = false;
-    el("marketClients").textContent = number.format(result.market_clients);
     renderTable();
     el("reportStatus").textContent = result.records
       ? `${number.format(channels.length)} ${advertiser ? "advertisers" : "channels"} · ${fct.format(result.market_seconds)} FCT sec. · Data through ${result.through}`
@@ -241,13 +288,14 @@ async function report() {
     if (!current.signal.aborted) {
       el("reportStatus").textContent = error.message;
       channels = [];
-      el("marketTotal").hidden = true;
       tableMessage(el("leaders"), 5, error.message);
     }
+  } finally {
+    finishReport(current);
   }
 }
 
-function metricCard(name, value, tone) {
+function metricCard(name, value, tone = "") {
   const card = node("div", "", "analysis-card " + tone);
   card.append(node("span", name), node("strong", value));
   return card;
@@ -312,8 +360,7 @@ for (const button of zoneSortButtons) button.onclick = () => {
 };
 
 async function zonesReport() {
-  reportRequest?.abort();
-  const current = reportRequest = new AbortController();
+  const current = beginReport("Loading Zones…");
   el("zonesCsv").disabled = true;
   zoneData = [];
   el("zoneStatus").textContent = "Loading zone performance…";
@@ -339,6 +386,8 @@ async function zonesReport() {
       el("zoneCards").replaceChildren();
       tableMessage(el("zoneRows"), 5, error.message);
     }
+  } finally {
+    finishReport(current);
   }
 }
 
@@ -348,7 +397,8 @@ function visibleComparisonChannels() {
   const data = advertiser ? comparisonData.advertisers : comparisonData.channels;
   const label = key => advertiser ? comparisonData.advertiser_labels[key] : key;
   const query = el("compareSearch").value.trim().toLowerCase();
-  const period = periods.find(item => periodKey(item) === compareOrder) || periods[0];
+  const key = compareOrder === "base" ? periodKey(comparisonAnchor) : compareOrder;
+  const period = periods.find(item => periodKey(item) === key) || periods.at(-1);
   const value = results => period.covered ? (results[periodKey(period)]?.seconds ?? 0) : null;
   return Object.entries(data).map(([key, results]) => [label(key), results])
     .filter(([name]) => name.toLowerCase().includes(query))
@@ -356,9 +406,13 @@ function visibleComparisonChannels() {
       : sortMetric(value(one), value(two), compareDirection) || a.localeCompare(b));
 }
 
-function comparisonChange(base, period, current, previous) {
-  if (period === base || previous <= 0 || base.expected !== period.expected ||
-      base.covered !== base.expected || period.covered !== period.expected) return null;
+function comparableCoverage(period, prior) {
+  return prior && period.expected === prior.expected && period.covered === period.expected &&
+    prior.covered === prior.expected && period.month_offsets.every((offset, index) => offset === prior.month_offsets[index]);
+}
+
+function comparisonChange(period, prior, current, previous) {
+  if (!comparableCoverage(period, prior) || !(previous > 0)) return null;
   return (current - previous) / previous;
 }
 
@@ -367,7 +421,7 @@ const periodKey = period => String(period.key ?? period.year ?? `${period.from}:
 function renderComparisonTable() {
   if (!comparisonData) return;
   const {periods} = comparisonData;
-  const base = periods[0];
+  const anchorKey = periodKey(comparisonAnchor);
   if (compareOrder !== "name" && compareOrder !== "base" && !periods.some(p => periodKey(p) === compareOrder && p.covered)) {
     compareOrder = "base";
     compareDirection = -1;
@@ -386,15 +440,22 @@ function renderComparisonTable() {
       compareOrder = key;
       comparePage = 0;
       renderComparisonTable();
-      el("compareHead").querySelector(`[data-compare-sort="${key}"]`)?.focus();
+      el("compareHead").querySelector(`[data-compare-sort="${key}"]`)?.focus({preventScroll: true});
     };
     heading.append(button);
     return heading;
   };
   header.append(sortHeader(basis === "advertiser" ? "Advertiser" : "Channel", "name"));
-  for (const period of periods) {
-    header.append(sortHeader(dateLabel(period.from, period.to), period === base ? "base" : periodKey(period),
-      "number", !period.covered));
+  const priorPeriods = periods.map(period => priorYearPeriod(periods, period));
+  for (const [index, period] of periods.entries()) {
+    const cell = sortHeader(dateLabel(period.from, period.to), periodKey(period) === anchorKey ? "base" : periodKey(period),
+      "number", !period.covered);
+    cell.dataset.columnTone = index;
+    const prior = priorPeriods[index];
+    if (comparableCoverage(period, prior)) {
+      cell.firstElementChild.append(node("span", `vs ${dateLabel(prior.from, prior.to)}`, "compare-reference"));
+    }
+    header.append(cell);
   }
   el("compareHead").replaceChildren(header);
   const rows = visibleComparisonChannels();
@@ -409,15 +470,16 @@ function renderComparisonTable() {
     const heading = node("th", name);
     heading.scope = "row";
     row.append(heading);
-    const current = results[periodKey(base)]?.seconds ?? 0;
-    for (const period of periods) {
+    for (const [index, period] of periods.entries()) {
       const value = results[periodKey(period)]?.seconds ?? 0;
       const cell = node("td", period.covered ? fct.format(value) : "—", "number");
-      const change = comparisonChange(base, period, current, value);
+      cell.dataset.columnTone = index;
+      const prior = priorPeriods[index];
+      const change = prior ? comparisonChange(period, prior, value, results[periodKey(prior)]?.seconds ?? 0) : null;
       if (change !== null) {
-        const delta = node("small", (change > 0 ? "+" : "") + share.format(change) + " base vs period",
+        const delta = node("small", (change > 0 ? "+" : "") + share.format(change) + " YoY",
           change > 0 ? "delta up" : change < 0 ? "delta down" : "delta");
-        cell.append(delta);
+        cell.append(" ", delta);
       }
       row.append(cell);
     }
@@ -433,15 +495,20 @@ function shiftPeriod(base, year) {
   };
 }
 
-function movePeriod(from, to) {
-  if (from === to || !comparisonPeriods[from] || !comparisonPeriods[to]) return;
-  const [moved] = comparisonPeriods.splice(from, 1);
-  comparisonPeriods.splice(to, 0, moved);
-  el("compareOrderStatus").textContent = dateLabel(moved.from, moved.to) +
-    (to === 0 ? " set as the base period." : ` moved to position ${to + 1}.`);
-  paintComparisonControls();
-  el("comparePeriods").children[to]?.querySelector("button")?.focus();
-  compareReport();
+function priorYearPeriod(periods, period) {
+  const previous = shiftPeriod(period, String(Number(period.from.slice(0, 4)) - 1));
+  return periods.find(candidate => candidate.from === previous.from && candidate.to === previous.to);
+}
+
+function matchingYearPeriods() {
+  return [...new Set(months.map(month => month.slice(0, 4)))].sort()
+    .map(year => [year, shiftPeriod(comparisonAnchor, year)])
+    .filter(([, period]) => months.some(month => month >= period.from && month <= period.to));
+}
+
+function priorYearSelection(matching) {
+  return [comparisonAnchor, ...matching.map(([, period]) => period)
+    .filter(period => period.from < comparisonAnchor.from).slice(-4)];
 }
 
 function periodAction(text, handler) {
@@ -452,26 +519,39 @@ function periodAction(text, handler) {
 }
 
 function paintComparisonControls() {
-  const base = comparisonPeriods[0];
+  const base = comparisonAnchor;
+  comparisonPeriods.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
+  el("compareAnchorLabel").textContent = dateLabel(base.from, base.to);
+  el("openCompareSettings").textContent = `Compare years (${comparisonPeriods.length})`;
   const selected = new Set(comparisonPeriods.map(periodKey));
+  const matching = matchingYearPeriods();
+  const quickPeriods = priorYearSelection(matching);
+  const previous = priorYearPeriod(quickPeriods, base);
+  function bindQuickChoice(button, periods) {
+    button.disabled = periods.length < 2;
+    button.setAttribute("aria-pressed", String(periods.length === selected.size && periods.every(period => selected.has(periodKey(period)))));
+    button.onclick = () => {
+      comparisonPeriods = [...periods];
+      paintComparisonControls();
+      compareReport();
+    };
+  }
+  bindQuickChoice(el("comparePreviousYear"), previous ? [base, previous] : []);
+  bindQuickChoice(el("compareAllYears"), quickPeriods);
+  el("compareAllYears").hidden = quickPeriods.length < 3;
+  el("compareAllYears").textContent = matching.filter(([, period]) => period.from < base.from).length > 4
+    ? "Latest 5 periods" : "All prior years";
+
+  const sameMonths = new Set([...matching.map(([, period]) => periodKey(period)), periodKey(base)]);
   el("addComparePeriod").disabled = !months.length || comparisonPeriods.length >= 5;
-  el("comparePeriods").replaceChildren(...comparisonPeriods.map((period, index) => {
+  el("comparePeriods").replaceChildren(...comparisonPeriods.filter(period => !sameMonths.has(periodKey(period))).map(period => {
+    const index = comparisonPeriods.indexOf(period);
     const row = node("li", "", "compare-period");
-    row.draggable = true;
-    row.classList.toggle("base-period", index === 0);
+    row.dataset.period = periodKey(period);
     const label = dateLabel(period.from, period.to);
     const title = node("div", "", "compare-period-title");
-    const grip = node("span", "⠿", "period-grip");
-    grip.setAttribute("aria-hidden", "true");
-    title.append(grip, node("strong", label));
-    if (!index) title.append(node("span", "Base", "period-tag"));
+    title.append(node("strong", label));
     const actions = node("div", "", "compare-period-actions");
-    if (index > 0) actions.append(periodAction("Make base", () => movePeriod(index, 0)));
-    if (index < comparisonPeriods.length - 1) {
-      const down = periodAction("↓", () => movePeriod(index, index + 1));
-      down.setAttribute("aria-label", "Move " + label + " later");
-      actions.append(down);
-    }
     actions.append(periodAction("Edit", () => editComparisonPeriod(index)));
     if (comparisonPeriods.length > 1) {
       const remove = periodAction("Remove", () => {
@@ -484,53 +564,27 @@ function paintComparisonControls() {
       actions.append(remove);
     }
     row.append(title, actions);
-    row.ondragstart = event => {
-      draggedPeriod = index;
-      event.dataTransfer.effectAllowed = "move";
-      event.dataTransfer.setData("text/plain", String(index));
-    };
-    row.ondragover = event => {
-      if (draggedPeriod === null || draggedPeriod === index) return;
-      event.preventDefault();
-      event.dataTransfer.dropEffect = "move";
-      row.classList.add("drop-target");
-    };
-    row.ondragleave = event => {
-      if (!row.contains(event.relatedTarget)) row.classList.remove("drop-target");
-    };
-    row.ondragend = () => {
-      draggedPeriod = null;
-      for (const item of el("comparePeriods").children) item.classList.remove("drop-target");
-    };
-    row.ondrop = event => {
-      event.preventDefault();
-      const previous = draggedPeriod;
-      draggedPeriod = null;
-      row.classList.remove("drop-target");
-      if (previous !== null) movePeriod(previous, index);
-    };
     return row;
   }));
-  const years = base ? [...new Set(months.map(month => month.slice(0,4)))].reverse()
-    .filter(year => year !== base.from.slice(0,4))
-    .map(year => [year, shiftPeriod(base, year)])
-    .filter(([, period]) => months.some(month => month >= period.from && month <= period.to)) : [];
+  const years = matching.filter(([, period]) => periodKey(period) !== periodKey(base));
   el("compareYearRow").hidden = !years.length;
   el("compareYears").replaceChildren(...years.map(([year, period]) => {
     const label = node("label", "");
     const input = node("input", "");
     const key = periodKey(period);
     input.type = "checkbox";
+    input.value = year;
     input.checked = selected.has(key);
     input.disabled = !input.checked && comparisonPeriods.length >= 5;
     input.onchange = () => {
       if (input.checked) comparisonPeriods.push(period);
       else comparisonPeriods = comparisonPeriods.filter(item => periodKey(item) !== key);
       paintComparisonControls();
-      [...el("compareYears").querySelectorAll("label")].find(item => item.textContent === year)?.querySelector("input")?.focus();
+      el("compareYears").querySelector(`input[value="${year}"]`)?.focus();
       compareReport();
     };
-    label.append(input, node("span", year));
+    const endYear = period.to.slice(0,4);
+    label.append(input, node("span", year === endYear ? year : `${year}–${endYear}`));
     return label;
   }));
 }
@@ -547,7 +601,7 @@ function editComparisonPeriod(index = null) {
     function setMonth(month) {
       button.value = month;
       button.textContent = monthLabel(month);
-      bindSinglePicker(button, id === "periodFrom" ? "From month" : "To month", options, month, setMonth, "Find month");
+      bindSinglePicker(button, id === "periodFrom" ? "From month" : "To month", () => options, month, setMonth, "Find month");
     }
     setMonth(selected);
   }
@@ -555,6 +609,14 @@ function editComparisonPeriod(index = null) {
   el("comparePeriodEditor").showModal();
 }
 
+el("openCompareSettings").onclick = () => el("compareSettings").showModal();
+el("compareChangeDates").onclick = event => {
+  event.stopPropagation();
+  el("compareSettings").close();
+  const dates = el("openDates");
+  dates.scrollIntoView({block: "nearest"});
+  dates.click();
+};
 el("addComparePeriod").onclick = () => editComparisonPeriod();
 el("cancelPeriodEdit").onclick = () => el("comparePeriodEditor").close();
 el("periodEditorForm").onsubmit = event => {
@@ -572,19 +634,17 @@ el("periodEditorForm").onsubmit = event => {
   else comparisonPeriods[editingPeriod] = period;
   el("comparePeriodEditor").close();
   paintComparisonControls();
-  const index = editingPeriod ?? comparisonPeriods.length - 1;
-  el("comparePeriods").children[index]?.querySelector("button")?.focus();
+  const periodAction = el("comparePeriods").querySelector(`[data-period="${periodKey(period)}"] button`);
+  (periodAction || el("compareCustom").querySelector("summary")).focus();
   compareReport();
 };
 
 function comparisonCards(periods) {
-  const base = periods[0];
-  const tones = ["teal", "blue", "gold", "violet", "blue"];
   return periods.map((period, index) => {
     const periodName = dateLabel(period.from, period.to);
-    const card = metricCard(periodName, period.covered ? fct.format(period.seconds) : "—", tones[index]);
+    const card = metricCard(periodName, period.covered ? fct.format(period.seconds) : "—");
     card.classList.add("period-card");
-    if (index === 0) card.firstElementChild.append(node("b", "Base", "period-tag"));
+    card.dataset.columnTone = index;
     card.querySelector("strong").append(node("small", " FCT sec.", "period-unit"));
     const footer = node("div", "", "period-footer");
     if (period.covered) {
@@ -593,10 +653,11 @@ function comparisonCards(periods) {
       footer.append(clients);
       if (period.covered !== period.expected) {
         footer.append(node("span", `${period.covered}/${period.expected} months available`, "coverage-tag"));
-      } else if (index > 0) {
-        const change = comparisonChange(base, period, base.seconds, period.seconds);
+      } else {
+        const prior = priorYearPeriod(periods, period);
+        const change = comparisonChange(period, prior, period.seconds, prior?.seconds);
         if (change !== null) footer.append(node("span",
-          (change > 0 ? "+" : "") + share.format(change) + " base vs period",
+          `${change > 0 ? "+" : ""}${share.format(change)} vs ${dateLabel(prior.from, prior.to)}`,
           change > 0 ? "delta up" : change < 0 ? "delta down" : "delta"));
       }
     } else {
@@ -608,12 +669,13 @@ function comparisonCards(periods) {
 }
 
 async function compareReport() {
-  reportRequest?.abort();
-  const current = reportRequest = new AbortController();
+  const current = beginReport("Loading Year on Year…");
   el("compareCsv").disabled = true;
   comparisonData = null;
   comparePage = 0;
   el("compareStatus").textContent = "Loading comparable periods…";
+  el("compareUpdate").textContent = "Updating comparison…";
+  el("compareCards").setAttribute("aria-busy", "true");
   try {
     if (!months.length) {
       const result = await get("/api/months", current.signal);
@@ -623,17 +685,14 @@ async function compareReport() {
     if (!months.length) throw new Error("No workbook months are available.");
     let start = active.get("from");
     let end = active.get("to");
-    if (!start && !end) {
-      const periodFilters = new URLSearchParams();
-      for (const field of ["sheet", "month_year", "fy"]) {
-        for (const value of active.getAll(field)) periodFilters.append(field, value);
-      }
-      if (periodFilters.size) {
-        const scoped = await get("/api/compare-period?" + periodFilters, current.signal);
-        if (current !== reportRequest) return;
-        if (!scoped.month) throw new Error("No workbook months match these period filters.");
-        start = end = scoped.month;
-      } else start = end = months.at(-1);
+    if (["sheet", "month_year", "fy"].some(field => active.has(field))) {
+      const scoped = await get("/api/compare-period?" + active, current.signal);
+      if (current !== reportRequest) return;
+      if (!scoped.first) throw new Error("No workbook months match the applied date and period filters.");
+      start = scoped.first;
+      end = scoped.last;
+    } else if (!start && !end) {
+      start = end = months.at(-1);
     } else {
       start ||= months[0];
       end ||= months.at(-1);
@@ -641,14 +700,12 @@ async function compareReport() {
     const seed = periodKey({from:start, to:end});
     if (seed !== comparisonSeed) {
       comparisonSeed = seed;
-      const base = {from:start, to:end};
-      const years = [...new Set(months.map(month => month.slice(0,4)))].reverse();
-      comparisonPeriods = [base, ...years.filter(year => year < start.slice(0,4))
-        .map(year => shiftPeriod(base, year))
-        .filter(period => months.some(month => month >= period.from && month <= period.to)).slice(0,4)];
+      comparisonAnchor = {from:start, to:end};
+      comparisonPeriods = priorYearSelection(matchingYearPeriods());
       paintComparisonControls();
     }
     const params = new URLSearchParams(active);
+    params.set("anchor", periodKey(comparisonAnchor));
     if (basis === "advertiser") params.set("by", basis);
     for (const period of comparisonPeriods) params.append("period", periodKey(period));
     const result = await get("/api/compare?" + params, current.signal);
@@ -656,17 +713,22 @@ async function compareReport() {
     revision = result.revision;
     comparisonData = result;
     el("compareStatus").textContent = `${result.periods.length} comparison periods loaded.`;
+    el("compareUpdate").textContent = el("compareStatus").textContent;
     el("compareCards").replaceChildren(...comparisonCards(result.periods));
     renderComparisonTable();
   } catch (error) {
     if (!current.signal.aborted) {
       comparisonData = null;
       el("compareStatus").textContent = error.message;
+      el("compareUpdate").textContent = error.message;
       el("comparePager").hidden = true;
       el("compareCards").replaceChildren();
       el("compareHead").replaceChildren();
       tableMessage(el("compareRows"), 1, error.message);
     }
+  } finally {
+    if (current === reportRequest) el("compareCards").removeAttribute("aria-busy");
+    finishReport(current);
   }
 }
 
@@ -692,7 +754,14 @@ function downloadCsv(filename, headings, rows) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+el("overviewExportMenu").addEventListener("beforetoggle", event => {
+  if (event.newState !== "open") return;
+  const anchor = el("overviewActions").getBoundingClientRect();
+  event.currentTarget.style.top = `${anchor.bottom + 5}px`;
+  event.currentTarget.style.right = `${Math.max(8, window.innerWidth - anchor.right)}px`;
+});
 el("overviewCsv").onclick = () => {
+  el("overviewExportMenu").hidePopover();
   const advertiser = basis === "advertiser";
   downloadCsv(advertiser ? "Adex Advertiser Overview.csv" : "Adex Channel Overview.csv",
     [advertiser ? "Advertiser" : "Channel", "FCT seconds", "FCT share (%)",
@@ -706,21 +775,21 @@ el("zonesCsv").onclick = () => downloadCsv("Adex Zone Performance.csv",
 el("compareCsv").onclick = () => {
   if (!comparisonData) return;
   const {periods} = comparisonData;
-  const base = periods[0];
   const headings = [basis === "advertiser" ? "Advertiser" : "Channel"];
   for (const period of periods) {
     const label = dateLabel(period.from, period.to);
     headings.push(label + " FCT seconds", label + " months available", label + " months selected");
-    if (period !== base) headings.push("Base vs " + label + " change (%)");
+    const prior = priorYearPeriod(periods, period);
+    if (prior) headings.push(`${label} YoY growth (%) vs ${dateLabel(prior.from, prior.to)}`);
   }
   const rows = visibleComparisonChannels().map(([channel, results]) => {
     const values = [channel];
-    const current = results[periodKey(base)]?.seconds ?? 0;
     for (const period of periods) {
       const value = results[periodKey(period)]?.seconds ?? 0;
       values.push(period.covered ? value : null, period.covered, period.expected);
-      if (period !== base) {
-        const change = comparisonChange(base, period, current, value);
+      const prior = priorYearPeriod(periods, period);
+      if (prior) {
+        const change = comparisonChange(period, prior, value, results[periodKey(prior)]?.seconds ?? 0);
         values.push(change === null ? null : change * 100);
       }
     }
@@ -738,7 +807,7 @@ function clientCount(item, status) {
   button.type = "button";
   button.setAttribute("aria-label", `View ${label.toLowerCase()} for ${item.channel}`);
   button.onclick = () => {
-    activityColumns = [item.channel];
+    activityDrillChannel = item.channel;
     activitySort = null;
     setActivityStatus(status);
     el("activityTab").click();
@@ -753,9 +822,11 @@ function clientCountCell(item) {
 }
 
 let activityColumns = [];
-let activityColumnCount = 4;
+let activityColumnTones = new Map();
+let activityDrillChannel;
+let activityFocus;
+let activityDragSource;
 let activitySort = null;
-let activityOptions = [];
 let activityRows = [];
 let activityScope;
 let activityOrder;
@@ -776,7 +847,7 @@ function setActivityStatus(status) {
   bindActivityStatus();
 }
 
-function bindSinglePicker(button, label, options, selected, onSelect, searchLabel = "Find channel") {
+function bindSinglePicker(button, label, getOptions, selected, onSelect, searchLabel = "Find channel") {
   button.type = "button";
   button.setAttribute("aria-controls", activityPicker.id);
   button.setAttribute("aria-expanded", "false");
@@ -793,6 +864,7 @@ function bindSinglePicker(button, label, options, selected, onSelect, searchLabe
     search.placeholder = searchLabel;
     search.setAttribute("aria-label", searchLabel);
     const list = node("div", "", "activity-picker-list");
+    const options = getOptions();
     function renderOptions() {
       const query = search.value.trim().toLowerCase();
       const matches = options.filter(([, name]) => name.toLowerCase().includes(query));
@@ -808,22 +880,42 @@ function bindSinglePicker(button, label, options, selected, onSelect, searchLabe
         return option;
       }));
       if (!matches.length) list.append(node("p", "No matches.", "table-note"));
+      if (activityPicker.matches(":popover-open")) placeSinglePicker();
     }
     search.oninput = renderOptions;
     activityPicker.replaceChildren(...(searchLabel ? [search, list] : [list]));
     renderOptions();
-    const anchor = button.getBoundingClientRect();
-    const width = Math.min(searchLabel ? 320 : 220, document.documentElement.clientWidth - 16);
-    activityPicker.style.width = `${width}px`;
-    activityPicker.style.left = `${Math.max(8, Math.min(anchor.left, document.documentElement.clientWidth - width - 8))}px`;
-    activityPicker.style.top = `${anchor.bottom + 5}px`;
+    activityPicker.style.width = `min(${searchLabel ? 320 : 220}px, calc(100vw - 16px))`;
     activityPicker.showPopover();
-    if (activityPicker.getBoundingClientRect().bottom > window.innerHeight - 8) {
-      activityPicker.style.top = `${Math.max(8, anchor.top - activityPicker.offsetHeight - 5)}px`;
-    }
+    placeSinglePicker();
     button.setAttribute("aria-expanded", "true");
-    (searchLabel ? search : list.querySelector('[aria-pressed="true"]'))?.focus();
+    (searchLabel ? search : list.querySelector('[aria-pressed="true"]'))?.focus({preventScroll: true});
   };
+}
+
+function popupLeft(popup, preferred) {
+  return Math.max(8, Math.min(preferred, document.documentElement.clientWidth - popup.offsetWidth - 8));
+}
+
+function placeSinglePicker() {
+  const anchor = activityPickerAnchor.getBoundingClientRect();
+  if (!activityPickerAnchor.isConnected || anchor.bottom <= 0 || anchor.top >= window.innerHeight) {
+    activityPicker.hidePopover();
+    return;
+  }
+  const compact = document.body.classList.contains("compact-layout");
+  const avoidNavigation = !activityPickerAnchor.closest("dialog") && (compact || !filterHeader.contains(activityPickerAnchor));
+  const navigationBottom = (compact ? workspaceRail : filterSiteHeader).getBoundingClientRect().bottom;
+  const safeTop = avoidNavigation ? Math.max(8, navigationBottom + 8) : 8;
+  activityPicker.style.maxHeight = `${window.innerHeight - 16}px`;
+  const belowTop = Math.max(anchor.bottom + 6, safeTop);
+  const belowSpace = window.innerHeight - 8 - belowTop;
+  const aboveBottom = anchor.top - 6;
+  const aboveSpace = aboveBottom - safeTop;
+  const below = belowSpace >= activityPicker.offsetHeight || belowSpace >= aboveSpace;
+  activityPicker.style.maxHeight = `${Math.max(0, below ? belowSpace : aboveSpace)}px`;
+  activityPicker.style.left = `${popupLeft(activityPicker, anchor.left)}px`;
+  activityPicker.style.top = `${below ? belowTop : aboveBottom - activityPicker.offsetHeight}px`;
 }
 
 activityPicker.addEventListener("beforetoggle", event => {
@@ -849,7 +941,7 @@ activityPicker.addEventListener("keydown", event => {
 
 function orderedActivityRows() {
   if (activityOrder) return activityOrder;
-  const sort = activitySort || {channel: activityColumns[0], direction: -1};
+  const sort = activitySort || {channel: activityFocus, direction: -1};
   const value = item => !activitySort && activityStatus === "missed" ? item.total : activitySeconds(item, sort.channel);
   activityOrder = [...activityRows].sort((a, b) => {
     const order = activitySort && !sort.channel ? a.name.localeCompare(b.name) : value(a) - value(b);
@@ -862,12 +954,11 @@ function activitySeconds(item, channel) {
   return Object.hasOwn(item.by_channel, channel) ? item.by_channel[channel] : 0;
 }
 
-function activitySortButton(cell, label, channel = null) {
+function activitySortButton(cell, channel = null) {
   const current = activitySort?.channel === channel;
   const direction = current ? -activitySort.direction : channel ? -1 : 1;
   const description = channel ? `Sort ${channel} by FCT seconds` : "Sort by advertiser";
-  const icon = current ? (activitySort.direction === 1 ? "↑" : "↓") : "↕";
-  const button = node("button", channel ? icon : label, "activity-sort");
+  const button = node("button", channel ?? "Advertiser", "activity-sort");
   button.type = "button";
   button.setAttribute("aria-label", `${description}, ${direction === 1 ? "ascending" : "descending"}`);
   button.title = button.getAttribute("aria-label");
@@ -878,56 +969,83 @@ function activitySortButton(cell, label, channel = null) {
     activityPage = 0;
     const index = channel ? activityColumns.indexOf(channel) + 1 : 0;
     renderActivity();
-    el("activityHead").querySelectorAll(".activity-sort")[index]?.focus();
+    el("activityHead").querySelectorAll(".activity-sort")[index]?.focus({preventScroll: true});
   };
   return button;
+}
+
+function moveActivityColumn(from, to) {
+  activityColumns.splice(to, 0, ...activityColumns.splice(from, 1));
+  renderActivity();
+  el("activityHead").querySelectorAll(".activity-sort")[to + 1].focus();
 }
 
 function renderActivity() {
   if (activityPicker.matches(":popover-open")) activityPicker.hidePopover();
   const head = node("tr", "");
   const advertiser = node("th", "");
-  advertiser.append(activitySortButton(advertiser, "Advertiser"));
+  advertiser.append(activitySortButton(advertiser));
   head.append(advertiser);
   activityColumns.forEach((channel, index) => {
-    const cell = node("th", "");
-    const select = node("button", channel, "filter-button activity-channel");
-    const label = index ? `Comparison channel ${index}` : "Focus channel";
-    select.setAttribute("aria-label", `${label}: ${channel}`);
-    const options = activityOptions.filter(option => option === channel || !activityColumns.includes(option));
-    bindSinglePicker(select, label, options.map(option => [option, option]), channel, value => {
-      activityColumns[index] = value;
-      if (activitySort?.channel === channel) {
-        activitySort.channel = value;
-        activityOrder = null;
-      }
-      if (index === 0) loadActivity();
-      else {
-        renderActivity();
-        el("activityHead").querySelectorAll(".activity-channel")[index]?.focus();
-      }
-    });
-    const controls = node("div", "", "activity-column-controls");
-    controls.append(select, activitySortButton(cell, "", channel));
-    cell.append(controls);
+    const cell = node("th", "", "number");
+    cell.dataset.columnTone = activityColumnTones.get(channel);
+    const button = activitySortButton(cell, channel);
+    if (activityColumns.length > 1) {
+      button.draggable = true;
+      button.title += ". Drag or use Alt + Left/Right to move this column.";
+      button.setAttribute("aria-keyshortcuts", "Alt+ArrowLeft Alt+ArrowRight");
+      button.ondragstart = event => {
+        activityDragSource = index;
+        event.dataTransfer.setData("text/plain", channel);
+        event.dataTransfer.effectAllowed = "move";
+      };
+      button.ondragend = () => { activityDragSource = undefined; };
+      cell.ondragover = event => {
+        if (activityDragSource === undefined || activityDragSource === index) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        cell.dataset.dropEdge = activityDragSource < index ? "after" : "before";
+      };
+      cell.ondragleave = () => { delete cell.dataset.dropEdge; };
+      cell.ondrop = event => {
+        event.preventDefault();
+        const source = activityDragSource;
+        activityDragSource = undefined;
+        if (source !== undefined && source !== index) moveActivityColumn(source, index);
+      };
+      button.onkeydown = event => {
+        if (!event.altKey || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+        event.preventDefault();
+        const next = index + (event.key === "ArrowLeft" ? -1 : 1);
+        if (next >= 0 && next < activityColumns.length) moveActivityColumn(index, next);
+      };
+    }
+    cell.append(button);
     head.append(cell);
   });
   for (const cell of head.children) cell.scope = "col";
   el("activityHead").replaceChildren(head);
+  renderActivityRows();
+}
+
+function renderActivityRows() {
   const start = activityPage * activityPageSize;
   const page = orderedActivityRows().slice(start, start + activityPageSize);
   el("activityRows").replaceChildren(...page.map(item => {
     const row = node("tr", "");
-    row.append(node("td", item.name));
+    const name = node("th", item.name);
+    name.scope = "row";
+    row.append(name);
     for (const channel of activityColumns) {
-      row.append(node("td", fct.format(activitySeconds(item, channel)), "number"));
+      const seconds = activitySeconds(item, channel);
+      const cell = node("td", fct.format(seconds), "number");
+      cell.dataset.columnTone = activityColumnTones.get(channel);
+      row.append(cell);
     }
     return row;
   }));
-  if (!page.length) tableMessage(el("activityRows"), head.children.length, "No matching advertisers.");
+  if (!page.length) tableMessage(el("activityRows"), activityColumns.length + 1, "No matching advertisers.");
   el("activityCsv").disabled = !activityRows.length;
-  el("activityAdd").disabled = activityColumns.length >= activityOptions.length;
-  el("activityRemove").disabled = activityColumns.length <= 1;
   el("activityPrev").disabled = activityPage === 0;
   el("activityNext").disabled = start + page.length >= activityRows.length;
   el("activityPage").textContent = page.length
@@ -935,75 +1053,60 @@ function renderActivity() {
 }
 
 async function loadActivity() {
-  reportRequest?.abort();
-  const current = reportRequest = new AbortController();
+  const current = beginReport("Loading Advertisers…");
+  const table = el("activityHead").closest(".table-scroll");
   try {
     const key = active.toString();
     if (activityScope?.key !== key || activityScope.revision !== revision) {
       el("activityMessage").textContent = "Loading client activity…";
       el("activityCsv").disabled = true;
-      el("activityAdd").disabled = el("activityRemove").disabled = true;
       el("activityPrev").disabled = el("activityNext").disabled = true;
-      el("activityPage").textContent = "";
-      el("activityRows").replaceChildren();
-      el("activityHead").replaceChildren();
+      table.setAttribute("aria-busy", "true");
       const scope = await get("/api/channel-clients?" + key, current.signal);
       if (current !== reportRequest || view !== "activity") return;
       activityScope = {...scope, key};
       revision = scope.revision;
-      activityOptions = [...scope.channels].sort((a, b) => a.localeCompare(b));
     }
-    const ranked = activityScope.channels;
-    activityColumns = activityColumns.filter(channel => ranked.includes(channel));
-    if (!activityColumns.length && ranked.length) {
-      activityColumns = [ranked.find(channel => channel.toLowerCase() === "india tv") || ranked[0]];
-    }
-    activityColumns.push(...ranked.filter(channel => !activityColumns.includes(channel))
-      .slice(0, Math.max(0, activityColumnCount - activityColumns.length)));
+    const selected = [...new Set(active.getAll("channel").map(channel => channel.trim()).filter(Boolean))];
+    const available = activityScope.channels;
+    const focusOptions = selected.length ? selected : available;
+    activityFocus = focusOptions.includes(activityDrillChannel) ? activityDrillChannel
+      : focusOptions.find(channel => channel.toLowerCase() === "india tv") ?? focusOptions[0];
+    const columns = selected.length ? selected : activityFocus ? [activityFocus] : [];
+    activityColumnTones = new Map(columns.map((channel, index) => [channel, index % 5]));
+    activityColumns = activityColumns.filter(channel => columns.includes(channel));
+    activityColumns.push(...columns.filter(channel => !activityColumns.includes(channel)));
     if (activitySort?.channel && !activityColumns.includes(activitySort.channel)) activitySort = null;
-    const focus = activityColumns[0];
     activityRows = activityStatus === "all" ? activityScope.clients : activityScope.clients.filter(item =>
-      Object.hasOwn(item.by_channel, focus) === (activityStatus === "active"));
+      Object.hasOwn(item.by_channel, activityFocus) === (activityStatus !== "missed"));
     activityOrder = null;
     activityPage = 0;
-    el("activityMessage").textContent = activityColumns.length
-      ? `FCT seconds · Active and missed status is relative to ${activityColumns[0]} within the applied filters.`
-      : "No channels match the applied filters.";
+    const status = activityStatus === "all" ? "" : ` · ${activityStatuses.get(activityStatus)} for ${activityFocus}`;
+    const hint = activityColumns.length > 1 ? " · Drag headers to reorder" : " · Use the Channel filter to compare channels";
+    el("activityMessage").textContent = activityColumns.length ? `FCT seconds${status}${hint}` : "No channels match the applied filters.";
     renderActivity();
   } catch (error) {
-    if (!current.signal.aborted && view === "activity") el("activityMessage").textContent = error.message;
+    if (!current.signal.aborted && view === "activity") {
+      el("activityMessage").textContent = error.message;
+      el("activityPage").textContent = "";
+      el("activityRows").replaceChildren();
+      el("activityHead").replaceChildren();
+    }
+  } finally {
+    if (current === reportRequest) table.removeAttribute("aria-busy");
+    finishReport(current);
   }
 }
 
 function bindActivityStatus() {
-  bindSinglePicker(el("activityStatusFilter"), "Client status", [...activityStatuses], activityStatus, value => {
+  bindSinglePicker(el("activityStatusFilter"), "Client status", () => [...activityStatuses], activityStatus, value => {
     setActivityStatus(value);
     loadActivity();
   }, false);
 }
 bindActivityStatus();
-el("activityAdd").onclick = () => {
-  const channel = activityOptions.find(option => !activityColumns.includes(option));
-  if (!channel) return;
-  activityColumns.push(channel);
-  activityColumnCount = activityColumns.length;
-  renderActivity();
-  el("activityHead").querySelector("th:last-child .activity-channel")?.click();
-};
-el("activityRemove").onclick = () => {
-  if (activityColumns.length <= 1) return;
-  const removed = activityColumns.pop();
-  activityColumnCount = activityColumns.length;
-  if (activitySort?.channel === removed) {
-    activitySort = null;
-    activityOrder = null;
-    activityPage = 0;
-  }
-  renderActivity();
-  if (el("activityRemove").disabled) el("activityAdd").focus();
-};
-el("activityPrev").onclick = () => { activityPage--; renderActivity(); };
-el("activityNext").onclick = () => { activityPage++; renderActivity(); };
+el("activityPrev").onclick = () => { activityPage--; renderActivityRows(); };
+el("activityNext").onclick = () => { activityPage++; renderActivityRows(); };
 el("activityCsv").onclick = () => downloadCsv("Adex Client Activity.csv", ["Advertiser", ...activityColumns],
   orderedActivityRows().map(item => [item.name, ...activityColumns.map(channel => activitySeconds(item, channel))]));
 
@@ -1023,6 +1126,7 @@ async function openDrill(title, field, value) {
   el("drillHead").replaceChildren(head);
   el("drillRows").replaceChildren();
   el("drillStatus").textContent = "Loading…";
+  el("drillStatus").classList.add("loading-inline");
   el("drillCsv").disabled = true;
   drillExport = null;
   if (!el("advertiserDrill").open) el("advertiserDrill").showModal();
@@ -1054,6 +1158,8 @@ async function openDrill(title, field, value) {
     }
   } catch (error) {
     if (!current.signal.aborted) el("drillStatus").textContent = error.message;
+  } finally {
+    if (current === drillRequest) el("drillStatus").classList.remove("loading-inline");
   }
 }
 
@@ -1071,48 +1177,31 @@ function closePanels(restoreFocus = false) {
   clearTimeout(searchTimer);
   optionRequest?.abort();
   dateRequest?.abort();
-  el("allFields").hidden = el("filterValues").hidden = el("datePanel").hidden = true;
+  el("filterValues").hidden = el("datePanel").hidden = true;
   el("openDates").setAttribute("aria-expanded", "false");
-  el("openFilters").setAttribute("aria-expanded", "false");
   for (const button of fieldButtons) button.setAttribute("aria-expanded", "false");
-  if (restoreFocus) {
-    const opener = !openedFromFields && fieldOpener?.getClientRects().length ? fieldOpener : el("openFilters");
-    opener.focus();
-  }
+  if (restoreFocus) fieldOpener?.focus();
 }
 
 function placePanel(panel, anchor) {
-  const bounds = document.querySelector(".filter-header").getBoundingClientRect();
-  const target = (anchor?.getClientRects().length ? anchor : el("openFilters")).getBoundingClientRect();
-  const gutter = 12;
-  panel.style.insetInlineStart = Math.max(gutter, Math.min(
-    target.left - bounds.left, bounds.width - panel.offsetWidth - gutter
-  )) + "px";
-}
-
-function openFields() {
-  closePanels();
-  el("allFields").hidden = false;
-  el("openFilters").setAttribute("aria-expanded", "true");
-  el("findField").value = "";
-  filterFields();
-  placePanel(el("allFields"), el("openFilters"));
-  el("findField").focus();
-}
-
-function filterFields() {
-  const query = el("findField").value.trim().toLowerCase();
-  let matches = 0;
-  for (const group of document.querySelectorAll(".field-group")) {
-    let visible = 0;
-    for (const button of group.querySelectorAll("[data-field]")) {
-      button.hidden = !labels.get(button.dataset.field).toLowerCase().includes(query);
-      if (!button.hidden) visible++;
-    }
-    group.hidden = visible === 0;
-    matches += visible;
+  if (narrowReport.matches) {
+    panel.style.removeProperty("inset-inline-start");
+    panel.style.removeProperty("inset-block-start");
+    panel.style.removeProperty("max-height");
+    return;
   }
-  el("noFields").hidden = matches > 0;
+  const bounds = filterSiteHeader.getBoundingClientRect();
+  const compact = document.body.classList.contains("compact-layout");
+  const left = compact ? bounds.right + 8 : anchor.getBoundingClientRect().left;
+  const top = compact ? Math.max(8, workspaceRail.getBoundingClientRect().bottom + 8, bounds.top) : bounds.bottom + 8;
+  panel.style.insetInlineStart = `${popupLeft(panel, left)}px`;
+  panel.style.insetBlockStart = `${top}px`;
+  panel.style.maxHeight = `${Math.max(0, window.innerHeight - top - 8)}px`;
+}
+
+function revealFilterPanel(panel) {
+  placePanel(panel, fieldOpener);
+  if (narrowReport.matches) panel.scrollIntoView({block: "nearest"});
 }
 
 function paintDates() {
@@ -1192,9 +1281,12 @@ el("openDates").onclick = async () => {
   rangeEnd = draft.get("to") || "";
   choosingEnd = false;
   el("datePanel").hidden = false;
-  el("openDates").setAttribute("aria-expanded", "true");
-  placePanel(el("datePanel"), el("openDates"));
+  fieldOpener = el("openDates");
+  fieldOpener.setAttribute("aria-expanded", "true");
+  revealFilterPanel(el("datePanel"));
+  el("cancelDates").focus({preventScroll: true});
   el("dateSummary").textContent = "Loading available months…";
+  el("dateSummary").classList.add("loading-inline");
   const current = dateRequest = new AbortController();
   try {
     const result = await get("/api/months", current.signal);
@@ -1204,6 +1296,8 @@ el("openDates").onclick = async () => {
     paintDates();
   } catch (error) {
     if (!current.signal.aborted) el("dateSummary").textContent = error.message;
+  } finally {
+    if (current === dateRequest) el("dateSummary").classList.remove("loading-inline");
   }
 };
 el("prevYear").onclick = () => moveYear(-1);
@@ -1221,30 +1315,20 @@ el("doneDates").onclick = () => {
   el("openDates").focus();
 };
 
-el("openFilters").onclick = () => {
-  if (el("allFields").hidden) openFields();
-  else closePanels();
-};
-el("findField").oninput = filterFields;
-el("closeFields").onclick = () => { closePanels(); el("openFilters").focus(); };
 for (const button of fieldButtons) button.onclick = () => {
   const show = el("filterValues").hidden || field !== button.dataset.field;
   closePanels();
   if (!show) return;
   field = button.dataset.field;
   fieldOpener = button;
-  openedFromFields = button.closest("#allFields") !== null;
-  const anchor = openedFromFields ? el("openFilters") : button;
-  anchor.setAttribute("aria-expanded", "true");
-  el("backFields").hidden = !openedFromFields;
+  button.setAttribute("aria-expanded", "true");
   el("filterValues").hidden = false;
   el("filterHeading").textContent = labels.get(field);
   el("findValue").value = "";
-  placePanel(el("filterValues"), anchor);
-  el("findValue").focus();
+  revealFilterPanel(el("filterValues"));
+  el("findValue").focus({preventScroll: true});
   loadOptions();
 };
-el("backFields").onclick = openFields;
 el("closeFilters").onclick = () => closePanels(true);
 el("clearField").onclick = () => {
   draft.delete(field);
@@ -1253,19 +1337,31 @@ el("clearField").onclick = () => {
 };
 document.addEventListener("keydown", event => {
   if (event.key !== "Escape") return;
-  if (!el("allFields").hidden) { closePanels(); el("openFilters").focus(); }
-  else if (!el("filterValues").hidden) closePanels(true);
+  if (!el("filterValues").hidden) closePanels(true);
   else if (!el("datePanel").hidden) { closePanels(); el("openDates").focus(); }
 });
 document.addEventListener("click", event => {
   const path = event.composedPath();
-  if (!path.includes(activityPicker) && !path.includes(el("openDates").closest(".filter-header"))) closePanels();
+  if (!path.includes(activityPicker) && !path.includes(filterHeader)) closePanels();
 });
-window.addEventListener("resize", () => {
-  if (!el("allFields").hidden) placePanel(el("allFields"), el("openFilters"));
-  if (!el("filterValues").hidden) placePanel(el("filterValues"), openedFromFields ? el("openFilters") : fieldOpener);
-  if (!el("datePanel").hidden) placePanel(el("datePanel"), el("openDates"));
-});
+function repositionFilterPanel() {
+  if (activityPicker.matches(":popover-open")) placeSinglePicker();
+  const panel = el("filterValues").hidden ? el("datePanel") : el("filterValues");
+  if (panel.hidden) return;
+  if (!narrowReport.matches && document.body.classList.contains("compact-layout") && filterControls.contains(fieldOpener)) {
+    const anchor = fieldOpener.getBoundingClientRect();
+    const list = filterControls.getBoundingClientRect();
+    if (anchor.bottom <= Math.max(0, list.top) || anchor.top >= Math.min(window.innerHeight, list.bottom)) {
+      closePanels();
+      return;
+    }
+  }
+  placePanel(panel, fieldOpener);
+}
+window.addEventListener("resize", repositionFilterPanel);
+window.addEventListener("scroll", repositionFilterPanel, {passive: true});
+filterControls.addEventListener("scroll", repositionFilterPanel, {passive: true});
+document.querySelector("main").addEventListener("scroll", repositionFilterPanel, {passive: true});
 el("findValue").oninput = () => {
   clearTimeout(searchTimer);
   optionRequest?.abort();
@@ -1276,7 +1372,7 @@ let valueDirection = "asc";
 function bindValueSort() {
   const button = el("valueSort");
   button.textContent = valueDirections.get(valueDirection);
-  bindSinglePicker(button, "Sort options", [...valueDirections], valueDirection, value => {
+  bindSinglePicker(button, "Sort options", () => [...valueDirections], valueDirection, value => {
     valueDirection = value;
     bindValueSort();
     loadOptions();
@@ -1285,18 +1381,20 @@ function bindValueSort() {
 bindValueSort();
 el("moreOptions").onclick = () => loadOptions(true);
 el("resetFilters").onclick = () => {
+  active = new URLSearchParams();
   draft = new URLSearchParams();
-  el("findValue").value = "";
+  closePanels();
   updateDraft();
-  loadOptions();
+  el("openDates").focus();
+  refreshView();
 };
 el("applyFilters").onclick = () => {
   active = new URLSearchParams(draft);
   updateDraft();
   closePanels();
+  (fieldOpener || el("openDates")).focus({preventScroll: true});
   refreshView();
 };
-el("channelSearch").oninput = () => { overviewPage = 0; renderTable(); };
 for (const button of sortButtons) button.onclick = () => {
   const key = button.dataset.sort;
   direction = order === key ? -direction : key === "channel" ? 1 : -1;
@@ -1305,15 +1403,20 @@ for (const button of sortButtons) button.onclick = () => {
   renderTable();
 };
 for (const button of viewButtons) button.onclick = () => {
+  if (view === button.dataset.view) return;
   if (activityPicker.matches(":popover-open")) activityPicker.hidePopover();
   view = button.dataset.view;
-  document.querySelector(".view-basis").hidden = view === "activity";
+  const viewBasis = document.querySelector(".view-basis");
+  viewBasis.hidden = view === "activity";
+  if (view === "compare") el("compareCsv").before(viewBasis);
+  else el("viewControls").append(viewBasis);
   for (const tab of viewButtons) {
     const selected = tab === button;
     tab.setAttribute("aria-pressed", String(selected));
     el(tab.getAttribute("aria-controls")).hidden = !selected;
   }
   closePanels();
+  document.querySelector(".adex-workspace main").scrollTop = 0;
   refreshView();
 };
 el("compareSearch").oninput = () => { comparePage = 0; renderComparisonTable(); };
@@ -1327,27 +1430,60 @@ for (const button of basisButtons) button.onclick = () => {
   const advertiser = basis === "advertiser";
   for (const control of basisButtons) control.setAttribute("aria-pressed", String(control === button));
   el("channelTableLabel").textContent = advertiser ? "Advertiser performance" : "Channel performance";
-  el("overviewSearchLabel").textContent = advertiser ? "Find advertiser" : "Find channel";
   el("zoneHeading").textContent = advertiser ? "Advertisers by zone" : "Airtime by zone";
-  el("compareHeading").textContent = advertiser ? "Advertiser FCT comparison" : "Channel FCT comparison";
+  el("compareHeading").textContent = advertiser ? "Advertiser FCT year on year" : "Channel FCT year on year";
   el("compareSearchLabel").textContent = advertiser ? "Find advertiser" : "Find channel";
-  el("overviewNote").textContent = advertiser
-    ? "FCT sums recorded airtime seconds, including Inhouse unless filtered. Share uses total airtime for identified advertisers in the applied filters. Click an advertiser for its channel breakdown."
-    : channelNote;
+  el("compareSearch").placeholder = el("compareSearchLabel").textContent;
   sortButtons.find(control => control.dataset.sort === "channel").textContent = advertiser ? "Advertiser" : "Channel";
   sortButtons.find(control => control.dataset.sort === "clients").textContent = advertiser ? "Channels reached" : "Client count";
   sortButtons.find(control => control.dataset.sort === "missed").textContent = advertiser ? "Top channel" : "Missed clients";
-  el("channelSearch").value = el("compareSearch").value = "";
+  el("compareSearch").value = "";
   order = "fct_seconds";
   direction = -1;
   closePanels();
   refreshView();
 };
 
+const layoutToggle = el("toggleWorkspaceLayout");
+function setWorkspaceLayout(compact) {
+  closePanels();
+  (compact ? el("filterFooter") : filterToolbar).append(el("filterActions"));
+  if (compact) {
+    el("filterSidebarHeading").append(el("openDates"));
+    filterSiteHeader.before(workspaceRail);
+  } else {
+    filterToolbar.prepend(el("openDates"));
+    filterSiteHeader.after(workspaceRail);
+  }
+  document.body.classList.toggle("compact-layout", compact);
+  layoutToggle.setAttribute("aria-pressed", String(compact));
+}
+
+layoutToggle.onclick = () => {
+  const compact = layoutToggle.getAttribute("aria-pressed") !== "true";
+  setWorkspaceLayout(compact);
+  try {
+    localStorage.setItem(layoutStorageKey, compact ? "compact" : "standard");
+  } catch {
+    // The layout can still be switched for this page.
+  }
+  const menu = el("accountMenu");
+  menu.open = false;
+  menu.querySelector("summary").focus({preventScroll:true});
+};
+let useCompactLayout = true;
+try {
+  useCompactLayout = localStorage.getItem(layoutStorageKey) !== "standard";
+} catch {
+  // Keep the default layout when browser storage is unavailable.
+}
+setWorkspaceLayout(useCompactLayout);
+
+updateDraft();
 report();
 setInterval(async () => {
-  if (document.hidden || el("advertiserDrill").open || el("comparePeriodEditor").open ||
-      !el("filterValues").hidden || !el("allFields").hidden || !el("datePanel").hidden) return;
+  if (document.hidden || el("advertiserDrill").open || el("compareSettings").open || el("comparePeriodEditor").open ||
+      !el("filterValues").hidden || !el("datePanel").hidden) return;
   try {
     const result = await get("/api/revision");
     if (result.revision && result.revision !== revision) {

@@ -1,17 +1,5 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>{% block title %}Adex Dashboard{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static',filename='style.css',v='activity-sort-1') }}">
-</head>
-<body>
-<header class="site-header">
-  <div class="header-bar">
-  <a class="brand" href="{{ url_for('overview') }}">VETO <span>Adex</span></a>
-  {% block header_filters %}{% endblock %}
-  {% if g.user %}
+{% macro account_menu(layout_switch=false) %}
+{% if g.user %}
   <details class="account-menu" id="accountMenu">
     <summary aria-label="Account menu" title="Account menu">{{ g.user.username[0] | upper }}</summary>
     <div class="account-panel">
@@ -19,6 +7,7 @@
       <nav aria-label="Account navigation">
         <a href="{{ url_for('overview') }}" {% if request.endpoint == 'overview' %}aria-current="page"{% endif %}>Overview</a>
         {% if g.user.role == 'admin' %}<a href="{{ url_for('admin') }}" {% if request.endpoint == 'admin' %}aria-current="page"{% endif %}>Admin</a>{% endif %}
+        {% if layout_switch %}<button type="button" id="toggleWorkspaceLayout" aria-pressed="false">Compact layout</button>{% endif %}
         <form method="post" action="{{ url_for('logout') }}">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <button type="submit">Sign out</button>
@@ -26,10 +15,27 @@
       </nav>
     </div>
   </details>
-  <script src="{{ url_for('static',filename='account.js') }}" defer></script>
-  {% endif %}
+{% endif %}
+{% endmacro %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{% block title %}Adex Dashboard{% endblock %}</title>
+  <link rel="icon" href="{{ url_for('india_tv_logo') }}" type="image/png">
+  <link rel="stylesheet" href="{{ url_for('static',filename='style.css',v='quick-yoy-1') }}">
+</head>
+<body{% block body_attributes %}{% endblock %}>
+<header class="site-header">
+  <div class="header-bar">
+  {% block header_brand %}<a class="brand" href="{{ url_for('overview') }}"><img src="{{ url_for('india_tv_logo') }}" alt="India TV" width="92" height="25"><span>Adex</span></a>{% endblock %}
+  {% block header_filters %}{% endblock %}
+  {% block header_account %}{{ account_menu() }}{% endblock %}
   </div>
 </header>
+{% block side_navigation %}{% endblock %}
 <main>{% block content %}{% endblock %}</main>
+{% if g.user %}<script src="{{ url_for('static',filename='account.js') }}" defer></script>{% endif %}
 </body>
 </html>

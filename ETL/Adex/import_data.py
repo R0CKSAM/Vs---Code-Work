@@ -5,6 +5,7 @@ from contextlib import closing
 import csv
 from html import unescape
 from pathlib import Path
+import re
 import sqlite3
 from tempfile import TemporaryDirectory
 from time import sleep
@@ -19,6 +20,9 @@ from profile_workbook import CELL, VALUE
 ROOT = Path(__file__).resolve().parent
 WORKBOOK = ROOT / "All Channels Raw 2024, 2025 & 2026.xlsx"
 SNAPSHOT = ROOT / "instance" / "adex.parquet"
+ZONE_LOOKUP = ROOT / "Zone & Inhouse New.xlsx"
+BARC_LOOKUP = ROOT / "BARC Updated List.xlsx"
+LOOKUP_DIMENSIONS = {"barc_language": "BARC language", "barc_region": "BARC state / region"}
 FIELDS = (
     "month_year", "fy", "quarter", "channel", "network", "genre", "genre_new",
     "language", "sector", "category", "brand", "advertiser", "advertiser_group",
@@ -38,6 +42,80 @@ WORKBOOK_HEADERS = (
     "description", "promo category", "promo network", "notes", "length (sec)",
     "con", "inhouse", "zone", "corporate/sme/retail/govt", "master agency", "sister agency",
 )
+MISSING_LOOKUP = {"", "-", "na", "n.a", "n.a.", "n/a", "#n/a", "unknown", "null"}
+
+
+def lookup_text(value):
+    return re.sub(r"\s+", " ", str(value or "").replace("\u00a0", " "), flags=re.ASCII).strip()
+
+
+def load_lookup_sheet(path, name, headers):
+    try:
+        book = load_workbook(path, read_only=True, data_only=True, keep_links=False)
+    except FileNotFoundError as error:
+        raise FileNotFoundError(f"Required Adex lookup is missing: {path.name}") from error
+    try:
+        rows = book[name].values
+        header = next(rows, ())
+        if any(index >= len(header) or lookup_text(header[index]).lower() != label
+               for index, label in headers.items()):
+            raise ValueError(f"Unexpected lookup headers in {path.name} / {name}.")
+        return list(rows)
+    finally:
+        book.close()
+
+
+def register_lookup(db, name, columns, rows):
+    values = {}
+    for key, *fields in rows:
+        key = lookup_text(key).lower()
+        if key in MISSING_LOOKUP:
+            continue
+        choices = values.setdefault(key, [{} for _ in columns])
+        for choices_for_field, field in zip(choices, fields):
+            text = lookup_text(field)
+            normalized = text.lower()
+            if normalized not in MISSING_LOOKUP:
+                choices_for_field.setdefault(normalized, text)
+    if not values:
+        raise ValueError(f"The {name} lookup is empty.")
+    conflicts = sum(len(field) > 1 for fields in values.values() for field in fields)
+    definition = ", ".join(f"{column} VARCHAR" for column in columns)
+    db.execute(f"CREATE TEMP TABLE {name} (lookup_key VARCHAR PRIMARY KEY, {definition})")
+    placeholders = ", ".join("?" for _ in range(len(columns) + 1))
+    db.executemany(f"INSERT INTO {name} VALUES ({placeholders})", [
+        (key, *(next(iter(field.values())) if len(field) == 1 else None for field in fields))
+        for key, fields in values.items()
+    ])
+    print(f"{name}: {len(values):,} keys, {conflicts:,} conflicting values left unresolved", flush=True)
+
+
+def load_lookups(db):
+    originals = {path: (path.stat().st_size, path.stat().st_mtime_ns)
+                 for path in (ZONE_LOOKUP, BARC_LOOKUP) if path.is_file()}
+    zone = load_lookup_sheet(ZONE_LOOKUP, "Inhouse", {
+        0: "adv", 1: "zone", 2: "corporate/sme/retail/govt", 3: "master agency",
+        4: "sister agency", 7: "channelxadvertiser", 8: "status",
+    })
+    barc = load_lookup_sheet(BARC_LOOKUP, "List", {
+        0: "barc channel", 1: "channel language", 2: "network",
+        3: "language", 4: "genre", 5: "state / region",
+    })
+    register_lookup(db, "advertiser_lookup", ("zone", "client_type", "master_agency", "sister_agency"),
+                    (row[:5] for row in zone))
+    register_lookup(db, "inhouse_lookup", ("inhouse",), (
+        (row[7], {"yes": "Yes", "no": "No"}.get(lookup_text(row[8]).lower()))
+        for row in zone
+    ))
+    register_lookup(db, "barc_lookup", ("language", "network", "barc_language", "genre", "barc_region"), barc)
+    for path, original in originals.items():
+        final = path.stat()
+        if original != (final.st_size, final.st_mtime_ns):
+            raise RuntimeError(f"{path.name} changed while reading its lookup.")
+    db.execute(r"""
+        CREATE TEMP MACRO adex_lookup_key(value) AS
+            lower(trim(regexp_replace(replace(value, chr(160), ' '), '\s+', ' ', 'g')))
+    """)
 
 
 def validate_headers(sheet):
@@ -128,10 +206,24 @@ def _build_snapshot(source, target):
             if (original.st_size, original.st_mtime_ns) != (final.st_size, final.st_mtime_ns):
                 raise RuntimeError("Workbook changed during import.")
             with duckdb.connect(config={"threads": 2, "memory_limit": "1GB"}) as db:
+                load_lookups(db)
                 db.sql("""
-                    SELECT *, strptime(month_year, '%B %Y')::DATE AS report_month,
-                           CAST(length_seconds AS DOUBLE) AS airtime
-                    FROM read_csv(?, header=true, all_varchar=true, delim=',', quote='"', escape='"')
+                    SELECT source.* REPLACE (
+                               coalesce(advertiser_lookup.zone, source.zone) AS zone,
+                               coalesce(advertiser_lookup.client_type, source.client_type) AS client_type,
+                               coalesce(advertiser_lookup.master_agency, source.master_agency) AS master_agency,
+                               coalesce(advertiser_lookup.sister_agency, source.sister_agency) AS sister_agency,
+                               coalesce(inhouse_lookup.inhouse, source.inhouse) AS inhouse,
+                               coalesce(barc_lookup.network, source.network) AS network,
+                               coalesce(barc_lookup.language, source.language) AS language,
+                               coalesce(barc_lookup.genre, source.genre) AS genre
+                           ), strptime(source.month_year, '%B %Y')::DATE AS report_month,
+                           CAST(source.length_seconds AS DOUBLE) AS airtime,
+                           barc_lookup.barc_language, barc_lookup.barc_region
+                    FROM read_csv(?, header=true, all_varchar=true, delim=',', quote='"', escape='"') AS source
+                    LEFT JOIN advertiser_lookup ON advertiser_lookup.lookup_key = adex_lookup_key(source.advertiser)
+                    LEFT JOIN inhouse_lookup ON inhouse_lookup.lookup_key = adex_lookup_key(source.con)
+                    LEFT JOIN barc_lookup ON barc_lookup.lookup_key = adex_lookup_key(source.channel)
                 """, params=[str(staged)]).write_parquet(str(partial), compression="zstd")
                 actual, invalid = db.execute("""
                     SELECT count(*), count(*) FILTER (WHERE airtime IS NULL OR NOT isfinite(airtime) OR airtime < 0)
