@@ -3,9 +3,14 @@
 const el = id => document.getElementById(id);
 const fieldButtons = [...document.querySelectorAll("[data-field]")];
 const labels = new Map(fieldButtons.map(button => [button.dataset.field, button.textContent]));
+const filterRules = new Map(fieldButtons.map(button => [button.dataset.field, {
+  aliases: button.dataset.valueAliases ? JSON.parse(button.dataset.valueAliases) : null,
+  ignoreCase: button.hasAttribute("data-ignore-case"),
+}]));
 const number = new Intl.NumberFormat("en-IN");
 const fct = new Intl.NumberFormat("en-IN", {maximumFractionDigits: 2});
 const share = new Intl.NumberFormat("en-IN", {style: "percent", maximumFractionDigits: 2});
+const displayMetric = (value, formatter = fct) => value == null ? "—" : value === 0 ? "-" : formatter.format(value);
 const blank = value => value === "" ? "(Blank)" : value;
 const accountName = document.querySelector(".account-details strong")?.textContent;
 const filterStorageKey = "adex.filters:" + accountName;
@@ -36,9 +41,9 @@ const viewButtons = [...document.querySelectorAll("[data-view]")];
 const basisButtons = [...document.querySelectorAll("[data-basis]")];
 let view = "overview";
 let basis = "channel";
-let overviewPage = 0;
-let comparePage = 0;
-const pageSize = 75;
+const showOverviewRows = progressiveRows(el("leaders"), el("overviewLoaded"));
+const showCompareRows = progressiveRows(el("compareRows"), el("compareLoaded"));
+const showActivityRows = progressiveRows(el("activityRows"), el("activityLoaded"));
 let drillRequest;
 let drillExport;
 let comparisonSeed;
@@ -105,11 +110,34 @@ function dateLabel(start, end) {
   return "All months";
 }
 
+function filterLabel(field, value) {
+  const rules = filterRules.get(field);
+  if (rules?.aliases) {
+    const trimmed = value.trim();
+    const key = trimmed.toLowerCase();
+    return Object.hasOwn(rules.aliases, key) ? rules.aliases[key] : trimmed;
+  }
+  return rules?.ignoreCase ? value.trim() : value;
+}
+
+function filterValueKey(field, value) {
+  return filterRules.get(field)?.ignoreCase ? value.toLowerCase() : value;
+}
+
 function readSavedFilters() {
-  const parse = value => new URLSearchParams(
-    [...new URLSearchParams(typeof value === "string" ? value : "")]
-      .filter(([key]) => labels.has(key) || key === "from" || key === "to")
-  );
+  const parse = value => {
+    const params = new URLSearchParams();
+    const seen = new Set();
+    for (const [field, raw] of new URLSearchParams(typeof value === "string" ? value : "")) {
+      if (!labels.has(field) && field !== "from" && field !== "to") continue;
+      const label = filterLabel(field, raw);
+      const key = JSON.stringify([field, filterValueKey(field, label)]);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      params.append(field, label);
+    }
+    return params;
+  };
   try {
     const saved = JSON.parse(sessionStorage.getItem(filterStorageKey));
     return {active: parse(saved?.active), draft: parse(saved?.draft ?? saved?.active)};
@@ -118,14 +146,21 @@ function readSavedFilters() {
   }
 }
 
+function updateFilterReset() {
+  el("resetFilters").hidden = !active.size && !draft.size &&
+    !(view === "activity" && activityStatus !== "all") &&
+    !(view === "compare" && el("compareSearch").value);
+}
+
 function updateDraft() {
   drawSelections(el("selections"), draft, true);
   el("dateLabel").textContent = dateLabel(draft.get("from"), draft.get("to"));
   el("openDates").classList.toggle("has-selection", draft.has("from") || draft.has("to"));
-  const selectionKey = params => JSON.stringify([...params].map(entry => JSON.stringify(entry)).sort());
+  const selectionKey = params => JSON.stringify([...params].map(([field, value]) =>
+    JSON.stringify([field, filterValueKey(field, value)])).sort());
   const changed = selectionKey(draft) !== selectionKey(active);
   el("applyFilters").classList.toggle("pending", changed);
-  el("resetFilters").hidden = !active.size && !draft.size;
+  updateFilterReset();
   try {
     if (active.size || draft.size) {
       sessionStorage.setItem(filterStorageKey, JSON.stringify({active: active.toString(), draft: draft.toString()}));
@@ -137,7 +172,8 @@ function updateDraft() {
   }
   for (const button of fieldButtons) {
     const count = draft.getAll(button.dataset.field).length;
-    button.textContent = labels.get(button.dataset.field) + (count ? ` · ${count}` : "");
+    const label = labels.get(button.dataset.field);
+    button.textContent = count ? `${label} · ${count}` : button.dataset.field === "channel" ? "All channels" : label;
     button.classList.toggle("has-selection", count > 0);
   }
 }
@@ -162,19 +198,25 @@ async function loadOptions(append = false) {
   try {
     const result = await get("/api/options/" + selectedField + "?" + params, current.signal);
     if (current !== optionRequest) return;
+    const selected = new Set(draft.getAll(selectedField).map(value => filterValueKey(selectedField, value)));
     const options = result.values.map(value => {
       const label = node("label", "");
       const box = node("input", "");
+      const key = filterValueKey(selectedField, value);
       box.type = "checkbox";
-      box.checked = draft.getAll(selectedField).includes(value);
+      box.checked = selected.has(key);
       box.onchange = () => {
-        if (box.checked && draft.getAll(selectedField).length >= 300) {
+        const currentValues = draft.getAll(selectedField);
+        if (box.checked && currentValues.length >= 300) {
           box.checked = false;
           el("optionStatus").textContent = "Choose up to 300 values for this field.";
           return;
         }
         if (box.checked) draft.append(selectedField, value);
-        else draft.delete(selectedField, value);
+        else {
+          const savedValue = currentValues.find(item => filterValueKey(selectedField, item) === key);
+          if (savedValue !== undefined) draft.delete(selectedField, savedValue);
+        }
         updateDraft();
       };
       label.append(box, node("span", blank(value)));
@@ -203,23 +245,49 @@ function visibleChannels() {
   return rows;
 }
 
-function pageRows(rows, id, page) {
-  const paged = basis === "advertiser" && rows.length > pageSize;
-  el(id+"Pager").hidden = !paged;
-  if (!paged) return rows;
-  const start = page * pageSize;
-  const end = Math.min(start + pageSize, rows.length);
-  el(id+"Page").textContent = `${number.format(start+1)}–${number.format(end)} of ${number.format(rows.length)}`;
-  el(id+"Prev").disabled = start === 0;
-  el(id+"Next").disabled = end >= rows.length;
-  return rows.slice(start, end);
+function progressiveRows(body, status) {
+  const scroller = body.closest(".table-scroll");
+  let batchSize = 75;
+  let rows = [];
+  let renderRow;
+  let shown = 0;
+  let markers = [];
+  const observer = new IntersectionObserver(entries => {
+    if (entries.some(entry => entry.isIntersecting && markers.includes(entry.target))) appendBatch();
+  });
+
+  function appendBatch(size = batchSize) {
+    observer.disconnect();
+    const batch = rows.slice(shown, shown + size).map(renderRow);
+    body.append(...batch);
+    shown += batch.length;
+    status.textContent = `${number.format(shown)} of ${number.format(rows.length)} rows shown`;
+    markers = shown < rows.length ? [batch.at(-Math.min(8, Math.ceil(batchSize / 4))), batch.at(-1)].filter(Boolean) : [];
+    for (const marker of markers) observer.observe(marker);
+  }
+
+  return (nextRows, nextRenderer, colspan, emptyMessage = "", keepPosition = false) => {
+    observer.disconnect();
+    markers = [];
+    batchSize = Math.max(12, Math.min(75, Math.floor(12000 / (colspan || 1))));
+    const scrollTop = keepPosition ? scroller.scrollTop : 0;
+    const initialBatch = keepPosition ? Math.max(batchSize, shown) : batchSize;
+    rows = nextRows;
+    renderRow = nextRenderer;
+    shown = 0;
+    body.replaceChildren();
+    status.textContent = "";
+    if (rows.length) appendBatch(initialBatch);
+    else if (emptyMessage) tableMessage(body, colspan, emptyMessage);
+    scroller.scrollTop = scrollTop;
+  };
 }
 
 function renderTable() {
   const rows = visibleChannels();
   const advertiser = basis === "advertiser";
   el("overviewCsv").disabled = !rows.length;
-  el("leaders").replaceChildren(...pageRows(rows, "overview", overviewPage).map(item => {
+  showOverviewRows(rows, item => {
     const row = node("tr", "");
     const heading = node("th", advertiser ? "" : item.channel);
     heading.scope = "row";
@@ -231,20 +299,12 @@ function renderTable() {
     } else {
       last.append(clientCount(item, "missed"));
     }
-    row.append(heading, node("td", fct.format(item.fct_seconds), "number"),
-      node("td", item.fct_share === null ? "—" : share.format(item.fct_share / 100), "number share"),
-      advertiser ? node("td", number.format(item.channels_reached), "number")
+    row.append(heading, node("td", displayMetric(item.fct_seconds), "number"),
+      node("td", displayMetric(item.fct_share === null ? null : item.fct_share / 100, share), "number share"),
+      advertiser ? node("td", displayMetric(item.channels_reached, number), "number")
         : clientCountCell(item), last);
     return row;
-  }));
-  if (!rows.length) {
-    const row = node("tr", "");
-    const noun = advertiser ? "advertisers" : "channels";
-    const cell = node("td", `No ${noun} in this selection.`, "empty");
-    cell.colSpan = 5;
-    row.append(cell);
-    el("leaders").append(row);
-  }
+  }, 5, `No ${advertiser ? "advertisers" : "channels"} in this selection.`);
   for (const button of sortButtons) {
     const header = button.closest("th");
     if (button.dataset.sort === order) header.setAttribute("aria-sort", direction === 1 ? "ascending" : "descending");
@@ -272,7 +332,7 @@ async function report() {
   const current = beginReport("Loading Overview…");
   el("overviewCsv").disabled = true;
   channels = [];
-  overviewPage = 0;
+  showOverviewRows([]);
   el("reportStatus").textContent = "Loading report…";
   try {
     const advertiser = basis === "advertiser";
@@ -288,7 +348,7 @@ async function report() {
     if (!current.signal.aborted) {
       el("reportStatus").textContent = error.message;
       channels = [];
-      tableMessage(el("leaders"), 5, error.message);
+      showOverviewRows([], null, 5, error.message);
     }
   } finally {
     finishReport(current);
@@ -331,16 +391,16 @@ function renderZonesTable() {
       title.append(button);
     }
     const shareCell = node("td", "", "zone-share");
-    if (zone.share !== null) {
+    if (zone.share !== null && zone.share !== 0) {
       const bar = node("meter", "");
       bar.min = 0;
       bar.max = 1;
       bar.value = zone.share;
       bar.setAttribute("aria-label", zone.name + " FCT share");
       shareCell.append(bar, node("span", share.format(zone.share), "number"));
-    } else shareCell.textContent = "—";
-    row.append(title, node("td", fct.format(zone.seconds), "number"), shareCell,
-      node("td", number.format(zone.clients), "number"), node("td", number.format(zone.channels), "number"));
+    } else shareCell.textContent = displayMetric(zone.share, share);
+    row.append(title, node("td", displayMetric(zone.seconds), "number"), shareCell,
+      node("td", displayMetric(zone.clients, number), "number"), node("td", displayMetric(zone.channels, number), "number"));
     return row;
   });
   el("zoneRows").replaceChildren(...rows);
@@ -374,9 +434,9 @@ async function zonesReport() {
       ? `${number.format(result.zones.length)} zones · ${number.format(result.records)} records`
       : "No records match these filters.";
     el("zoneCards").replaceChildren(
-      metricCard("FCT seconds", fct.format(result.seconds), "teal"),
-      metricCard("Distinct advertisers", number.format(result.clients), "blue"),
-      metricCard("Channels", number.format(result.channels), "gold"),
+      metricCard("FCT seconds", displayMetric(result.seconds), "teal"),
+      metricCard("Distinct advertisers", displayMetric(result.clients, number), "blue"),
+      metricCard("Channels", displayMetric(result.channels, number), "gold"),
     );
     renderZonesTable();
   } catch (error) {
@@ -438,7 +498,6 @@ function renderComparisonTable() {
     button.onclick = () => {
       compareDirection = key === compareOrder ? -compareDirection : key === "name" ? 1 : -1;
       compareOrder = key;
-      comparePage = 0;
       renderComparisonTable();
       el("compareHead").querySelector(`[data-compare-sort="${key}"]`)?.focus({preventScroll: true});
     };
@@ -460,31 +519,26 @@ function renderComparisonTable() {
   el("compareHead").replaceChildren(header);
   const rows = visibleComparisonChannels();
   el("compareCsv").disabled = !rows.length;
-  if (!rows.length) {
-    el("comparePager").hidden = true;
-    tableMessage(el("compareRows"), periods.length + 1, basis === "advertiser" ? "No advertisers match this comparison." : "No channels match this comparison.");
-    return;
-  }
-  el("compareRows").replaceChildren(...pageRows(rows, "compare", comparePage).map(([name, results]) => {
+  showCompareRows(rows, ([name, results]) => {
     const row = node("tr", "");
     const heading = node("th", name);
     heading.scope = "row";
     row.append(heading);
     for (const [index, period] of periods.entries()) {
       const value = results[periodKey(period)]?.seconds ?? 0;
-      const cell = node("td", period.covered ? fct.format(value) : "—", "number");
+      const cell = node("td", displayMetric(period.covered ? value : null), "number");
       cell.dataset.columnTone = index;
       const prior = priorPeriods[index];
       const change = prior ? comparisonChange(period, prior, value, results[periodKey(prior)]?.seconds ?? 0) : null;
       if (change !== null) {
-        const delta = node("small", (change > 0 ? "+" : "") + share.format(change) + " YoY",
+        const delta = node("small", (change > 0 ? "+" : "") + displayMetric(change, share) + " YoY",
           change > 0 ? "delta up" : change < 0 ? "delta down" : "delta");
         cell.append(" ", delta);
       }
       row.append(cell);
     }
     return row;
-  }));
+  }, periods.length + 1, `No ${basis === "advertiser" ? "advertisers" : "channels"} match this comparison.`);
 }
 
 function shiftPeriod(base, year) {
@@ -642,14 +696,14 @@ el("periodEditorForm").onsubmit = event => {
 function comparisonCards(periods) {
   return periods.map((period, index) => {
     const periodName = dateLabel(period.from, period.to);
-    const card = metricCard(periodName, period.covered ? fct.format(period.seconds) : "—");
+    const card = metricCard(periodName, displayMetric(period.covered ? period.seconds : null));
     card.classList.add("period-card");
     card.dataset.columnTone = index;
     card.querySelector("strong").append(node("small", " FCT sec.", "period-unit"));
     const footer = node("div", "", "period-footer");
     if (period.covered) {
       const clients = node("span", "");
-      clients.append(node("b", number.format(period.clients)), document.createTextNode(" advertisers"));
+      clients.append(node("b", displayMetric(period.clients, number)), document.createTextNode(" advertisers"));
       footer.append(clients);
       if (period.covered !== period.expected) {
         footer.append(node("span", `${period.covered}/${period.expected} months available`, "coverage-tag"));
@@ -657,7 +711,7 @@ function comparisonCards(periods) {
         const prior = priorYearPeriod(periods, period);
         const change = comparisonChange(period, prior, period.seconds, prior?.seconds);
         if (change !== null) footer.append(node("span",
-          `${change > 0 ? "+" : ""}${share.format(change)} vs ${dateLabel(prior.from, prior.to)}`,
+          `${change > 0 ? "+" : ""}${displayMetric(change, share)} vs ${dateLabel(prior.from, prior.to)}`,
           change > 0 ? "delta up" : change < 0 ? "delta down" : "delta"));
       }
     } else {
@@ -672,7 +726,7 @@ async function compareReport() {
   const current = beginReport("Loading Year on Year…");
   el("compareCsv").disabled = true;
   comparisonData = null;
-  comparePage = 0;
+  showCompareRows([]);
   el("compareStatus").textContent = "Loading comparable periods…";
   el("compareUpdate").textContent = "Updating comparison…";
   el("compareCards").setAttribute("aria-busy", "true");
@@ -721,10 +775,9 @@ async function compareReport() {
       comparisonData = null;
       el("compareStatus").textContent = error.message;
       el("compareUpdate").textContent = error.message;
-      el("comparePager").hidden = true;
       el("compareCards").replaceChildren();
       el("compareHead").replaceChildren();
-      tableMessage(el("compareRows"), 1, error.message);
+      showCompareRows([], null, 1, error.message);
     }
   } finally {
     if (current === reportRequest) el("compareCards").removeAttribute("aria-busy");
@@ -745,8 +798,9 @@ function downloadCsv(filename, headings, rows) {
     if (typeof value === "string" && /^[\s]*[=+@-]/.test(text)) text = "'" + text;
     return '"' + text.replaceAll('"', '""') + '"';
   };
-  const csv = [headings, ...rows].map(row => row.map(escape).join(",")).join("\r\n");
-  const url = URL.createObjectURL(new Blob(["\ufeff", csv], {type: "text/csv;charset=utf-8"}));
+  const lines = ["\ufeff", headings.map(escape).join(",")];
+  for (const row of rows) lines.push("\r\n", row.map(escape).join(","));
+  const url = URL.createObjectURL(new Blob(lines, {type: "text/csv;charset=utf-8"}));
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
@@ -754,11 +808,13 @@ function downloadCsv(filename, headings, rows) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-el("overviewExportMenu").addEventListener("beforetoggle", event => {
+el("overviewExportMenu").addEventListener("toggle", event => {
   if (event.newState !== "open") return;
   const anchor = el("overviewActions").getBoundingClientRect();
-  event.currentTarget.style.top = `${anchor.bottom + 5}px`;
-  event.currentTarget.style.right = `${Math.max(8, window.innerWidth - anchor.right)}px`;
+  const menu = event.currentTarget;
+  menu.style.left = `${popupLeft(menu, anchor.right - menu.offsetWidth)}px`;
+  menu.style.top = `${anchor.bottom + menu.offsetHeight + 13 <= window.innerHeight
+    ? anchor.bottom + 5 : Math.max(8, anchor.top - menu.offsetHeight - 5)}px`;
 });
 el("overviewCsv").onclick = () => {
   el("overviewExportMenu").hidePopover();
@@ -801,13 +857,13 @@ el("compareCsv").onclick = () => {
 function clientCount(item, status) {
   const missed = status === "missed";
   const count = missed ? item.missed : item.clients;
-  if (!count) return node("span", "0", missed ? "missed zero" : "");
+  if (!count) return node("span", displayMetric(count, number));
   const label = missed ? "Missed clients" : "Active clients";
   const button = node("button", number.format(count), "drill-link");
   button.type = "button";
   button.setAttribute("aria-label", `View ${label.toLowerCase()} for ${item.channel}`);
   button.onclick = () => {
-    activityDrillChannel = item.channel;
+    activityReference = item.channel;
     activitySort = null;
     setActivityStatus(status);
     el("activityTab").click();
@@ -823,15 +879,13 @@ function clientCountCell(item) {
 
 let activityColumns = [];
 let activityColumnTones = new Map();
-let activityDrillChannel;
-let activityFocus;
+let activityReference;
+let activityScopeChannels = [];
 let activityDragSource;
 let activitySort = null;
 let activityRows = [];
 let activityScope;
 let activityOrder;
-let activityPage = 0;
-const activityPageSize = 100;
 const activityStatuses = new Map([["all", "All clients"], ["active", "Active clients"], ["missed", "Missed clients"]]);
 let activityStatus = "all";
 const activityPicker = node("div", "", "filter-panel activity-picker");
@@ -843,8 +897,11 @@ let activityPickerAnchor;
 
 function setActivityStatus(status) {
   activityStatus = status;
-  el("activityStatusFilter").textContent = activityStatuses.get(status);
+  const button = el("activityStatusFilter");
+  button.textContent = activityStatuses.get(status);
+  button.setAttribute("aria-label", `Client status: ${button.textContent}`);
   bindActivityStatus();
+  updateFilterReset();
 }
 
 function bindSinglePicker(button, label, getOptions, selected, onSelect, searchLabel = "Find channel") {
@@ -941,8 +998,8 @@ activityPicker.addEventListener("keydown", event => {
 
 function orderedActivityRows() {
   if (activityOrder) return activityOrder;
-  const sort = activitySort || {channel: activityFocus, direction: -1};
-  const value = item => !activitySort && activityStatus === "missed" ? item.total : activitySeconds(item, sort.channel);
+  const sort = activitySort || {channel: activityStatus === "active" ? activityReference : null, direction: -1};
+  const value = item => sort.channel ? activitySeconds(item, sort.channel) : item.total;
   activityOrder = [...activityRows].sort((a, b) => {
     const order = activitySort && !sort.channel ? a.name.localeCompare(b.name) : value(a) - value(b);
     return sort.direction * order || a.name.localeCompare(b.name);
@@ -966,7 +1023,6 @@ function activitySortButton(cell, channel = null) {
   button.onclick = () => {
     activitySort = {channel, direction};
     activityOrder = null;
-    activityPage = 0;
     const index = channel ? activityColumns.indexOf(channel) + 1 : 0;
     renderActivity();
     el("activityHead").querySelectorAll(".activity-sort")[index]?.focus({preventScroll: true});
@@ -976,11 +1032,11 @@ function activitySortButton(cell, channel = null) {
 
 function moveActivityColumn(from, to) {
   activityColumns.splice(to, 0, ...activityColumns.splice(from, 1));
-  renderActivity();
+  renderActivity(true);
   el("activityHead").querySelectorAll(".activity-sort")[to + 1].focus();
 }
 
-function renderActivity() {
+function renderActivity(keepPosition = false) {
   if (activityPicker.matches(":popover-open")) activityPicker.hidePopover();
   const head = node("tr", "");
   const advertiser = node("th", "");
@@ -1025,31 +1081,24 @@ function renderActivity() {
   });
   for (const cell of head.children) cell.scope = "col";
   el("activityHead").replaceChildren(head);
-  renderActivityRows();
+  renderActivityRows(keepPosition);
 }
 
-function renderActivityRows() {
-  const start = activityPage * activityPageSize;
-  const page = orderedActivityRows().slice(start, start + activityPageSize);
-  el("activityRows").replaceChildren(...page.map(item => {
+function renderActivityRows(keepPosition) {
+  showActivityRows(orderedActivityRows(), item => {
     const row = node("tr", "");
     const name = node("th", item.name);
     name.scope = "row";
     row.append(name);
     for (const channel of activityColumns) {
       const seconds = activitySeconds(item, channel);
-      const cell = node("td", fct.format(seconds), "number");
+      const cell = node("td", displayMetric(seconds), "number");
       cell.dataset.columnTone = activityColumnTones.get(channel);
       row.append(cell);
     }
     return row;
-  }));
-  if (!page.length) tableMessage(el("activityRows"), activityColumns.length + 1, "No matching advertisers.");
+  }, activityColumns.length + 1, el("activityMessage").textContent || "No matching advertisers.", keepPosition);
   el("activityCsv").disabled = !activityRows.length;
-  el("activityPrev").disabled = activityPage === 0;
-  el("activityNext").disabled = start + page.length >= activityRows.length;
-  el("activityPage").textContent = page.length
-    ? `${number.format(start + 1)}–${number.format(start + page.length)} of ${number.format(activityRows.length)}` : "0 advertisers";
 }
 
 async function loadActivity() {
@@ -1060,7 +1109,8 @@ async function loadActivity() {
     if (activityScope?.key !== key || activityScope.revision !== revision) {
       el("activityMessage").textContent = "Loading client activity…";
       el("activityCsv").disabled = true;
-      el("activityPrev").disabled = el("activityNext").disabled = true;
+      el("activityReference").hidden = true;
+      showActivityRows([]);
       table.setAttribute("aria-busy", "true");
       const scope = await get("/api/channel-clients?" + key, current.signal);
       if (current !== reportRequest || view !== "activity") return;
@@ -1068,34 +1118,45 @@ async function loadActivity() {
       revision = scope.revision;
     }
     const selected = [...new Set(active.getAll("channel").map(channel => channel.trim()).filter(Boolean))];
-    const available = activityScope.channels;
-    const focusOptions = selected.length ? selected : available;
-    activityFocus = focusOptions.includes(activityDrillChannel) ? activityDrillChannel
-      : focusOptions.find(channel => channel.toLowerCase() === "india tv") ?? focusOptions[0];
-    const columns = selected.length ? selected : activityFocus ? [activityFocus] : [];
+    const columns = selected.length ? selected : activityScope.channels;
     activityColumnTones = new Map(columns.map((channel, index) => [channel, index % 5]));
-    activityColumns = activityColumns.filter(channel => columns.includes(channel));
-    activityColumns.push(...columns.filter(channel => !activityColumns.includes(channel)));
-    if (activitySort?.channel && !activityColumns.includes(activitySort.channel)) activitySort = null;
-    activityRows = activityStatus === "all" ? activityScope.clients : activityScope.clients.filter(item =>
-      Object.hasOwn(item.by_channel, activityFocus) === (activityStatus !== "missed"));
-    activityOrder = null;
-    activityPage = 0;
-    const status = activityStatus === "all" ? "" : ` · ${activityStatuses.get(activityStatus)} for ${activityFocus}`;
-    const hint = activityColumns.length > 1 ? " · Drag headers to reorder" : " · Use the Channel filter to compare channels";
-    el("activityMessage").textContent = activityColumns.length ? `FCT seconds${status}${hint}` : "No channels match the applied filters.";
+    activityScopeChannels = columns;
+    activityColumns = activityColumns.filter(channel => activityColumnTones.has(channel));
+    const existing = new Set(activityColumns);
+    activityColumns.push(...columns.filter(channel => !existing.has(channel)));
+    if (activitySort?.channel && !activityColumnTones.has(activitySort.channel)) activitySort = null;
+    if (!activityColumnTones.has(activityReference)) activityReference = columns.length === 1 ? columns[0] : undefined;
+    filterActivityRows();
     renderActivity();
   } catch (error) {
     if (!current.signal.aborted && view === "activity") {
       el("activityMessage").textContent = error.message;
-      el("activityPage").textContent = "";
-      el("activityRows").replaceChildren();
+      showActivityRows([], null, 1, error.message);
       el("activityHead").replaceChildren();
     }
   } finally {
     if (current === reportRequest) table.removeAttribute("aria-busy");
     finishReport(current);
   }
+}
+
+function filterActivityRows() {
+  const showAll = activityStatus === "all";
+  const needsReference = !showAll && !activityReference;
+  const button = el("activityReference");
+  button.hidden = showAll || !activityScopeChannels.length;
+  button.textContent = activityReference || "Reference channel";
+  button.setAttribute("aria-label", activityReference ? `Reference channel: ${activityReference}` : "Choose reference channel");
+  bindSinglePicker(button, "Reference channel", () => activityScopeChannels.map(channel => [channel, channel]), activityReference, value => {
+    activityReference = value;
+    filterActivityRows();
+    renderActivityRows();
+  });
+  activityRows = showAll ? activityScope.clients : needsReference ? [] : activityScope.clients.filter(item =>
+    Object.hasOwn(item.by_channel, activityReference) === (activityStatus === "active"));
+  activityOrder = null;
+  el("activityMessage").textContent = !activityScopeChannels.length ? "No channels match the applied filters."
+    : needsReference ? "Choose a reference channel to see these clients." : "";
 }
 
 function bindActivityStatus() {
@@ -1105,10 +1166,12 @@ function bindActivityStatus() {
   }, false);
 }
 bindActivityStatus();
-el("activityPrev").onclick = () => { activityPage--; renderActivityRows(); };
-el("activityNext").onclick = () => { activityPage++; renderActivityRows(); };
-el("activityCsv").onclick = () => downloadCsv("Adex Client Activity.csv", ["Advertiser", ...activityColumns],
-  orderedActivityRows().map(item => [item.name, ...activityColumns.map(channel => activitySeconds(item, channel))]));
+el("activityCsv").onclick = () => {
+  function* rows() {
+    for (const item of orderedActivityRows()) yield [item.name, ...activityColumns.map(channel => activitySeconds(item, channel))];
+  }
+  downloadCsv("Adex Client Activity.csv", ["Advertiser", ...activityColumns], rows());
+};
 
 async function openDrill(title, field, value) {
   drillRequest?.abort();
@@ -1139,14 +1202,13 @@ async function openDrill(title, field, value) {
     const entries = forZone ? data.advertisers : data.channels;
     el("drillRows").replaceChildren(...entries.map(item => {
       const row = node("tr", "");
-      row.append(node("td", item.name), node("td", fct.format(item.seconds), "number"),
-        node("td", item.share === null ? "—" : share.format(item.share), "number"));
-      if (forZone) row.append(node("td", number.format(item.channels), "number"));
+      row.append(node("td", item.name), node("td", displayMetric(item.seconds), "number"),
+        node("td", displayMetric(item.share, share), "number"));
+      if (forZone) row.append(node("td", displayMetric(item.channels, number), "number"));
       return row;
     }));
-    el("drillStatus").textContent = forZone
-      ? `Showing ${number.format(entries.length)} of ${number.format(data.count)} advertisers. Share uses total zone airtime.`
-      : data.missed_india_tv ? "Active on other channels in scope, with no recorded airtime on India TV." : "Channel breakdown for the applied filters.";
+    el("drillStatus").textContent = forZone && entries.length < data.count
+      ? `Top ${number.format(entries.length)} of ${number.format(data.count)} advertisers` : "";
     if (!entries.length) tableMessage(el("drillRows"), headings.length, "No matching activity.");
     else {
       drillExport = {headings, name: forZone ? "Adex Zone Top Advertisers.csv" : "Adex Advertiser Channels.csv",
@@ -1283,21 +1345,33 @@ el("openDates").onclick = async () => {
   el("datePanel").hidden = false;
   fieldOpener = el("openDates");
   fieldOpener.setAttribute("aria-expanded", "true");
+  const drawCalendar = () => {
+    calendarYear = (rangeEnd || rangeStart || months.at(-1))?.slice(0, 4);
+    paintDates();
+  };
+  drawCalendar();
   revealFilterPanel(el("datePanel"));
   el("cancelDates").focus({preventScroll: true});
-  el("dateSummary").textContent = "Loading available months…";
-  el("dateSummary").classList.add("loading-inline");
+  if (!months.length) {
+    el("dateSummary").textContent = "Loading available months…";
+    el("dateSummary").classList.add("loading-inline");
+  }
+  const dateLayout = el("datePanel").querySelector(".date-layout");
+  dateLayout.inert = true;
   const current = dateRequest = new AbortController();
   try {
     const result = await get("/api/months", current.signal);
     if (current !== dateRequest || current.signal.aborted) return;
     months = result.months;
-    calendarYear = (rangeEnd || rangeStart || months.at(-1))?.slice(0, 4);
-    paintDates();
+    drawCalendar();
+    if (narrowReport.matches) el("datePanel").scrollIntoView({block: "nearest"});
   } catch (error) {
     if (!current.signal.aborted) el("dateSummary").textContent = error.message;
   } finally {
-    if (current === dateRequest) el("dateSummary").classList.remove("loading-inline");
+    if (current === dateRequest) {
+      el("dateSummary").classList.remove("loading-inline");
+      dateLayout.inert = false;
+    }
   }
 };
 el("prevYear").onclick = () => moveYear(-1);
@@ -1383,6 +1457,11 @@ el("moreOptions").onclick = () => loadOptions(true);
 el("resetFilters").onclick = () => {
   active = new URLSearchParams();
   draft = new URLSearchParams();
+  activityReference = undefined;
+  activityColumns = [];
+  activitySort = null;
+  setActivityStatus("all");
+  el("compareSearch").value = "";
   closePanels();
   updateDraft();
   el("openDates").focus();
@@ -1399,31 +1478,28 @@ for (const button of sortButtons) button.onclick = () => {
   const key = button.dataset.sort;
   direction = order === key ? -direction : key === "channel" ? 1 : -1;
   order = key;
-  overviewPage = 0;
   renderTable();
 };
 for (const button of viewButtons) button.onclick = () => {
   if (view === button.dataset.view) return;
   if (activityPicker.matches(":popover-open")) activityPicker.hidePopover();
   view = button.dataset.view;
-  const viewBasis = document.querySelector(".view-basis");
-  viewBasis.hidden = view === "activity";
-  if (view === "compare") el("compareCsv").before(viewBasis);
-  else el("viewControls").append(viewBasis);
+  document.querySelector(".view-basis").hidden = view === "activity";
+  for (const controls of document.querySelectorAll("[data-controls]")) controls.hidden = controls.dataset.controls !== view;
   for (const tab of viewButtons) {
     const selected = tab === button;
     tab.setAttribute("aria-pressed", String(selected));
     el(tab.getAttribute("aria-controls")).hidden = !selected;
   }
   closePanels();
+  updateFilterReset();
   document.querySelector(".adex-workspace main").scrollTop = 0;
   refreshView();
 };
-el("compareSearch").oninput = () => { comparePage = 0; renderComparisonTable(); };
-el("overviewPrev").onclick = () => { overviewPage--; renderTable(); };
-el("overviewNext").onclick = () => { overviewPage++; renderTable(); };
-el("comparePrev").onclick = () => { comparePage--; renderComparisonTable(); };
-el("compareNext").onclick = () => { comparePage++; renderComparisonTable(); };
+el("compareSearch").oninput = () => {
+  updateFilterReset();
+  renderComparisonTable();
+};
 for (const button of basisButtons) button.onclick = () => {
   if (button.dataset.basis === basis) return;
   basis = button.dataset.basis;
@@ -1441,13 +1517,14 @@ for (const button of basisButtons) button.onclick = () => {
   order = "fct_seconds";
   direction = -1;
   closePanels();
+  updateFilterReset();
   refreshView();
 };
 
 const layoutToggle = el("toggleWorkspaceLayout");
 function setWorkspaceLayout(compact) {
   closePanels();
-  (compact ? el("filterFooter") : filterToolbar).append(el("filterActions"));
+  (compact ? el("filterFooter") : filterToolbar).append(el("reportControls"), el("filterActions"));
   if (compact) {
     el("filterSidebarHeading").append(el("openDates"));
     filterSiteHeader.before(workspaceRail);
@@ -1488,6 +1565,7 @@ setInterval(async () => {
     const result = await get("/api/revision");
     if (result.revision && result.revision !== revision) {
       months = [];
+      activityScope = undefined;
       refreshView();
     }
   } catch {

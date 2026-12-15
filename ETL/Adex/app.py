@@ -34,21 +34,35 @@ PERIOD_FILTERS = ("sheet", "month_year", "fy")
 CLIENT_SQL = """CASE WHEN lower(trim(advertiser)) NOT IN
     ('', '-', 'na', 'n.a', 'n/a', '#n/a', 'unknown', 'null')
     THEN lower(trim(advertiser)) END"""
-ZONE_SQL = """CASE lower(trim(coalesce(zone,'')))
-    WHEN 'north' THEN 'North' WHEN 'south' THEN 'South'
-    WHEN 'east' THEN 'East' WHEN 'west' THEN 'West'
-    WHEN 'govt' THEN 'GOVT' WHEN 'govt.' THEN 'GOVT' WHEN '' THEN 'Unassigned'
-    WHEN '-' THEN 'Unassigned' WHEN 'na' THEN 'Unassigned'
-    WHEN 'n.a' THEN 'Unassigned' WHEN 'n/a' THEN 'Unassigned'
-    WHEN '#n/a' THEN 'Unassigned' WHEN 'unknown' THEN 'Unassigned'
-    WHEN 'null' THEN 'Unassigned' ELSE trim(zone) END"""
-DIMENSION_SQL = {
-    "zone": ZONE_SQL,
-    "con": "replace(con, '&amp;', '&')",
-    "client_type": """CASE WHEN upper(trim(client_type)) IN ('CORPORATE','SME','RETAIL','GOVT')
-                       THEN upper(trim(client_type)) ELSE client_type END""",
-    "master_agency": "CASE WHEN lower(trim(master_agency))='direct' THEN 'Direct' ELSE master_agency END",
+FILTER_ALIASES = {
+    "zone": {
+        "north": "North", "south": "South", "east": "East", "west": "West",
+        "govt": "GOVT", "govt.": "GOVT", "west-guj": "West-Guj", "west-mp": "West-MP", "west mp": "West-MP",
+        **{value: "Unassigned" for value in ("", "-", "na", "n.a", "n.a.", "n/a", "#n/a", "unknown", "null")},
+    },
+    "client_type": {value.lower(): value for value in ("CORPORATE", "SME", "RETAIL", "GOVT", "POLITICAL")},
+    "master_agency": {"direct": "Direct"},
+    "sister_agency": {"direct": "Direct"},
+    "barc_language": {"english": "ENGLISH", "punjabi": "PUNJABI"},
+    "barc_region": {"karanataka": "Karnataka", "karnataka": "Karnataka"},
 }
+CASE_INSENSITIVE_FILTERS = {"advertiser", "advertiser_group", "master_agency", "sister_agency"}
+
+
+def filter_label_sql(field, aliases):
+    # Both field and aliases come from FILTER_ALIASES, never from request parameters.
+    cases = " ".join(f"WHEN '{old}' THEN '{new}'" for old, new in aliases.items())
+    return f"CASE lower(trim(coalesce({field}, ''))) {cases} ELSE trim({field}) END"
+
+
+DIMENSION_SQL = {
+    "channel": "trim(channel)",
+    "advertiser": "trim(advertiser)",
+    "advertiser_group": "trim(advertiser_group)",
+    "con": "replace(con, '&amp;', '&')",
+    **{field: filter_label_sql(field, aliases) for field, aliases in FILTER_ALIASES.items()},
+}
+ZONE_SQL = DIMENSION_SQL["zone"]
 
 
 def bootstrap_admin(database, seed):
@@ -73,12 +87,15 @@ def filter_scope(params, skip=None):
             continue
         if len(options) > 300:
             abort(400, "Choose at most 300 values per filter.")
-        if name == "advertiser":
-            conditions.append("lower(trim(coalesce(advertiser, ''))) IN (SELECT lower(trim(unnest(?))))")
+        column = DIMENSION_SQL.get(name, name)
+        aliases = FILTER_ALIASES.get(name)
+        if aliases is not None:
+            options = [aliases.get(value.strip().lower(), value.strip()) for value in options]
+        if name in CASE_INSENSITIVE_FILTERS:
+            conditions.append(f"lower(coalesce({column}, '')) IN (SELECT lower(trim(unnest(?))))")
         elif name == "con":
-            conditions.append(f"coalesce({DIMENSION_SQL[name]}, '') IN (SELECT replace(unnest(?), '&amp;', '&'))")
+            conditions.append(f"coalesce({column}, '') IN (SELECT replace(unnest(?), '&amp;', '&'))")
         else:
-            column = DIMENSION_SQL.get(name, name)
             conditions.append(f"coalesce({column}, '') IN (SELECT unnest(?))")
         values.append(options)
     for name, operator in (("from", ">="), ("to", "<=")):
@@ -252,6 +269,7 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
     @auth.require_login
     def overview():
         return render_template("overview.html", dimensions=DIMENSIONS,
+                               filter_aliases=FILTER_ALIASES, case_insensitive_filters=CASE_INSENSITIVE_FILTERS,
                                csrf=session["csrf"])
 
     @app.get("/health")
@@ -404,15 +422,14 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
                 FROM scoped WHERE channel IS NOT NULL
                 GROUP BY channel ORDER BY seconds DESC NULLS LAST, channel
             """, [str(snapshot), *args, client]).fetchall()
-        active = [(channel, seconds) for channel, seconds in rows if seconds is not None]
-        total = sum(seconds for _, seconds in active)
-        india_tv = [seconds for channel, seconds in rows if channel.lower() == "india tv"]
-        india_tv_selected = any(channel.strip().lower() == "india tv" for channel in request.args.getlist("channel"))
-        return jsonify(channels=[{"name": channel, "seconds": seconds,
-                                  "share": seconds / total if total else None}
-                                 for channel, seconds in active],
-                       missed_india_tv=bool(active and (india_tv_selected or india_tv)
-                                            and not any(seconds is not None for seconds in india_tv)))
+        seconds_by_channel = {channel: seconds or 0 for channel, seconds in rows}
+        for channel in request.args.getlist("channel"):
+            if channel:
+                seconds_by_channel.setdefault(channel, 0)
+        total = sum(seconds_by_channel.values())
+        channels = sorted(seconds_by_channel.items(), key=lambda item: (-item[1], item[0].casefold(), item[0]))
+        return jsonify(channels=[{"name": channel, "seconds": seconds, "share": seconds / total if total else None}
+                                 for channel, seconds in channels])
 
     @app.get("/api/zones")
     @auth.require_login
@@ -449,6 +466,7 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
         zone = request.args.get("region", "").strip()
         if not zone or len(zone) > 200:
             return jsonify(error="Choose a zone."), 400
+        zone = FILTER_ALIASES["zone"].get(zone.lower(), zone)
         where, args = filter_scope(request.args)
         with duckdb.connect(config={"threads": 2}) as db:
             total, = db.execute(f"""
@@ -570,12 +588,13 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
         if not 0 <= offset <= 500000:
             abort(400)
         column = DIMENSION_SQL.get(field, field)
-        if field == "advertiser":
-            column = "trim(advertiser)"
         where += (" AND " if where else " WHERE ") + f"contains(lower(coalesce({column}, '')), lower(?))"
+        if field == "channel":
+            where += f" AND nullif({column}, '') IS NOT NULL"
         label_expression = f"coalesce({column}, '')"
-        selection = f"min({label_expression})" if field == "advertiser" else f"DISTINCT {label_expression}"
-        grouping = f"GROUP BY lower({label_expression})" if field == "advertiser" else ""
+        merge_case = field in CASE_INSENSITIVE_FILTERS
+        selection = f"min({label_expression})" if merge_case else f"DISTINCT {label_expression}"
+        grouping = f"GROUP BY lower({label_expression})" if merge_case else ""
         with duckdb.connect(config={"threads": 2}) as db:
             rows = db.execute(f"""
                 SELECT {selection} AS label
