@@ -49,10 +49,20 @@ button:hover, summary:hover, .button:hover { border-color: var(--accent); }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, .table-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .primary { background: linear-gradient(120deg, #713cbd, #5236aa); color: #fff; border-color: transparent; font-weight: 700; }
 .primary:hover { background: linear-gradient(120deg, #6030a8, #442a96); }
-#apply[data-pending] { background: linear-gradient(120deg, #206e4f, #146347); }
-#apply[data-pending]:hover { background: linear-gradient(120deg, #195b40, #104e39); }
-#apply:disabled, #applyDateRange:disabled { opacity: .55; cursor: default; }
-.filter-panel:has(#datePicker[open]) #apply { visibility: hidden; }
+#apply { background: linear-gradient(120deg, #206e4f, #146347); }
+#apply:hover { background: linear-gradient(120deg, #195b40, #104e39); }
+#apply:disabled { opacity: .55; cursor: default; }
+#resetFilters { background: var(--inset); color: var(--accent-strong); }
+.filter-panel:has(#datePicker[open]) :is(#apply, #resetFilters) { visibility: hidden; }
+.filter-reset-dialog {
+  width: min(24rem, calc(100% - 1.5rem)); padding: 1rem;
+  border: 1px solid var(--line); border-radius: 14px; color: var(--text); background: var(--panel);
+  box-shadow: 0 16px 45px #28193d30;
+}
+.filter-reset-dialog::backdrop { background: #2b1c4257; }
+.filter-reset-dialog h2 { font-size: 1.05rem; }
+.filter-reset-dialog p { margin-top: .45rem; color: var(--muted); font-size: .9rem; }
+.filter-reset-actions { display: flex; justify-content: flex-end; gap: .45rem; margin-top: 1rem; }
 .button { display: inline-flex; text-decoration: none; }
 [aria-disabled="true"] { opacity: .55; cursor: default; }
 .shell { width: min(100% - 3rem, 1500px); margin-inline: auto; }
@@ -337,13 +347,9 @@ details[data-placement="overlay"] .date-panel {
 input[type="checkbox"] { accent-color: var(--accent); margin: .17rem 0 0; }
 .filter-actions { display: flex; align-items: stretch; gap: .35rem; font-size: .85rem; font-weight: 700; }
 .notice { color: var(--warn); background: #fff7eb; border: 1px solid #efceaa; border-radius: 8px; padding: .7rem .9rem; margin: .7rem 0; font-size: .85rem; overflow-wrap: anywhere; }
-.header-report {
-  grid-column: 1/-1; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
-  gap: .25rem .8rem; padding-top: .4rem; border-top: 1px solid #e6def0;
-}
-.header-report .status { border: 0; padding: .15rem 0; background: transparent; }
-.filter-context { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .65rem; color: var(--muted); font-size: .8rem; }
-#filterPending { color: var(--accent-strong); font-weight: 650; }
+#filterPending { flex-basis: 100%; color: var(--accent-strong); font-size: .78rem; font-weight: 650; }
+#filterPending:empty { display: none; }
+.notice-retry { margin-inline-start: .5rem; padding: .28rem .55rem; }
 .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .7rem; margin-block: .85rem; }
 @media (min-width: 657px) {
   #overviewMetrics:has(#currentLiveVideosMetric[hidden]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -633,6 +639,10 @@ html:has(.video-detail:modal) { overflow: hidden; }
   .video-detail-toolbar, .video-detail-header, .video-detail-body { padding-inline: .7rem; }
   .video-detail:modal .video-chart-frame { height: clamp(7rem, 33dvh, 21rem); }
 }
+@media (max-width: 345px) {
+  .topbar .brand-veto { width: 2.5rem; }
+  .topbar .brand-youtube { width: 4.25rem; }
+}
 @media (max-width: 550px) and (max-height: 580px) {
   .video-detail-header { padding-block: .5rem; }
   .video-detail-body { padding-top: .55rem; }
@@ -644,7 +654,12 @@ html:has(.video-detail:modal) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .video-detail[open] { animation: none; }
 }
-footer { padding: .95rem 0 1.4rem; line-height: 1.5; }
+.report-footer { margin-top: .65rem; padding: .45rem 0 1rem; border-top: 1px solid var(--line); line-height: 1.5; }
+.report-meta { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .15rem .75rem; }
+.report-meta #reportSelection { overflow-wrap: anywhere; }
+.report-meta #reportSelection:empty { display: none; }
+.report-meta .status { margin-inline-start: auto; border: 0; padding: 0; background: transparent; font-size: inherit; }
+.report-footer p { margin-top: .28rem; }
 .insight-panel { margin-top: .65rem; }
 .insight-panel .section-head { border-bottom: 1px solid var(--line); }
 .insight-panel h3, .insight-panel h4 { margin: 0; overflow-wrap: anywhere; }
@@ -680,8 +695,6 @@ footer { padding: .95rem 0 1.4rem; line-height: 1.5; }
   .filter-panel summary, .filter-actions button { height: var(--header-control-height); }
   .filter-panel summary { gap: .35rem; padding-inline: .45rem; }
   .filter-actions button { padding-inline: .55rem; }
-  .header-report { gap: .15rem .6rem; padding-top: .2rem; }
-  .filter-context, .header-report .status { font-size: .75rem; }
 }
 @media (max-width: 860px) {
   .filter-actions #todayShortcut { display: none; }
@@ -691,7 +704,7 @@ footer { padding: .95rem 0 1.4rem; line-height: 1.5; }
   .topbar-inner { --header-control-height: 2.375rem; }
 }
 @media (max-width: 760px) {
-  .topbar-inner { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: var(--header-control-height) auto auto; }
+  .topbar-inner { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: var(--header-control-height) auto; }
   .topbar-inner > .brand { grid-area: 1 / 1; position: relative; z-index: 1; }
   .header-menu { grid-column: 2; }
   .topbar-inner > .filter-panel {
@@ -700,7 +713,6 @@ footer { padding: .95rem 0 1.4rem; line-height: 1.5; }
   }
   .date-filter, .channel-filter { grid-row: 2; }
   .filter-actions { grid-column: 1/-1; grid-row: 1; justify-self: end; margin-inline-end: calc(var(--header-control-height) + .45rem); }
-  .header-report { grid-row: 3; }
 }
 @media (max-width: 550px) {
   .shell { width: calc(100% - 1.25rem); }
@@ -711,8 +723,6 @@ footer { padding: .95rem 0 1.4rem; line-height: 1.5; }
   .topbar .brand-divider { height: 1rem; margin-inline-start: .35rem; }
   .filter-actions { gap: .25rem; }
   .filter-actions button { padding-inline: .45rem; }
-  .filter-context:has(#filterPending:empty) { display: none; }
-  .header-report .status { margin-inline-start: auto; }
   .sample-time span { display: block; }
   th, td { padding: .55rem .47rem; }
 }

@@ -11,6 +11,19 @@
     <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button name="operation" value="refresh"{% if refreshing %} disabled{% endif %}>Refresh from workbook</button></form>
   </section>
   <section class="card">
+    <h2>Government FCT rate card</h2>
+    <p>{{ '{:,} approved rates loaded'.format(rate_count) if rate_count else 'No approved rates loaded.' }}</p>
+    <p>Use approved INR rates per 10 seconds for each channel, month and government group. Include the finance reference for each rate.</p>
+    <form method="post" enctype="multipart/form-data" class="stack">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Rate-card CSV <input type="file" name="rate_card" accept=".csv,text/csv" required></label>
+      <div class="actions">
+        <button name="operation" value="upload_fct_rates">Upload approved rates</button>
+        <a href="{{ url_for('fct_rate_template') }}">Download CSV template</a>
+      </div>
+    </form>
+  </section>
+  <section class="card">
     <h2>Manage access</h2>
     <form method="post" class="stack">
       <input type="hidden" name="csrf" value="{{ csrf }}">

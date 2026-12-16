@@ -124,10 +124,10 @@ input {
 .error {
   margin: 0 0 16px;
   padding: 10px 12px;
-  border: 1px solid #e8b7ad;
+  border: 1px solid #d9b88c;
   border-radius: 8px;
   color: #85271d;
-  background: #fff2ee;
+  background: #fff4e4;
   line-height: 1.4;
 }
 @media (max-width: 1536px), (max-height: 820px) and (max-width: 1750px) {

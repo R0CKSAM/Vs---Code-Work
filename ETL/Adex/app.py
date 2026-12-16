@@ -5,6 +5,7 @@ import importlib.util
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from gzip import compress
+from io import BytesIO
 from pathlib import Path
 import re
 import secrets
@@ -16,10 +17,16 @@ from time import time
 import duckdb
 from flask import Flask, abort, g, jsonify, redirect, render_template, request, send_file, session, url_for
 from waitress import serve
+from werkzeug.datastructures import MultiDict
 from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from government_fct import CENTRAL_ADVERTISERS, GOVERNMENT_SCOPES, RATE_FIELDS, RATE_SCHEMA, STATE_ADVERTISERS, parse_rate_card
 from import_data import FIELDS, LABELS, LOOKUP_DIMENSIONS, ROOT, SNAPSHOT, WORKBOOK
+from overview_summary import summarize_overview
+from sales_analysis import sales_analysis as aggregate_sales_analysis
+from sales_growth import GROUP_FIELDS, advertiser_overlap, growth_report, monthly_buying
+from sales_opportunities import DEFAULT_CHANNEL, DECK_CHANNELS, DECK_FROM, DECK_TO, build_opportunities
 
 YT_ROOT = ROOT.parent / "Yt Dash"
 sys.path.insert(0, str(YT_ROOT))
@@ -107,7 +114,52 @@ def filter_scope(params, skip=None):
             values.append(month + "-01")
     if params.get("from") and params.get("to") and params["from"] > params["to"]:
         abort(400, "The start month must come before the end month.")
+    report_year = params.get("report_year")
+    if report_year:
+        if not re.fullmatch(r"[1-9][0-9]{3}", report_year):
+            abort(400, "Invalid report year.")
+        conditions.append("report_month BETWEEN CAST(? AS DATE) AND CAST(? AS DATE)")
+        values.extend((report_year + "-01-01", report_year + "-12-01"))
     return (" WHERE " + " AND ".join(conditions) if conditions else ""), values
+
+
+def aligned_year_scope(db, snapshot, params):
+    period_fields = (*PERIOD_FILTERS, "from", "to")
+    period_params = MultiDict((field, value) for field in period_fields for value in params.getlist(field))
+    period_where, period_args = filter_scope(period_params)
+    anchor_match = period_where.removeprefix(" WHERE ") or "TRUE"
+    tagged = any(period_params.getlist(field) for field in PERIOD_FILTERS)
+    available = db.execute(f"""
+        SELECT report_month, bool_or({anchor_match}) AS selected
+        FROM read_parquet(?) WHERE report_month IS NOT NULL
+        GROUP BY report_month ORDER BY report_month
+    """, [*period_args, str(snapshot)]).fetchall()
+    selected = [month for month, matches in available if matches]
+    if not selected:
+        return " WHERE FALSE", [], {}
+
+    latest = selected[-1]
+    start = period_params.get("from", "")
+    first_month = int(start[5:]) if start and int(start[:4]) == latest.year else 1
+    months = [month.month for month in selected if month.year == latest.year] if tagged else list(range(first_month, latest.month + 1))
+    coverage = {}
+    for month, matches in available:
+        if month.year <= latest.year and month.month in months and (month.year != latest.year or not tagged or matches):
+            coverage[month.year] = coverage.get(month.year, 0) + 1
+    periods = {year: {"from": f"{year}-{months[0]:02d}", "to": f"{year}-{months[-1]:02d}",
+                      "expected": len(months), "covered": covered}
+               for year, covered in coverage.items()}
+
+    dimensions = params.copy()
+    for field in period_fields:
+        dimensions.poplist(field)
+    where, args = filter_scope(dimensions)
+    where += (" AND " if where else " WHERE ") + "year(report_month) <= ? AND month(report_month) IN (SELECT unnest(?))"
+    args.extend((latest.year, months))
+    if tagged:
+        where += f" AND (year(report_month) <> ? OR {anchor_match})"
+        args.extend((latest.year, *period_args))
+    return where, args, periods
 
 
 def compressed_json(**payload):
@@ -120,38 +172,15 @@ def compressed_json(**payload):
     return response
 
 
-def comparison_windows(params):
-    explicit = params.getlist("period")
-    if explicit:
-        if len(explicit) > 5 or len(set(explicit)) != len(explicit):
-            raise ValueError("Choose up to five different periods.")
-        ranges = []
-        for key in explicit:
-            start, _, end = key.partition(":")
-            ranges.append((key, start, end))
-    else:
-        start, end = params.get("from", ""), params.get("to", "")
-        if not MONTH.fullmatch(start) or not MONTH.fullmatch(end):
-            raise ValueError("Choose a valid month range to compare.")
-        base, through = int(start[:4]), int(end[:4])
-        years = params.getlist("year")
-        if any(not re.fullmatch(r"[0-9]{4}", year) or not 1900 <= int(year) < base for year in years):
-            raise ValueError("Comparison years must precede the selected period.")
-        years = [base, *sorted({int(year) for year in years}, reverse=True)]
-        if len(years) > 5:
-            raise ValueError("Choose up to four historical years.")
-        ranges = [(year, f"{year:04d}{start[4:]}", f"{year + through - base:04d}{end[4:]}") for year in years]
-    windows = []
-    for key, start, end in ranges:
-        if not MONTH.fullmatch(start) or not MONTH.fullmatch(end) or start > end or int(start[:4]) < 1900:
-            raise ValueError("Choose a valid start and end month for every period.")
-        begin = datetime.fromisoformat(start + "-01").date()
-        finish = datetime.fromisoformat(end + "-01").date()
-        length = (finish.year - begin.year) * 12 + finish.month - begin.month + 1
-        if length > 36:
-            raise ValueError("Each comparison period can contain up to 36 months.")
-        windows.append((key, begin, finish, length))
-    return sorted(windows, key=lambda window: (window[1], window[2]))
+def parse_month_window(start, end):
+    if not MONTH.fullmatch(start) or not MONTH.fullmatch(end) or start > end or int(start[:4]) < 1900:
+        raise ValueError("Choose a valid start and end month for every period.")
+    begin = datetime.fromisoformat(start + "-01").date()
+    finish = datetime.fromisoformat(end + "-01").date()
+    length = (finish.year - begin.year) * 12 + finish.month - begin.month + 1
+    if length > 36:
+        raise ValueError("Each comparison period can contain up to 36 months.")
+    return begin, length
 
 
 def months_in_window(begin, length):
@@ -164,6 +193,8 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
     directory = Path(directory)
     snapshot = Path(snapshot)
     database, secret = auth.initialize(directory)
+    with closing(auth.connect(database)) as db, db:
+        db.execute(RATE_SCHEMA)
     if seed is not None:
         bootstrap_admin(database, seed)
     app = Flask(__name__)
@@ -270,7 +301,14 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
     def overview():
         return render_template("overview.html", dimensions=DIMENSIONS,
                                filter_aliases=FILTER_ALIASES, case_insensitive_filters=CASE_INSENSITIVE_FILTERS,
+                               default_channels=DECK_CHANNELS,
                                csrf=session["csrf"])
+
+    @app.get("/assets/overview-chart.js")
+    @auth.require_login
+    def overview_chart_library():
+        return send_file(ROOT.parent / "Yt Dash" / "static" / "vendor" / "echarts-6.1.0.simple.min.js",
+                         mimetype="text/javascript")
 
     @app.get("/health")
     def health():
@@ -286,58 +324,183 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
     def months():
         if not snapshot.is_file():
             return jsonify(months=[])
+        where, args = filter_scope(request.args)
+        where += (" AND " if where else " WHERE ") + "report_month IS NOT NULL"
+        if request.args.get("coverage") in {"channel", "advertiser"}:
+            where += " AND nullif(trim(channel), '') IS NOT NULL"
+        if request.args.get("coverage") == "advertiser":
+            where += f" AND {CLIENT_SQL} IS NOT NULL"
         with duckdb.connect(config={"threads": 2}) as db:
-            available = db.execute("""
+            available = db.execute(f"""
                 SELECT DISTINCT strftime(report_month, '%Y-%m')
-                FROM read_parquet(?) WHERE report_month IS NOT NULL ORDER BY 1
-            """, [str(snapshot)]).fetchall()
+                FROM read_parquet(?) {where} ORDER BY 1
+            """, [str(snapshot), *args]).fetchall()
         return jsonify(months=[month for (month,) in available])
-
-    @app.get("/api/compare-period")
-    @auth.require_login
-    def compare_period():
-        if not snapshot.is_file():
-            return jsonify(month=None)
-        params = request.args.copy()
-        for field in list(params):
-            if field not in (*PERIOD_FILTERS, "from", "to"):
-                params.poplist(field)
-        where, args = filter_scope(params)
-        with duckdb.connect(config={"threads": 2}) as db:
-            first, last = db.execute(
-                "SELECT strftime(min(report_month), '%Y-%m'), strftime(max(report_month), '%Y-%m') FROM read_parquet(?)" + where,
-                [str(snapshot), *args],
-            ).fetchone()
-        return jsonify(first=first, last=last)
 
     @app.get("/api/report")
     @auth.require_login
     def report():
+        return overview_data(advertiser=False, yearly=False, insights=request.args.get("insights") == "1")
+
+    @app.get("/api/advertisers")
+    @auth.require_login
+    def advertisers():
+        return overview_data(advertiser=True, yearly=False)
+
+    @app.get("/api/yearly-overview")
+    @auth.require_login
+    def yearly_overview():
+        return overview_data(advertiser=request.args.get("by") == "advertiser", yearly=True)
+
+    def overview_data(advertiser, yearly, insights=False):
         if not snapshot.is_file():
             return jsonify(error="The first workbook import is still pending."), 503
         revision_id = str(snapshot.stat().st_mtime_ns)
-        where, args = filter_scope(request.args)
-        where += (" AND " if where else " WHERE ") + "nullif(trim(channel), '') IS NOT NULL"
+        report_year = "year(report_month)" if yearly else "NULL::BIGINT"
         with duckdb.connect(config={"threads": 2}) as db:
-            rows = db.execute(f"""
-                WITH scoped AS (
-                    SELECT trim(channel) AS channel, airtime, report_month,
-                           {CLIENT_SQL} AS client
-                    FROM read_parquet(?) {where}
-                )
-                SELECT grouping(channel) AS market, channel, coalesce(sum(airtime), 0),
-                       count(DISTINCT client), count(*), strftime(max(report_month), '%Y-%m')
-                FROM scoped GROUP BY GROUPING SETS ((), (channel))
-                ORDER BY market DESC, 3 DESC, lower(channel), channel
-            """, [str(snapshot), *args]).fetchall()
-        _, _, market_seconds, market_clients, records, through = rows[0]
-        channels = [{
-            "channel": channel, "fct_seconds": seconds,
-            "fct_share": 100 * seconds / market_seconds if market_seconds else None,
-            "clients": clients, "missed": market_clients - clients,
-        } for _, channel, seconds, clients, _, _ in rows[1:]]
-        return compressed_json(market_seconds=market_seconds, market_clients=market_clients,
-                               records=records, through=through, channels=channels, revision=revision_id)
+            if yearly:
+                where, args, periods = aligned_year_scope(db, snapshot, request.args)
+            else:
+                where, args = filter_scope(request.args)
+            where += (" AND " if where else " WHERE ") + "nullif(trim(channel), '') IS NOT NULL"
+            if advertiser:
+                where += f" AND {CLIENT_SQL} IS NOT NULL"
+            scoped = f"""
+                SELECT {report_year} AS report_year, trim(channel) AS channel, airtime,
+                       report_month, {CLIENT_SQL} AS client, trim(advertiser) AS label
+                FROM read_parquet(?) {where}
+            """
+            if advertiser:
+                rows = db.execute(f"""
+                    WITH scoped AS ({scoped}), by_channel AS (
+                        SELECT report_year, client, channel, min(label) AS label, coalesce(sum(airtime), 0) AS seconds,
+                               count(*) AS records, min(report_month) AS first_month, max(report_month) AS last_month
+                        FROM scoped GROUP BY report_year, client, channel
+                    )
+                    SELECT report_year, client, min(label), sum(seconds), count(*),
+                           first(channel ORDER BY seconds DESC, channel), sum(records),
+                           strftime(min(first_month), '%Y-%m'), strftime(max(last_month), '%Y-%m')
+                    FROM by_channel GROUP BY report_year, client
+                    ORDER BY report_year, 4 DESC, client
+                """, [str(snapshot), *args]).fetchall()
+            else:
+                rows = db.execute(f"""
+                    WITH scoped AS ({scoped})
+                    SELECT report_year, grouping(channel) AS market, channel, coalesce(sum(airtime), 0),
+                           count(DISTINCT client), count(*), strftime(min(report_month), '%Y-%m'),
+                           strftime(max(report_month), '%Y-%m')
+                    FROM scoped GROUP BY GROUPING SETS ((report_year), (report_year, channel))
+                    ORDER BY report_year, market DESC, 4 DESC, lower(channel), channel
+                """, [str(snapshot), *args]).fetchall()
+        reports = {}
+        entity = "advertisers" if advertiser else "channels"
+        if advertiser:
+            for year, key, name, seconds, channels, top_channel, records, first, through in rows:
+                data = reports.setdefault(year, {"market_seconds": 0, "market_clients": 0, "records": 0,
+                                                 "first": first, "through": through, entity: []})
+                data["market_seconds"] += seconds
+                data["market_clients"] += 1
+                data["records"] += records
+                if first and (not data["first"] or first < data["first"]):
+                    data["first"] = first
+                if through and (not data["through"] or through > data["through"]):
+                    data["through"] = through
+                data[entity].append({"key": key, "advertiser": name, "fct_seconds": seconds,
+                                     "channels_reached": channels, "top_channel": top_channel})
+        else:
+            for year, market, channel, seconds, clients, records, first, through in rows:
+                if market:
+                    reports[year] = {"market_seconds": seconds, "market_clients": clients, "records": records,
+                                     "first": first, "through": through, entity: []}
+                else:
+                    data = reports[year]
+                    data[entity].append({"channel": channel, "fct_seconds": seconds, "clients": clients,
+                                         "missed": data["market_clients"] - clients})
+        for data in reports.values():
+            total = data["market_seconds"]
+            for row in data[entity]:
+                row["fct_share"] = 100 * row["fct_seconds"] / total if total else None
+        if yearly:
+            row_key = "key" if advertiser else "channel"
+            for year, data in reports.items():
+                period = periods[year]
+                previous_period = periods.get(year - 1)
+                prior_seconds = {}
+                if (previous_period and period["covered"] == period["expected"]
+                        and previous_period["covered"] == previous_period["expected"]):
+                    prior_seconds = {row[row_key]: row["fct_seconds"]
+                                     for row in reports.get(year - 1, {}).get(entity, [])}
+                for row in data[entity]:
+                    prior = prior_seconds.get(row[row_key], 0)
+                    row["fct_growth"] = (row["fct_seconds"] - prior) / prior if prior > 0 else None
+            return compressed_json(years=[{"year": year, **periods[year], **data} for year, data in reports.items()], revision=revision_id)
+        data = reports.get(None, {"market_seconds": 0, "market_clients": 0, "records": 0, "through": None, entity: []})
+        data.pop("first", None)
+        if insights:
+            with duckdb.connect(config={"threads": 2}) as db:
+                data["insights"] = overview_insights(db, str(snapshot), request.args, data["channels"])
+        return compressed_json(**data, revision=revision_id)
+
+    def overview_insights(db, path, params, rankings):
+        period_fields = (*PERIOD_FILTERS, "from", "to", "report_year")
+        scope = MultiDict((field, value) for field in period_fields for value in params.getlist(field))
+        period_where, period_args = filter_scope(scope)
+        available = db.execute(f"""
+            SELECT report_month, bool_or({period_where.removeprefix(" WHERE ") or "TRUE"})
+            FROM read_parquet(?) WHERE report_month IS NOT NULL GROUP BY report_month ORDER BY report_month
+        """, [*period_args, path]).fetchall()
+        months = [month for month, included in available if included]
+        if months and not any(scope.getlist(field) for field in PERIOD_FILTERS):
+            first, last = months[0], months[-1]
+            months = months_in_window(first, (last.year - first.year) * 12 + last.month - first.month + 1)
+        latest_year = months[-1].year if months else None
+        prior_months = [month.replace(year=month.year - 1) for month in months if month.year == latest_year]
+        periods = [("current", month) for month in months] + [("prior", month) for month in prior_months]
+        filters = params.copy()
+        for field in period_fields:
+            filters.poplist(field)
+        where, args = filter_scope(filters)
+        where += (" AND " if where else " WHERE ") + "nullif(trim(channel), '') IS NOT NULL"
+        current_where, current_args = filter_scope(params)
+        current_where += (" AND " if current_where else " WHERE ") + "nullif(trim(channel), '') IS NOT NULL"
+        monthly = db.execute(f"""
+            WITH periods AS (SELECT unnest(?::VARCHAR[]) AS period, unnest(?::DATE[]) AS month)
+            SELECT p.period, report_month, trim(channel), sum(airtime)
+            FROM read_parquet(?) JOIN periods p ON p.month = report_month {where}
+            AND (p.period = 'prior' OR ({period_where.removeprefix(" WHERE ") or "TRUE"}))
+            GROUP BY p.period, report_month, trim(channel)
+        """, [[period for period, _ in periods], [month for _, month in periods], path, *args, *period_args]).fetchall()
+        selected = list(dict.fromkeys(params.getlist("channel")))
+        coverage_channels = list(dict.fromkeys([DEFAULT_CHANNEL, *selected, *[row["channel"] for row in rankings[:5]]]))
+        covered = set(db.execute("""
+            SELECT DISTINCT trim(channel), report_month FROM read_parquet(?)
+            WHERE trim(channel) IN (SELECT unnest(?)) AND report_month IN (SELECT unnest(?::DATE[]))
+        """, [path, coverage_channels, sorted({month for _, month in periods})]).fetchall())
+        if not selected:
+            covered.update((None, month) for month, _ in available)
+        buyers = db.execute(f"""
+            WITH buyers AS (
+                SELECT {CLIENT_SQL} AS client, min(trim(advertiser)) AS name,
+                       coalesce(sum(airtime) FILTER (WHERE trim(channel) = ?), 0) AS focus,
+                       coalesce(sum(airtime) FILTER (WHERE trim(channel) <> ?), 0) AS peer
+                FROM read_parquet(?) {current_where} AND {CLIENT_SQL} IS NOT NULL
+                GROUP BY client
+            )
+            SELECT 'top', client, name, focus, peer FROM (
+                SELECT * FROM buyers WHERE focus + peer > 0 ORDER BY focus + peer DESC, client LIMIT 8
+            )
+            UNION ALL
+            SELECT 'missed', client, name, focus, peer FROM (
+                SELECT * FROM buyers WHERE focus = 0 AND peer > 0 ORDER BY peer DESC, client LIMIT 8
+            )
+        """, [DEFAULT_CHANNEL, DEFAULT_CHANNEL, path, *current_args]).fetchall()
+        advertisers = {"top": [], "missed": []}
+        for group, key, name, own, peers in buyers:
+            advertisers[group].append({"key": key, "name": name, "focus": own, "peers": peers})
+        for rows in advertisers.values():
+            rows.sort(key=lambda row: (-(row["focus"] + row["peers"]), row["key"]))
+        return summarize_overview(months, prior_months, latest_year, monthly, covered, selected,
+                                  rankings, advertisers, DEFAULT_CHANNEL)
 
     @app.get("/api/channel-clients")
     @auth.require_login
@@ -345,9 +508,12 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
         if not snapshot.is_file():
             return jsonify(error="The first workbook import is still pending."), 503
         revision_id = str(snapshot.stat().st_mtime_ns)
-        where, args = filter_scope(request.args)
-        where += (" AND " if where else " WHERE ") + "nullif(trim(channel), '') IS NOT NULL"
         with duckdb.connect(config={"threads": 2}) as db:
+            if request.args.get("report_year"):
+                where, args, _ = aligned_year_scope(db, snapshot, request.args)
+            else:
+                where, args = filter_scope(request.args)
+            where += (" AND " if where else " WHERE ") + "nullif(trim(channel), '') IS NOT NULL"
             rows = db.execute(f"""
                 WITH scoped AS (
                     SELECT {CLIENT_SQL} AS client, trim(advertiser) AS label,
@@ -369,39 +535,413 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
                                clients=[{"name": name, "by_channel": by_channel, "total": total}
                                         for _, name, by_channel, total in rows[1:]])
 
-    @app.get("/api/advertisers")
+    @app.get("/api/sales-opportunities")
     @auth.require_login
-    def advertisers():
+    def sales_opportunities():
         if not snapshot.is_file():
             return jsonify(error="The first workbook import is still pending."), 503
         revision_id = str(snapshot.stat().st_mtime_ns)
-        where, args = filter_scope(request.args)
+        params = request.args.copy()
+        selected_channels = list(dict.fromkeys(params.poplist("channel")))
+        custom_peers = list(dict.fromkeys(params.poplist("sales_peer")))
+        if max(len(selected_channels), len(custom_peers)) > 300:
+            abort(400, "Choose at most 300 values per filter.")
+        requested_focus = params.get("focus", "").strip()
+        mode = params.get("sales_mode", "")
+        peer_source = params.get("sales_peer_source", "dashboard")
+        reference = params.get("sales_reference", "yoy")
+        if (mode not in {"", "single", "compare", "deck"} or peer_source not in {"dashboard", "custom"}
+                or reference not in {"yoy", "previous", "custom", "none"}):
+            return jsonify(error="Choose a valid Opportunities view."), 400
+        if not mode:
+            mode = "compare" if len(selected_channels) > 1 else "single"
+        deck_channels = mode == "deck"
+        period_params = request.args.copy()
+        for field in list(period_params):
+            if field not in (*PERIOD_FILTERS, "from", "to"):
+                period_params.poplist(field)
+            else:
+                params.poplist(field)
+        local_start, local_end = params.get("sales_from", ""), params.get("sales_to", "")
+        if bool(local_start) != bool(local_end):
+            return jsonify(error="Select both months for the Opportunities reporting period."), 400
+        if local_start:
+            period_params.setlist("from", [local_start])
+            period_params.setlist("to", [local_end])
+        where, args = filter_scope(params)
+        month_where, month_args = filter_scope(period_params)
+        tagged_period = any(period_params.getlist(field) for field in PERIOD_FILTERS)
+        deck_dates = not period_params or (not tagged_period and (period_params.get("from"), period_params.get("to")) == (DECK_FROM, DECK_TO))
+        exclude_combine = deck_channels and deck_dates and reference == "yoy" and not (params.getlist("master_agency") or params.getlist("sister_agency"))
+        current_scope = month_where.removeprefix(" WHERE ") if tagged_period else "TRUE"
+        agency = DIMENSION_SQL["master_agency"]
+        combine_clause = f"AND lower(coalesce({agency}, '')) <> 'combine advertising'" if exclude_combine else ""
+        path = str(snapshot)
         with duckdb.connect(config={"threads": 2}) as db:
+            focus_choices = [channel for (channel,) in db.execute(
+                """SELECT DISTINCT trim(channel) AS name FROM read_parquet(?)
+                WHERE nullif(trim(channel), '') IS NOT NULL ORDER BY lower(name), name""", [path]
+            ).fetchall()]
+            if not focus_choices:
+                return jsonify(error="No channels are available in the workbook."), 400
+            key_channel = None
+            if not deck_channels and params.getlist("con"):
+                key_where, key_args = filter_scope(MultiDict(("con", key) for key in params.getlist("con")))
+                key_channels = db.execute(
+                    "SELECT DISTINCT trim(channel) FROM read_parquet(?)" + key_where
+                    + " AND nullif(trim(channel), '') IS NOT NULL LIMIT 2",
+                    [path, *key_args],
+                ).fetchall()
+                if len(key_channels) == 1:
+                    key_channel = key_channels[0][0]
+            default_focus = DEFAULT_CHANNEL
+            if not deck_channels:
+                default_focus = selected_channels[0] if selected_channels else key_channel or DEFAULT_CHANNEL
+            if default_focus not in focus_choices:
+                default_focus = focus_choices[0]
+            focus = requested_focus if requested_focus in focus_choices else default_focus
+            peer_sets = {"dashboard": selected_channels, "custom": custom_peers}
+            candidates = DECK_CHANNELS if deck_channels else peer_sets[peer_source] if mode == "compare" else []
+            peers = [channel for channel in candidates if channel != focus]
+            scope_channels = [focus, *peers]
+            start, end = period_params.get("from"), period_params.get("to")
+            eligible = None
+            if deck_channels and not period_params:
+                start, end = DECK_FROM, DECK_TO
+            elif tagged_period or not start or not end:
+                eligible = [month for (month,) in db.execute(
+                    "SELECT DISTINCT report_month FROM read_parquet(?)" + month_where
+                    + (" AND " if month_where else " WHERE ") + "report_month IS NOT NULL ORDER BY 1",
+                    [path, *month_args],
+                ).fetchall()]
+                if not eligible:
+                    return jsonify(error="No workbook months match these period filters."), 400
+                if not tagged_period and not start and not end:
+                    start = eligible[-1].isoformat()[:7]
+                else:
+                    start = start or eligible[0].isoformat()[:7]
+                end = end or eligible[-1].isoformat()[:7]
+            try:
+                begin, length = parse_month_window(start, end)
+                if reference == "custom":
+                    reference_begin, reference_length = parse_month_window(
+                        params.get("reference_from", ""), params.get("reference_to", "")
+                    )
+            except ValueError as error:
+                return jsonify(error=str(error)), 400
+            current = eligible if tagged_period else months_in_window(begin, length)
+            if reference == "custom":
+                previous = months_in_window(reference_begin, reference_length)
+            elif reference == "previous":
+                offset = current[0].year * 12 + current[0].month - 1 - len(current)
+                previous = months_in_window(datetime(offset // 12, offset % 12 + 1, 1).date(), len(current))
+            elif reference == "yoy":
+                previous = [month.replace(year=month.year - 1) for month in current]
+            else:
+                previous = []
+            all_months = sorted(set(current + previous))
+            covered = set(db.execute("""
+                SELECT DISTINCT trim(channel), report_month FROM read_parquet(?)
+                WHERE trim(channel) IN (SELECT unnest(?)) AND report_month IN (SELECT unnest(?::DATE[]))
+            """, [path, scope_channels, all_months]).fetchall())
+            missing = [{"channel": channel, "month": month.isoformat()[:7]}
+                       for channel in scope_channels for month in all_months if (channel, month) not in covered]
+            complete_current = {channel for channel in scope_channels if all((channel, month) in covered for month in current)}
+            excluded_peers = [channel for channel in peers if channel not in complete_current or focus not in complete_current]
+            reporting_channels = [focus, *(channel for channel in peers if channel not in excluded_peers)]
+            compare_peers = len(reporting_channels) > 1
+            trend_available = bool(previous) and all((channel, month) in covered for channel in reporting_channels for month in all_months)
+            scope = {"channels": reporting_channels, "current": [month.isoformat()[:7] for month in current],
+                     "prior": [month.isoformat()[:7] for month in previous], "missing": missing,
+                     "focus": focus, "focus_choices": focus_choices, "requested_mode": mode,
+                     "compare_peers": compare_peers, "trend_available": trend_available, "excluded_peers": excluded_peers,
+                     "reference": reference, "peer_source": peer_source, "requested_peers": peers,
+                     "normalized_change": trend_available and len(current) != len(previous), "local_dates": bool(local_start),
+                     "current_months_available": sum((focus, month) in covered for month in current),
+                     "deck_channels": deck_channels, "combine_excluded": exclude_combine,
+                     "channel_key_conflict": key_channel if selected_channels and key_channel not in selected_channels else None}
             rows = db.execute(f"""
                 WITH scoped AS (
-                    SELECT {CLIENT_SQL} AS client, trim(advertiser) AS label,
-                           nullif(trim(channel),'') AS channel, airtime, report_month
-                    FROM read_parquet(?) {where}
+                    SELECT {ZONE_SQL} AS zone, {agency} AS agency, {CLIENT_SQL} AS client,
+                           trim(advertiser) AS label, trim(channel) AS channel, airtime, report_month,
+                           ({current_scope}) AS in_current_scope
+                    FROM read_parquet(?) {where} {"AND" if where else "WHERE"} trim(channel) IN (SELECT unnest(?))
+                    {combine_clause} AND report_month IN (SELECT unnest(?::DATE[]))
+                ), named AS (
+                    SELECT *, CASE WHEN lower(coalesce(agency, '')) IN ('', 'na', 'n.a', 'n/a', '#n/a', 'unknown', 'null', '-')
+                                   THEN 'Unassigned' ELSE agency END AS agency_label
+                    FROM scoped
                 ), by_channel AS (
-                    SELECT client, channel, min(label) AS label, sum(airtime) AS seconds,
-                           count(*) AS records, max(report_month) AS through
-                    FROM scoped WHERE client IS NOT NULL AND channel IS NOT NULL
-                    GROUP BY client, channel
+                    SELECT zone, lower(agency_label) AS agency_key, min(agency_label) AS agency_name,
+                           client, min(label) AS client_name, channel,
+                           coalesce(sum(airtime) FILTER (WHERE in_current_scope AND report_month IN (SELECT unnest(?::DATE[]))), 0) AS current_fct,
+                           coalesce(sum(airtime) FILTER (WHERE report_month IN (SELECT unnest(?::DATE[]))), 0) AS prior_fct
+                    FROM named GROUP BY zone, lower(agency_label), client, channel
                 )
-                SELECT client, min(label), sum(seconds), count(*),
-                       first(channel ORDER BY seconds DESC, channel), sum(records),
-                       strftime(max(through), '%Y-%m')
-                FROM by_channel GROUP BY client ORDER BY 3 DESC, client
-            """, [str(snapshot), *args]).fetchall()
-        market_seconds = sum(row[2] for row in rows)
-        return compressed_json(market_seconds=market_seconds, market_clients=len(rows),
-                       records=sum(row[5] for row in rows),
-                       through=max((row[6] for row in rows), default=None), revision=revision_id,
-                       advertisers=[{
-                           "key": key, "advertiser": name, "fct_seconds": seconds,
-                           "fct_share": 100 * seconds / market_seconds if market_seconds else None,
-                           "channels_reached": channels, "top_channel": top_channel,
-                       } for key, name, seconds, channels, top_channel, _, _ in rows])
+                SELECT zone, min(agency_name) OVER (PARTITION BY agency_key), client, client_name, channel, current_fct, prior_fct
+                FROM by_channel
+            """, [*(month_args if tagged_period else []), path, *args, reporting_channels, all_months, current, previous]).fetchall()
+        summary, opportunities = build_opportunities(rows, focus, compare_peers, trend_available, (len(current), len(previous)))
+        return compressed_json(scope=scope, summary=summary, opportunities=opportunities, revision=revision_id)
+
+    @app.get("/api/sales-analysis")
+    @auth.require_login
+    def sales_analysis():
+        if not snapshot.is_file():
+            return jsonify(error="The first workbook import is still pending."), 503
+        params = request.args.copy()
+        government = params.get("government", "all")
+        if government not in GOVERNMENT_SCOPES:
+            abort(400, "Choose a valid government advertiser group.")
+        government_where = {
+            "all": "TRUE", "mapped": "named.government_scope IN ('central', 'state')",
+            "central": "named.government_scope = 'central'", "state": "named.government_scope = 'state'",
+            "review": "named.government_scope = 'review'",
+        }[government]
+        classification = "NULL::VARCHAR"
+        government_args = []
+        if government != "all":
+            classification = """CASE
+                WHEN lower(trim(advertiser)) IN (SELECT unnest(?::VARCHAR[])) THEN 'central'
+                WHEN lower(trim(advertiser)) IN (SELECT unnest(?::VARCHAR[])) THEN 'state'
+                WHEN lower(trim(client_type)) = 'govt' THEN 'review'
+            END"""
+            government_args = [list(CENTRAL_ADVERTISERS), list(STATE_ADVERTISERS)]
+        price_scope = government in {"mapped", "central", "state"}
+        channels = list(dict.fromkeys(channel.strip() for channel in params.poplist("channel") if channel.strip()))
+        if len(channels) > 300:
+            abort(400, "Choose at most 300 channels.")
+        default_channels = not channels
+        channels = channels or list(DECK_CHANNELS)
+        focus = params.get("focus")
+        if focus not in channels:
+            focus = DEFAULT_CHANNEL if DEFAULT_CHANNEL in channels else channels[0]
+        benchmark = params.get("benchmark")
+        if benchmark not in channels or benchmark == focus:
+            benchmark = None
+        clean = params.get("include_promos") != "1"
+        start, end = params.pop("from", ""), params.pop("to", "")
+        tags = MultiDict((field, value) for field in PERIOD_FILTERS for value in params.poplist(field))
+        dates = tags.copy()
+        if start:
+            dates["from"] = start
+        if end:
+            dates["to"] = end
+        date_where, date_args = filter_scope(dates)
+        tag_where, tag_args = filter_scope(tags)
+        where, args = filter_scope(params)
+        conditions = where.removeprefix(" WHERE ") or "TRUE"
+        if clean:
+            conditions += """ AND lower(trim(coalesce(master_agency, ''))) <> 'combine advertising'
+                AND lower(trim(coalesce(sister_agency, ''))) <> 'combine advertising'
+                AND lower(trim(coalesce(inhouse, ''))) <> 'yes'
+                AND lower(trim(coalesce(promo_category, ''))) IN ('', '-', 'na', 'n.a', 'n.a.', 'n/a', '#n/a', 'unknown', 'null')"""
+        path = str(snapshot)
+        agency = DIMENSION_SQL["master_agency"]
+        with duckdb.connect(config={"threads": 2}) as db:
+            if dates and (tags or not start or not end):
+                matched = [month for (month,) in db.execute(
+                    "SELECT DISTINCT report_month FROM read_parquet(?)" + date_where
+                    + (" AND " if date_where else " WHERE ") + "report_month IS NOT NULL ORDER BY 1",
+                    [path, *date_args],
+                ).fetchall()]
+                if not matched:
+                    return jsonify(error="No workbook months match these period filters."), 400
+                start = start or matched[0].isoformat()[:7]
+                end = end or matched[-1].isoformat()[:7]
+            try:
+                begin, length = parse_month_window(start or DECK_FROM, end or DECK_TO)
+            except ValueError as error:
+                return jsonify(error=str(error)), 400
+            current = matched if tags else months_in_window(begin, length)
+            periods = {"prior": [month.replace(year=month.year - 1) for month in current], "current": current}
+            covered = set(db.execute("""
+                SELECT DISTINCT trim(channel), report_month FROM read_parquet(?)
+                WHERE trim(channel) IN (SELECT unnest(?)) AND report_month IN (SELECT unnest(?::DATE[]))
+            """, [path, channels, sorted(set(periods["prior"] + current))]).fetchall())
+            pairs = [(period, month) for period, months in periods.items() for month in months]
+            rate_months = {month.isoformat()[:7] for _, month in pairs}
+            rate_channels = set(channels)
+            rates = [
+                tuple(row) for row in g.db.execute(
+                    "SELECT month, channel, government_scope, rate_paise FROM government_fct_rates"
+                )
+                if row["month"] in rate_months and row["channel"] in rate_channels
+                and (government == "mapped" or row["government_scope"] == government)
+            ] if price_scope else []
+            rate_join = ""
+            rate_columns = []
+            eligible_airtime = "coalesce(sum(airtime) FILTER (WHERE airtime > 0), 0)"
+            valuation = f"{eligible_airtime}, 0, 0" if price_scope else "0, 0, 0"
+            if rates:
+                rate_join = """LEFT JOIN (
+                    SELECT unnest(?::VARCHAR[]) AS month, unnest(?::VARCHAR[]) AS channel,
+                           unnest(?::VARCHAR[]) AS government_scope, unnest(?::BIGINT[]) AS rate_paise
+                ) rates ON strftime(named.month, '%Y-%m') = rates.month AND named.channel = rates.channel
+                       AND named.government_scope = rates.government_scope"""
+                rate_columns = [list(column) for column in zip(*rates)]
+                valuation = f"""{eligible_airtime},
+                    coalesce(sum(airtime) FILTER (WHERE airtime > 0 AND rate_paise IS NOT NULL), 0),
+                    coalesce(sum(airtime::DOUBLE * rate_paise / 1000)
+                        FILTER (WHERE airtime > 0 AND rate_paise IS NOT NULL), 0)"""
+            rows = db.execute(f"""
+                WITH periods AS (
+                    SELECT unnest(?::VARCHAR[]) AS period, unnest(?::DATE[]) AS month
+                ), scoped AS (
+                    SELECT p.period, {agency} AS agency, {CLIENT_SQL} AS client, trim(advertiser) AS name,
+                           trim(channel) AS channel, airtime, p.month, {classification} AS government_scope
+                    FROM read_parquet(?) JOIN periods p ON report_month = p.month
+                    WHERE trim(channel) IN (SELECT unnest(?)) AND {conditions}
+                    AND (p.period = 'prior' OR ({tag_where.removeprefix(' WHERE ') or 'TRUE'}))
+                ), named AS (
+                    SELECT *, CASE WHEN lower(coalesce(agency, '')) IN ('', 'na', 'n.a', 'n/a', '#n/a', 'unknown', 'null', '-')
+                                   THEN 'Unassigned' ELSE agency END AS agency_label
+                    FROM scoped
+                )
+                SELECT period, lower(agency_label), min(agency_label), client, min(name), named.channel,
+                       coalesce(sum(airtime), 0), {valuation}
+                FROM named {rate_join}
+                WHERE {government_where}
+                GROUP BY period, lower(agency_label), client, named.channel
+            """, [[period for period, _ in pairs], [month for _, month in pairs], *government_args,
+                  path, channels, *args, *tag_args, *rate_columns]).fetchall()
+        coverage = {}
+        for period, months in periods.items():
+            availability = {channel: sum((channel, month) in covered for month in months) for channel in channels}
+            coverage[period] = {
+                "months": [month.isoformat()[:7] for month in months], "covered": availability,
+                "complete": all(value == len(months) for value in availability.values()),
+            }
+        scorecard, advertisers, agencies = aggregate_sales_analysis(rows, channels, coverage, focus, benchmark, price_scope)
+        return compressed_json(channels=channels, focus=focus, benchmark=benchmark, default_channels=default_channels,
+                               clean=clean, periods=coverage, scorecard=scorecard, advertisers=advertisers,
+                               agencies=agencies, government_scope=government, price_scope=price_scope,
+                               revision=str(snapshot.stat().st_mtime_ns))
+
+    @app.get("/api/sales-growth/<section>")
+    @auth.require_login
+    def sales_growth(section):
+        if section not in GROUP_FIELDS:
+            abort(404)
+        if not snapshot.is_file():
+            return jsonify(error="The first workbook import is still pending."), 503
+        params = request.args.copy()
+        group = params.getlist("key")
+        if group and (len(group) != len(GROUP_FIELDS[section]) or any(len(item) > 1000 for item in group)):
+            abort(400, "Choose a valid report row.")
+        channels = list(dict.fromkeys(value.strip() for value in params.poplist("channel") if value.strip()))
+        if len(channels) > 300:
+            abort(400, "Choose at most 300 channels.")
+        default_channels = not channels
+        channels = channels or list(DECK_CHANNELS)
+        focus = params.get("focus")
+        if focus not in channels:
+            focus = DEFAULT_CHANNEL if DEFAULT_CHANNEL in channels else channels[0]
+        if section == "overlap" and group and (group[0] not in channels or group[0] == focus):
+            abort(400, "Choose a peer from the report.")
+        section_fields = {"category": ("category_name", "zone"), "agency": ("master", "sister", "zone")}.get(section, ())
+        scope_params = MultiDict((field, value) for field in (*PERIOD_FILTERS, "from", "to") for value in params.poplist(field))
+        period_where, period_args = filter_scope(scope_params)
+        tagged_params = MultiDict((field, value) for field in PERIOD_FILTERS for value in scope_params.getlist(field))
+        tagged_where, tagged_args = filter_scope(tagged_params)
+        period_condition = tagged_where.removeprefix(" WHERE ") or "TRUE"
+        brand_values = params.poplist("brand") if section == "brand" else []
+        where, args = filter_scope(params)
+        brand_where, brand_args = filter_scope(MultiDict(("brand", value) for value in brand_values))
+        brand_condition = brand_where.removeprefix(" WHERE ") or "TRUE"
+        path = str(snapshot)
+        empty_labels = "('', '-', 'na', 'n.a', 'n.a.', 'n/a', '#n/a', 'unknown', 'null')"
+
+        def known(field):
+            return f"CASE WHEN lower(trim(coalesce({field}, ''))) NOT IN {empty_labels} THEN trim({field}) END"
+
+        dimensions = {
+            "category_name": f"coalesce({known('category')}, 'Unassigned')", "zone": ZONE_SQL,
+            "master": f"coalesce({known(DIMENSION_SQL['master_agency'])}, 'Unassigned')",
+            "sister": f"coalesce({known(DIMENSION_SQL['sister_agency'])}, 'Unassigned')",
+        }
+        dimensions = "".join(f", {dimensions[field]} AS {field}" for field in section_fields)
+        include_brand = section in {"brand", "category", "agency"}
+        fact_options = ", ".join(("client", "lower(brand_name)", "channel", "period", "selected_brand", *section_fields))
+        label_columns = ", ".join(section_fields)
+        key_fields = {
+            "category": ("lower(category_name)", "lower(zone)"),
+            "agency": ("lower(master)", "lower(sister)", "lower(zone)"),
+            "brand": ("client", "lower(brand_name)"), "movement": ("client",),
+            "monthly": ("client",), "overlap": (),
+        }[section]
+        key_where = (" AND ".join(f"{key} = ?" for key in key_fields) if group else "") or "TRUE"
+        key_args = group if key_fields else []
+        fact_period = "strftime(p.month, '%Y-%m')" if section == "monthly" else "p.period"
+        with duckdb.connect(config={"threads": 2}) as db:
+            available = [month for (month,) in db.execute(
+                "SELECT DISTINCT report_month FROM read_parquet(?)" + period_where
+                + (" AND " if period_where else " WHERE ") + "report_month IS NOT NULL ORDER BY 1",
+                [path, *period_args],
+            ).fetchall()]
+            if not available:
+                return jsonify(error="No workbook months match the selected period."), 400
+            start = scope_params.get("from") or available[0].isoformat()[:7]
+            end = scope_params.get("to") or available[-1].isoformat()[:7]
+            try:
+                first, length = parse_month_window(start, end)
+            except ValueError as error:
+                return jsonify(error=str(error)), 400
+            current = available if tagged_params else months_in_window(first, length)
+            if section == "movement":
+                # Compare only the latest selected year with its matching months in the previous year.
+                year = available[-1].year
+                current = [month for month in current if month.year == year]
+            prior = [month.replace(year=month.year - 1) for month in current] if section == "movement" else []
+            pairs = [("current", month) for month in current] + [("prior", month) for month in prior]
+            coverage_pairs = db.execute("""
+                SELECT DISTINCT trim(channel), report_month FROM read_parquet(?)
+                WHERE trim(channel) IN (SELECT unnest(?)) AND report_month IN (SELECT unnest(?::DATE[]))
+            """, [path, channels, sorted({month for _, month in pairs})]).fetchall()
+            covered = set(coverage_pairs)
+            coverage = {
+                label: {channel: sum((channel, month) in covered for month in months) for channel in channels}
+                for label, months in (("current", current), ("prior", prior))
+            }
+            complete = {"current": all(value == len(current) for value in coverage["current"].values()),
+                        "prior": all(value == len(prior) for value in coverage["prior"].values())}
+            facts = db.execute(f"""
+                WITH periods AS (
+                    SELECT unnest(?::VARCHAR[]) AS period, unnest(?::DATE[]) AS month
+                ), scoped AS (
+                    SELECT {CLIENT_SQL} AS client, trim(advertiser) AS advertiser_name,
+                           {known('brand') if include_brand else 'NULL::VARCHAR'} AS brand_name,
+                           trim(channel) AS channel, airtime, {fact_period} AS period, ({brand_condition}) AS selected_brand
+                           {dimensions}
+                    FROM read_parquet(?) JOIN periods p ON report_month = p.month
+                    {where} {"AND" if where else "WHERE"} trim(channel) IN (SELECT unnest(?))
+                    AND (p.period = 'prior' OR ({period_condition}))
+                )
+                SELECT {label_columns + ',' if label_columns else ''} client, min(advertiser_name),
+                       lower(brand_name), min(brand_name), channel, period, sum(airtime), selected_brand
+                FROM scoped WHERE {key_where}
+                GROUP BY {fact_options}
+            """, [[period for period, _ in pairs], [month for _, month in pairs], *brand_args,
+                  path, *args, channels, *tagged_args, *key_args]).fetchall()
+        width = len(section_fields)
+        facts = [(row[:width], *row[width:]) for row in facts]
+        current_months = [month.isoformat()[:7] for month in current]
+        metadata = {}
+        if section == "overlap":
+            complete_channels = {channel: count == len(current) for channel, count in coverage["current"].items()}
+            rows = advertiser_overlap(facts, focus, channels, complete_channels, group)
+        elif section == "monthly":
+            covered_months = {(channel, month.isoformat()[:7]) for channel, month in covered}
+            metadata["comparable_months"] = [
+                month for month in current_months if all((channel, month) in covered_months for channel in channels)
+            ]
+            rows = monthly_buying(facts, focus, channels, current_months, covered_months, group)
+        else:
+            rows = growth_report(facts, section, focus, channels, complete, drill=tuple(group) if group else None)
+        return compressed_json(rows=rows, channels=channels, focus=focus, default_channels=default_channels,
+                               periods={"current": current_months, "prior": [month.isoformat()[:7] for month in prior]},
+                               coverage=coverage, complete=complete, revision=str(snapshot.stat().st_mtime_ns),
+                               **metadata)
 
     @app.get("/api/advertiser-channels")
     @auth.require_login
@@ -411,8 +951,11 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
         client = request.args.get("client", "").strip().lower()
         if not client or len(client) > 1000:
             return jsonify(error="Choose an advertiser."), 400
-        where, args = filter_scope(request.args)
         with duckdb.connect(config={"threads": 2}) as db:
+            if request.args.get("report_year"):
+                where, args, _ = aligned_year_scope(db, snapshot, request.args)
+            else:
+                where, args = filter_scope(request.args)
             rows = db.execute(f"""
                 WITH scoped AS (
                     SELECT {CLIENT_SQL} AS client, nullif(trim(channel),'') AS channel, airtime
@@ -467,8 +1010,11 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
         if not zone or len(zone) > 200:
             return jsonify(error="Choose a zone."), 400
         zone = FILTER_ALIASES["zone"].get(zone.lower(), zone)
-        where, args = filter_scope(request.args)
         with duckdb.connect(config={"threads": 2}) as db:
+            if request.args.get("report_year"):
+                where, args, _ = aligned_year_scope(db, snapshot, request.args)
+            else:
+                where, args = filter_scope(request.args)
             total, = db.execute(f"""
                 SELECT coalesce(sum(airtime),0) FROM read_parquet(?) {where}
                 {"AND" if where else "WHERE"} ({ZONE_SQL}) = ? AND nullif(trim(channel),'') IS NOT NULL
@@ -488,89 +1034,67 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
                                     for name, seconds, channels, _ in rows],
                        count=rows[0][3] if rows else 0)
 
-    @app.get("/api/compare")
+    @app.get("/api/zone-channels")
     @auth.require_login
-    def compare():
+    def zone_channels():
         if not snapshot.is_file():
             return jsonify(error="The first workbook import is still pending."), 503
         revision_id = str(snapshot.stat().st_mtime_ns)
-        try:
-            windows = comparison_windows(request.args)
-        except ValueError as error:
-            return jsonify(error=str(error)), 400
-        params = request.args.copy()
-        for field in ("from", "to", *PERIOD_FILTERS):
-            params.poplist(field)
-        where, args = filter_scope(params)
-        by_advertiser = request.args.get("by") == "advertiser"
-        entity = "client" if by_advertiser else "channel"
-        entity_label = "min(label)" if by_advertiser else "channel"
-        known_client = "AND client IS NOT NULL" if by_advertiser else ""
-        period_params = request.args.copy()
-        for field in list(period_params):
-            if field not in (*PERIOD_FILTERS, "from", "to"):
-                period_params.poplist(field)
-        period_where, period_args = filter_scope(period_params)
-        anchor_key = request.args.get("anchor", "")
-        anchor_start, _, anchor_end = anchor_key.partition(":")
-        period_filtered = any(period_params.getlist(field) for field in PERIOD_FILTERS)
-        if period_filtered and not (MONTH.fullmatch(anchor_start) and MONTH.fullmatch(anchor_end)):
-            return jsonify(error="A selected month range is required for the period filters."), 400
-        anchor_match = period_where.removeprefix(" WHERE ") if period_filtered else "TRUE"
-        month_lists = {}
+        yearly = request.args.get("years") == "1"
+        report_year = "year(report_month)" if yearly else "NULL::BIGINT"
+        periods = {}
         with duckdb.connect(config={"threads": 2}) as db:
-            available = {row[0] for row in db.execute(
-                "SELECT DISTINCT report_month FROM read_parquet(?)", [str(snapshot)]
-            ).fetchall()}
-            selected_months = set()
-            if period_filtered:
-                selected_months = {month for (month,) in db.execute(
-                    "SELECT DISTINCT report_month FROM read_parquet(?)" + period_where,
-                    [str(snapshot), *period_args],
-                ).fetchall() if month}
-            pairs = []
-            for key, begin, finish, length in windows:
-                calendar = months_in_window(begin, length)
-                aligned = period_filtered and begin.isoformat()[5:7] == anchor_start[5:] and finish.isoformat()[5:7] == anchor_end[5:] and (
-                    finish.year - begin.year == int(anchor_end[:4]) - int(anchor_start[:4]))
-                offsets = [i for i, month in enumerate(calendar) if not aligned or
-                           month.replace(year=month.year + int(anchor_start[:4]) - begin.year) in selected_months]
-                month_lists[key] = (calendar, offsets)
-                pairs.extend((key, calendar[i]) for i in offsets)
+            if yearly:
+                where, args, periods = aligned_year_scope(db, snapshot, request.args)
+            else:
+                where, args = filter_scope(request.args)
             rows = db.execute(f"""
-                WITH periods AS (
-                    SELECT unnest(?::VARCHAR[]) AS period, unnest(?::DATE[]) AS month
-                ), scoped AS (
-                    SELECT report_month, trim(channel) AS channel, airtime, {CLIENT_SQL} AS client,
-                           trim(advertiser) AS label, ({anchor_match}) AS in_anchor_scope
+                WITH scoped AS (
+                    SELECT {report_year} AS report_year, {ZONE_SQL} AS zone, nullif(trim(channel), '') AS channel,
+                           airtime, {CLIENT_SQL} AS client
                     FROM read_parquet(?) {where}
                 )
-                SELECT period, grouping({entity}), {entity}, coalesce(sum(airtime),0),
-                       count(DISTINCT client), count(*), {entity_label}
-                FROM periods JOIN scoped ON report_month = month
-                WHERE nullif(channel,'') IS NOT NULL {known_client} AND (period <> ? OR in_anchor_scope)
-                GROUP BY GROUPING SETS ((period),(period,{entity}))
-            """, [[str(key) for key, _ in pairs], [month for _, month in pairs],
-                  *(period_args if period_filtered else []), str(snapshot), *args, anchor_key]).fetchall()
-        market = {year: (seconds, clients, records) for year, total, _, seconds, clients, records, _ in rows if total}
-        channels = {}
-        labels = {}
-        for year, total, channel, seconds, clients, _, label in rows:
-            if not total:
-                channels.setdefault(channel, {})[year] = {"seconds": seconds, "clients": clients}
-                labels[channel] = min(labels.get(channel, label), label)
-        periods = []
-        for key, begin, finish, expected in windows:
-            calendar, offsets = month_lists[key]
-            expected = len(offsets)
-            covered = sum(calendar[i] in available for i in offsets)
-            seconds, clients, records = market.get(str(key), (0, 0, 0))
-            periods.append({"key": key, "year": begin.year, "from": begin.isoformat()[:7], "to": finish.isoformat()[:7], "covered": covered,
-                            "expected": expected, "month_offsets": offsets, "seconds": seconds if covered else None,
-                            "clients": clients if covered else None, "records": records if covered else None})
-        if by_advertiser:
-            return compressed_json(periods=periods, advertisers=channels, advertiser_labels=labels, revision=revision_id)
-        return compressed_json(periods=periods, channels=channels, revision=revision_id)
+                SELECT report_year, zone, channel, coalesce(sum(airtime), 0), count(DISTINCT client)
+                FROM scoped WHERE channel IS NOT NULL GROUP BY report_year, zone, channel
+            """, [str(snapshot), *args]).fetchall()
+        by_year, year_totals = {}, {}
+        for year, zone, channel, seconds, clients in rows:
+            by_year.setdefault(year, {}).setdefault(zone, {})[channel] = (seconds, clients)
+            totals = year_totals.setdefault(year, {})
+            totals[channel] = totals.get(channel, 0) + seconds
+        latest = max(year_totals) if yearly and year_totals else None
+        totals = year_totals.get(latest, {})
+        selected = list(dict.fromkeys(channel for channel in request.args.getlist("channel") if channel))
+        matching_channels = {channel for year in year_totals.values() for channel in year}
+        channels = selected or sorted(matching_channels, key=lambda name: (-totals.get(name, 0), name.casefold(), name))
+        payload = {"channels": channels, "auto_selected": not bool(selected), "matching_channels": len(matching_channels),
+                   "latest_year": latest, "revision": revision_id}
+        reports = {}
+        for year, zones in by_year.items():
+            comparable = yearly and year - 1 in periods and all(
+                periods[y]["covered"] == periods[y]["expected"] for y in (year, year - 1)
+            )
+            previous = by_year.get(year - 1, {}) if comparable else {}
+            results = []
+            for zone, values in zones.items():
+                if not any(channel in values for channel in channels):
+                    continue
+                total = sum(values.get(channel, (0, 0))[0] for channel in channels)
+                cells = []
+                for channel in channels:
+                    seconds, clients = values.get(channel, (0, 0))
+                    if yearly:
+                        prior = previous.get(zone, {}).get(channel, (0, 0))[0]
+                        cells.append({"seconds": seconds, "growth": (seconds - prior) / prior if prior > 0 else None})
+                    else:
+                        cells.append({"seconds": seconds, "clients": clients, "share": seconds / total if total else None})
+                results.append({"name": zone, "cells": cells})
+            reports[year] = results
+        if yearly:
+            return compressed_json(**payload, years=[
+                {"year": year, **periods[year], "zones": reports[year]} for year in sorted(reports) if reports[year]
+            ])
+        return compressed_json(**payload, zones=reports.get(None, []))
 
     @app.get("/api/options/<field>")
     @auth.require_login
@@ -604,6 +1128,13 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
             """, [str(snapshot), *args, query, offset]).fetchall()
         return jsonify(values=[row[0] for row in rows[:100]], more=len(rows) > 100)
 
+    @app.get("/admin/fct-rate-template")
+    @auth.require_admin
+    def fct_rate_template():
+        content = (",".join(RATE_FIELDS) + "\r\n").encode("utf-8")
+        return send_file(BytesIO(content), mimetype="text/csv", as_attachment=True,
+                         download_name="adex-government-fct-rate-card.csv")
+
     @app.route("/admin", methods=["GET", "POST"])
     @auth.require_admin
     def admin():
@@ -626,6 +1157,28 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                             )
                         message = "Refresh started. The dashboard will use the new snapshot after validation."
+            elif op == "upload_fct_rates":
+                upload = request.files.get("rate_card")
+                if not snapshot.is_file() or not upload or not upload.filename:
+                    message = "Select a rate-card CSV after the first workbook import."
+                else:
+                    with duckdb.connect(config={"threads": 1}) as db:
+                        channels = [channel for (channel,) in db.execute("""
+                            SELECT DISTINCT trim(channel) FROM read_parquet(?) WHERE nullif(trim(channel), '') IS NOT NULL
+                        """, [str(snapshot)]).fetchall()]
+                    try:
+                        rates = parse_rate_card(upload.read(), channels)
+                    except ValueError as error:
+                        message = str(error)
+                    else:
+                        with g.db:
+                            g.db.executemany("""
+                                INSERT INTO government_fct_rates VALUES (?, ?, ?, ?, ?)
+                                ON CONFLICT(month, channel, government_scope) DO UPDATE SET
+                                    rate_paise = excluded.rate_paise, source_reference = excluded.source_reference
+                            """, rates)
+                            auth.audit(g.db, g.user["username"], "adex_upload_fct_rates")
+                        message = f"Approved rates saved for {len(rates)} channel, month and group combinations."
             elif auth.valid_email(email) and op in {"add", "reset", "disable", "enable"}:
                 reset_self = False
                 with g.db:
@@ -661,7 +1214,8 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
         imported = snapshot.stat().st_mtime if snapshot.is_file() else None
         timestamp = datetime.fromtimestamp(imported, timezone(timedelta(hours=5, minutes=30))).strftime("%d %b %Y, %H:%M IST") if imported else ""
         import_status = import_process.poll() if import_process is not None else None
-        return render_template("admin.html", csrf=session["csrf"], accounts=accounts, message=message,
+        rate_count = g.db.execute("SELECT count(*) FROM government_fct_rates").fetchone()[0]
+        return render_template("admin.html", csrf=session["csrf"], accounts=accounts, message=message, rate_count=rate_count,
                                timestamp=timestamp, import_status=import_status,
                                refreshing=import_process is not None and import_status is None)
 

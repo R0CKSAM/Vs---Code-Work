@@ -1,47 +1,54 @@
 {% extends "base.html" %}
+{% macro csv_download_button(id) %}
+  <button class="csv-download-icon" id="{{ id }}" type="button" aria-label="Download CSV" title="Download CSV"
+          aria-haspopup="dialog" aria-controls="csvDownloadDialog" disabled>
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3v12m-5-5 5 5 5-5M5 16v4h14v-4"/>
+    </svg>
+  </button>
+{% endmacro %}
+{% macro report_scroll(prefix, label='Scroll channels') %}
+  <div class="report-scroll-tools" id="{{ prefix }}ScrollTools" hidden>
+    <span id="{{ prefix }}ScrollLabel">{{ label }}</span>
+    <div class="report-scroll-track" id="{{ prefix }}ScrollTrack" tabindex="0" role="region" aria-labelledby="{{ prefix }}ScrollLabel"><div></div></div>
+  </div>
+{% endmacro %}
+{% macro overview_columns(yearly=false) %}
+  <thead><tr>
+    <th scope="col"><button type="button" data-sort="channel">Channel</button></th>
+    <th scope="col" class="number" aria-sort="descending"><button type="button" data-sort="fct_seconds">FCT sec.</button></th>
+    <th scope="col" class="number"><button type="button" data-sort="fct_share">FCT share %</button></th>
+    <th scope="col" class="number"><button type="button" data-sort="clients">Client count</button></th>
+    <th scope="col" class="number"><button type="button" data-sort="missed">Missed clients</button></th>
+    {% if yearly %}
+    <th scope="col" class="number"><button type="button" data-sort="fct_growth" title="FCT change against the same months in the prior year. Growth requires complete coverage and prior airtime above zero.">FCT growth %</button></th>
+    {% endif %}
+  </tr></thead>
+{% endmacro %}
 {% block body_attributes %} class="adex-workspace"{% endblock %}
 {% block header_account %}{% endblock %}
 {% block header_brand %}{% endblock %}
 {% block header_filters %}
-<div class="filter-header">
+<div class="filter-header" data-default-channels='{{ default_channels | tojson }}'>
   <div class="filter-sidebar-heading" id="filterSidebarHeading"><h2>Filters</h2></div>
   <div class="filter-controls">
     <div class="filter-toolbar">
-      <button class="filter-button date-trigger" id="openDates" type="button" aria-expanded="false" aria-controls="datePanel"><span>Date range</span> <strong id="dateLabel">All months</strong></button>
+      <button class="filter-button date-trigger" id="openDates" type="button" aria-expanded="false" aria-controls="datePanel"><span>Date range</span> <strong id="dateLabel">Loading dates…</strong></button>
       {% set primary = ['channel', 'zone', 'advertiser', 'master_agency'] %}
       {% set excluded = primary + ['month_year', 'fy', 'quarter', 'length_seconds'] %}
       {% for field in primary + (dimensions | reject('in', excluded) | list) %}
       <button class="filter-button" data-field="{{ field }}"{% if field in filter_aliases %} data-value-aliases='{{ filter_aliases[field] | tojson }}'{% endif %}{% if field in case_insensitive_filters %} data-ignore-case{% endif %} type="button" aria-expanded="false" aria-controls="filterValues">{{ dimensions[field] }}</button>
       {% endfor %}
       <div class="filter-actions" id="filterActions">
-        <button class="secondary" id="resetFilters" type="button" hidden>Reset filters</button>
+        <button class="secondary" id="resetFilters" type="button" aria-haspopup="dialog" aria-controls="resetFiltersDialog" hidden>Reset filters</button>
         <button id="applyFilters" type="button">Apply filters</button>
       </div>
       <div class="report-controls" id="reportControls" role="group" aria-label="Report controls">
-        <div class="analysis-nav view-basis" role="group" aria-label="Group results by">
-          <span>View by</span>
-          <button type="button" data-basis="channel" aria-pressed="true">Channel</button>
-          <button type="button" data-basis="advertiser" aria-pressed="false">Advertiser</button>
-        </div>
-        <div class="report-actions" data-controls="overview">
-          <button type="button" id="overviewActions" popovertarget="overviewExportMenu" aria-label="Overview actions" title="Overview actions">⋮</button>
-          <div class="filter-panel overview-export-menu" id="overviewExportMenu" popover>
-            <button class="secondary csv-export" id="overviewCsv" type="button" disabled>Download CSV</button>
-          </div>
-        </div>
-        <div class="report-actions" data-controls="zones" hidden>
-          <button class="secondary csv-export" id="zonesCsv" type="button" disabled>Download CSV</button>
-          <div id="zoneCards" class="analysis-cards"></div>
-        </div>
-        <div class="report-actions" data-controls="compare" hidden>
-          <button class="filter-button" id="openCompareSettings" type="button" aria-haspopup="dialog" aria-controls="compareSettings">Compare years</button>
-          <label class="table-search"><span class="sr-only" id="compareSearchLabel">Find channel</span><input id="compareSearch" type="search" placeholder="Find channel" autocomplete="off"></label>
-          <button class="secondary csv-export" id="compareCsv" type="button" disabled>Download CSV</button>
-        </div>
         <div class="report-actions" data-controls="activity" hidden>
+          <button class="secondary" id="activityYearFilter" type="button" hidden>Clear year</button>
           <button class="filter-button" id="activityStatusFilter" type="button" aria-label="Client status: All clients">All clients</button>
           <button class="filter-button" id="activityReference" type="button" aria-label="Reference channel" hidden>Reference channel</button>
-          <button class="secondary csv-export" id="activityCsv" type="button" disabled>Download CSV</button>
         </div>
       </div>
     </div>
@@ -78,112 +85,265 @@
 <div class="workspace-rail-inner">
 <nav class="analysis-nav workspace-nav" aria-label="Adex analysis views">
   <button type="button" data-view="overview" aria-controls="overviewView" aria-pressed="true"><span class="workspace-icon" aria-hidden="true"></span>Overview</button>
+  <button type="button" data-view="yearly" aria-controls="yearlyView" aria-pressed="false" aria-label="Yearly Overview">
+    <span class="workspace-icon" aria-hidden="true"><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4 M16 2v4 M3 10h18 M8 14h.01 M12 14h.01 M16 14h.01 M8 18h.01 M12 18h.01 M16 18h.01"/><rect width="18" height="18" x="3" y="4" rx="2"/></svg></span>
+    <span class="opportunity-nav-label">Yearly Overview</span><span class="opportunity-nav-short" aria-hidden="true">Yearly</span>
+  </button>
   <button type="button" data-view="zones" aria-controls="zonesView" aria-pressed="false"><span class="workspace-icon" aria-hidden="true"></span>Zones</button>
-  <button type="button" data-view="compare" aria-controls="compareView" aria-pressed="false"><span class="workspace-icon" aria-hidden="true"></span>Year on Year</button>
   <button type="button" data-view="activity" id="activityTab" aria-controls="activityView" aria-pressed="false"><span class="workspace-icon" aria-hidden="true"></span>Advertisers</button>
+  <button type="button" data-view="opportunities" aria-controls="opportunitiesView" aria-pressed="false" aria-label="Sales Opportunities"><span class="workspace-icon" aria-hidden="true"></span><span class="opportunity-nav-label">Opportunities</span><span class="opportunity-nav-short" aria-hidden="true">Sales</span></button>
+  <button type="button" data-view="shortlist" id="shortlistTab" aria-controls="shortlistView" aria-pressed="false" aria-label="Sales Shortlist"><span class="workspace-icon" aria-hidden="true"></span><span class="opportunity-nav-label">Sales Shortlist</span><span class="opportunity-nav-short" aria-hidden="true">Shortlist</span></button>
+  <button type="button" data-view="sales-analysis" aria-controls="salesAnalysisView" aria-pressed="false" aria-label="Sales Analysis"><span class="workspace-icon" aria-hidden="true"></span><span class="opportunity-nav-label">Sales Analysis</span><span class="opportunity-nav-short" aria-hidden="true">Analysis</span></button>
+  <button type="button" data-view="sales-growth" aria-controls="growthView" aria-pressed="false" aria-label="Sales Growth"><span class="workspace-icon" aria-hidden="true"><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3v18h18M6 16l5-5 4 3 6-8M16 6h5v5"/></svg></span><span class="opportunity-nav-label">Sales Growth</span><span class="opportunity-nav-short" aria-hidden="true">Growth</span></button>
 </nav>
-{{ account_menu(layout_switch=true) }}
+<div class="workspace-account">
+  {{ csv_download_button("reportDownload") }}
+  {{ account_menu(layout_switch=true) }}
+</div>
 </div>
 </aside>
 {% endblock %}
 {% block content %}
 <div id="overviewView">
 <p class="sr-only" id="reportStatus" role="status" aria-live="polite">Loading report…</p>
-<section class="card channel-board" aria-labelledby="channelTableLabel">
-  <h2 id="channelTableLabel" class="sr-only">Channel performance</h2>
+<div class="overview-toolbar">
+  <div><h1>Overview</h1><p id="overviewScope"></p></div>
+  <button class="secondary" id="jumpToOverviewTable" type="button" aria-controls="overviewDetails">Jump to table</button>
+</div>
+<div id="overviewVisuals">
+  <div id="overviewMetrics" class="overview-kpis" aria-label="India TV metrics"></div>
+  <div class="overview-charts">
+    <section class="overview-card overview-trend" aria-labelledby="overviewTrendTitle">
+      <div class="overview-card-head">
+        <div><h2 id="overviewTrendTitle">Monthly trend</h2><p id="overviewTrendScope"></p></div>
+        <div class="overview-chart-actions">
+          <div class="analysis-nav view-basis" role="group" aria-label="Monthly trend metric">
+            <button type="button" data-overview-metric="seconds" aria-pressed="true">FCT seconds</button>
+            <button type="button" data-overview-metric="shares" aria-pressed="false">FCT share</button>
+          </div>
+          <button class="secondary" type="button" id="overviewTrendData" aria-haspopup="dialog" hidden>Trend data</button>
+        </div>
+      </div>
+      <div class="overview-plot">
+        <div id="overviewTrendChart" role="region" tabindex="0" aria-label="Monthly FCT by channel" aria-describedby="overviewTrendHint"></div>
+        <span id="overviewTrendGuide" class="overview-trend-guide" aria-hidden="true" hidden></span>
+        <span id="overviewTrendPoint" class="overview-trend-point" aria-hidden="true" hidden></span>
+        <div id="overviewTrendReadout" class="overview-readout" aria-hidden="true" hidden>
+          <span id="overviewReadoutChannel"></span>
+          <strong id="overviewReadoutValue"></strong>
+          <small id="overviewReadoutMonth"></small>
+        </div>
+        <div id="overviewTrendEmpty" class="overview-empty" hidden></div>
+      </div>
+      <p id="overviewTrendHint" class="sr-only">Use the left and right arrow keys to move by month, and up and down to switch channel.</p>
+      <div id="overviewTrendAnnouncement" class="sr-only" role="status"></div>
+      <div id="overviewTrendLegend" class="overview-legend" role="group" aria-label="Visible channels"></div>
+    </section>
+    <section class="overview-card" aria-labelledby="overviewRankTitle">
+      <div class="overview-card-head"><div><h2 id="overviewRankTitle">Channel ranking</h2><p id="overviewRankScope">FCT seconds and share</p></div></div>
+      <ol id="overviewRanking" class="overview-bars"></ol>
+      <p id="overviewRankingEmpty" class="overview-empty" hidden></p>
+    </section>
+    <section class="overview-card" aria-labelledby="overviewAdvertiserTitle">
+      <div class="overview-card-head">
+        <div><h2 id="overviewAdvertiserTitle">Top advertisers</h2><div class="overview-chart-key"><span>India TV</span><span>Selected peers</span></div></div>
+        <div class="analysis-nav view-basis" role="group" aria-label="Advertiser view">
+          <button type="button" data-overview-advertisers="top" aria-pressed="true">Top by airtime</button>
+          <button type="button" data-overview-advertisers="missed" aria-pressed="false">Missed by India TV</button>
+        </div>
+      </div>
+      <ol id="overviewAdvertisers" class="overview-bars advertiser-bars"></ol>
+      <p id="overviewAdvertisersEmpty" class="overview-empty" hidden></p>
+    </section>
+  </div>
+</div>
+<section class="card channel-board" id="overviewDetails" aria-labelledby="channelTableLabel" tabindex="-1">
+  <div class="page-head table-toolbar report-section-header">
+    <h2 id="channelTableLabel">Overview by channel</h2>
+    <div class="section-basis-slot" data-basis-slot="overview">
+      <div class="analysis-nav view-basis" id="reportBasis" role="group" aria-label="View by">
+        <span>View by</span>
+        <button type="button" data-basis="channel" aria-pressed="true">Channel</button>
+        <button type="button" data-basis="advertiser" aria-pressed="false">Advertiser</button>
+      </div>
+    </div>
+    {{ csv_download_button('overviewTableDownload') }}
+  </div>
   <div class="table-scroll" tabindex="0" role="region" aria-labelledby="channelTableLabel">
     <table>
-      <thead><tr>
-        <th scope="col"><button type="button" data-sort="channel">Channel</button></th>
-        <th scope="col" class="number" aria-sort="descending"><button type="button" data-sort="fct_seconds">FCT sec.</button></th>
-        <th scope="col" class="number"><button type="button" data-sort="fct_share">FCT share %</button></th>
-        <th scope="col" class="number"><button type="button" data-sort="clients">Client count</button></th>
-        <th scope="col" class="number"><button type="button" data-sort="missed">Missed clients</button></th>
-      </tr></thead>
+      {{ overview_columns() }}
       <tbody id="leaders"></tbody>
     </table>
   </div>
   <p class="sr-only" id="overviewLoaded" role="status"></p>
 </section>
 </div>
+<div id="yearlyView" hidden>
+  <div class="page-head table-toolbar report-section-header yearly-section-header">
+    <h2>Yearly Overview</h2>
+    <div class="section-basis-slot" data-basis-slot="yearly"></div>
+  </div>
+  <p id="yearlyStatus" class="sr-only" role="status"></p>
+  <div id="yearlyTables"></div>
+</div>
+<template id="yearlyTableTemplate">
+  <section class="card channel-board">
+    <div class="page-head table-toolbar yearly-period"><h2></h2><span></span></div>
+    <div class="table-scroll" tabindex="0" role="region"><table>{{ overview_columns(yearly=true) }}<tbody></tbody></table></div>
+    <p class="sr-only" role="status"></p>
+  </section>
+</template>
 <div id="zonesView" hidden>
   <p class="sr-only" id="zoneStatus" role="status" aria-live="polite"></p>
   <section class="card channel-board" aria-labelledby="zoneHeading">
-    <h2 id="zoneHeading" class="sr-only">Airtime by zone</h2>
-    <div class="table-scroll" tabindex="0" role="region" aria-labelledby="zoneHeading"><table class="report-matrix">
-      <thead><tr>
-        <th scope="col"><button type="button" data-zone-sort="name">Zone</button></th>
-        <th scope="col" class="number" aria-sort="descending"><button type="button" data-zone-sort="seconds">FCT sec.</button></th>
-        <th scope="col"><button type="button" data-zone-sort="share">FCT share</button></th>
-        <th scope="col" class="number"><button type="button" data-zone-sort="clients">Client count</button></th>
-        <th scope="col" class="number"><button type="button" data-zone-sort="channels">Channels</button></th>
-      </tr></thead>
+    <div class="page-head table-toolbar zone-section-header">
+      <div class="zone-heading"><h2 id="zoneHeading">Zones by channel</h2><p id="zoneScope"></p></div>
+      <div class="zone-tools">
+        <div class="analysis-nav view-basis zone-metrics" role="group" aria-label="Measure">
+          <button type="button" data-zone-metric="yearly" aria-pressed="true">By year</button>
+          <button type="button" data-zone-metric="share" aria-pressed="false">Zone share %</button>
+          <button type="button" data-zone-metric="clients" aria-pressed="false">Advertisers</button>
+        </div>
+      </div>
+      {{ report_scroll("zone") }}
+    </div>
+    <div class="table-scroll" id="zoneSingleTable" tabindex="0" role="region" aria-labelledby="zoneHeading"><table class="report-matrix zone-matrix">
+      <thead id="zoneHead"></thead>
       <tbody id="zoneRows"></tbody>
     </table></div>
+    <div id="zoneYearlyTables" hidden></div>
   </section>
 </div>
-<div id="compareView" hidden>
-  <p class="sr-only" id="compareStatus" role="status" aria-live="polite"></p>
-  <section class="card channel-board" aria-labelledby="compareHeading">
-    <h2 id="compareHeading" class="sr-only">Channel FCT year on year</h2>
-    <div class="table-scroll" tabindex="0" role="region" aria-labelledby="compareHeading"><table class="report-matrix"><thead id="compareHead"></thead><tbody id="compareRows"></tbody></table></div>
-    <p class="sr-only" id="compareLoaded" role="status"></p>
+<template id="zoneYearTemplate">
+  <section class="zone-year-table">
+    <div class="page-head table-toolbar yearly-period"><h3></h3><span></span></div>
+    <div class="table-scroll" tabindex="0" role="region">
+      <table class="report-matrix zone-matrix"><thead></thead><tbody></tbody><tfoot></tfoot></table>
+    </div>
   </section>
-</div>
+</template>
 <section id="activityView" class="card channel-board" aria-labelledby="activityTitle" hidden>
   <h2 id="activityTitle" class="sr-only">Client Activity · FCT seconds</h2>
   <p class="sr-only" id="activityMessage" role="status"></p>
-  <div class="table-scroll" tabindex="0" role="region" aria-labelledby="activityTitle"><table class="report-matrix"><thead id="activityHead"></thead><tbody id="activityRows"></tbody></table></div>
+  {{ report_scroll("activity") }}
+  <div class="table-scroll" id="activityRegion" tabindex="0" role="region" aria-labelledby="activityTitle"><table class="report-matrix activity-matrix"><thead id="activityHead"></thead><tbody id="activityRows"></tbody></table></div>
   <p class="sr-only" id="activityLoaded" role="status"></p>
 </section>
+
+{% for view_id, prefix, title in [('opportunitiesView', 'opportunity', 'Agency by zone'), ('shortlistView', 'shortlist', 'Sales Shortlist')] %}
+<div id="{{ view_id }}" hidden>
+  <section class="card channel-board" aria-labelledby="{{ prefix }}Heading">
+    <div class="page-head table-toolbar opportunity-toolbar">
+      <div class="sales-heading">
+        <h2 id="{{ prefix }}Heading" tabindex="-1">{{ title }}</h2>
+        <p id="{{ prefix }}Scope" class="opportunity-scope" role="status"></p>
+      </div>
+      <div class="actions">
+        {% if prefix == 'shortlist' %}
+        <button class="secondary" id="clearShortlistGroup" type="button" hidden>Show all agencies</button>
+        <button class="filter-button" id="opportunityType" type="button" aria-label="Opportunity type: All types" disabled>All types</button>
+        <input id="opportunitySearch" type="search" aria-label="Find advertiser" placeholder="Find advertiser" autocomplete="off" disabled>
+        {% endif %}
+        <button class="filter-button" id="{{ prefix }}Focus" type="button" hidden>Focus channel</button>
+      </div>
+      {{ report_scroll(prefix, 'Scroll columns') }}
+    </div>
+    <div class="table-scroll" id="{{ prefix }}Region" tabindex="0" role="region" aria-labelledby="{{ prefix }}Heading">
+      <table class="report-matrix opportunity-matrix"><thead id="{{ prefix }}Head"></thead><tbody id="{{ prefix }}Rows"></tbody></table>
+    </div>
+    <p id="{{ prefix }}Loaded" class="sr-only" role="status"></p>
+  </section>
+</div>
+{% endfor %}
+
+<div id="salesAnalysisView" hidden>
+  <section class="card channel-board" aria-labelledby="salesAnalysisHeading">
+    <div class="page-head table-toolbar opportunity-toolbar">
+      <div class="sales-heading">
+        <h2 id="salesAnalysisHeading">Sales Analysis</h2>
+        <p class="opportunity-scope" id="salesAnalysisScope" role="status"></p>
+      </div>
+      <div class="analysis-nav view-basis" role="group" aria-label="Sales analysis view">
+        <button type="button" data-analysis-view="scorecard" aria-pressed="true">Channel scorecard</button>
+        <button type="button" data-analysis-view="agencies" aria-pressed="false">Agency ranking</button>
+        <button type="button" data-analysis-view="advertisers" aria-pressed="false">Advertiser comparison</button>
+      </div>
+      <div class="sales-analysis-controls actions">
+        <label><input type="checkbox" id="salesAnalysisDeck" checked title="Exclude Combine Advertising, Inhouse and tagged promos"> Deck exclusions</label>
+        <button type="button" class="filter-button" id="salesAnalysisGovernment">Government group</button>
+        <button type="button" class="filter-button" id="salesAnalysisFocus" hidden></button>
+        <button type="button" class="filter-button" id="salesAnalysisBenchmark" hidden></button>
+        <button type="button" class="filter-button" id="salesAnalysisCohort" hidden></button>
+        <input type="search" id="salesAnalysisSearch" aria-label="Find advertiser or agency" placeholder="Find advertiser" autocomplete="off" hidden>
+      </div>
+      {{ report_scroll('salesAnalysis', 'Scroll columns') }}
+    </div>
+    <div class="table-scroll" id="salesAnalysisRegion" tabindex="0" role="region" aria-labelledby="salesAnalysisHeading">
+      <table class="report-matrix opportunity-matrix"><thead id="salesAnalysisHead"></thead><tbody id="salesAnalysisRows"></tbody></table>
+    </div>
+    <p id="salesAnalysisLoaded" class="sr-only" role="status"></p>
+  </section>
+</div>
+
+<div id="growthView" hidden>
+  <section class="card channel-board" aria-labelledby="growthHeading">
+    <div class="page-head table-toolbar opportunity-toolbar growth-toolbar">
+      <div class="analysis-nav view-basis growth-tabs" role="group" aria-label="Sales Growth sections">
+        <button type="button" data-growth-section="category" aria-pressed="true">Category Opportunities</button>
+        <button type="button" data-growth-section="brand" aria-pressed="false">Brand Gaps</button>
+        <button type="button" data-growth-section="agency" aria-pressed="false">Agency Portfolio</button>
+        <button type="button" data-growth-section="movement" aria-pressed="false">Client Movement</button>
+        <button type="button" data-growth-section="overlap" aria-pressed="false">Advertiser Overlap</button>
+        <button type="button" data-growth-section="monthly" aria-pressed="false">Monthly Buying Patterns</button>
+      </div>
+      <div class="actions growth-controls">
+        <button type="button" class="filter-button" id="growthFocus" hidden></button>
+        <button type="button" class="filter-button" id="growthFilter" hidden></button>
+        <input type="search" id="growthSearch" aria-label="Search this report" placeholder="Search this report" autocomplete="off">
+      </div>
+      <div class="sales-heading growth-heading">
+        <h2 class="sr-only" id="growthHeading">Category Opportunities</h2>
+        <p class="opportunity-scope" id="growthScope" role="status"></p>
+      </div>
+      {{ report_scroll('growth', 'Scroll columns') }}
+    </div>
+    <div class="table-scroll" id="growthRegion" tabindex="0" role="region" aria-labelledby="growthHeading">
+      <table class="report-matrix opportunity-matrix growth-matrix"><thead id="growthHead"></thead><tbody id="growthRows"></tbody></table>
+    </div>
+    <p id="growthLoaded" class="sr-only" role="status"></p>
+  </section>
+</div>
+
+<dialog class="confirmation-dialog" id="resetFiltersDialog" aria-labelledby="resetFiltersTitle" aria-describedby="resetFiltersDescription">
+  <form method="dialog" id="resetFiltersForm">
+    <div class="page-head table-toolbar"><h2 id="resetFiltersTitle">Reset filters?</h2></div>
+    <p class="confirmation-description" id="resetFiltersDescription">Restore the five default channels and clear the other selections.</p>
+    <div class="actions pager">
+      <button class="secondary" type="submit" value="cancel" autofocus>Cancel</button>
+      <button type="submit" value="reset">Reset filters</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="confirmation-dialog" id="csvDownloadDialog" aria-labelledby="csvDownloadTitle" aria-describedby="csvDownloadDescription">
+  <form method="dialog" id="csvDownloadForm">
+    <div class="page-head table-toolbar"><h2 id="csvDownloadTitle">Download CSV?</h2></div>
+    <p class="confirmation-description" id="csvDownloadDescription"></p>
+    <div class="actions pager">
+      <button class="secondary" type="submit" value="no" autofocus>No</button>
+      <button type="submit" value="yes">Yes, download</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog id="advertiserDrill" aria-labelledby="drillTitle">
   <div class="page-head table-toolbar">
     <div class="drill-heading"><h2 id="drillTitle"></h2><p id="drillStatus" role="status"></p></div>
-    <div class="actions"><button class="secondary csv-export" id="drillCsv" type="button" disabled>Download CSV</button><button id="closeDrill" class="secondary" type="button" autofocus>Close</button></div>
+    <div class="actions">{{ csv_download_button("drillCsv") }}<button id="closeDrill" class="secondary" type="button" autofocus>Close</button></div>
   </div>
+  <div id="monthlyBuyingChart" class="monthly-buying-chart" hidden></div>
   <div class="table-scroll"><table><thead id="drillHead"></thead><tbody id="drillRows"></tbody></table></div>
-</dialog>
-<dialog id="compareSettings" aria-labelledby="compareSettingsTitle">
-  <div class="page-head table-toolbar">
-    <h2 id="compareSettingsTitle">Year on Year comparison</h2>
-    <form method="dialog"><button class="secondary" type="submit" autofocus>Close</button></form>
-  </div>
-  <div class="compare-controls">
-    <div class="compare-quick">
-      <div class="compare-period-actions"><span>Reporting period <strong id="compareAnchorLabel">—</strong></span>
-        <button type="button" class="back-button" id="compareChangeDates">Change dates</button>
-      </div>
-      <div class="compare-period-actions" role="group" aria-label="Quick comparisons">
-        <button type="button" class="secondary" id="comparePreviousYear" aria-pressed="false" disabled>Previous year</button>
-        <button type="button" class="secondary" id="compareAllYears" aria-pressed="false" disabled>All prior years</button>
-      </div>
-    </div>
-    <div class="compare-year-row" id="compareYearRow" hidden>
-      <strong id="compareYearsLabel">Show same months in</strong>
-      <div id="compareYears" class="compare-years" role="group" aria-labelledby="compareYearsLabel"></div>
-    </div>
-    <p class="sr-only" id="compareUpdate" role="status"></p>
-    <div id="compareCards" class="analysis-cards"></div>
-    <details class="compare-custom" id="compareCustom">
-      <summary>Custom date ranges</summary>
-      <div class="compare-period-actions"><button type="button" class="secondary" id="addComparePeriod" disabled>Add custom period</button></div>
-      <ol id="comparePeriods" class="compare-periods" aria-label="Custom comparison periods"></ol>
-    </details>
-    <p class="compare-note">YoY compares the same months one year earlier. Growth is shown when both periods are complete and prior-year airtime is above zero.</p>
-  </div>
-</dialog>
-
-<dialog id="comparePeriodEditor" aria-labelledby="periodEditorTitle">
-  <form id="periodEditorForm">
-    <div class="page-head table-toolbar"><h2 id="periodEditorTitle">Custom period</h2><button class="secondary" id="cancelPeriodEdit" type="button">Cancel</button></div>
-    <div class="period-editor-fields">
-      <div class="period-month-field"><span id="periodFromLabel">From month</span><button class="filter-button" type="button" id="periodFrom" aria-labelledby="periodFromLabel periodFrom"></button></div>
-      <div class="period-month-field"><span id="periodToLabel">To month</span><button class="filter-button" type="button" id="periodTo" aria-labelledby="periodToLabel periodTo"></button></div>
-    </div>
-    <p id="periodEditorStatus" class="table-note" role="status"></p>
-    <div class="actions pager"><button type="submit">Use period</button></div>
-  </form>
+  <p id="growthDrillLoaded" class="sr-only" role="status"></p>
 </dialog>
 <div id="reportLoading" class="report-loading" hidden>
   <div class="report-loading-card" role="status">
@@ -191,5 +351,12 @@
     <strong id="reportLoadingLabel"></strong>
   </div>
 </div>
-<script src="{{ url_for('static',filename='overview.js',v='filter-tags-1') }}" defer></script>
+<script src="{{ url_for('overview_chart_library',v='echarts-6.1.0') }}" defer></script>
+<script src="{{ url_for('static',filename='overview-insights.js',v='adex-overview-hover-1') }}" defer></script>
+<script src="{{ url_for('static',filename='overview.js',v='adex-overview-table-1') }}" defer></script>
+<script src="{{ url_for('static',filename='zone-channels.js',v='zones-cross-totals-1') }}" defer></script>
+<script src="{{ url_for('static',filename='yearly-overview.js',v='zone-channel-colors-1') }}" defer></script>
+<script src="{{ url_for('static',filename='opportunities.js',v='adex-sales-tables-1') }}" defer></script>
+<script src="{{ url_for('static',filename='sales-analysis.js',v='adex-sales-analysis-2') }}" defer></script>
+<script src="{{ url_for('static',filename='sales-growth.js',v='adex-buying-patterns-1') }}" defer></script>
 {% endblock %}

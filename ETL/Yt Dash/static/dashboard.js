@@ -25,8 +25,13 @@ const channelColors = new Map([
 const fallbackColors = ["#6834b5", "#08745c", "#2364a6", "#a34d00", "#a5316e", "#617328", "#975796", "#a13f3b"];
 const liveRefreshSpanMs = 30 * 86400000;
 const groupedBarDays = 7;
+const defaultChannel = "indiatv";
+const filtersStorageKey = "veto.youtube.filters:" + document.querySelector(".account-menu-email").textContent;
+const applyButton = el("apply");
+const resetFiltersButton = el("resetFilters");
+const resetFiltersDialog = el("resetFiltersDialog");
 // The API uses an omitted channel filter for all channels. An empty set is an unapplied draft.
-let selected = new Set(["indiatv"]);
+let selected = new Set([defaultChannel]);
 const hiddenSeries = new Set();
 const chartChannelReset = el("showAllChartChannels");
 const overviewChart = el("overviewChart");
@@ -148,9 +153,18 @@ function status(text, state = "") {
   el("feedStatus").dataset.state = state;
 }
 
-function notice(text) {
-  el("notice").textContent = text;
-  el("notice").hidden = !text;
+function notice(text, retry) {
+  const banner = el("notice");
+  banner.textContent = text;
+  banner.hidden = !text;
+  if (retry) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "notice-retry";
+    button.textContent = "Retry";
+    button.onclick = retry;
+    banner.append(" ", button);
+  }
 }
 
 async function get(url, signal) {
@@ -211,8 +225,7 @@ function updatePicker() {
       if (input.checked) selected.add(key);
       else selected.delete(key);
       if (options.every(([channel]) => selected.has(channel))) selected = null;
-      updateSummary();
-      updateFilterContext();
+      updateFilterDraft();
     });
     swatch.className = "channel-option-swatch";
     swatch.style.backgroundColor = channelColor(key, label);
@@ -227,8 +240,8 @@ function updatePicker() {
 
 function updateSummary() {
   const all = selected === null;
-  const count = all ? options.length : options.filter(([key]) => selected.has(key)).length;
-  const label = !all && selected.size === 1 ? options.find(([key]) => selected.has(key))?.[1] : null;
+  const count = all ? options.length : selected.size;
+  const label = !all && count === 1 ? channelLabel(selected.values().next().value) : null;
   el("channelSummary").textContent = label || (all ? "All channels" : count ? number.format(count) + " selected" : "No channels selected");
   el("channelSelectionCount").textContent = options.length ? `${format(count)} of ${format(options.length)} selected` : "";
   const toggle = el("selectAllChannels");
@@ -236,24 +249,50 @@ function updateSummary() {
   toggle.setAttribute("aria-disabled", String(!options.length));
 }
 
+function channelLabel(key) {
+  return options.find(([channel]) => channel === key)?.[1] ?? (key === defaultChannel ? "India TV" : key);
+}
+
+function defaultFilters() {
+  return {from: calendar.today, to: calendar.today, fromTime: "00:00", toTime: "23:59",
+    preset: 1, lastMinutes: null, channels: [defaultChannel]};
+}
+
+function draftFilters() {
+  return {...draftRange, channels: selected === null ? [] : [...selected], empty: selected?.size === 0};
+}
+
+function sameFilters(left, right) {
+  if (left.empty || left.preset !== right.preset || left.lastMinutes !== right.lastMinutes ||
+      left.channels.length !== right.channels.length || left.channels.some(key => !right.channels.includes(key))) return false;
+  return Boolean(left.preset || left.lastMinutes) || (left.from === right.from && left.to === right.to &&
+    left.fromTime === right.fromTime && left.toTime === right.toTime);
+}
+
+function updateFilterDraft() {
+  updateSummary();
+  updateFilterContext();
+  saveFilters();
+}
+
 function updateFilterContext() {
   if (displayed) {
     const {channels} = displayed;
-    const names = channels.map(key => options.find(option => option[0] === key)?.[1] || key);
+    const names = channels.map(channelLabel);
     const scope = names.length === 0 ? "All channels" : names.length <= 2 ? names.join(", ") : names.length + " selected channels";
     el("reportSelection").textContent = "Showing " + rangeLabel(displayed) + " IST · " + scope;
   } else {
     el("reportSelection").textContent = "";
   }
+  const pending = Boolean(active && draftRange && !sameFilters(draftFilters(), active));
+  const custom = Boolean(active && !pending && !sameFilters(active, defaultFilters()));
   const noChannels = selected?.size === 0;
-  const pending = active && (draftRange.from !== active.from || draftRange.to !== active.to ||
-    draftRange.fromTime !== active.fromTime || draftRange.toTime !== active.toTime ||
-    draftRange.lastMinutes !== active.lastMinutes ||
-    (selected?.size ?? 0) !== active.channels.length || active.channels.some(key => !selected?.has(key)));
-  el("apply").disabled = noChannels;
-  el("applyDateRange").disabled = noChannels;
-  el("apply").toggleAttribute("data-pending", Boolean(pending && !noChannels));
-  el("filterPending").textContent = noChannels ? "Select at least one channel" : pending ? "Changes ready to apply" : "";
+  const actionsChanged = applyButton.hidden === pending || resetFiltersButton.hidden === custom;
+  applyButton.hidden = !pending;
+  applyButton.disabled = noChannels;
+  resetFiltersButton.hidden = !custom;
+  el("filterPending").textContent = noChannels ? "Select at least one channel" : "";
+  if (actionsChanged) requestAnimationFrame(() => filterPickers.forEach(positionFilterMenu));
 }
 
 function tableRow(body, values) {
@@ -691,6 +730,9 @@ for (const button of overviewMeasureButtons) {
 
 function paintReportContext(data) {
   const knownOptions = new Map([...options, ...data.options]);
+  for (const key of [...active.channels, ...(selected ?? [])]) {
+    if (!knownOptions.has(key)) knownOptions.set(key, channelLabel(key));
+  }
   const nextOptions = [...knownOptions].sort(([, first], [, second]) => channelOrder.compare(first, second));
   if (JSON.stringify(options) !== JSON.stringify(nextOptions) || !options.length) {
     options = nextOptions;
@@ -823,16 +865,13 @@ async function load(quiet = false) {
       calendar.today = today;
       rangeCalendar.set("maxDate", today);
       if (active.preset && active.to === previous) {
-        const from = datePresetStart(active.preset);
-        if (draftRange.preset === active.preset && draftRange.to === previous) {
-          stageDateRange(from, today, true, active.preset);
-        } else {
-          updateTodayShortcut();
-        }
-        active = {...active, from, to: today};
+        active = resolveRelativeRange(active);
+        if (draftRange.preset && draftRange.to === previous) stageDateRange(resolveRelativeRange(draftRange), false);
+        else updateTodayShortcut();
         return load(true);
       }
-      updateTodayShortcut();
+      if (draftRange.preset && draftRange.to === previous) stageDateRange(resolveRelativeRange(draftRange), false);
+      else updateTodayShortcut();
     }
     if (!previous && retainReport && !insight) {
       window.ytVideoExplorer.reset();
@@ -863,7 +902,7 @@ async function load(quiet = false) {
   } catch (error) {
     if (controller === request && error.name !== "AbortError") {
       status("Report unavailable", "warning");
-      notice(error.message + (retainReport ? " The previous report is still shown. Use Apply to retry." : ""));
+      notice(error.message + (retainReport ? " The previous report is still shown." : ""), () => load());
     }
   } finally {
     loading?.finish();
@@ -874,8 +913,8 @@ async function load(quiet = false) {
   }
 }
 
-function apply(closePickers = true) {
-  if (!draftRange || selected?.size === 0) return;
+function apply() {
+  if (!active || !draftRange || sameFilters(draftFilters(), active) || selected?.size === 0) return;
   const {from, to} = draftRange;
   const delta = (Date.parse(to) - Date.parse(from)) / 86400000;
   if (!(delta >= 0 && (draftRange.lastMinutes || to <= calendar.today))) {
@@ -883,8 +922,10 @@ function apply(closePickers = true) {
     return;
   }
   active = {...draftRange, channels: selected === null ? [] : [...selected]};
-  if (closePickers) for (const picker of filterPickers) picker.open = false;
+  for (const picker of filterPickers) picker.open = false;
   updateFilterContext();
+  saveFilters();
+  (resetFiltersButton.hidden ? datePicker.querySelector("summary") : resetFiltersButton).focus({preventScroll: true});
   load();
 }
 
@@ -896,6 +937,56 @@ function datePresetStart(days) {
 
 function istMinute(timestamp = Date.now()) {
   return new Date(timestamp + 330 * 60000).toISOString().slice(0, 16);
+}
+
+function resolveRelativeRange(range) {
+  if (range.preset) return {...range, from: datePresetStart(range.preset), to: calendar.today};
+  if (range.lastMinutes) {
+    const now = Date.now();
+    const start = istMinute(now - (range.lastMinutes - 1) * 60000);
+    const end = istMinute(now);
+    return {...range, from: start.slice(0, 10), to: end.slice(0, 10), fromTime: start.slice(11), toTime: end.slice(11)};
+  }
+  return range;
+}
+
+function restoreFilter(value, isDraft = false) {
+  if (!value || !Array.isArray(value.channels) || value.channels.length > 100 ||
+      value.channels.some(channel => typeof channel !== "string" || !channel || channel.length > 100)) return null;
+  const {from, to, fromTime, toTime, preset = null, lastMinutes = null} = value;
+  const channels = [...new Set(value.channels)];
+  const empty = isDraft && value.empty === true && channels.length === 0;
+  if (preset !== null && ![1, 7, 30].includes(preset)) return null;
+  if (lastMinutes !== null && (!Number.isInteger(lastMinutes) || lastMinutes < 1 || lastMinutes > 2880 || preset !== null)) return null;
+  if (preset === null && lastMinutes === null) {
+    const validDay = day => typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day) && day >= "2000-01-01" &&
+      Number.isFinite(Date.parse(day)) && new Date(day).toISOString().slice(0, 10) === day;
+    const validClock = clock => typeof clock === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(clock);
+    if (!validDay(from) || !validDay(to) || from > to || to > calendar.today ||
+        !validClock(fromTime) || !validClock(toTime) || (from === to && fromTime > toTime)) return null;
+  }
+  return resolveRelativeRange({from, to, fromTime: preset ? "00:00" : fromTime,
+    toTime: preset ? "23:59" : toTime, preset, lastMinutes, channels, empty});
+}
+
+function readSavedFilters() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(filtersStorageKey));
+    return {applied: restoreFilter(saved?.applied), draft: restoreFilter(saved?.draft, true)};
+  } catch {
+    return {};
+  }
+}
+
+function saveFilters() {
+  if (!active || !draftRange) return;
+  try {
+    const draft = draftFilters();
+    if (sameFilters(active, defaultFilters()) && sameFilters(draft, active)) localStorage.removeItem(filtersStorageKey);
+    else localStorage.setItem(filtersStorageKey, JSON.stringify({applied: active, draft}));
+  } catch {
+    // The dashboard still works when browser storage is unavailable.
+  }
 }
 
 function wholeDays({fromTime, toTime}) {
@@ -931,13 +1022,17 @@ function updateTodayShortcut() {
     draftRange.from === calendar.today && draftRange.to === calendar.today;
 }
 
-function stageDateRange(from, to, syncCalendar = true, preset = null, fromTime = "00:00", toTime = "23:59", lastMinutes = null) {
+function stageDateRange({from, to, preset = null, fromTime = "00:00", toTime = "23:59", lastMinutes = null}, persist = true) {
   draftRange = {from, to, preset, fromTime, toTime, lastMinutes};
-  if (syncCalendar) rangeCalendar.setDate([from, to], false);
+  if (!lastMinutes || from >= (calendar.dates[0] || calendar.today)) rangeCalendar.setDate([from, to], false);
   const quick = lastMinutes && datePicker.querySelector(`[data-quick-minutes="${lastMinutes}"]`);
   el("dateRangeValue").textContent = quick ? quick.textContent : rangeLabel(draftRange);
   updateTodayShortcut();
-  updateFilterContext();
+  if (persist) updateFilterDraft();
+  else {
+    updateSummary();
+    updateFilterContext();
+  }
 }
 
 async function initialize() {
@@ -971,11 +1066,15 @@ async function initialize() {
         else day.setAttribute("aria-pressed", String(day.classList.contains("selected")));
       },
     });
-    stageDateRange(calendar.today, calendar.today, true, 1);
-    apply(false);
+    const saved = readSavedFilters();
+    active = saved.applied ?? defaultFilters();
+    const staged = saved.draft ?? active;
+    selected = staged.empty || staged.channels.length ? new Set(staged.channels) : null;
+    stageDateRange(staged);
+    load();
   } catch (error) {
     status("Archive unavailable", "warning");
-    notice(error.message);
+    notice(error.message, initialize);
     el("reportResults").setAttribute("aria-busy", "false");
   } finally {
     loading.finish();
@@ -1033,8 +1132,7 @@ el("selectAllChannels").addEventListener("click", () => {
   if (!options.length) return;
   selected = selected === null ? new Set() : null;
   for (const input of el("channelOptions").querySelectorAll("input")) input.checked = selected === null;
-  updateSummary();
-  updateFilterContext();
+  updateFilterDraft();
 });
 const datePicker = el("datePicker");
 const todayShortcut = el("todayShortcut");
@@ -1118,7 +1216,7 @@ function commitDateControls() {
     return showDateError("Choose a From time that has already started in IST.", fromClock);
   }
   const preset = typeof pickerPreset === "number" ? pickerPreset : null;
-  stageDateRange(from, to, true, preset, fromTime, toTime, pickerLastMinutes);
+  stageDateRange({from, to, preset, fromTime, toTime, lastMinutes: pickerLastMinutes});
   return true;
 }
 
@@ -1135,11 +1233,7 @@ for (const button of quickRanges) {
     if (!draftRange) return;
     const lastMinutes = Number(button.dataset.quickMinutes);
     if (lastMinutes) {
-      const now = Date.now();
-      const from = istMinute(now - (lastMinutes - 1) * 60000);
-      const to = istMinute(now);
-      showDateControls({from: from.slice(0, 10), to: to.slice(0, 10),
-                        fromTime: from.slice(11), toTime: to.slice(11), preset: null, lastMinutes});
+      showDateControls(resolveRelativeRange({preset: null, lastMinutes}));
     } else {
       const day = button.dataset.quickDay;
       const preset = day === "today" ? 1 : day === "yesterday" ? day : Number(day);
@@ -1153,10 +1247,23 @@ for (const button of quickRanges) {
 el("dateRangeForm").addEventListener("submit", event => {
   event.preventDefault();
   if (!draftRange || !commitDateControls()) return;
-  apply();
-  datePicker.querySelector("summary").focus({preventScroll: true});
+  closeFilterMenu(datePicker);
+  if (!applyButton.hidden && !applyButton.disabled) applyButton.focus({preventScroll: true});
 });
-el("apply").addEventListener("click", () => draftRange ? apply() : initialize());
+applyButton.addEventListener("click", apply);
+resetFiltersButton.addEventListener("click", () => {
+  resetFiltersDialog.returnValue = "";
+  resetFiltersDialog.showModal();
+});
+resetFiltersDialog.addEventListener("close", () => {
+  if (resetFiltersDialog.returnValue !== "reset") return;
+  active = defaultFilters();
+  selected = new Set(active.channels);
+  updatePicker();
+  stageDateRange(active);
+  datePicker.querySelector("summary").focus({preventScroll: true});
+  load();
+});
 
 datePicker.querySelector("summary").addEventListener("click", () => {
   if (datePicker.open || !draftRange) return;
@@ -1166,10 +1273,9 @@ datePicker.querySelector("summary").addEventListener("click", () => {
 });
 
 todayShortcut.addEventListener("click", () => {
-  if (!draftRange) return initialize();
-  stageDateRange(calendar.today, calendar.today, true, 1);
-  apply();
-  datePicker.querySelector("summary").focus({preventScroll: true});
+  if (!draftRange) return;
+  stageDateRange(defaultFilters());
+  (applyButton.hidden || applyButton.disabled ? datePicker.querySelector("summary") : applyButton).focus({preventScroll: true});
 });
 
 function positionFilterMenu(picker) {

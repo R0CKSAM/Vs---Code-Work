@@ -3,6 +3,8 @@
 const el = id => document.getElementById(id);
 const fieldButtons = [...document.querySelectorAll("[data-field]")];
 const labels = new Map(fieldButtons.map(button => [button.dataset.field, button.textContent]));
+const compactFieldButtons = [...fieldButtons].sort((left, right) =>
+  labels.get(left.dataset.field).localeCompare(labels.get(right.dataset.field), "en-IN", {sensitivity: "base"}));
 const filterRules = new Map(fieldButtons.map(button => [button.dataset.field, {
   aliases: button.dataset.valueAliases ? JSON.parse(button.dataset.valueAliases) : null,
   ignoreCase: button.hasAttribute("data-ignore-case"),
@@ -11,11 +13,19 @@ const number = new Intl.NumberFormat("en-IN");
 const fct = new Intl.NumberFormat("en-IN", {maximumFractionDigits: 2});
 const share = new Intl.NumberFormat("en-IN", {style: "percent", maximumFractionDigits: 2});
 const displayMetric = (value, formatter = fct) => value == null ? "—" : value === 0 ? "-" : formatter.format(value);
+function channelHue(name) {
+  let hash = 0;
+  for (const character of name.toLowerCase()) {
+    hash = (Math.imul(31, hash) + character.codePointAt(0)) >>> 0;
+  }
+  return String(38 + hash % 193);
+}
 const blank = value => value === "" ? "(Blank)" : value;
 const accountName = document.querySelector(".account-details strong")?.textContent;
 const filterStorageKey = "adex.filters:" + accountName;
 const layoutStorageKey = "adex.layout:" + accountName;
 const filterHeader = document.querySelector(".filter-header");
+const defaultChannels = JSON.parse(filterHeader.dataset.defaultChannels);
 const filterControls = filterHeader.querySelector(".filter-controls");
 const filterToolbar = filterHeader.querySelector(".filter-toolbar");
 const filterSiteHeader = filterHeader.closest(".site-header");
@@ -39,26 +49,20 @@ let direction = -1;
 const sortButtons = [...document.querySelectorAll("[data-sort]")];
 const viewButtons = [...document.querySelectorAll("[data-view]")];
 const basisButtons = [...document.querySelectorAll("[data-basis]")];
+const csvExports = new Map();
+const reportDownload = el("reportDownload");
 let view = "overview";
 let basis = "channel";
+let overviewChannelReport;
 const showOverviewRows = progressiveRows(el("leaders"), el("overviewLoaded"));
-const showCompareRows = progressiveRows(el("compareRows"), el("compareLoaded"));
 const showActivityRows = progressiveRows(el("activityRows"), el("activityLoaded"));
 let drillRequest;
 let drillExport;
-let comparisonSeed;
-let comparisonPeriods = [];
-let comparisonAnchor;
-let editingPeriod = null;
-let comparisonData;
-let zoneData = [];
-let zoneOrder = "seconds";
-let zoneDirection = -1;
-let compareOrder = "base";
-let compareDirection = -1;
-const zoneSortButtons = [...document.querySelectorAll("[data-zone-sort]")];
 const monthFormat = new Intl.DateTimeFormat("en-GB", {month: "short", year: "numeric", timeZone: "UTC"});
 let months = [];
+let availableDateMonths;
+let dateCoverageKey;
+let dateCoverageRequest;
 let calendarYear;
 let rangeStart = "";
 let rangeEnd = "";
@@ -107,7 +111,46 @@ function dateLabel(start, end) {
   if (start && end) return monthLabel(start) + " – " + monthLabel(end);
   if (start) return "From " + monthLabel(start);
   if (end) return "Through " + monthLabel(end);
-  return "All months";
+  return "No months available";
+}
+
+function updateDateLabel() {
+  const start = draft.get("from");
+  const end = draft.get("to");
+  const selected = Boolean(start || end);
+  const label = selected ? dateLabel(start, end)
+    : availableDateMonths === undefined ? "Loading dates…"
+    : availableDateMonths === null ? "Dates unavailable"
+    : dateLabel(availableDateMonths[0], availableDateMonths.at(-1));
+  const button = el("openDates");
+  el("dateLabel").textContent = label;
+  button.classList.toggle("has-selection", selected);
+  button.title = selected ? "Selected date range" : "Available months for the applied filters";
+}
+
+async function refreshAvailableDates() {
+  const params = new URLSearchParams(active);
+  params.delete("from");
+  params.delete("to");
+  const coverage = ["overview", "yearly"].includes(view) ? basis : "channel";
+  params.set("coverage", coverage);
+  const key = params.toString();
+  if (key === dateCoverageKey) return;
+  dateCoverageKey = key;
+  dateCoverageRequest?.abort();
+  const request = dateCoverageRequest = new AbortController();
+  availableDateMonths = undefined;
+  updateDateLabel();
+  try {
+    const result = await get("/api/months?" + params, request.signal);
+    if (request !== dateCoverageRequest) return;
+    availableDateMonths = result.months;
+  } catch {
+    if (request !== dateCoverageRequest) return;
+    availableDateMonths = null;
+    dateCoverageKey = undefined;
+  }
+  updateDateLabel();
 }
 
 function filterLabel(field, value) {
@@ -122,6 +165,15 @@ function filterLabel(field, value) {
 
 function filterValueKey(field, value) {
   return filterRules.get(field)?.ignoreCase ? value.toLowerCase() : value;
+}
+
+function defaultFilters() {
+  return new URLSearchParams(defaultChannels.map(channel => ["channel", channel]));
+}
+
+function selectionKey(params) {
+  return JSON.stringify([...params].map(([field, value]) =>
+    JSON.stringify([field, filterValueKey(field, value)])).sort());
 }
 
 function readSavedFilters() {
@@ -140,29 +192,31 @@ function readSavedFilters() {
   };
   try {
     const saved = JSON.parse(sessionStorage.getItem(filterStorageKey));
-    return {active: parse(saved?.active), draft: parse(saved?.draft ?? saved?.active)};
+    if (typeof saved?.active === "string") return {active: parse(saved.active), draft: parse(saved.draft ?? saved.active)};
   } catch {
-    return {active: parse(""), draft: parse("")};
+    // Browser storage is optional.
   }
+  return {active: defaultFilters(), draft: defaultFilters()};
+}
+
+function hasCustomFilterSelection() {
+  const baseline = selectionKey(defaultFilters());
+  return selectionKey(active) !== baseline || selectionKey(draft) !== baseline;
 }
 
 function updateFilterReset() {
-  el("resetFilters").hidden = !active.size && !draft.size &&
-    !(view === "activity" && activityStatus !== "all") &&
-    !(view === "compare" && el("compareSearch").value);
+  el("resetFilters").hidden = !hasCustomFilterSelection() &&
+    !(view === "activity" && (activityStatus !== "all" || activityYear));
 }
 
 function updateDraft() {
   drawSelections(el("selections"), draft, true);
-  el("dateLabel").textContent = dateLabel(draft.get("from"), draft.get("to"));
-  el("openDates").classList.toggle("has-selection", draft.has("from") || draft.has("to"));
-  const selectionKey = params => JSON.stringify([...params].map(([field, value]) =>
-    JSON.stringify([field, filterValueKey(field, value)])).sort());
+  updateDateLabel();
   const changed = selectionKey(draft) !== selectionKey(active);
   el("applyFilters").classList.toggle("pending", changed);
   updateFilterReset();
   try {
-    if (active.size || draft.size) {
+    if (hasCustomFilterSelection()) {
       sessionStorage.setItem(filterStorageKey, JSON.stringify({active: active.toString(), draft: draft.toString()}));
     } else {
       sessionStorage.removeItem(filterStorageKey);
@@ -233,16 +287,55 @@ async function loadOptions(append = false) {
   }
 }
 
-function visibleChannels() {
+function sortOverviewRows(items, order, direction) {
   const advertiser = basis === "advertiser";
   const name = row => advertiser ? row.advertiser : row.channel;
   const key = advertiser ? ({channel:"advertiser", clients:"channels_reached", missed:"top_channel"}[order] || order) : order;
-  const rows = [...channels];
+  const rows = [...items];
   rows.sort((a, b) => {
     if (typeof a[key] === "string") return direction * a[key].localeCompare(b[key]) || name(a).localeCompare(name(b));
+    if (key === "fct_growth") return sortMetric(a[key], b[key], direction) || name(a).localeCompare(name(b));
     return direction * ((a[key] ?? -1) - (b[key] ?? -1)) || name(a).localeCompare(name(b));
   });
   return rows;
+}
+
+function bindReportScroll(tools, section, getRegions) {
+  const track = tools.querySelector(".report-scroll-track");
+  const mirroredPositions = new WeakMap();
+
+  function sync(source, fromResize = false) {
+    if (tools.hidden) return;
+    const mirrored = mirroredPositions.get(source);
+    mirroredPositions.delete(source);
+    if (!fromResize && source.scrollLeft === mirrored) return;
+    const range = source.scrollWidth - source.clientWidth;
+    const position = range ? source.scrollLeft / range : 0;
+    for (const region of [track, ...getRegions()]) {
+      if (region === source) continue;
+      const left = Math.round(position * (region.scrollWidth - region.clientWidth));
+      if (Math.abs(region.scrollLeft - left) > 1) {
+        region.scrollLeft = left;
+        mirroredPositions.set(region, region.scrollLeft);
+      }
+    }
+  }
+
+  function update() {
+    const region = getRegions()[0];
+    const overflow = region?.clientWidth ? region.scrollWidth - region.clientWidth : 0;
+    tools.hidden = overflow <= 1;
+    if (overflow > 1) {
+      track.firstElementChild.style.width = `${track.clientWidth + overflow}px`;
+      sync(region, true);
+    }
+  }
+
+  track.addEventListener("scroll", () => sync(track), {passive: true});
+  const observer = new ResizeObserver(update);
+  observer.observe(section);
+  for (const region of getRegions()) observer.observe(region);
+  return {sync, update};
 }
 
 function progressiveRows(body, status) {
@@ -284,28 +377,41 @@ function progressiveRows(body, status) {
 }
 
 function renderTable() {
-  const rows = visibleChannels();
+  const rows = sortOverviewRows(channels, order, direction);
   const advertiser = basis === "advertiser";
-  el("overviewCsv").disabled = !rows.length;
-  showOverviewRows(rows, item => {
-    const row = node("tr", "");
-    const heading = node("th", advertiser ? "" : item.channel);
-    heading.scope = "row";
-    const last = node("td", advertiser ? item.top_channel : "", advertiser ? "" : "number");
-    if (advertiser) {
-      const button = node("button", item.advertiser, "drill-link");
-      button.onclick = () => openDrill(item.advertiser, "client", item.key);
-      heading.append(button);
-    } else {
-      last.append(clientCount(item, "missed"));
-    }
-    row.append(heading, node("td", displayMetric(item.fct_seconds), "number"),
-      node("td", displayMetric(item.fct_share === null ? null : item.fct_share / 100, share), "number share"),
-      advertiser ? node("td", displayMetric(item.channels_reached, number), "number")
-        : clientCountCell(item), last);
-    return row;
-  }, 5, `No ${advertiser ? "advertisers" : "channels"} in this selection.`);
-  for (const button of sortButtons) {
+  setReportDownload("overview", rows.length > 0);
+  el("overviewTableDownload").disabled = !rows.length;
+  showOverviewRows(rows, item => overviewRow(item), 5, `No ${advertiser ? "advertisers" : "channels"} in this selection.`);
+  updateOverviewHead(sortButtons, order, direction);
+}
+
+function overviewRow(item, year) {
+  const advertiser = basis === "advertiser";
+  const row = node("tr", "");
+  const heading = node("th", advertiser ? "" : item.channel);
+  heading.scope = "row";
+  const last = node("td", advertiser ? item.top_channel : "", advertiser ? "" : "number");
+  if (advertiser) {
+    const button = node("button", item.advertiser, "drill-link");
+    button.onclick = () => openDrill(item.advertiser, "client", item.key, {year});
+    heading.append(button);
+  } else {
+    last.append(clientCount(item, "missed", year));
+  }
+  const count = node("td", advertiser ? displayMetric(item.channels_reached, number) : "", "number");
+  if (!advertiser) count.append(clientCount(item, "active", year));
+  row.append(heading, node("td", displayMetric(item.fct_seconds), "number"),
+    node("td", displayMetric(item.fct_share === null ? null : item.fct_share / 100, share), "number share"),
+    count, last);
+  return row;
+}
+
+function updateOverviewHead(buttons, order, direction) {
+  const advertiser = basis === "advertiser";
+  const labels = {channel: advertiser ? "Advertiser" : "Channel", clients: advertiser ? "Channels reached" : "Client count",
+    missed: advertiser ? "Top channel" : "Missed clients"};
+  for (const button of buttons) {
+    if (labels[button.dataset.sort]) button.textContent = labels[button.dataset.sort];
     const header = button.closest("th");
     if (button.dataset.sort === order) header.setAttribute("aria-sort", direction === 1 ? "ascending" : "descending");
     else header.removeAttribute("aria-sort");
@@ -314,6 +420,7 @@ function renderTable() {
 
 function beginReport(message) {
   reportRequest?.abort();
+  setReportDownload(view, false);
   clearTimeout(reportLoadingTimer);
   el("reportLoadingLabel").textContent = message;
   if (el("reportLoading").hidden) {
@@ -328,17 +435,32 @@ function finishReport(current) {
   el("reportLoading").hidden = true;
 }
 
-async function report() {
+async function report(tableOnly = false) {
   const current = beginReport("Loading Overview…");
-  el("overviewCsv").disabled = true;
+  const refreshCharts = !tableOnly || !overviewChannelReport;
   channels = [];
+  el("overviewTableDownload").disabled = true;
   showOverviewRows([]);
+  if (refreshCharts) {
+    overviewChannelReport = undefined;
+    renderOverviewInsights(null);
+    el("overviewScope").textContent = "";
+  }
   el("reportStatus").textContent = "Loading report…";
   try {
+    if (refreshCharts) {
+      const params = new URLSearchParams(active);
+      params.set("insights", "1");
+      const summary = await get("/api/report?" + params, current.signal);
+      if (current !== reportRequest) return;
+      overviewChannelReport = summary;
+      revision = summary.revision;
+      renderOverviewInsights(summary);
+    }
     const advertiser = basis === "advertiser";
-    const result = await get((advertiser ? "/api/advertisers?" : "/api/report?") + active, current.signal);
+    const result = advertiser ? await get("/api/advertisers?" + active, current.signal) : overviewChannelReport;
     if (current !== reportRequest) return;
-    revision = result.revision;
+    if (result.revision !== overviewChannelReport.revision) return report();
     channels = advertiser ? result.advertisers : result.channels;
     renderTable();
     el("reportStatus").textContent = result.records
@@ -349,16 +471,11 @@ async function report() {
       el("reportStatus").textContent = error.message;
       channels = [];
       showOverviewRows([], null, 5, error.message);
+      if (!overviewChannelReport) renderOverviewInsights(null, error.message);
     }
   } finally {
     finishReport(current);
   }
-}
-
-function metricCard(name, value, tone = "") {
-  const card = node("div", "", "analysis-card " + tone);
-  card.append(node("span", name), node("strong", value));
-  return card;
 }
 
 function tableMessage(body, colspan, message) {
@@ -375,420 +492,14 @@ function sortMetric(a, b, direction) {
   return (a - b) * direction;
 }
 
-function sortedZones() {
-  return [...zoneData].sort((a,b) => zoneOrder === "name" ? zoneDirection * a.name.localeCompare(b.name)
-    : sortMetric(a[zoneOrder], b[zoneOrder], zoneDirection) || a.name.localeCompare(b.name));
-}
-
-function renderZonesTable() {
-  const rows = sortedZones().map(zone => {
-    const row = node("tr", "");
-    const title = node("th", basis === "advertiser" ? "" : zone.name);
-    title.scope = "row";
-    if (basis === "advertiser") {
-      const button = node("button", zone.name, "drill-link");
-      button.onclick = () => openDrill(zone.name + " · Top advertisers", "region", zone.name);
-      title.append(button);
-    }
-    const shareCell = node("td", "", "zone-share");
-    if (zone.share !== null && zone.share !== 0) {
-      const bar = node("meter", "");
-      bar.min = 0;
-      bar.max = 1;
-      bar.value = zone.share;
-      bar.setAttribute("aria-label", zone.name + " FCT share");
-      shareCell.append(bar, node("span", share.format(zone.share), "number"));
-    } else shareCell.textContent = displayMetric(zone.share, share);
-    row.append(title, node("td", displayMetric(zone.seconds), "number"), shareCell,
-      node("td", displayMetric(zone.clients, number), "number"), node("td", displayMetric(zone.channels, number), "number"));
-    return row;
-  });
-  el("zoneRows").replaceChildren(...rows);
-  if (!rows.length) tableMessage(el("zoneRows"), 5, "No zones in this selection.");
-  for (const button of zoneSortButtons) {
-    const header = button.closest("th");
-    if (button.dataset.zoneSort === zoneOrder) header.setAttribute("aria-sort", zoneDirection > 0 ? "ascending" : "descending");
-    else header.removeAttribute("aria-sort");
-  }
-}
-
-for (const button of zoneSortButtons) button.onclick = () => {
-  const key = button.dataset.zoneSort;
-  zoneDirection = key === zoneOrder ? -zoneDirection : key === "name" ? 1 : -1;
-  zoneOrder = key;
-  renderZonesTable();
-};
-
-async function zonesReport() {
-  const current = beginReport("Loading Zones…");
-  el("zonesCsv").disabled = true;
-  zoneData = [];
-  el("zoneStatus").textContent = "Loading zone performance…";
-  try {
-    const result = await get("/api/zones?" + active, current.signal);
-    if (current !== reportRequest) return;
-    revision = result.revision;
-    zoneData = result.zones;
-    el("zonesCsv").disabled = !zoneData.length;
-    el("zoneStatus").textContent = result.records
-      ? `${number.format(result.zones.length)} zones · ${number.format(result.records)} records`
-      : "No records match these filters.";
-    el("zoneCards").replaceChildren(
-      metricCard("FCT seconds", displayMetric(result.seconds), "teal"),
-      metricCard("Distinct advertisers", displayMetric(result.clients, number), "blue"),
-      metricCard("Channels", displayMetric(result.channels, number), "gold"),
-    );
-    renderZonesTable();
-  } catch (error) {
-    if (!current.signal.aborted) {
-      zoneData = [];
-      el("zoneStatus").textContent = error.message;
-      el("zoneCards").replaceChildren();
-      tableMessage(el("zoneRows"), 5, error.message);
-    }
-  } finally {
-    finishReport(current);
-  }
-}
-
-function visibleComparisonChannels() {
-  const {periods} = comparisonData;
-  const advertiser = basis === "advertiser";
-  const data = advertiser ? comparisonData.advertisers : comparisonData.channels;
-  const label = key => advertiser ? comparisonData.advertiser_labels[key] : key;
-  const query = el("compareSearch").value.trim().toLowerCase();
-  const key = compareOrder === "base" ? periodKey(comparisonAnchor) : compareOrder;
-  const period = periods.find(item => periodKey(item) === key) || periods.at(-1);
-  const value = results => period.covered ? (results[periodKey(period)]?.seconds ?? 0) : null;
-  return Object.entries(data).map(([key, results]) => [label(key), results])
-    .filter(([name]) => name.toLowerCase().includes(query))
-    .sort(([a, one], [b, two]) => compareOrder === "name" ? compareDirection * a.localeCompare(b)
-      : sortMetric(value(one), value(two), compareDirection) || a.localeCompare(b));
-}
-
-function comparableCoverage(period, prior) {
-  return prior && period.expected === prior.expected && period.covered === period.expected &&
-    prior.covered === prior.expected && period.month_offsets.every((offset, index) => offset === prior.month_offsets[index]);
-}
-
-function comparisonChange(period, prior, current, previous) {
-  if (!comparableCoverage(period, prior) || !(previous > 0)) return null;
-  return (current - previous) / previous;
-}
-
-const periodKey = period => String(period.key ?? period.year ?? `${period.from}:${period.to}`);
-
-function renderComparisonTable() {
-  if (!comparisonData) return;
-  const {periods} = comparisonData;
-  const anchorKey = periodKey(comparisonAnchor);
-  if (compareOrder !== "name" && compareOrder !== "base" && !periods.some(p => periodKey(p) === compareOrder && p.covered)) {
-    compareOrder = "base";
-    compareDirection = -1;
-  }
-  const header = node("tr", "");
-  const sortHeader = (label, key, className, disabled = false) => {
-    const heading = node("th", "", className);
-    heading.scope = "col";
-    const button = node("button", label);
-    button.type = "button";
-    button.dataset.compareSort = key;
-    button.disabled = disabled;
-    if (key === compareOrder) heading.setAttribute("aria-sort", compareDirection > 0 ? "ascending" : "descending");
-    button.onclick = () => {
-      compareDirection = key === compareOrder ? -compareDirection : key === "name" ? 1 : -1;
-      compareOrder = key;
-      renderComparisonTable();
-      el("compareHead").querySelector(`[data-compare-sort="${key}"]`)?.focus({preventScroll: true});
-    };
-    heading.append(button);
-    return heading;
-  };
-  header.append(sortHeader(basis === "advertiser" ? "Advertiser" : "Channel", "name"));
-  const priorPeriods = periods.map(period => priorYearPeriod(periods, period));
-  for (const [index, period] of periods.entries()) {
-    const cell = sortHeader(dateLabel(period.from, period.to), periodKey(period) === anchorKey ? "base" : periodKey(period),
-      "number", !period.covered);
-    cell.dataset.columnTone = index;
-    const prior = priorPeriods[index];
-    if (comparableCoverage(period, prior)) {
-      cell.firstElementChild.append(node("span", `vs ${dateLabel(prior.from, prior.to)}`, "compare-reference"));
-    }
-    header.append(cell);
-  }
-  el("compareHead").replaceChildren(header);
-  const rows = visibleComparisonChannels();
-  el("compareCsv").disabled = !rows.length;
-  showCompareRows(rows, ([name, results]) => {
-    const row = node("tr", "");
-    const heading = node("th", name);
-    heading.scope = "row";
-    row.append(heading);
-    for (const [index, period] of periods.entries()) {
-      const value = results[periodKey(period)]?.seconds ?? 0;
-      const cell = node("td", displayMetric(period.covered ? value : null), "number");
-      cell.dataset.columnTone = index;
-      const prior = priorPeriods[index];
-      const change = prior ? comparisonChange(period, prior, value, results[periodKey(prior)]?.seconds ?? 0) : null;
-      if (change !== null) {
-        const delta = node("small", (change > 0 ? "+" : "") + displayMetric(change, share) + " YoY",
-          change > 0 ? "delta up" : change < 0 ? "delta down" : "delta");
-        cell.append(" ", delta);
-      }
-      row.append(cell);
-    }
-    return row;
-  }, periods.length + 1, `No ${basis === "advertiser" ? "advertisers" : "channels"} match this comparison.`);
-}
-
-function shiftPeriod(base, year) {
-  const offset = Number(year) - Number(base.from.slice(0, 4));
-  return {
-    from: year + base.from.slice(4),
-    to: String(Number(base.to.slice(0, 4)) + offset) + base.to.slice(4),
-  };
-}
-
-function priorYearPeriod(periods, period) {
-  const previous = shiftPeriod(period, String(Number(period.from.slice(0, 4)) - 1));
-  return periods.find(candidate => candidate.from === previous.from && candidate.to === previous.to);
-}
-
-function matchingYearPeriods() {
-  return [...new Set(months.map(month => month.slice(0, 4)))].sort()
-    .map(year => [year, shiftPeriod(comparisonAnchor, year)])
-    .filter(([, period]) => months.some(month => month >= period.from && month <= period.to));
-}
-
-function priorYearSelection(matching) {
-  return [comparisonAnchor, ...matching.map(([, period]) => period)
-    .filter(period => period.from < comparisonAnchor.from).slice(-4)];
-}
-
-function periodAction(text, handler) {
-  const button = node("button", text, "secondary");
-  button.type = "button";
-  button.onclick = handler;
-  return button;
-}
-
-function paintComparisonControls() {
-  const base = comparisonAnchor;
-  comparisonPeriods.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
-  el("compareAnchorLabel").textContent = dateLabel(base.from, base.to);
-  el("openCompareSettings").textContent = `Compare years (${comparisonPeriods.length})`;
-  const selected = new Set(comparisonPeriods.map(periodKey));
-  const matching = matchingYearPeriods();
-  const quickPeriods = priorYearSelection(matching);
-  const previous = priorYearPeriod(quickPeriods, base);
-  function bindQuickChoice(button, periods) {
-    button.disabled = periods.length < 2;
-    button.setAttribute("aria-pressed", String(periods.length === selected.size && periods.every(period => selected.has(periodKey(period)))));
-    button.onclick = () => {
-      comparisonPeriods = [...periods];
-      paintComparisonControls();
-      compareReport();
-    };
-  }
-  bindQuickChoice(el("comparePreviousYear"), previous ? [base, previous] : []);
-  bindQuickChoice(el("compareAllYears"), quickPeriods);
-  el("compareAllYears").hidden = quickPeriods.length < 3;
-  el("compareAllYears").textContent = matching.filter(([, period]) => period.from < base.from).length > 4
-    ? "Latest 5 periods" : "All prior years";
-
-  const sameMonths = new Set([...matching.map(([, period]) => periodKey(period)), periodKey(base)]);
-  el("addComparePeriod").disabled = !months.length || comparisonPeriods.length >= 5;
-  el("comparePeriods").replaceChildren(...comparisonPeriods.filter(period => !sameMonths.has(periodKey(period))).map(period => {
-    const index = comparisonPeriods.indexOf(period);
-    const row = node("li", "", "compare-period");
-    row.dataset.period = periodKey(period);
-    const label = dateLabel(period.from, period.to);
-    const title = node("div", "", "compare-period-title");
-    title.append(node("strong", label));
-    const actions = node("div", "", "compare-period-actions");
-    actions.append(periodAction("Edit", () => editComparisonPeriod(index)));
-    if (comparisonPeriods.length > 1) {
-      const remove = periodAction("Remove", () => {
-        comparisonPeriods.splice(index, 1);
-        paintComparisonControls();
-        el("addComparePeriod").focus();
-        compareReport();
-      });
-      remove.setAttribute("aria-label", "Remove " + label);
-      actions.append(remove);
-    }
-    row.append(title, actions);
-    return row;
-  }));
-  const years = matching.filter(([, period]) => periodKey(period) !== periodKey(base));
-  el("compareYearRow").hidden = !years.length;
-  el("compareYears").replaceChildren(...years.map(([year, period]) => {
-    const label = node("label", "");
-    const input = node("input", "");
-    const key = periodKey(period);
-    input.type = "checkbox";
-    input.value = year;
-    input.checked = selected.has(key);
-    input.disabled = !input.checked && comparisonPeriods.length >= 5;
-    input.onchange = () => {
-      if (input.checked) comparisonPeriods.push(period);
-      else comparisonPeriods = comparisonPeriods.filter(item => periodKey(item) !== key);
-      paintComparisonControls();
-      el("compareYears").querySelector(`input[value="${year}"]`)?.focus();
-      compareReport();
-    };
-    const endYear = period.to.slice(0,4);
-    label.append(input, node("span", year === endYear ? year : `${year}–${endYear}`));
-    return label;
-  }));
-}
-
-function editComparisonPeriod(index = null) {
-  editingPeriod = index;
-  const period = index === null ? {from: months.at(-1), to: months.at(-1)} : comparisonPeriods[index];
-  el("periodEditorTitle").textContent = index === null ? "Add custom period" : "Edit period";
-  for (const id of ["periodFrom", "periodTo"]) {
-    const selected = id === "periodFrom" ? period.from : period.to;
-    const choices = [...new Set([...months, selected])].sort();
-    const button = el(id);
-    const options = choices.map(month => [month, monthLabel(month)]);
-    function setMonth(month) {
-      button.value = month;
-      button.textContent = monthLabel(month);
-      bindSinglePicker(button, id === "periodFrom" ? "From month" : "To month", () => options, month, setMonth, "Find month");
-    }
-    setMonth(selected);
-  }
-  el("periodEditorStatus").textContent = "";
-  el("comparePeriodEditor").showModal();
-}
-
-el("openCompareSettings").onclick = () => el("compareSettings").showModal();
-el("compareChangeDates").onclick = event => {
-  event.stopPropagation();
-  el("compareSettings").close();
-  const dates = el("openDates");
-  dates.scrollIntoView({block: "nearest"});
-  dates.click();
-};
-el("addComparePeriod").onclick = () => editComparisonPeriod();
-el("cancelPeriodEdit").onclick = () => el("comparePeriodEditor").close();
-el("periodEditorForm").onsubmit = event => {
-  event.preventDefault();
-  const period = {from: el("periodFrom").value, to: el("periodTo").value};
-  if (period.from > period.to) {
-    el("periodEditorStatus").textContent = "Choose an end month on or after the start month.";
-    return;
-  }
-  if (comparisonPeriods.some((item, index) => index !== editingPeriod && periodKey(item) === periodKey(period))) {
-    el("periodEditorStatus").textContent = "This period is already in the comparison.";
-    return;
-  }
-  if (editingPeriod === null) comparisonPeriods.push(period);
-  else comparisonPeriods[editingPeriod] = period;
-  el("comparePeriodEditor").close();
-  paintComparisonControls();
-  const periodAction = el("comparePeriods").querySelector(`[data-period="${periodKey(period)}"] button`);
-  (periodAction || el("compareCustom").querySelector("summary")).focus();
-  compareReport();
-};
-
-function comparisonCards(periods) {
-  return periods.map((period, index) => {
-    const periodName = dateLabel(period.from, period.to);
-    const card = metricCard(periodName, displayMetric(period.covered ? period.seconds : null));
-    card.classList.add("period-card");
-    card.dataset.columnTone = index;
-    card.querySelector("strong").append(node("small", " FCT sec.", "period-unit"));
-    const footer = node("div", "", "period-footer");
-    if (period.covered) {
-      const clients = node("span", "");
-      clients.append(node("b", displayMetric(period.clients, number)), document.createTextNode(" advertisers"));
-      footer.append(clients);
-      if (period.covered !== period.expected) {
-        footer.append(node("span", `${period.covered}/${period.expected} months available`, "coverage-tag"));
-      } else {
-        const prior = priorYearPeriod(periods, period);
-        const change = comparisonChange(period, prior, period.seconds, prior?.seconds);
-        if (change !== null) footer.append(node("span",
-          `${change > 0 ? "+" : ""}${displayMetric(change, share)} vs ${dateLabel(prior.from, prior.to)}`,
-          change > 0 ? "delta up" : change < 0 ? "delta down" : "delta"));
-      }
-    } else {
-      footer.append(node("span", "No workbook coverage", "coverage-tag"));
-    }
-    card.append(footer);
-    return card;
-  });
-}
-
-async function compareReport() {
-  const current = beginReport("Loading Year on Year…");
-  el("compareCsv").disabled = true;
-  comparisonData = null;
-  showCompareRows([]);
-  el("compareStatus").textContent = "Loading comparable periods…";
-  el("compareUpdate").textContent = "Updating comparison…";
-  el("compareCards").setAttribute("aria-busy", "true");
-  try {
-    if (!months.length) {
-      const result = await get("/api/months", current.signal);
-      if (current !== reportRequest) return;
-      months = result.months;
-    }
-    if (!months.length) throw new Error("No workbook months are available.");
-    let start = active.get("from");
-    let end = active.get("to");
-    if (["sheet", "month_year", "fy"].some(field => active.has(field))) {
-      const scoped = await get("/api/compare-period?" + active, current.signal);
-      if (current !== reportRequest) return;
-      if (!scoped.first) throw new Error("No workbook months match the applied date and period filters.");
-      start = scoped.first;
-      end = scoped.last;
-    } else if (!start && !end) {
-      start = end = months.at(-1);
-    } else {
-      start ||= months[0];
-      end ||= months.at(-1);
-    }
-    const seed = periodKey({from:start, to:end});
-    if (seed !== comparisonSeed) {
-      comparisonSeed = seed;
-      comparisonAnchor = {from:start, to:end};
-      comparisonPeriods = priorYearSelection(matchingYearPeriods());
-      paintComparisonControls();
-    }
-    const params = new URLSearchParams(active);
-    params.set("anchor", periodKey(comparisonAnchor));
-    if (basis === "advertiser") params.set("by", basis);
-    for (const period of comparisonPeriods) params.append("period", periodKey(period));
-    const result = await get("/api/compare?" + params, current.signal);
-    if (current !== reportRequest) return;
-    revision = result.revision;
-    comparisonData = result;
-    el("compareStatus").textContent = `${result.periods.length} comparison periods loaded.`;
-    el("compareUpdate").textContent = el("compareStatus").textContent;
-    el("compareCards").replaceChildren(...comparisonCards(result.periods));
-    renderComparisonTable();
-  } catch (error) {
-    if (!current.signal.aborted) {
-      comparisonData = null;
-      el("compareStatus").textContent = error.message;
-      el("compareUpdate").textContent = error.message;
-      el("compareCards").replaceChildren();
-      el("compareHead").replaceChildren();
-      showCompareRows([], null, 1, error.message);
-    }
-  } finally {
-    if (current === reportRequest) el("compareCards").removeAttribute("aria-busy");
-    finishReport(current);
-  }
-}
-
 function refreshView() {
+  refreshAvailableDates();
   if (view === "zones") zonesReport();
-  else if (view === "compare") compareReport();
+  else if (view === "yearly") loadYearlyOverview();
   else if (view === "activity") loadActivity();
+  else if (view === "opportunities" || view === "shortlist") loadOpportunities();
+  else if (view === "sales-analysis") loadSalesAnalysis();
+  else if (view === "sales-growth") loadGrowthReport();
   else report();
 }
 
@@ -808,53 +519,56 @@ function downloadCsv(filename, headings, rows) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-el("overviewExportMenu").addEventListener("toggle", event => {
-  if (event.newState !== "open") return;
-  const anchor = el("overviewActions").getBoundingClientRect();
-  const menu = event.currentTarget;
-  menu.style.left = `${popupLeft(menu, anchor.right - menu.offsetWidth)}px`;
-  menu.style.top = `${anchor.bottom + menu.offsetHeight + 13 <= window.innerHeight
-    ? anchor.bottom + 5 : Math.max(8, anchor.top - menu.offsetHeight - 5)}px`;
-});
-el("overviewCsv").onclick = () => {
-  el("overviewExportMenu").hidePopover();
-  const advertiser = basis === "advertiser";
-  downloadCsv(advertiser ? "Adex Advertiser Overview.csv" : "Adex Channel Overview.csv",
-    [advertiser ? "Advertiser" : "Channel", "FCT seconds", "FCT share (%)",
-      advertiser ? "Channels reached" : "Client count", advertiser ? "Top channel" : "Missed clients"],
-    visibleChannels().map(row => [advertiser ? row.advertiser : row.channel, row.fct_seconds, row.fct_share,
-      advertiser ? row.channels_reached : row.clients, advertiser ? row.top_channel : row.missed]));
-};
-el("zonesCsv").onclick = () => downloadCsv("Adex Zone Performance.csv",
-  ["Zone", "FCT seconds", "FCT share (%)", "Client count", "Channels"],
-  sortedZones().map(zone => [zone.name, zone.seconds, zone.share === null ? null : zone.share * 100, zone.clients, zone.channels]));
-el("compareCsv").onclick = () => {
-  if (!comparisonData) return;
-  const {periods} = comparisonData;
-  const headings = [basis === "advertiser" ? "Advertiser" : "Channel"];
-  for (const period of periods) {
-    const label = dateLabel(period.from, period.to);
-    headings.push(label + " FCT seconds", label + " months available", label + " months selected");
-    const prior = priorYearPeriod(periods, period);
-    if (prior) headings.push(`${label} YoY growth (%) vs ${dateLabel(prior.from, prior.to)}`);
+function setReportDownload(report, available) {
+  if (view !== report) return;
+  reportDownload.disabled = !available;
+  reportDownload.title = available ? "Download CSV" : "No results to download";
+}
+
+let pendingCsvDownload;
+function confirmCsvDownload(reportName, download) {
+  pendingCsvDownload = download;
+  el("csvDownloadDescription").textContent = `Download the results shown in ${reportName} as a CSV file?`;
+  el("csvDownloadDialog").showModal();
+}
+
+reportDownload.onclick = () => {
+  const download = csvExports.get(view);
+  if (!download) return;
+  if (view === "sales-growth") {
+    confirmCsvDownload(el("growthHeading").textContent, download);
+    return;
   }
-  const rows = visibleComparisonChannels().map(([channel, results]) => {
-    const values = [channel];
-    for (const period of periods) {
-      const value = results[periodKey(period)]?.seconds ?? 0;
-      values.push(period.covered ? value : null, period.covered, period.expected);
-      const prior = priorYearPeriod(periods, period);
-      if (prior) {
-        const change = comparisonChange(period, prior, value, results[periodKey(prior)]?.seconds ?? 0);
-        values.push(change === null ? null : change * 100);
-      }
-    }
-    return values;
-  });
-  downloadCsv(basis === "advertiser" ? "Adex Advertiser Period Comparison.csv" : "Adex Period Comparison.csv", headings, rows);
+  const tab = viewButtons.find(button => button.dataset.view === view);
+  confirmCsvDownload(tab.getAttribute("aria-label") || tab.textContent.trim(), download);
+};
+el("csvDownloadDialog").addEventListener("close", event => {
+  if (!event.currentTarget.open) pendingCsvDownload = undefined;
+});
+el("csvDownloadForm").onsubmit = event => {
+  if (event.submitter?.value !== "yes") return;
+  event.preventDefault();
+  const download = pendingCsvDownload;
+  el("csvDownloadDialog").close();
+  download?.();
 };
 
-function clientCount(item, status) {
+csvExports.set("overview", () => {
+  downloadCsv(basis === "advertiser" ? "Adex Advertiser Overview.csv" : "Adex Channel Overview.csv",
+    overviewCsvHeadings(), sortOverviewRows(channels, order, direction).map(overviewCsvRow));
+});
+
+function overviewCsvHeadings() {
+  return basis === "advertiser" ? ["Advertiser", "FCT seconds", "FCT share (%)", "Channels reached", "Top channel"]
+    : ["Channel", "FCT seconds", "FCT share (%)", "Client count", "Missed clients"];
+}
+
+function overviewCsvRow(row) {
+  return basis === "advertiser" ? [row.advertiser, row.fct_seconds, row.fct_share, row.channels_reached, row.top_channel]
+    : [row.channel, row.fct_seconds, row.fct_share, row.clients, row.missed];
+}
+
+function clientCount(item, status, year) {
   const missed = status === "missed";
   const count = missed ? item.missed : item.clients;
   if (!count) return node("span", displayMetric(count, number));
@@ -863,20 +577,16 @@ function clientCount(item, status) {
   button.type = "button";
   button.setAttribute("aria-label", `View ${label.toLowerCase()} for ${item.channel}`);
   button.onclick = () => {
+    activityYear = year;
     activityReference = item.channel;
     activitySort = null;
     setActivityStatus(status);
-    el("activityTab").click();
+    selectReportView(el("activityTab"));
   };
   return button;
 }
 
-function clientCountCell(item) {
-  const cell = node("td", "", "number");
-  cell.append(clientCount(item, "active"));
-  return cell;
-}
-
+let activityYear;
 let activityColumns = [];
 let activityColumnTones = new Map();
 let activityReference;
@@ -888,6 +598,9 @@ let activityScope;
 let activityOrder;
 const activityStatuses = new Map([["all", "All clients"], ["active", "Active clients"], ["missed", "Missed clients"]]);
 let activityStatus = "all";
+const activityRegion = el("activityRegion");
+const activityScroll = bindReportScroll(el("activityScrollTools"), el("activityView"), () => [activityRegion]);
+activityRegion.addEventListener("scroll", () => activityScroll.sync(activityRegion), {passive: true});
 const activityPicker = node("div", "", "filter-panel activity-picker");
 activityPicker.id = "activityPicker";
 activityPicker.setAttribute("popover", "auto");
@@ -1038,6 +751,7 @@ function moveActivityColumn(from, to) {
 
 function renderActivity(keepPosition = false) {
   if (activityPicker.matches(":popover-open")) activityPicker.hidePopover();
+  activityRegion.firstElementChild.style.setProperty("--column-count", activityColumns.length);
   const head = node("tr", "");
   const advertiser = node("th", "");
   advertiser.append(activitySortButton(advertiser));
@@ -1082,6 +796,7 @@ function renderActivity(keepPosition = false) {
   for (const cell of head.children) cell.scope = "col";
   el("activityHead").replaceChildren(head);
   renderActivityRows(keepPosition);
+  activityScroll.update();
 }
 
 function renderActivityRows(keepPosition) {
@@ -1092,26 +807,28 @@ function renderActivityRows(keepPosition) {
     row.append(name);
     for (const channel of activityColumns) {
       const seconds = activitySeconds(item, channel);
-      const cell = node("td", displayMetric(seconds), "number");
-      cell.dataset.columnTone = activityColumnTones.get(channel);
-      row.append(cell);
+      row.append(node("td", displayMetric(seconds), "number"));
     }
     return row;
   }, activityColumns.length + 1, el("activityMessage").textContent || "No matching advertisers.", keepPosition);
-  el("activityCsv").disabled = !activityRows.length;
+  setReportDownload("activity", activityRows.length > 0);
 }
 
 async function loadActivity() {
   const current = beginReport("Loading Advertisers…");
-  const table = el("activityHead").closest(".table-scroll");
   try {
-    const key = active.toString();
+    const params = new URLSearchParams(active);
+    if (activityYear) params.set("report_year", activityYear);
+    const yearFilter = el("activityYearFilter");
+    yearFilter.hidden = !activityYear;
+    yearFilter.textContent = activityYear ? `${activityYear} ×` : "";
+    yearFilter.setAttribute("aria-label", `Clear ${activityYear} drill-down year`);
+    const key = params.toString();
     if (activityScope?.key !== key || activityScope.revision !== revision) {
       el("activityMessage").textContent = "Loading client activity…";
-      el("activityCsv").disabled = true;
       el("activityReference").hidden = true;
       showActivityRows([]);
-      table.setAttribute("aria-busy", "true");
+      activityRegion.setAttribute("aria-busy", "true");
       const scope = await get("/api/channel-clients?" + key, current.signal);
       if (current !== reportRequest || view !== "activity") return;
       activityScope = {...scope, key};
@@ -1133,9 +850,11 @@ async function loadActivity() {
       el("activityMessage").textContent = error.message;
       showActivityRows([], null, 1, error.message);
       el("activityHead").replaceChildren();
+      activityRegion.firstElementChild.style.removeProperty("--column-count");
+      activityScroll.update();
     }
   } finally {
-    if (current === reportRequest) table.removeAttribute("aria-busy");
+    if (current === reportRequest) activityRegion.removeAttribute("aria-busy");
     finishReport(current);
   }
 }
@@ -1166,14 +885,20 @@ function bindActivityStatus() {
   }, false);
 }
 bindActivityStatus();
-el("activityCsv").onclick = () => {
+csvExports.set("activity", () => {
   function* rows() {
     for (const item of orderedActivityRows()) yield [item.name, ...activityColumns.map(channel => activitySeconds(item, channel))];
   }
   downloadCsv("Adex Client Activity.csv", ["Advertiser", ...activityColumns], rows());
+});
+
+el("activityYearFilter").onclick = () => {
+  activityYear = undefined;
+  updateFilterReset();
+  loadActivity();
 };
 
-async function openDrill(title, field, value) {
+async function openDrill(title, field, value, {year, channel} = {}) {
   drillRequest?.abort();
   const current = drillRequest = new AbortController();
   const forZone = field === "region";
@@ -1185,7 +910,7 @@ async function openDrill(title, field, value) {
     cell.scope = "col";
     head.append(cell);
   }
-  el("drillTitle").textContent = title;
+  el("drillTitle").textContent = year ? `${title} · ${year}` : title;
   el("drillHead").replaceChildren(head);
   el("drillRows").replaceChildren();
   el("drillStatus").textContent = "Loading…";
@@ -1195,6 +920,8 @@ async function openDrill(title, field, value) {
   if (!el("advertiserDrill").open) el("advertiserDrill").showModal();
   const params = new URLSearchParams(active);
   params.set(field, value);
+  if (year) params.set("report_year", year);
+  if (channel) params.set("channel", channel);
   try {
     const endpoint = forZone ? "/api/zone-advertisers?" : "/api/advertiser-channels?";
     const data = await get(endpoint + params, current.signal);
@@ -1231,7 +958,8 @@ el("advertiserDrill").addEventListener("close", () => {
   drillExport = null;
 });
 el("drillCsv").onclick = () => {
-  if (drillExport) downloadCsv(drillExport.name, drillExport.headings, drillExport.rows);
+  const data = drillExport;
+  if (data) confirmCsvDownload(el("drillTitle").textContent, () => downloadCsv(data.name, data.headings, data.rows));
 };
 
 function closePanels(restoreFocus = false) {
@@ -1295,7 +1023,7 @@ function paintDates() {
     };
     return button;
   }));
-  const presets = [["All months", "", ""]];
+  const presets = [[months.length ? dateLabel(months[0], months.at(-1)) : "Full available range", "", ""]];
   if (months.length) {
     presets.push(["Latest month", months.at(-1), months.at(-1)]);
     for (const size of [3, 6, 12]) {
@@ -1326,7 +1054,7 @@ function paintDates() {
   }));
   el("dateSummary").textContent = choosingEnd
     ? monthLabel(rangeStart) + " selected. Pick an end month or use Done for one month."
-    : dateLabel(rangeStart, rangeEnd);
+    : rangeStart || rangeEnd ? dateLabel(rangeStart, rangeEnd) : dateLabel(months[0], months.at(-1));
 }
 
 function moveYear(step) {
@@ -1455,13 +1183,20 @@ function bindValueSort() {
 bindValueSort();
 el("moreOptions").onclick = () => loadOptions(true);
 el("resetFilters").onclick = () => {
-  active = new URLSearchParams();
-  draft = new URLSearchParams();
+  closePanels();
+  el("resetFiltersDialog").showModal();
+};
+el("resetFiltersForm").onsubmit = event => {
+  if (event.submitter?.value !== "reset") return;
+  event.preventDefault();
+  el("resetFiltersDialog").close();
+  active = defaultFilters();
+  draft = defaultFilters();
+  activityYear = undefined;
   activityReference = undefined;
   activityColumns = [];
   activitySort = null;
   setActivityStatus("all");
-  el("compareSearch").value = "";
   closePanels();
   updateDraft();
   el("openDates").focus();
@@ -1480,11 +1215,18 @@ for (const button of sortButtons) button.onclick = () => {
   order = key;
   renderTable();
 };
-for (const button of viewButtons) button.onclick = () => {
+el("jumpToOverviewTable").onclick = () => {
+  const table = el("overviewDetails");
+  table.focus({preventScroll: true});
+  table.scrollIntoView({block: "start"});
+};
+el("overviewTableDownload").onclick = () => reportDownload.click();
+function selectReportView(button) {
   if (view === button.dataset.view) return;
   if (activityPicker.matches(":popover-open")) activityPicker.hidePopover();
   view = button.dataset.view;
-  document.querySelector(".view-basis").hidden = view === "activity";
+  const basisSlot = document.querySelector(`[data-basis-slot="${view}"]`);
+  if (basisSlot) basisSlot.append(el("reportBasis"));
   for (const controls of document.querySelectorAll("[data-controls]")) controls.hidden = controls.dataset.controls !== view;
   for (const tab of viewButtons) {
     const selected = tab === button;
@@ -1495,35 +1237,30 @@ for (const button of viewButtons) button.onclick = () => {
   updateFilterReset();
   document.querySelector(".adex-workspace main").scrollTop = 0;
   refreshView();
-};
-el("compareSearch").oninput = () => {
-  updateFilterReset();
-  renderComparisonTable();
+}
+for (const button of viewButtons) button.onclick = () => {
+  if (button.dataset.view === "shortlist" && view !== "shortlist") resetSalesShortlist();
+  if (button.dataset.view === "activity" && view !== "activity") activityYear = undefined;
+  selectReportView(button);
 };
 for (const button of basisButtons) button.onclick = () => {
   if (button.dataset.basis === basis) return;
   basis = button.dataset.basis;
-  const advertiser = basis === "advertiser";
   for (const control of basisButtons) control.setAttribute("aria-pressed", String(control === button));
-  el("channelTableLabel").textContent = advertiser ? "Advertiser performance" : "Channel performance";
-  el("zoneHeading").textContent = advertiser ? "Advertisers by zone" : "Airtime by zone";
-  el("compareHeading").textContent = advertiser ? "Advertiser FCT year on year" : "Channel FCT year on year";
-  el("compareSearchLabel").textContent = advertiser ? "Find advertiser" : "Find channel";
-  el("compareSearch").placeholder = el("compareSearchLabel").textContent;
-  sortButtons.find(control => control.dataset.sort === "channel").textContent = advertiser ? "Advertiser" : "Channel";
-  sortButtons.find(control => control.dataset.sort === "clients").textContent = advertiser ? "Channels reached" : "Client count";
-  sortButtons.find(control => control.dataset.sort === "missed").textContent = advertiser ? "Top channel" : "Missed clients";
-  el("compareSearch").value = "";
+  el("channelTableLabel").textContent = `Overview by ${basis}`;
   order = "fct_seconds";
   direction = -1;
+  updateOverviewHead(sortButtons, order, direction);
   closePanels();
   updateFilterReset();
-  refreshView();
+  if (view === "overview") report(true);
+  else refreshView();
 };
 
 const layoutToggle = el("toggleWorkspaceLayout");
 function setWorkspaceLayout(compact) {
   closePanels();
+  filterToolbar.prepend(...(compact ? compactFieldButtons : fieldButtons));
   (compact ? el("filterFooter") : filterToolbar).append(el("reportControls"), el("filterActions"));
   if (compact) {
     el("filterSidebarHeading").append(el("openDates"));
@@ -1557,14 +1294,17 @@ try {
 setWorkspaceLayout(useCompactLayout);
 
 updateDraft();
-report();
+refreshView();
 setInterval(async () => {
-  if (document.hidden || el("advertiserDrill").open || el("compareSettings").open || el("comparePeriodEditor").open ||
+  if (document.hidden || el("advertiserDrill").open || el("resetFiltersDialog").open ||
+      el("csvDownloadDialog").open ||
       !el("filterValues").hidden || !el("datePanel").hidden) return;
   try {
     const result = await get("/api/revision");
+    if (el("csvDownloadDialog").open) return;
     if (result.revision && result.revision !== revision) {
       months = [];
+      dateCoverageKey = undefined;
       activityScope = undefined;
       refreshView();
     }

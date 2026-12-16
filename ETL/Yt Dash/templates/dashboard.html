@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Veto YouTube Live</title>
   <link rel="stylesheet" href="{{ url_for('calendar_library', kind='css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='report-footer-1') }}">
   <script defer src="{{ url_for('chart_library') }}"></script>
   <script defer src="{{ url_for('static', filename='vendor/echarts-6.1.0.simple.min.js') }}"></script>
   <script defer src="{{ url_for('calendar_library', kind='js') }}"></script>
-  <script defer src="{{ url_for('static', filename='dashboard.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='dashboard.js', v='saved-filters-1') }}"></script>
   <script defer src="{{ url_for('static', filename='video-explorer.js') }}"></script>
   <script defer src="{{ url_for('static', filename='insights.js') }}"></script>
 </head>
@@ -69,7 +69,7 @@
               </section>
               <div class="date-panel-actions">
                 <button id="closeDatePicker" type="button">Cancel</button>
-                <button id="applyDateRange" class="primary" type="submit">Apply</button>
+                <button class="primary" type="submit">Done</button>
               </div>
             </form>
           </details>
@@ -84,6 +84,7 @@
               <div class="channel-picker-toolbar">
                 <button id="selectAllChannels" type="button" aria-controls="channelOptions" aria-disabled="true">Select all</button>
                 <span id="channelSelectionCount" role="status"></span>
+                <span id="filterPending" role="status"></span>
               </div>
               <div id="channelOptions" role="group" aria-labelledby="channelLabel">Loading channels</div>
             </div>
@@ -91,7 +92,8 @@
         </div>
         <div class="filter-actions">
           <button id="todayShortcut" type="button" hidden>Today</button>
-          <button id="apply" class="primary" type="button">Apply</button>
+          <button id="apply" class="primary" type="button" aria-describedby="filterPending" hidden>Apply</button>
+          <button id="resetFilters" type="button" aria-haspopup="dialog" aria-controls="resetFiltersDialog" hidden>Reset filters</button>
         </div>
       </section>
       <details id="accountPicker" class="header-menu">
@@ -114,13 +116,6 @@
           </form>
         </div>
       </details>
-      <div class="header-report">
-        <div class="filter-context" role="status">
-          <span id="reportSelection"></span>
-          <span id="filterPending"></span>
-        </div>
-        <div id="feedStatus" class="status" data-state="loading" role="status">Loading data</div>
-      </div>
     </div>
   </header>
   <main class="shell">
@@ -244,9 +239,25 @@
       <div id="insightControls" class="insight-controls"></div>
       <div id="insightBody" class="insight-body"></div>
     </section>
-    <footer>Dashboard totals sum reported counts within each minute. A person may appear in multiple streams. Missing samples remain blank in the CSV and appear as gaps in the chart.</footer>
+    <footer class="report-footer">
+      <div class="report-meta">
+        <span id="reportSelection" role="status"></span>
+        <span id="feedStatus" class="status" data-state="loading" role="status">Loading data</span>
+      </div>
+      <p>Dashboard totals sum reported counts within each minute. A person may appear in multiple streams. Missing samples remain blank in the CSV and appear as gaps in the chart.</p>
+    </footer>
   </main>
   <dialog id="overviewChartDialog" class="overview-chart-dialog" aria-labelledby="chartHeading"></dialog>
+  <dialog id="resetFiltersDialog" class="filter-reset-dialog" aria-labelledby="resetFiltersHeading" aria-describedby="resetFiltersSummary">
+    <form method="dialog">
+      <h2 id="resetFiltersHeading">Reset filters?</h2>
+      <p id="resetFiltersSummary">The dashboard will return to today’s India TV report.</p>
+      <div class="filter-reset-actions">
+        <button value="cancel" autofocus>Cancel</button>
+        <button value="reset" class="primary">Reset filters</button>
+      </div>
+    </form>
+  </dialog>
   <div id="dashboardLoading" class="dashboard-loading" role="status">
     <div class="dashboard-loading-card">
       <div class="dashboard-loading-mark" aria-hidden="true">
