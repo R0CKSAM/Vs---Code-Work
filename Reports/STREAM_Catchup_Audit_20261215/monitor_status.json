@@ -1,0 +1,33 @@
+{
+  "pid": 14292,
+  "running": false,
+  "last_update_ist": "2026-12-15T16:59:00+05:30",
+  "last_observation_ist": "2026-12-15T11:48:42+05:30",
+  "summary": [
+    {
+      "audit_status": "OBSERVATION_INTERRUPTED",
+      "checked_at_ist": "2026-12-15T16:59:00+05:30",
+      "last_observation_ist": "2026-12-15T11:48:42+05:30",
+      "observation_age_seconds": 18618.4,
+      "service_started_ist": "2026-12-15T10:52:26+05:30",
+      "observed_elapsed_minutes": 56.26,
+      "first_observed_fresh_data_ist": "2026-12-15T10:55:08+05:30",
+      "freshness_reached_within_minutes_upper_bound": 2.71,
+      "first_full_catchup_ist": "",
+      "first_full_catchup_minutes": "",
+      "confirmed_full_catchup_ist": "",
+      "confirmed_full_catchup_minutes": "",
+      "pending_files": 166182,
+      "failed_files": 0,
+      "latest_request_lag_seconds": 47.18,
+      "processing_files_per_minute_rolling": 2107.92,
+      "net_backlog_reduction_files_per_minute": 1814.66,
+      "estimated_remaining_minutes": 91.6,
+      "estimated_backlog_clear_ist": "2026-12-15T13:20:16+05:30",
+      "estimate_caveat": "Rolling net rate; estimate, not a measured finish time. Discovery/network/load can change it.",
+      "os_shutdown_evidence": "Not established; durations measured from application service start.",
+      "observation_error_count": 0
+    }
+  ],
+  "stop_reason": "six_hour_limit"
+}
