@@ -96,7 +96,8 @@ function renderAnalysisScope() {
   scope.replaceChildren(node("span", analysisPeriodLabel("current"), "scope-current"), " vs ",
     node("span", analysisPeriodLabel("prior"), "scope-prior"));
   const channels = report.channels.length <= 5 ? report.channels.join(", ") : `${report.channels.length} selected channels`;
-  scope.append(" · ", report.default_channels ? "Deck channels: " : "", channels, " · FCT seconds");
+  scope.append(" · ", report.channels.length ? `${report.auto_channels ? "Matching channels · " : ""}${channels} · FCT seconds`
+    : "No channels match these filters");
   if (report.government_scope !== "all") scope.append(" · ", governmentGroups.get(report.government_scope));
   if (report.price_scope) {
     const coverage = report.scorecard.filter(row => row.is_total).map(row => row.pricing?.coverage);
@@ -122,8 +123,8 @@ function renderAnalysisControls() {
   search.placeholder = analysisMode === "agencies" ? "Find agency" : "Find advertiser";
   search.setAttribute("aria-label", search.placeholder);
   const focus = el("salesAnalysisFocus");
-  focus.hidden = !detail;
-  focus.textContent = `Focus: ${analysisReport.focus}`;
+  focus.hidden = !detail || !analysisReport.focus;
+  focus.textContent = analysisReport.focus ? `Focus: ${analysisReport.focus}` : "";
   bindSinglePicker(focus, "Focus channel", () => analysisReport.channels.map(channel => [channel, channel]), analysisReport.focus, channel => {
     analysisFocus = channel;
     if (analysisBenchmark === channel) analysisBenchmark = undefined;

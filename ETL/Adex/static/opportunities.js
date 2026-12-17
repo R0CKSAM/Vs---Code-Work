@@ -91,8 +91,7 @@ function renderOpportunities(focusSort) {
   const table = salesTables[view];
   const summary = view === "opportunities";
   const focusButton = el(table.prefix + "Focus");
-  const {focus, focus_choices: choices} = salesReport.scope;
-  const channels = [...new Set(active.getAll("channel"))].filter(channel => choices.includes(channel));
+  const {focus, focus_choices: channels} = salesReport.scope;
   focusButton.hidden = channels.length < 2;
   if (!focusButton.hidden) {
     focusButton.textContent = "Focus: " + focus;
@@ -193,12 +192,12 @@ function describeOpportunityScope(scope, scopeLabel, group) {
   const label = months => dateLabel(months[0], months.at(-1));
   const peers = scope.channels.filter(channel => channel !== scope.focus);
   const peerLabel = scope.deck_channels ? `${peers.length} deck peers` : peers.length > 3 ? `${peers.length} selected peers` : peers.join(", ");
-  const channel = scope.compare_peers ? `${scope.focus} vs ${peerLabel}` : scope.focus;
+  const channel = scope.compare_peers ? `${scope.focus} vs ${peerLabel}` : scope.focus || "No matching channel";
   const notes = [];
   if (scope.combine_excluded) notes.push("Combine excluded");
   if (scope.current_months_available < scope.current.length) notes.push(`Current coverage: ${scope.current_months_available}/${scope.current.length} months`);
   if (scope.reference === "none") notes.push("Current period only");
-  else if (!scope.trend_available) notes.push("Period comparison unavailable for incomplete coverage");
+  else if (scope.focus && !scope.trend_available) notes.push("Period comparison unavailable for incomplete coverage");
   if (scope.normalized_change) notes.push("Growth compares average FCT per month");
   const excluded = scope.excluded_peers;
   if (excluded.length) {
@@ -234,7 +233,7 @@ async function loadOpportunities() {
   const restoreFocus = document.activeElement === focusButton;
   const current = beginReport(summary ? "Loading agency opportunities…" : "Loading sales shortlist…");
   const query = new URLSearchParams(active);
-  if (salesFocus && active.getAll("channel").includes(salesFocus)) query.set("focus", salesFocus);
+  if (salesFocus) query.set("focus", salesFocus);
   const filterKey = query.toString();
   if (salesFilterKey !== filterKey) {
     resetSalesShortlist();

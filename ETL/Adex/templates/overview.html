@@ -36,7 +36,7 @@
     <div class="filter-toolbar">
       <button class="filter-button date-trigger" id="openDates" type="button" aria-expanded="false" aria-controls="datePanel"><span>Date range</span> <strong id="dateLabel">Loading dates…</strong></button>
       {% set primary = ['channel', 'zone', 'advertiser', 'master_agency'] %}
-      {% set excluded = primary + ['month_year', 'fy', 'quarter', 'length_seconds'] %}
+      {% set excluded = primary + ['sheet', 'month_year', 'fy', 'quarter', 'length_seconds'] %}
       {% for field in primary + (dimensions | reject('in', excluded) | list) %}
       <button class="filter-button" data-field="{{ field }}"{% if field in filter_aliases %} data-value-aliases='{{ filter_aliases[field] | tojson }}'{% endif %}{% if field in case_insensitive_filters %} data-ignore-case{% endif %} type="button" aria-expanded="false" aria-controls="filterValues">{{ dimensions[field] }}</button>
       {% endfor %}
@@ -106,16 +106,25 @@
 {% block content %}
 <div id="overviewView">
 <p class="sr-only" id="reportStatus" role="status" aria-live="polite">Loading report…</p>
-<div class="overview-toolbar">
-  <div><h1>Overview</h1><p id="overviewScope"></p></div>
-  <button class="secondary" id="jumpToOverviewTable" type="button" aria-controls="overviewDetails">Jump to table</button>
-</div>
 <div id="overviewVisuals">
-  <div id="overviewMetrics" class="overview-kpis" aria-label="India TV metrics"></div>
   <div class="overview-charts">
+    <section id="overviewLead" class="overview-card overview-lead" aria-labelledby="overviewLeadTitle" hidden>
+      <h1 id="overviewLeadTitle"></h1>
+      <p id="overviewLeadPeriod" class="overview-lead-period"></p>
+      <dl id="overviewLeadFacts" class="overview-lead-facts"></dl>
+    </section>
+    <section class="overview-card overview-drivers" id="overviewDrivers" aria-labelledby="overviewDriversTitle" hidden>
+      <h2 id="overviewDriversTitle">Sales drivers</h2>
+      <div id="overviewMetrics" class="overview-kpis"></div>
+    </section>
+    <section class="overview-card overview-ranking" aria-labelledby="overviewRankTitle">
+      <div class="overview-card-head"><div><h2 id="overviewRankTitle">Channel ranking</h2><p id="overviewRankScope"></p></div></div>
+      <ol id="overviewRanking" class="overview-bars"></ol>
+      <p id="overviewRankingEmpty" class="overview-empty" hidden></p>
+    </section>
     <section class="overview-card overview-trend" aria-labelledby="overviewTrendTitle">
       <div class="overview-card-head">
-        <div><h2 id="overviewTrendTitle">Monthly trend</h2><p id="overviewTrendScope"></p></div>
+        <div><h2 id="overviewTrendTitle">FCT trend</h2><p id="overviewTrendScope"></p></div>
         <div class="overview-chart-actions">
           <div class="analysis-nav view-basis" role="group" aria-label="Monthly trend metric">
             <button type="button" data-overview-metric="seconds" aria-pressed="true">FCT seconds</button>
@@ -139,44 +148,46 @@
       <div id="overviewTrendAnnouncement" class="sr-only" role="status"></div>
       <div id="overviewTrendLegend" class="overview-legend" role="group" aria-label="Visible channels"></div>
     </section>
-    <section class="overview-card" aria-labelledby="overviewRankTitle">
-      <div class="overview-card-head"><div><h2 id="overviewRankTitle">Channel ranking</h2><p id="overviewRankScope">FCT seconds and share</p></div></div>
-      <ol id="overviewRanking" class="overview-bars"></ol>
-      <p id="overviewRankingEmpty" class="overview-empty" hidden></p>
-    </section>
-    <section class="overview-card" aria-labelledby="overviewAdvertiserTitle">
+    {% for kind, title, scope in [
+      ('missed', 'Missed by India TV', 'Ranked by FCT on other selected channels.'),
+      ('top', 'Top advertisers', 'Ranked by FCT across selected channels.')
+    ] %}
+    <section class="overview-card overview-buyer-tile" data-overview-buyers="{{ kind }}" aria-labelledby="overview-buyers-{{ kind }}-title" hidden>
       <div class="overview-card-head">
-        <div><h2 id="overviewAdvertiserTitle">Top advertisers</h2><div class="overview-chart-key"><span>India TV</span><span>Selected peers</span></div></div>
-        <div class="analysis-nav view-basis" role="group" aria-label="Advertiser view">
-          <button type="button" data-overview-advertisers="top" aria-pressed="true">Top by airtime</button>
-          <button type="button" data-overview-advertisers="missed" aria-pressed="false">Missed by India TV</button>
-        </div>
+        <h2 id="overview-buyers-{{ kind }}-title">{{ title }}</h2>
+        <button class="secondary overview-more-buyers" type="button" aria-controls="overview-buyers-{{ kind }}-list" aria-expanded="false" hidden></button>
+        <p>{{ scope }}</p>
       </div>
-      <ol id="overviewAdvertisers" class="overview-bars advertiser-bars"></ol>
-      <p id="overviewAdvertisersEmpty" class="overview-empty" hidden></p>
+      <div class="overview-buyer-metric"></div>
+      {% if kind == 'top' %}
+      <div class="overview-chart-key"><span data-buyer-key="focus">India TV</span><span data-buyer-key="peers">Other selected channels</span></div>
+      {% endif %}
+      <ol id="overview-buyers-{{ kind }}-list" class="overview-bars"></ol>
+      <p class="overview-empty" hidden></p>
+    </section>
+    {% endfor %}
+    <section class="card channel-board overview-details" id="overviewDetails" aria-labelledby="channelTableLabel" tabindex="-1">
+      <div class="page-head table-toolbar report-section-header">
+        <h2 id="channelTableLabel">Overview by channel</h2>
+        <div class="section-basis-slot" data-basis-slot="overview">
+          <div class="analysis-nav view-basis" id="reportBasis" role="group" aria-label="View by">
+            <span>View by</span>
+            <button type="button" data-basis="channel" aria-pressed="true">Channel</button>
+            <button type="button" data-basis="advertiser" aria-pressed="false">Advertiser</button>
+          </div>
+        </div>
+        {{ csv_download_button('overviewTableDownload') }}
+      </div>
+      <div class="table-scroll" tabindex="0" role="region" aria-labelledby="channelTableLabel">
+        <table>
+          {{ overview_columns() }}
+          <tbody id="leaders"></tbody>
+        </table>
+      </div>
+      <p class="sr-only" id="overviewLoaded" role="status"></p>
     </section>
   </div>
 </div>
-<section class="card channel-board" id="overviewDetails" aria-labelledby="channelTableLabel" tabindex="-1">
-  <div class="page-head table-toolbar report-section-header">
-    <h2 id="channelTableLabel">Overview by channel</h2>
-    <div class="section-basis-slot" data-basis-slot="overview">
-      <div class="analysis-nav view-basis" id="reportBasis" role="group" aria-label="View by">
-        <span>View by</span>
-        <button type="button" data-basis="channel" aria-pressed="true">Channel</button>
-        <button type="button" data-basis="advertiser" aria-pressed="false">Advertiser</button>
-      </div>
-    </div>
-    {{ csv_download_button('overviewTableDownload') }}
-  </div>
-  <div class="table-scroll" tabindex="0" role="region" aria-labelledby="channelTableLabel">
-    <table>
-      {{ overview_columns() }}
-      <tbody id="leaders"></tbody>
-    </table>
-  </div>
-  <p class="sr-only" id="overviewLoaded" role="status"></p>
-</section>
 </div>
 <div id="yearlyView" hidden>
   <div class="page-head table-toolbar report-section-header yearly-section-header">
@@ -317,7 +328,7 @@
 <dialog class="confirmation-dialog" id="resetFiltersDialog" aria-labelledby="resetFiltersTitle" aria-describedby="resetFiltersDescription">
   <form method="dialog" id="resetFiltersForm">
     <div class="page-head table-toolbar"><h2 id="resetFiltersTitle">Reset filters?</h2></div>
-    <p class="confirmation-description" id="resetFiltersDescription">Restore the five default channels and clear the other selections.</p>
+    <p class="confirmation-description" id="resetFiltersDescription">Restore the five default channels and Inhouse #N/A. Other selections will be cleared.</p>
     <div class="actions pager">
       <button class="secondary" type="submit" value="cancel" autofocus>Cancel</button>
       <button type="submit" value="reset">Reset filters</button>
@@ -352,11 +363,11 @@
   </div>
 </div>
 <script src="{{ url_for('overview_chart_library',v='echarts-6.1.0') }}" defer></script>
-<script src="{{ url_for('static',filename='overview-insights.js',v='adex-overview-hover-1') }}" defer></script>
-<script src="{{ url_for('static',filename='overview.js',v='adex-overview-table-1') }}" defer></script>
+<script src="{{ url_for('static',filename='overview-insights.js',v='adex-overview-full-figures-1') }}" defer></script>
+<script src="{{ url_for('static',filename='overview.js',v='adex-sales-filter-scope-1') }}" defer></script>
 <script src="{{ url_for('static',filename='zone-channels.js',v='zones-cross-totals-1') }}" defer></script>
 <script src="{{ url_for('static',filename='yearly-overview.js',v='zone-channel-colors-1') }}" defer></script>
-<script src="{{ url_for('static',filename='opportunities.js',v='adex-sales-tables-1') }}" defer></script>
-<script src="{{ url_for('static',filename='sales-analysis.js',v='adex-sales-analysis-2') }}" defer></script>
-<script src="{{ url_for('static',filename='sales-growth.js',v='adex-buying-patterns-1') }}" defer></script>
+<script src="{{ url_for('static',filename='opportunities.js',v='adex-sales-filter-scope-1') }}" defer></script>
+<script src="{{ url_for('static',filename='sales-analysis.js',v='adex-sales-filter-scope-1') }}" defer></script>
+<script src="{{ url_for('static',filename='sales-growth.js',v='adex-sales-filter-scope-1') }}" defer></script>
 {% endblock %}

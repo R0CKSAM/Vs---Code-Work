@@ -128,12 +128,16 @@ function updateDateLabel() {
   button.title = selected ? "Selected date range" : "Available months for the applied filters";
 }
 
-async function refreshAvailableDates() {
-  const params = new URLSearchParams(active);
+function dateCoverageParams(filters) {
+  const params = new URLSearchParams(filters);
   params.delete("from");
   params.delete("to");
-  const coverage = ["overview", "yearly"].includes(view) ? basis : "channel";
-  params.set("coverage", coverage);
+  params.set("coverage", ["overview", "yearly"].includes(view) ? basis : "channel");
+  return params;
+}
+
+async function refreshAvailableDates() {
+  const params = dateCoverageParams(active);
   const key = params.toString();
   if (key === dateCoverageKey) return;
   dateCoverageKey = key;
@@ -168,7 +172,9 @@ function filterValueKey(field, value) {
 }
 
 function defaultFilters() {
-  return new URLSearchParams(defaultChannels.map(channel => ["channel", channel]));
+  const filters = new URLSearchParams(defaultChannels.map(channel => ["channel", channel]));
+  filters.set("inhouse", "#N/A");
+  return filters;
 }
 
 function selectionKey(params) {
@@ -444,7 +450,6 @@ async function report(tableOnly = false) {
   if (refreshCharts) {
     overviewChannelReport = undefined;
     renderOverviewInsights(null);
-    el("overviewScope").textContent = "";
   }
   el("reportStatus").textContent = "Loading report…";
   try {
@@ -1074,7 +1079,9 @@ el("openDates").onclick = async () => {
   fieldOpener = el("openDates");
   fieldOpener.setAttribute("aria-expanded", "true");
   const drawCalendar = () => {
-    calendarYear = (rangeEnd || rangeStart || months.at(-1))?.slice(0, 4);
+    const selectedYear = (rangeEnd || rangeStart).slice(0, 4);
+    calendarYear = months.some(month => month.startsWith(selectedYear)) && selectedYear
+      ? selectedYear : months.at(-1)?.slice(0, 4);
     paintDates();
   };
   drawCalendar();
@@ -1088,7 +1095,7 @@ el("openDates").onclick = async () => {
   dateLayout.inert = true;
   const current = dateRequest = new AbortController();
   try {
-    const result = await get("/api/months", current.signal);
+    const result = await get("/api/months?" + dateCoverageParams(draft), current.signal);
     if (current !== dateRequest || current.signal.aborted) return;
     months = result.months;
     drawCalendar();
@@ -1215,16 +1222,16 @@ for (const button of sortButtons) button.onclick = () => {
   order = key;
   renderTable();
 };
-el("jumpToOverviewTable").onclick = () => {
-  const table = el("overviewDetails");
-  table.focus({preventScroll: true});
-  table.scrollIntoView({block: "start"});
-};
 el("overviewTableDownload").onclick = () => reportDownload.click();
-function selectReportView(button) {
+function selectReportView(button, recordHistory = true) {
   if (view === button.dataset.view) return;
   if (activityPicker.matches(":popover-open")) activityPicker.hidePopover();
   view = button.dataset.view;
+  if (recordHistory) {
+    const url = new URL(location.href);
+    url.hash = view === "overview" ? "" : view;
+    history.pushState(null, "", url);
+  }
   const basisSlot = document.querySelector(`[data-basis-slot="${view}"]`);
   if (basisSlot) basisSlot.append(el("reportBasis"));
   for (const controls of document.querySelectorAll("[data-controls]")) controls.hidden = controls.dataset.controls !== view;
@@ -1238,6 +1245,17 @@ function selectReportView(button) {
   document.querySelector(".adex-workspace main").scrollTop = 0;
   refreshView();
 }
+
+function reportTabFromUrl() {
+  return viewButtons.find(button => location.hash === "#" + button.dataset.view) ?? viewButtons[0];
+}
+
+window.addEventListener("popstate", () => {
+  for (const id of ["advertiserDrill", "resetFiltersDialog", "csvDownloadDialog"]) {
+    if (el(id).open) el(id).close();
+  }
+  selectReportView(reportTabFromUrl(), false);
+});
 for (const button of viewButtons) button.onclick = () => {
   if (button.dataset.view === "shortlist" && view !== "shortlist") resetSalesShortlist();
   if (button.dataset.view === "activity" && view !== "activity") activityYear = undefined;
@@ -1294,7 +1312,11 @@ try {
 setWorkspaceLayout(useCompactLayout);
 
 updateDraft();
-refreshView();
+document.addEventListener("DOMContentLoaded", () => {
+  const initialTab = reportTabFromUrl();
+  if (initialTab.dataset.view === view) refreshView();
+  else selectReportView(initialTab, false);
+}, {once: true});
 setInterval(async () => {
   if (document.hidden || el("advertiserDrill").open || el("resetFiltersDialog").open ||
       el("csvDownloadDialog").open ||

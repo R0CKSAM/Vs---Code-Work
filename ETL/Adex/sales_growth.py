@@ -92,6 +92,8 @@ def advertiser_overlap(facts, focus, channels, complete_channels, drill):
         if client and seconds > 0:
             buyers[channel][client] = seconds
             names[client] = min(names.get(client, name), name)
+    if not buyers:
+        return []
     reach = Counter(client for accounts in buyers.values() for client in accounts)
     focus_buyers = buyers[focus]
     all_complete = all(complete_channels.values())
@@ -133,11 +135,8 @@ def advertiser_overlap(facts, focus, channels, complete_channels, drill):
     return results
 
 
-def monthly_buying(facts, focus, channels, months, covered, drill):
+def monthly_buying(facts, focus, channels, months, covered, included, drill, observed):
     peers = [channel for channel in channels if channel != focus]
-    focus_available = {month: (focus, month) in covered for month in months}
-    peers_available = {month: all((channel, month) in covered for channel in peers) for month in months}
-    complete_months = [month for month in months if focus_available[month] and peers_available[month]]
     clients = defaultdict(lambda: defaultdict(Counter))
     names = {}
     for _, client, name, _, _, channel, month, seconds, _ in facts:
@@ -149,24 +148,27 @@ def monthly_buying(facts, focus, channels, months, covered, drill):
         activity = clients.get(drill[0])
         if not activity:
             return []
+        included = set(included)
+        peer_coverage = {month for channel, month in covered if channel != focus}
         return [{
-            "month": month, "focus_fct": activity[month][focus] if focus_available[month] else None,
-            "peer_fct": sum(activity[month][channel] for channel in peers) if peers and peers_available[month] else None,
-            "total": sum(activity[month].values()) if focus_available[month] and peers_available[month] else None,
+            "month": month, "focus_fct": activity[month][focus] if (focus, month) in covered else None,
+            "peer_fct": sum(activity[month][channel] for channel in peers)
+            if peers and (month in peer_coverage if observed else all((channel, month) in covered for channel in peers)) else None,
+            "total": sum(activity[month].values()) if month in included else None,
         } for month in months]
 
     results = []
     for client, activity in clients.items():
         airtime = {month: sum(channels_fct.values()) for month, channels_fct in activity.items()}
-        comparable = {month: airtime[month] for month in complete_months if month in airtime}
+        comparable = {month: airtime[month] for month in included if month in airtime}
         results.append({
             "key": (client,), "labels": (names[client],), "months": comparable,
-            "buying_months": len(comparable) if complete_months else None,
+            "buying_months": len(comparable) if included else None,
             "last_active": max(airtime),
-            "focus_fct": sum(activity[month][focus] for month in comparable) if complete_months else None,
+            "focus_fct": sum(activity[month][focus] for month in comparable) if included else None,
             "peer_fct": sum(sum(activity[month].values()) - activity[month][focus] for month in comparable)
-            if peers and complete_months else None,
-            "total": sum(comparable.values()) if complete_months else None,
+            if peers and included else None,
+            "total": sum(comparable.values()) if included else None,
         })
     return results
 

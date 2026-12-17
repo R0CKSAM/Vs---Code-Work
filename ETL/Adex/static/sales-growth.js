@@ -55,15 +55,15 @@ function growthColumns() {
       growthColumn("shared_share", "Shared % of peer", share, undefined, "Shared advertisers divided by peer advertisers.")];
   }
   if (growthSection === "monthly") {
-    const comparable = new Set(growthData.comparable_months);
+    const included = new Set(growthData.included_months);
     return [...descriptors, growthColumn("buying_months", "Buying months", number, undefined,
-      "Number of fully covered months with positive FCT."),
+      growthData.auto_channels ? "Number of months with observed positive FCT." : "Number of fully covered months with positive FCT."),
       growthColumn("last_active", "Last observed activity", null, row => row.last_active),
       growthColumn("focus_fct", "Focus FCT", fct), growthColumn("peer_fct", "Peer FCT", fct),
       growthColumn("total", "Total FCT", fct),
       ...growthData.periods.current.map(month => growthColumn(month, monthLabel(month), fct,
-        row => comparable.has(month) ? row.months[month] ?? 0 : null,
-        comparable.has(month) ? undefined : "At least one selected channel has no source rows for this month."))];
+        row => included.has(month) ? row.months[month] ?? 0 : null,
+        included.has(month) ? undefined : "Source coverage is unavailable for this month."))];
   }
   if (growthSection === "movement") {
     return [...descriptors, growthColumn("trend", "Movement"),
@@ -100,19 +100,26 @@ function renderGrowthScope() {
   if (growthSection === "movement") subtitle.append(" vs ", node("span", growthPeriod("prior"), "scope-prior"));
   const channelScope = growthData.channels.length <= 5 ? growthData.channels.join(", ")
     : `${number.format(growthData.channels.length)} selected channels`;
+  if (!growthData.channels.length) {
+    subtitle.append(" · No channels match these filters");
+    subtitle.removeAttribute("title");
+    return;
+  }
   subtitle.append(" · ", node("span", `Focus ${growthData.focus}`, "scope-focus"), " · ",
-    growthData.default_channels ? "Deck channels · " : "", channelScope,
+    growthData.auto_channels ? "Matching channels · " : "", channelScope,
     growthSection === "overlap" ? " · Distinct advertisers with positive FCT" : " · FCT seconds");
   const shortfalls = Object.entries(growthData.periods).flatMap(([period, months]) =>
     growthData.channels.filter(channel => growthData.coverage[period][channel] < months.length)
       .map(channel => `${channel} ${period} ${growthData.coverage[period][channel]}/${months.length} months`));
-  if (shortfalls.length) subtitle.append(growthSection === "monthly" ? " · Totals use fully covered months" : " · Incomplete channel coverage");
+  if (shortfalls.length) subtitle.append(growthSection === "monthly"
+    ? growthData.auto_channels ? " · Observed FCT, including partial months" : " · Totals use fully covered months"
+    : " · Incomplete channel coverage");
   subtitle.title = [...growthData.channels, ...shortfalls].join("\n");
 }
 
 function bindGrowthControls() {
   growthFocusButton.hidden = growthData.channels.length < 2;
-  growthFocusButton.textContent = `Focus · ${growthData.focus}`;
+  growthFocusButton.textContent = growthData.focus ? `Focus · ${growthData.focus}` : "";
   bindSinglePicker(growthFocusButton, "Focus channel", () => growthData.channels.map(channel => [channel, channel]),
     growthData.focus, channel => {
       growthFocus = channel;
@@ -185,8 +192,8 @@ function renderGrowthReport(restoreSort = false) {
   el("growthHead").replaceChildren(header);
   if (restoreSort) focused?.focus({preventScroll: true});
   const noBrands = growthSection === "brand" && !growthData.rows.length;
-  const needsPeer = growthData.channels.length < 2 && (noBrands || growthSection === "overlap");
-  const emptyText = needsPeer ? "Select a focus channel and at least one peer in the Channel filter."
+  const needsPeer = growthData.channels.length === 1 && (noBrands || growthSection === "overlap");
+  const emptyText = needsPeer ? "Only one channel is in scope. Include another matching channel to compare."
     : noBrands && !growthData.complete.current ? "Brand gaps require complete airtime coverage for each selected channel."
       : noBrands ? "No peer-only brands from active focus-channel advertisers match these filters."
         : "No rows match these filters.";
