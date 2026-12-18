@@ -26,7 +26,8 @@
     {% endif %}
   </tr></thead>
 {% endmacro %}
-{% block body_attributes %} class="adex-workspace"{% endblock %}
+{% set v2 = request.args.get('v') == '2' %}
+{% block body_attributes %} class="adex-workspace{% if v2 %} edition-two{% endif %}"{% endblock %}
 {% block header_account %}{% endblock %}
 {% block header_brand %}{% endblock %}
 {% block header_filters %}
@@ -97,6 +98,10 @@
   <button type="button" data-view="sales-growth" aria-controls="growthView" aria-pressed="false" aria-label="Sales Growth"><span class="workspace-icon" aria-hidden="true"><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3v18h18M6 16l5-5 4 3 6-8M16 6h5v5"/></svg></span><span class="opportunity-nav-label">Sales Growth</span><span class="opportunity-nav-short" aria-hidden="true">Growth</span></button>
 </nav>
 <div class="workspace-account">
+  <nav class="edition-toggle" aria-label="Dashboard version">
+    <a href="/" {% if not v2 %}aria-current="page"{% endif %}>V1</a>
+    <a href="/?v=2" {% if v2 %}aria-current="page"{% endif %}>V2</a>
+  </nav>
   {{ csv_download_button("reportDownload") }}
   {{ account_menu(layout_switch=true) }}
 </div>
@@ -104,6 +109,11 @@
 </aside>
 {% endblock %}
 {% block content %}
+{% if v2 %}
+<section id="briefing" aria-label="Sales briefing">
+  <div id="briefScope"></div><div id="briefCards"></div>
+</section>
+{% endif %}
 <div id="overviewView">
 <p class="sr-only" id="reportStatus" role="status" aria-live="polite">Loading report…</p>
 <div id="overviewVisuals">
@@ -364,10 +374,11 @@
 </div>
 <script src="{{ url_for('overview_chart_library',v='echarts-6.1.0') }}" defer></script>
 <script src="{{ url_for('static',filename='overview-insights.js',v='adex-overview-full-figures-1') }}" defer></script>
-<script src="{{ url_for('static',filename='overview.js',v='adex-sales-filter-scope-1') }}" defer></script>
+<script src="{{ url_for('static',filename='overview.js',v='adex-editions-2') }}" defer></script>
 <script src="{{ url_for('static',filename='zone-channels.js',v='zones-cross-totals-1') }}" defer></script>
 <script src="{{ url_for('static',filename='yearly-overview.js',v='zone-channel-colors-1') }}" defer></script>
 <script src="{{ url_for('static',filename='opportunities.js',v='adex-sales-filter-scope-1') }}" defer></script>
 <script src="{{ url_for('static',filename='sales-analysis.js',v='adex-sales-filter-scope-1') }}" defer></script>
 <script src="{{ url_for('static',filename='sales-growth.js',v='adex-sales-filter-scope-1') }}" defer></script>
+{% if v2 %}<script src="{{ url_for('static',filename='briefing.js',v='2') }}" defer></script>{% endif %}
 {% endblock %}

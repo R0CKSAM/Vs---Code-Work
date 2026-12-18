@@ -78,7 +78,7 @@ function node(tag, text, className) {
 async function get(url, signal) {
   const response = await fetch(url, {signal});
   if (response.status === 401) {
-    location.assign("/login");
+    location.assign(el("briefing") ? "/login?v=2" : "/login");
     throw new Error("Session expired.");
   }
   if (!response.ok) {
@@ -123,12 +123,14 @@ function updateDateLabel() {
     : availableDateMonths === null ? "Dates unavailable"
     : dateLabel(availableDateMonths[0], availableDateMonths.at(-1));
   const button = el("openDates");
-  el("dateLabel").textContent = label;
+  el("dateLabel").textContent = el("briefing") && !selected && availableDateMonths?.length
+    ? dateLabel(availableDateMonths.at(-1).slice(0,4)+"-01",availableDateMonths.at(-1)) : label;
   button.classList.toggle("has-selection", selected);
   button.title = selected ? "Selected date range" : "Available months for the applied filters";
 }
 
 function dateCoverageParams(filters) {
+  if (el("briefing")) return new URLSearchParams();
   const params = new URLSearchParams(filters);
   params.delete("from");
   params.delete("to");
@@ -499,6 +501,7 @@ function sortMetric(a, b, direction) {
 
 function refreshView() {
   refreshAvailableDates();
+  if (window.adexBriefing) return window.adexBriefing();
   if (view === "zones") zonesReport();
   else if (view === "yearly") loadYearlyOverview();
   else if (view === "activity") loadActivity();
@@ -979,6 +982,13 @@ function closePanels(restoreFocus = false) {
 }
 
 function placePanel(panel, anchor) {
+  if (window.adexBriefing) {
+    const rect = anchor.getBoundingClientRect();
+    panel.style.insetInlineStart = popupLeft(panel, rect.left) + "px";
+    panel.style.insetBlockStart = Math.min(rect.bottom + 5, innerHeight * .35) + "px";
+    panel.style.maxHeight = (innerHeight - parseFloat(panel.style.insetBlockStart) - 10) + "px";
+    return;
+  }
   if (narrowReport.matches) {
     panel.style.removeProperty("inset-inline-start");
     panel.style.removeProperty("inset-block-start");
@@ -1029,6 +1039,10 @@ function paintDates() {
     return button;
   }));
   const presets = [[months.length ? dateLabel(months[0], months.at(-1)) : "Full available range", "", ""]];
+  if (el("briefing") && months.length) {
+    presets[0].splice(1,2,months[0],months.at(-1));
+    presets.unshift(["Latest year to date","",""]);
+  }
   if (months.length) {
     presets.push(["Latest month", months.at(-1), months.at(-1)]);
     for (const size of [3, 6, 12]) {
@@ -1059,7 +1073,7 @@ function paintDates() {
   }));
   el("dateSummary").textContent = choosingEnd
     ? monthLabel(rangeStart) + " selected. Pick an end month or use Done for one month."
-    : rangeStart || rangeEnd ? dateLabel(rangeStart, rangeEnd) : dateLabel(months[0], months.at(-1));
+    : rangeStart || rangeEnd ? dateLabel(rangeStart, rangeEnd) : presets[0][0];
 }
 
 function moveYear(step) {
@@ -1309,7 +1323,7 @@ try {
 } catch {
   // Keep the default layout when browser storage is unavailable.
 }
-setWorkspaceLayout(useCompactLayout);
+setWorkspaceLayout(el("briefing") ? false : useCompactLayout);
 
 updateDraft();
 document.addEventListener("DOMContentLoaded", () => {
@@ -1325,6 +1339,7 @@ setInterval(async () => {
     const result = await get("/api/revision");
     if (el("csvDownloadDialog").open) return;
     if (result.revision && result.revision !== revision) {
+      revision = undefined;
       months = [];
       dateCoverageKey = undefined;
       activityScope = undefined;

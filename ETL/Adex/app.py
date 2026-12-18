@@ -228,6 +228,8 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
             "SELECT u.username,u.role " + auth.ACTIVE_SESSION,
             (auth.digest(token), time(), 0),
         ).fetchone() if token else None
+        if request.endpoint == "overview" and not g.user and request.args.get("v") == "2":
+            return redirect(url_for("login", v=2))
         if request.method == "POST":
             supplied = request.form.get("csrf", "").encode()
             expected = session.get("csrf", "").encode()
@@ -259,8 +261,9 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
 
     @app.route("/login", methods=["GET", "POST"])
     def login():
+        destination = url_for("overview", v=2) if request.args.get("v") == "2" else url_for("overview")
         if g.user:
-            return redirect(url_for("overview"), code=303)
+            return redirect(destination, code=303)
         if request.method == "POST":
             email = auth.normalize_email(request.form.get("email", ""))
             password = request.form.get("password", "")
@@ -285,11 +288,11 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
                         auth.audit(g.db, email, "sign_in")
                         session.clear()
                         session.update(token=token, csrf=secrets.token_urlsafe(32))
-                        return redirect(url_for("overview"), code=303)
+                        return redirect(destination, code=303)
                     g.db.execute("INSERT INTO login_failures VALUES (?, ?)", (client, now))
                     error, status = "Check your email and password.", 401
             session["login_feedback"] = (error, status, email[:254])
-            return redirect(url_for("login"), code=303)
+            return redirect(url_for("login", v=2) if request.args.get("v") == "2" else url_for("login"), code=303)
         error, status, email = session.pop("login_feedback", ("", 200, ""))
         return render_template("login.html", error=error, email=email,
                                csrf=session.setdefault("csrf", secrets.token_urlsafe(32))), status
@@ -350,6 +353,84 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
                 FROM read_parquet(?) {where} ORDER BY 1
             """, [str(snapshot), *args]).fetchall()
         return jsonify(months=[month for (month,) in available])
+
+    @app.get("/api/briefing")
+    @auth.require_login
+    def briefing():
+        if not snapshot.is_file():
+            return jsonify(error="Waiting for the first workbook import."), 503
+        version = str(snapshot.stat().st_mtime_ns)
+        with duckdb.connect(config={"threads": 2}) as db:
+            filter_scope(request.args)  # Validate dates before parsing the comparison window.
+            available = {r[0] for r in db.execute(
+                "SELECT DISTINCT report_month FROM read_parquet(?) WHERE report_month IS NOT NULL",
+                [str(snapshot)]).fetchall()}
+            if not available:
+                return jsonify(periods={}, revision=version)
+            latest = max(available)
+            start = request.args.get("from") or (min(available).strftime("%Y-%m") if request.args.get("to")
+                                                else max(min(available), latest.replace(month=1)).strftime("%Y-%m"))
+            end = request.args.get("to") or latest.strftime("%Y-%m")
+            first = datetime.strptime(start, "%Y-%m").date()
+            last = datetime.strptime(end, "%Y-%m").date()
+            if first < min(available) or last > latest or last < first:
+                return jsonify(periods={}, revision=version)
+            year = last.year
+            current = months_in_window(first, (last.year-first.year)*12+last.month-first.month+1)
+            prior = [m.replace(year=m.year-1) for m in current]
+            periods = {y: {"from": dates[0].strftime("%Y-%m"), "to": dates[-1].strftime("%Y-%m"),
+                           "expected": len(dates), "covered": len(available.intersection(dates))}
+                       for y, dates in ((year, current), (year-1, prior))}
+            filters = request.args.copy()
+            for field in ("from", "to"):
+                filters.poplist(field)
+            where, args = filter_scope(filters)
+            where += (" AND " if where else " WHERE ") + "nullif(trim(channel), '') IS NOT NULL"
+            chosen = request.args.getlist("channel")
+            focus = DEFAULT_CHANNEL if not chosen or DEFAULT_CHANNEL in chosen else chosen[0]
+            # Keep the two periods separate even when the same buyer uses several zones.
+            db.execute(f"""
+                CREATE TEMP TABLE facts AS
+                WITH windows AS (SELECT unnest(?::DATE[]) AS month_key, unnest(?::INT[]) AS yr)
+                SELECT yr, trim(channel) AS station,
+                       coalesce({ZONE_SQL}, 'Unassigned') AS area,
+                       {CLIENT_SQL} AS buyer, trim(advertiser) AS label, airtime AS sec
+                FROM read_parquet(?) JOIN windows ON report_month=month_key {where}
+            """, [current+prior, [year]*len(current)+[year-1]*len(prior), str(snapshot), *args])
+            channels = db.execute("""
+                SELECT station, sum(sec) FILTER(WHERE yr=?), sum(sec) FILTER(WHERE yr=?)
+                FROM facts GROUP BY station ORDER BY 2 DESC NULLS LAST, station
+            """, [year, year - 1]).fetchall()
+            if not chosen and channels and not any(row[0] == focus for row in channels):
+                focus = channels[0][0]
+            coverage = dict(db.execute("""
+                SELECT trim(channel), count(DISTINCT report_month)
+                FROM read_parquet(?) WHERE report_month IN (SELECT unnest(?::DATE[]))
+                GROUP BY 1
+            """, [str(snapshot), current + prior]).fetchall())
+            complete = [name for name, count in coverage.items() if count == len(set(current + prior))]
+            current_count = db.execute("""
+                SELECT count(DISTINCT report_month) FROM read_parquet(?)
+                WHERE trim(channel)=? AND report_month IN (SELECT unnest(?::DATE[]))
+            """, [str(snapshot), focus, current]).fetchone()[0]
+            zones = db.execute("""
+                SELECT area, sum(sec) FILTER(WHERE yr=? AND station=?),
+                       sum(sec) FILTER(WHERE yr=? AND station=?),
+                       sum(sec) FILTER(WHERE yr=? AND station<>?)
+                FROM facts GROUP BY area ORDER BY 2 DESC NULLS LAST, area
+            """, [year, focus, year - 1, focus, year, focus]).fetchall()
+            clients = db.execute("""
+                SELECT min(label), sum(sec) FILTER(WHERE yr=? AND station=?),
+                       sum(sec) FILTER(WHERE yr=? AND station=?),
+                       sum(sec) FILTER(WHERE yr=? AND station<>?)
+                FROM facts WHERE buyer IS NOT NULL GROUP BY buyer
+                ORDER BY 4 DESC NULLS LAST, 2 DESC NULLS LAST, 1
+            """,
+                [year, focus, year - 1, focus, year, focus]).fetchall()
+        return compressed_json(periods=periods, focus=focus, channels=channels, zones=zones,
+                               comparable=focus in complete, coveredChannels=complete,
+                               currentCovered=current_count == len(current),
+                               clients=clients, revision=version)
 
     @app.get("/api/report")
     @auth.require_login
