@@ -738,9 +738,17 @@ def resolve_source(api: YouTubeApiV3, source: str) -> ResolvedSource:
     return ResolvedSource(source, "channel", channel_id, title)
 
 
-def sleep_until_next_boundary(interval_sec: int) -> None:
-    now = time.time()
-    time.sleep(interval_sec - (now % interval_sec))
+def sleep_until_next_boundary(interval_sec: int, cycle_time: float) -> None:
+    """Wait for the next slot after poll start, even if the clock slews."""
+    target = (int(cycle_time // interval_sec) + 1) * interval_sec
+    while True:
+        remaining = target - time.time()
+        if remaining <= 0:
+            return  # A slow poll can still collect the current minute.
+        if remaining > interval_sec:
+            target = (int(time.time() // interval_sec) + 1) * interval_sec
+            continue
+        time.sleep(min(remaining, 10.0))
 
 
 def write_batch(writer: pq.ParquetWriter, rows: Sequence[Row]) -> None:
@@ -1112,9 +1120,10 @@ def poll_source(
     discovery_every: int,
     end_confirmations: int,
     log_prefix: str,
+    cycle_stamp: Optional[datetime.datetime] = None,
 ) -> PollOutcome:
     started = time.perf_counter()
-    now_ist = datetime.datetime.now(IST)
+    now_ist = cycle_stamp or datetime.datetime.now(IST)
 
     if runtime.source.kind == "channel":
         rows, api_calls, search_queries, quota_units = poll_channel(
@@ -1284,6 +1293,7 @@ def track_many(
                     break
 
                 cycle_started = time.perf_counter()
+                cycle_stamp = datetime.datetime.now(IST)
                 all_sources_failed = True
                 future_map = {
                     source_executor.submit(
@@ -1294,6 +1304,7 @@ def track_many(
                         discovery_every,
                         end_confirmations,
                         runtime.slug if multiple_sources else "",
+                        cycle_stamp,
                     ): runtime
                     for runtime in active
                 }
@@ -1303,7 +1314,7 @@ def track_many(
                     try:
                         outcome = future.result()
                     except Exception as exc:
-                        now_ist = datetime.datetime.now(IST)
+                        now_ist = cycle_stamp
                         emit(f"Unexpected poll error: {exc}", prefix, error=True)
                         outcome = PollOutcome(
                             [make_row(now_ist, None, None, None, "source_error")],
@@ -1342,12 +1353,10 @@ def track_many(
                         f"{cycle_elapsed:.3f}s for {len(active)} source(s)"
                     )
                 if cycle_elapsed >= interval_sec:
-                    skipped_intervals = max(1, int(cycle_elapsed // interval_sec))
                     emit_warning(
-                        "COLLECTION GAP: cycle exceeded the "
+                        "Slow cycle exceeded the "
                         f"{interval_sec}s polling budget by "
-                        f"{cycle_elapsed - interval_sec:.3f}s; approximately "
-                        f"{skipped_intervals} minute sample(s) cannot be collected."
+                        f"{cycle_elapsed - interval_sec:.3f}s."
                     )
                 if once:
                     break
@@ -1361,7 +1370,7 @@ def track_many(
                 if failed_cycles:
                     emit("YouTube connectivity recovered; normal polling resumed.")
                     failed_cycles = 0
-                sleep_until_next_boundary(interval_sec)
+                sleep_until_next_boundary(interval_sec, cycle_stamp.timestamp())
     except KeyboardInterrupt:
         emit("Stopped by user.")
     finally:
