@@ -47,6 +47,8 @@ let channels = [];
 let order = "fct_seconds";
 let direction = -1;
 const sortButtons = [...document.querySelectorAll("[data-sort]")];
+// A running server may still render the pre-merge V2 sidebar.
+if (el("briefing")) document.querySelector('[data-view="yearly"]')?.remove();
 const viewButtons = [...document.querySelectorAll("[data-view]")];
 const basisButtons = [...document.querySelectorAll("[data-basis]")];
 const csvExports = new Map();
@@ -1261,6 +1263,9 @@ function selectReportView(button, recordHistory = true) {
 }
 
 function reportTabFromUrl() {
+  if (el("briefing") && location.hash === "#yearly") {
+    history.replaceState(history.state, "", location.pathname + location.search);
+  }
   return viewButtons.find(button => location.hash === "#" + button.dataset.view) ?? viewButtons[0];
 }
 

@@ -67,12 +67,30 @@
     }
   },true);
   window.addEventListener("popstate",paint);
+  // Build sparse per-channel advertiser sets once per applied filter selection.
+  function peerIndex(report,focus){
+    const buyers=new Map(),byChannel=new Map();
+    for(const {name,by_channel} of report.clients){
+      const id=name.trim().toLowerCase();
+      const peers=[];
+      for(const [channel,seconds] of Object.entries(by_channel)){
+        if(!(seconds>0))continue;
+        if(!byChannel.has(channel))byChannel.set(channel,new Map());
+        byChannel.get(channel).set(id,seconds);
+        if(channel!==focus)peers.push([channel,seconds]);
+      }
+      peers.sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
+      buyers.set(id,peers);
+    }
+    return {buyers,byChannel};
+  }
   window.adexBriefing=async()=>{
     filterControls.hidden=true;
     filters.setAttribute("aria-expanded","false");
     const params=active.toString();
     const cached=data && key===params && dateCoverageKey!==undefined && revision===data.revision && availableDateMonths!==undefined?data:null;
-    if(cached && (view!=="zones"||cached.zoneReports)) {
+    const peerPeriods=view==="sales-analysis"?2:["activity","opportunities","shortlist"].includes(view)?1:0;
+    if(cached && (view!=="zones"||cached.zoneReports) && (!peerPeriods||cached.peers?.length>=peerPeriods)) {
       paint(); return;
     }
     const current=beginReport("Preparing sales briefing…");
@@ -85,6 +103,22 @@
     try {
       const response=cached||await get("/api/briefing?"+params,current.signal);
       if(current!==reportRequest) return;
+      if(peerPeriods && response.channels?.length){
+        const year=Math.max(...Object.keys(response.periods).map(Number));
+        const peers=await Promise.all(Array.from({length:peerPeriods},async(_,i)=>{
+          if(response.peers?.[i])return response.peers[i];
+          const period=response.periods[year-i];
+          if(!period||!period.covered)return null;
+          const query=new URLSearchParams(params);
+          query.set("from",period.from);
+          query.set("to",period.to);
+          const report=await get("/api/channel-clients?"+query,current.signal);
+          if(report.revision!==response.revision)throw new Error("Data refreshed. Reload to compare channels.");
+          return peerIndex(report,response.focus);
+        }));
+        if(current!==reportRequest)return;
+        response.peers=peers;
+      }
       if(view==="zones" && response.channels?.length && !response.zoneReports){
         const year=Math.max(...Object.keys(response.periods).map(Number));
         const reports=await Promise.all([year,year-1].map(y=>{
@@ -359,6 +393,7 @@
     tableButton.setAttribute("aria-pressed",String(page==="tables"));
     for(const b of viewButtons)b.setAttribute("aria-pressed",String(b.dataset.view===page));
     cards.replaceChildren();scope.replaceChildren();other.replaceChildren();
+    cards.dataset.page=page;
     el("briefing").parentElement.scrollTop=0;
     csv.disabled=true;
     const {periods,focus,channels,zones,clients}=data;
@@ -550,7 +585,79 @@
       panel("Prior-year data unavailable").append(make("p","Select a period with matching months in both years."));
       return;
     }
-    const clientHead=["Advertiser",focus+" FCT sec.","Prior FCT sec.","Peer FCT sec."];
+    const clientHead=["Advertiser",focus+" FCT sec.","Prior FCT sec.","All peers (sec)","Top peer","Top peer (sec)"];
+    const peersFor=name=>data.peers?.[0]?.buyers.get(name.trim().toLowerCase())||[];
+    function clientRow([name,current,previous,peer]){
+      const [leader,seconds]=peersFor(name)[0]||[];
+      return [name,current,ok?previous:null,peer,leader,seconds];
+    }
+    function peerChart(title,headers,values,barIndex,description){
+      const box=panel(title,12,"peer-chart");
+      box.append(make("p",description));
+      if(page==="sales-analysis"){
+        box.classList.add("peer-movement");
+        const legend=make("div","","peer-key");
+        legend.append(make("span","Retained"),make("span","Added"),make("span","No comparison"));
+        box.append(legend);
+      }
+      if(!values.length){
+        box.append(make("p","Select another channel with matching data to compare."));
+        return;
+      }
+      const peak=values.reduce((n,r)=>Math.max(n,r[barIndex]||0),1);
+      table(box,headers,values,false,(tr,r)=>{
+        if(r[0]===focus)tr.classList.add("peer-focus");
+        const cell=tr.cells[barIndex],bar=make("i");
+        cell.classList.add("peer-value");
+        bar.style.width=100*(r[barIndex]||0)/peak+"%";
+        cell.append(bar);
+        if(page==="sales-analysis"&&r[2]>0&&r[3]!=null){
+          const retained=make("i");
+          retained.style.width=100*r[3]/r[2]+"%";
+          bar.append(retained);
+          bar.title=num(r[3])+" retained · "+num(r[4])+" added";
+        }
+        if(page==="sales-growth"){
+          for(const index of [3,4])markChange(tr.cells[index],parseFloat(r[index]));
+        }
+      });
+    }
+    const signedChange=n=>n==null?"—":(n>0?"+":"")+num(n);
+    if(page==="activity"||page==="sales-analysis"){
+      const base=data.peers[0].byChannel.get(focus)||new Map();
+      const stats=channels.map(([name])=>{
+        const buyers=data.peers[0].byChannel.get(name)||new Map();
+        const previous=data.peers[1]?.byChannel.get(name)||new Map();
+        let shared=0,retained=0;
+        for(const buyer of buyers.keys()){
+          if(base.has(buyer))shared++;
+          if(previous.has(buyer))retained++;
+        }
+        if(page==="activity")return [name,buyers.size,shared,buyers.size-shared,base.size-shared,pct(ratio(shared,buyers.size))];
+        if(!covered.has(name))return [name,null,buyers.size,null,null,null,null];
+        return [name,previous.size,buyers.size,retained,buyers.size-retained,previous.size-retained,pct(ratio(retained,previous.size))];
+      });
+      if(page==="activity"){
+        peerChart("Advertiser overlap with "+focus,["Channel","Active","Shared","Peer only",focus+" only","Shared % of peer"],
+          stats.filter(r=>r[0]!==focus).sort((a,b)=>b[2]-a[2]),2,range(year)+" · All active advertisers compared with "+num(base.size)+" on "+focus+".");
+      }else{
+        const headers=["Channel","Prior active","Current active","Retained","Added","Lapsed","Retention"];
+        stats.sort((a,b)=>b[2]-a[2]);
+        peerChart("Advertiser movement by channel",headers,stats,2,comparison+" · Active advertisers by channel");
+        exportRows=[headers,...stats];
+      }
+    }
+    if(page==="sales-growth"){
+      const stats=channels.map(([name,current,previous])=>{
+        const priorValue=covered.has(name)?previous??0:null;
+        const diff=priorValue==null?null:(current??0)-priorValue;
+        const rate=ratio(diff,priorValue);
+        return [name,priorValue,current??0,signedChange(diff),(rate>0?"+":"")+pct(rate),pct(ratio(current,total))];
+      });
+      const headers=["Channel","Prior sec","Current sec","Change (sec)","YoY","Current share"];
+      peerChart("FCT growth by channel",headers,stats,2,comparison);
+      exportRows=[headers,...stats];
+    }
     if(page==="overview"){
       const hero=panel(focus+" FCT",7,"fct-compare");
       const title=make("div","","fct-title");
@@ -591,6 +698,74 @@
       }
       const comparisonCards=yearlyChannels();
     }
+    function advertiserGroupTable(movement,breakdown){
+      table(movement,["Group","Advertisers",range(year-1)+" (sec)",range(year)+" (sec)","FCT change (sec)"],breakdown,false,
+        (tr,r)=>{
+          tr.cells[4].textContent=signedChange(r[4]);
+          markChange(tr.cells[4],r[4]);
+        });
+      const rest=delta-breakdown.reduce((sum,r)=>sum+r[4],0);
+      if(rest)movement.append(make("small","Other FCT outside these groups · "+signedChange(rest)+" sec"));
+    }
+    function fctWaterfall(){
+      const card=panel(focus+" · FCT change by advertiser group (seconds)",8,"fct-waterfall");
+      if(!ok){
+        card.append(make("p","Prior-year comparison unavailable for this period."));
+        return;
+      }
+      const rows=groupTotals(groups);
+      const [lapsed,retained,added]=rows;
+      const bars=[[range(year-1),0,old,old,"prior"]];
+      let running=old;
+      function step(label,value){
+        bars.push([label,running,running+value,value,value<0?"loss":"gain"]);
+        running+=value;
+      }
+      for(const row of [retained,lapsed,added])step(row[0],row[4]);
+      if(cur!==running)step("Other",cur-running);
+      bars.push([range(year),0,cur,cur,"current"]);
+      const levels=bars.flatMap(r=>[r[1],r[2]]);
+      const low=Math.min(...levels),span=Math.max(...levels)-low||1;
+      const position=n=>100*(n-low)/span+"%";
+      const plot=make("div","","wf-plot");
+      for(const [label,start,end,value,tone] of bars){
+        const column=make("div","","wf-col "+tone);
+        const bar=make("div","","wf-bar");
+        bar.style.bottom=position(Math.min(start,end));
+        bar.style.height=100*Math.abs(end-start)/span+"%";
+        const total=tone==="prior"||tone==="current";
+        const amount=make("b",total?num(value):signedChange(value));
+        amount.style.bottom=position(Math.max(start,end));
+        column.append(bar,amount,make("span",label));
+        if(tone!=="current"){
+          const connector=make("i");
+          connector.style.bottom=position(end);
+          column.append(connector);
+        }
+        plot.append(column);
+      }
+      const summary=make("div","","wf-summary");
+      summary.append(make("span","Net change"),make("b",signedChange(delta)+" sec"));
+      if(growth!=null){
+        const yoy=make("b",pct(growth)+" YoY");
+        markChange(yoy,growth);
+        summary.append(yoy);
+      }
+      const lost=-Math.min(0,retained[4])-Math.min(0,lapsed[4]);
+      if(lost && bars.length===5)summary.append(make("span","New advertisers offset "+(100*added[4]/lost).toFixed(1)+"% of the FCT lost."));
+      const data=make("div");
+      data.hidden=true;
+      const toggle=action("View data ›",()=>{
+        if(!data.childElementCount)advertiserGroupTable(data,rows);
+        data.hidden=!data.hidden;
+        toggle.textContent=data.hidden?"View data ›":"Hide data";
+        toggle.setAttribute("aria-expanded",String(!data.hidden));
+      },"brief-link");
+      toggle.setAttribute("aria-expanded","false");
+      const head=make("div","","wf-head");
+      head.append(card.firstElementChild,toggle);
+      card.append(head,plot,summary,data);
+    }
     function yearlyDetails(){
       const summary=panel(focus+" · Gap to leader",6,"yr-chart yr-gap hour-comparison");
       const signedSec=n=>(n>0?"+":"")+num(n);
@@ -626,14 +801,7 @@
       }
       const movement=panel(focus+" · FCT by advertiser group",6,"year-summary");
       if(ok){
-        const breakdown=groupTotals(groups);
-        table(movement,["Group","Advertisers",range(year-1)+" (sec)",range(year)+" (sec)","FCT change (sec)"],breakdown,false,
-          (tr,r)=>{
-            tr.cells[4].textContent=signedSec(r[4]);
-            markChange(tr.cells[4],r[4]);
-          });
-        const rest=delta-breakdown.reduce((sum,r)=>sum+r[4],0);
-        if(rest)movement.append(make("small","Other FCT outside these groups · "+signedSec(rest)+" sec"));
+        advertiserGroupTable(movement,groupTotals(groups));
       }else movement.append(make("p","Prior-year comparison unavailable for this period."));
       const strip=make("div","","yr-strip");
       strip.append(periodKey());
@@ -790,7 +958,7 @@
       header.append(buyers.firstElementChild);
       link(header,"View movement","sales-analysis");
       buyers.append(header);
-      advertiserFlow(buyers,groups,ok?range(year-1):null,range(year),page==="overview");
+      advertiserFlow(buyers,groups,ok?range(year-1):null,range(year));
       if(page==="overview")yearlyDetails();
       if(page==="overview"&&focus==="India TV"){
         monthlyHeatmap(panel("India TV · Monthly FCT",12,"monthly-heat"),data,periods[year],active);
@@ -837,30 +1005,17 @@
       }
     }
     if(page==="sales-analysis"){
-        const movement=panel("How the advertiser base changed",8);
+        fctWaterfall();
         const flow=panel("Client retention",4,"mint");
         if(ok&&priorN)ring(flow,groups.Retained.length/priorN,pct(groups.Retained.length/priorN));
         else flow.append(make("p","No comparable base"));
         link(flow,"See lapsed clients","activity","Lapsed");
         if(ok){
-          const values=[priorN,groups.Lapsed.length,groups.Retained.length,groups.Added.length,groups.Active.length];
-          const chart=make("div","","brief-waterfall");
-          const max=Math.max(...values,1);
-          values.forEach((value,i)=>{
-            const col=make("div"), bar=make("div","","brief-bar");
-            bar.style.height=100*value/max+"%";
-            if(i===1||i===3)bar.style.bottom=100*values[2]/max+"%";
-            bar.append(make("b",(i===1?"−":i===3?"+":"")+num(value)));
-            col.append(bar,make("span",["Prior","Lapsed","Retained","Added","Current"][i]));
-            chart.append(col);
-          });
-          movement.append(chart);
           const follow=panel("Next steps for "+num(groups.Lapsed.length)+" lapsed advertisers");
           line(follow,"Still active on peers",num(wins));
           line(follow,"No current FCT on selected channels",num(groups.Lapsed.length-wins));
           link(follow,"Win back list","opportunities","Win back");
         }else movement.append(make("p","Select a period with prior-year coverage."));
-        exportRows=[["Movement","Advertisers"],...["Active","Retained","Lapsed","Added"].map(k=>[k,count(k)])];
     }
     if(page==="overview"){
       const sales=panel("Who should we approach?",8);
@@ -873,6 +1028,16 @@
     if(page==="opportunities"){
       const choices=["All","Win back","Prospect"];
       if(!choices.includes(list))list="All";
+      const shortlist=choices.slice(1).filter(k=>list==="All"||list===k);
+      const byPeer=new Map(now.filter(r=>r[0]!==focus).map(([name])=>[name,[name,0,0,0]]));
+      for(const k of shortlist)for(const [buyer] of groups[k]){
+        for(const [peer,sec] of peersFor(buyer)){
+          const entry=byPeer.get(peer);
+          if(entry){entry[1]+=sec;entry[k==="Win back"?2:3]++;}
+        }
+      }
+      peerChart("Where shortlisted advertisers are buying",["Peer channel","FCT seconds","Win back","Prospects"],
+        [...byPeer.values()].sort((a,b)=>b[1]-a[1]),1,range(year)+" · "+list+" · Advertisers can appear on multiple channels.");
       const p=panel(focus+" · Sales shortlist");
       for(const k of choices){
         const button=action(k+"  "+num(k==="All"?leads:groups[k].length),()=>{list=k;paint();},k===list?"chosen":"");
@@ -880,8 +1045,7 @@
         p.append(button);
       }
       p.append(make("p","Win back includes former clients still active on peers. Prospects ran on peers but had no FCT on "+focus+" in either period."));
-      const results=choices.slice(1).filter(k=>list==="All"||list===k)
-        .flatMap(k=>groups[k].map(r=>[k,...r])).sort((a,b)=>b[4]-a[4]);
+      const results=shortlist.flatMap(k=>groups[k].map(r=>[k,...clientRow(r)])).sort((a,b)=>b[4]-a[4]);
       table(p,["Group",...clientHead],results);
       line(p,"Lapsed clients without current peer FCT · excluded",num(groups.Lapsed.length-wins));
     }
@@ -890,13 +1054,12 @@
       if(!choices.includes(list))list=choices[0];
       const p=panel(focus+" · "+count(list)+" advertisers");
       for(const k of choices)p.append(action(k+"  "+count(k),()=>{list=k;paint();},k===list?"chosen":""));
-      table(p,clientHead,groups[list].map(([n,a,b,c])=>[n,a,ok?b:null,c]));
+      table(p,clientHead,groups[list].map(clientRow));
     }
     if(page==="overview"||page==="sales-growth"){
       const plan=panel("What-if scenario",4,"blue");
       if(!gap){
         plan.append(make("p",ok?"No net FCT decline to recover.":"A prior period is required."));
-        if(page==="sales-growth")exportRows=[];
       }
       else if(page==="overview"){
         metric(plan,"Recover "+target+"% of lost FCT",num(Math.ceil(gap*target/100/seconds))+" advertisers at "+num(seconds)+" seconds each");

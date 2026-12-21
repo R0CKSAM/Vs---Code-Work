@@ -214,6 +214,7 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
         SECRET_KEY=secret, SESSION_COOKIE_NAME="adex_session", SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Strict", TRUSTED_HOSTS=["localhost", "127.0.0.1"],
         MAX_CONTENT_LENGTH=32 * 1024,
+        TEMPLATES_AUTO_RELOAD=True,
     )
     import_lock = Lock()
     import_process = None
