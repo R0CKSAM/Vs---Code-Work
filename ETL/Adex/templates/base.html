@@ -25,7 +25,7 @@
   <title>{% block title %}Adex Dashboard{% endblock %}</title>
   <link rel="icon" href="{{ url_for('india_tv_logo') }}" type="image/png">
   <link rel="stylesheet" href="{{ url_for('static',filename='style.css',v='adex-overview-full-figures-1') }}">
-  {% if request.endpoint == 'overview' %}<link rel="stylesheet" href="{{ url_for('static',filename='editions.css') }}">{% endif %}
+  {% if request.endpoint == 'overview' %}<link rel="stylesheet" href="{{ url_for('static',filename='editions.css',v='4') }}">{% endif %}
 </head>
 <body{% block body_attributes %}{% endblock %}>
 <header class="site-header">

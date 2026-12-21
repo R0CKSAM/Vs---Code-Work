@@ -86,10 +86,12 @@
 <div class="workspace-rail-inner">
 <nav class="analysis-nav workspace-nav" aria-label="Adex analysis views">
   <button type="button" data-view="overview" aria-controls="overviewView" aria-pressed="true"><span class="workspace-icon" aria-hidden="true"></span>Overview</button>
+  {% if not v2 %}
   <button type="button" data-view="yearly" aria-controls="yearlyView" aria-pressed="false" aria-label="Yearly Overview">
     <span class="workspace-icon" aria-hidden="true"><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4 M16 2v4 M3 10h18 M8 14h.01 M12 14h.01 M16 14h.01 M8 18h.01 M12 18h.01 M16 18h.01"/><rect width="18" height="18" x="3" y="4" rx="2"/></svg></span>
     <span class="opportunity-nav-label">Yearly Overview</span><span class="opportunity-nav-short" aria-hidden="true">Yearly</span>
   </button>
+  {% endif %}
   <button type="button" data-view="zones" aria-controls="zonesView" aria-pressed="false"><span class="workspace-icon" aria-hidden="true"></span>Zones</button>
   <button type="button" data-view="activity" id="activityTab" aria-controls="activityView" aria-pressed="false"><span class="workspace-icon" aria-hidden="true"></span>Advertisers</button>
   <button type="button" data-view="opportunities" aria-controls="opportunitiesView" aria-pressed="false" aria-label="Sales Opportunities"><span class="workspace-icon" aria-hidden="true"></span><span class="opportunity-nav-label">Opportunities</span><span class="opportunity-nav-short" aria-hidden="true">Sales</span></button>
@@ -199,6 +201,7 @@
   </div>
 </div>
 </div>
+{% if not v2 %}
 <div id="yearlyView" hidden>
   <div class="page-head table-toolbar report-section-header yearly-section-header">
     <h2>Yearly Overview</h2>
@@ -214,6 +217,7 @@
     <p class="sr-only" role="status"></p>
   </section>
 </template>
+{% endif %}
 <div id="zonesView" hidden>
   <p class="sr-only" id="zoneStatus" role="status" aria-live="polite"></p>
   <section class="card channel-board" aria-labelledby="zoneHeading">
@@ -376,9 +380,9 @@
 <script src="{{ url_for('static',filename='overview-insights.js',v='adex-overview-full-figures-1') }}" defer></script>
 <script src="{{ url_for('static',filename='overview.js',v='adex-editions-2') }}" defer></script>
 <script src="{{ url_for('static',filename='zone-channels.js',v='zones-cross-totals-1') }}" defer></script>
-<script src="{{ url_for('static',filename='yearly-overview.js',v='zone-channel-colors-1') }}" defer></script>
+{% if not v2 %}<script src="{{ url_for('static',filename='yearly-overview.js',v='zone-channel-colors-1') }}" defer></script>{% endif %}
 <script src="{{ url_for('static',filename='opportunities.js',v='adex-sales-filter-scope-1') }}" defer></script>
 <script src="{{ url_for('static',filename='sales-analysis.js',v='adex-sales-filter-scope-1') }}" defer></script>
 <script src="{{ url_for('static',filename='sales-growth.js',v='adex-sales-filter-scope-1') }}" defer></script>
-{% if v2 %}<script src="{{ url_for('static',filename='briefing.js',v='2') }}" defer></script>{% endif %}
+{% if v2 %}<script src="{{ url_for('static',filename='briefing.js',v='4') }}" defer></script>{% endif %}
 {% endblock %}

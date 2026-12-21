@@ -392,7 +392,7 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
             db.execute(f"""
                 CREATE TEMP TABLE facts AS
                 WITH windows AS (SELECT unnest(?::DATE[]) AS month_key, unnest(?::INT[]) AS yr)
-                SELECT yr, trim(channel) AS station,
+                SELECT yr, month_key, trim(channel) AS station,
                        coalesce({ZONE_SQL}, 'Unassigned') AS area,
                        {CLIENT_SQL} AS buyer, trim(advertiser) AS label, airtime AS sec
                 FROM read_parquet(?) JOIN windows ON report_month=month_key {where}
@@ -403,16 +403,25 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
             """, [year, year - 1]).fetchall()
             if not chosen and channels and not any(row[0] == focus for row in channels):
                 focus = channels[0][0]
+            # One coverage scan, independent of advertiser and sales filters.
             coverage = dict(db.execute("""
-                SELECT trim(channel), count(DISTINCT report_month)
+                SELECT trim(channel), list(DISTINCT report_month)
                 FROM read_parquet(?) WHERE report_month IN (SELECT unnest(?::DATE[]))
                 GROUP BY 1
             """, [str(snapshot), current + prior]).fetchall())
-            complete = [name for name, count in coverage.items() if count == len(set(current + prior))]
-            current_count = db.execute("""
-                SELECT count(DISTINCT report_month) FROM read_parquet(?)
-                WHERE trim(channel)=? AND report_month IN (SELECT unnest(?::DATE[]))
-            """, [str(snapshot), focus, current]).fetchone()[0]
+            expected = len(set(current + prior))
+            complete = [name for name, dates in coverage.items() if len(dates) == expected]
+            focus_dates = set(coverage.get(focus, []))
+            # Multi-year windows can overlap. Keep each calendar month only once.
+            monthly = {}
+            if focus == DEFAULT_CHANNEL:
+                sums = dict(db.execute("""
+                    SELECT month_key, max(seconds) FROM (
+                        SELECT month_key, yr, sum(sec) AS seconds
+                        FROM facts WHERE station=? GROUP BY month_key, yr
+                    ) GROUP BY month_key
+                """, [focus]).fetchall())
+                monthly = {m.strftime("%Y-%m"): sums.get(m, 0) for m in focus_dates}
             zones = db.execute("""
                 SELECT area, sum(sec) FILTER(WHERE yr=? AND station=?),
                        sum(sec) FILTER(WHERE yr=? AND station=?),
@@ -429,7 +438,7 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
                 [year, focus, year - 1, focus, year, focus]).fetchall()
         return compressed_json(periods=periods, focus=focus, channels=channels, zones=zones,
                                comparable=focus in complete, coveredChannels=complete,
-                               currentCovered=current_count == len(current),
+                               currentCovered=focus_dates.issuperset(current), monthly=monthly,
                                clients=clients, revision=version)
 
     @app.get("/api/report")
