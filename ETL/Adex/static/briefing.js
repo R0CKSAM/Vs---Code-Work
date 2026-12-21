@@ -5,7 +5,7 @@
   const titles = {
     overview:"Performance overview", zones:"Zone performance",
     activity:"Advertisers", opportunities:"Sales opportunities",
-    "sales-analysis":"Advertiser movement", "sales-growth":"FCT recovery planner", tables:"Data tables"
+    "sales-analysis":"Advertiser movement", "sales-growth":"Sales growth"
   };
   const make = (tag, text="", cls="") => node(tag,text,cls);
   function action(label, click, cls="") {
@@ -41,7 +41,6 @@
       expandCategory(null);
     }
     if(key===tableKey)return;
-    if(key==="shortlist")resetSalesShortlist();
     if(key==="activity")activityYear=undefined;
     openTable(key);
   }
@@ -85,12 +84,25 @@
   nav.append(other);
   filterHeader.prepend(heading,el("openDates"),filters,el("resetFilters"),el("applyFilters"),csv);
   filterHeader.append(el("reportControls"),reportDownload);
+  const detailButton=action("",()=>{
+    const parent=tableRoutes.get(tableKey)?.parent;
+    if(parent)return selectReportView(viewButtons.find(b=>b.dataset.view===parent));
+    if(view==="opportunities")resetSalesShortlist();
+    openTable(view==="activity"?"overlap":"shortlist");
+  });
+  detailButton.hidden=true;
+  heading.after(detailButton);
   window.syncBriefingMode=(mode,tab)=>{
     const old=mode==="old";
     document.body.classList.toggle("old-report",old);
     el("briefing").hidden=old;
     csv.hidden=old;
-    const group=tableRoutes.get(tableKey)?.group;
+    const route=tableRoutes.get(tableKey);
+    const group=route?.group;
+    const parent=route?.parent;
+    const detailKey=view==="activity"?"overlap":view==="opportunities"?"shortlist":null;
+    detailButton.hidden=!parent && (old || !detailKey);
+    detailButton.textContent=parent?"← "+(parent==="activity"?"Advertisers":"Opportunities"):tableRoutes.get(detailKey)?.label||"";
     other.hidden=!!group;
     filterControls.hidden=true;
     filters.setAttribute("aria-expanded","false");
@@ -99,15 +111,16 @@
       button.classList.toggle("current-category",name===group);
       for(const item of menu.children)item.setAttribute("aria-pressed",String(item.dataset.tableKey===tableKey));
     }
-    if(group){
+    if(old){
       tab.setAttribute("aria-pressed","false");
-      heading.textContent=tableRoutes.get(tableKey).label;
+      heading.textContent=route.label;
     }
     if(!old && reportRequest){
       reportRequest.abort();
       finishReport(reportRequest);
     }
-    const selected=categories.get(group)?.button||tab;
+    const selected=categories.get(group)?.button||viewButtons.find(b=>b.dataset.view===parent)||tab;
+    if(parent)selected.setAttribute("aria-pressed","true");
     selected.scrollIntoView({block:"nearest",inline:"nearest"});
     if(group && !compactNav.matches)categories.get(group).menu.querySelector('[aria-pressed=true]').scrollIntoView({block:"nearest"});
   };
@@ -156,14 +169,14 @@
     return {buyers,byChannel};
   }
   const scroller=el("briefing").parentElement;
-  const currentPage=()=>reportMode==="tables"?"tables":view==="shortlist"?"opportunities":view;
+  const currentPage=()=>view;
   window.adexBriefing=async()=>{
     const previousTop=cards.dataset.page===currentPage()?scroller.scrollTop:0;
     filterControls.hidden=true;
     filters.setAttribute("aria-expanded","false");
     const params=active.toString();
     const cached=data && key===params && dateCoverageKey!==undefined && revision===data.revision && availableDateMonths!==undefined?data:null;
-    const peerPeriods=view==="sales-analysis"?2:["activity","opportunities","shortlist"].includes(view)?1:0;
+    const peerPeriods=view==="sales-analysis"?2:["activity","opportunities"].includes(view)?1:0;
     if(cached && (view!=="zones"||cached.zoneReports) && (!peerPeriods||cached.peers?.length>=peerPeriods)) {
       paint(previousTop); return;
     }
@@ -503,7 +516,6 @@
     const gap=ok?Math.max(0,-delta):0;
     const selectedZones=active.getAll("zone");
     const count=k=>ok||k==="Active"?num(groups[k].length):"—";
-    const headings=["Channel",range(year)+" FCT sec.",ok?range(year-1)+" FCT sec.":"Prior unavailable","Share","YoY"];
     const covered=new Set(data.coveredChannels??[focus]);
     function periodKey(){
       const key=make("section","","yr-periods");
@@ -646,14 +658,13 @@
       card.append(pair);
       return pair;
     }
-    const rows=channels.map(([name,a,b])=>[name,a,ok?b:null,pct(ratio(a,total)),ok&&a!=null&&covered.has(name)?pct(ratio(a-b,b)):"—"]);
-    exportRows=[headings,...rows];
-    if(data.currentCovered===false && page!=="tables" && page!=="zones"){
-      panel("Incomplete coverage for "+focus).append(make("p","Some selected months have no channel records. Choose another period or open Data tables for recorded totals."));
+    exportRows=[];
+    if(data.currentCovered===false && page!=="sales-growth" && page!=="zones"){
+      panel("Incomplete coverage for "+focus).append(make("p","Some selected months have no channel records. Choose another period or open Sales Growth for recorded totals."));
       if(page==="overview"){yearlyChannels();csv.disabled=exportRows.length<2;}
       return;
     }
-    if(!ok && ["opportunities","sales-analysis","sales-growth"].includes(page)){
+    if(!ok && ["opportunities","sales-analysis"].includes(page)){
       panel("Prior-year data unavailable").append(make("p","Select a period with matching months in both years."));
       return;
     }
@@ -700,17 +711,18 @@
       const stats=channels.map(([name])=>{
         const buyers=data.peers[0].byChannel.get(name)||new Map();
         const previous=data.peers[1]?.byChannel.get(name)||new Map();
-        let shared=0,retained=0;
+        let shared=0,retained=0,exclusive=0;
         for(const buyer of buyers.keys()){
           if(base.has(buyer))shared++;
+          else if(page==="activity" && data.peers[0].buyers.get(buyer)?.length===1)exclusive++;
           if(previous.has(buyer))retained++;
         }
-        if(page==="activity")return [name,buyers.size,shared,buyers.size-shared,base.size-shared,pct(ratio(shared,buyers.size))];
+        if(page==="activity")return [name,buyers.size,shared,buyers.size-shared,base.size-shared,exclusive,pct(ratio(shared,buyers.size))];
         if(!covered.has(name))return [name,null,buyers.size,null,null,null,null];
         return [name,previous.size,buyers.size,retained,buyers.size-retained,previous.size-retained,pct(ratio(retained,previous.size))];
       });
       if(page==="activity"){
-        peerChart("Advertiser overlap with "+focus,["Channel","Active","Shared","Peer only",focus+" only","Shared % of peer"],
+        peerChart("Advertiser overlap with "+focus,["Channel","Active","Shared","Peer only",focus+" only","Exclusive to peer","Shared % of peer"],
           stats.filter(r=>r[0]!==focus).sort((a,b)=>b[2]-a[2]),2,range(year)+" · All active advertisers compared with "+num(base.size)+" on "+focus+".");
       }else{
         const headers=["Channel","Prior active","Current active","Retained","Added","Lapsed","Retention"];
@@ -721,14 +733,23 @@
     }
     if(page==="sales-growth"){
       const stats=channels.map(([name,current,previous])=>{
-        const priorValue=covered.has(name)?previous??0:null;
-        const diff=priorValue==null?null:(current??0)-priorValue;
+        const comparable=completePeriods && covered.has(name);
+        const priorValue=comparable?previous??0:null;
+        const currentValue=comparable?current??0:current;
+        const diff=comparable?currentValue-priorValue:null;
         const rate=ratio(diff,priorValue);
-        return [name,priorValue,current??0,signedChange(diff),(rate>0?"+":"")+pct(rate),pct(ratio(current,total))];
+        return [name,priorValue,currentValue,signedChange(diff),(rate>0?"+":"")+pct(rate),pct(ratio(currentValue,total))];
       });
-      const headers=["Channel","Prior sec","Current sec","Change (sec)","YoY","Current share"];
-      peerChart("FCT growth by channel",headers,stats,2,comparison);
+      const headers=["Channel",range(year-1)+" (sec)",range(year)+" (sec)","Change (sec)","YoY","Current share"];
+      peerChart("FCT growth by channel",headers,stats,2,ok?comparison:range(year)+" · Recorded FCT only where coverage is incomplete");
       exportRows=[headers,...stats];
+      csv.disabled=!stats.length;
+      if(!stats.length)return;
+      const comparisonHeaders=["Channel",range(year)+" FCT sec.",range(year-1)+" FCT sec.","Share","YoY"];
+      const comparisonRows=stats.map(([name,before,after,,rate,share])=>[name,after,before,share,rate.replace(/^\+/,"")]);
+      cards.lastElementChild.append(action("Export FCT comparison",()=>confirmCsvDownload("FCT comparison",
+        ()=>downloadCsv("FCT comparison.csv",comparisonHeaders,comparisonRows)),"brief-link"));
+      if(!ok)return;
     }
     if(page==="overview"){
       const hero=panel(focus+" FCT",7,"fct-compare");
@@ -898,7 +919,6 @@
       cards.prepend(strip);
       cards.append(movement,summary);
     }
-    if(page==="tables")table(panel("Channel comparison"),headings,rows);
     if(page==="overview"){
       const z=panel(focus+" · Zone FCT (sec)",7,"zone-summary");
       const zoneTitle=make("div","","fct-title");

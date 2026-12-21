@@ -107,67 +107,7 @@
 </section>
 <div id="overviewView">
 <p class="sr-only" id="reportStatus" role="status" aria-live="polite">Loading report…</p>
-<div id="overviewVisuals">
-  <div class="overview-charts">
-    <section id="overviewLead" class="overview-card overview-lead" aria-labelledby="overviewLeadTitle" hidden>
-      <h1 id="overviewLeadTitle"></h1>
-      <p id="overviewLeadPeriod" class="overview-lead-period"></p>
-      <dl id="overviewLeadFacts" class="overview-lead-facts"></dl>
-    </section>
-    <section class="overview-card overview-drivers" id="overviewDrivers" aria-labelledby="overviewDriversTitle" hidden>
-      <h2 id="overviewDriversTitle">Sales drivers</h2>
-      <div id="overviewMetrics" class="overview-kpis"></div>
-    </section>
-    <section class="overview-card overview-ranking" aria-labelledby="overviewRankTitle">
-      <div class="overview-card-head"><div><h2 id="overviewRankTitle">Channel ranking</h2><p id="overviewRankScope"></p></div></div>
-      <ol id="overviewRanking" class="overview-bars"></ol>
-      <p id="overviewRankingEmpty" class="overview-empty" hidden></p>
-    </section>
-    <section class="overview-card overview-trend" aria-labelledby="overviewTrendTitle">
-      <div class="overview-card-head">
-        <div><h2 id="overviewTrendTitle">FCT trend</h2><p id="overviewTrendScope"></p></div>
-        <div class="overview-chart-actions">
-          <div class="analysis-nav view-basis" role="group" aria-label="Monthly trend metric">
-            <button type="button" data-overview-metric="seconds" aria-pressed="true">FCT seconds</button>
-            <button type="button" data-overview-metric="shares" aria-pressed="false">FCT share</button>
-          </div>
-          <button class="secondary" type="button" id="overviewTrendData" aria-haspopup="dialog" hidden>Trend data</button>
-        </div>
-      </div>
-      <div class="overview-plot">
-        <div id="overviewTrendChart" role="region" tabindex="0" aria-label="Monthly FCT by channel" aria-describedby="overviewTrendHint"></div>
-        <span id="overviewTrendGuide" class="overview-trend-guide" aria-hidden="true" hidden></span>
-        <span id="overviewTrendPoint" class="overview-trend-point" aria-hidden="true" hidden></span>
-        <div id="overviewTrendReadout" class="overview-readout" aria-hidden="true" hidden>
-          <span id="overviewReadoutChannel"></span>
-          <strong id="overviewReadoutValue"></strong>
-          <small id="overviewReadoutMonth"></small>
-        </div>
-        <div id="overviewTrendEmpty" class="overview-empty" hidden></div>
-      </div>
-      <p id="overviewTrendHint" class="sr-only">Use the left and right arrow keys to move by month, and up and down to switch channel.</p>
-      <div id="overviewTrendAnnouncement" class="sr-only" role="status"></div>
-      <div id="overviewTrendLegend" class="overview-legend" role="group" aria-label="Visible channels"></div>
-    </section>
-    {% for kind, title, scope in [
-      ('missed', 'Missed by India TV', 'Ranked by FCT on other selected channels.'),
-      ('top', 'Top advertisers', 'Ranked by FCT across selected channels.')
-    ] %}
-    <section class="overview-card overview-buyer-tile" data-overview-buyers="{{ kind }}" aria-labelledby="overview-buyers-{{ kind }}-title" hidden>
-      <div class="overview-card-head">
-        <h2 id="overview-buyers-{{ kind }}-title">{{ title }}</h2>
-        <button class="secondary overview-more-buyers" type="button" aria-controls="overview-buyers-{{ kind }}-list" aria-expanded="false" hidden></button>
-        <p>{{ scope }}</p>
-      </div>
-      <div class="overview-buyer-metric"></div>
-      {% if kind == 'top' %}
-      <div class="overview-chart-key"><span data-buyer-key="focus">India TV</span><span data-buyer-key="peers">Other selected channels</span></div>
-      {% endif %}
-      <ol id="overview-buyers-{{ kind }}-list" class="overview-bars"></ol>
-      <p class="overview-empty" hidden></p>
-    </section>
-    {% endfor %}
-    <section class="card channel-board overview-details" id="overviewDetails" aria-labelledby="channelTableLabel" tabindex="-1">
+  <section class="card channel-board" id="overviewDetails" aria-labelledby="channelTableLabel" tabindex="-1">
       <div class="page-head table-toolbar report-section-header">
         <h2 id="channelTableLabel">Overview by channel</h2>
         <div class="section-basis-slot" data-basis-slot="overview">
@@ -186,9 +126,7 @@
         </table>
       </div>
       <p class="sr-only" id="overviewLoaded" role="status"></p>
-    </section>
-  </div>
-</div>
+  </section>
 </div>
 <div id="yearlyView" hidden>
   <div class="page-head table-toolbar report-section-header yearly-section-header">
@@ -343,13 +281,11 @@
     <strong id="reportLoadingLabel"></strong>
   </div>
 </div>
-<script src="{{ url_for('overview_chart_library',v='echarts-6.1.0') }}" defer></script>
-<script src="{{ url_for('static',filename='overview-insights.js',v='adex-overview-full-figures-1') }}" defer></script>
-<script src="{{ url_for('static',filename='overview.js',v='zone-tabs-1') }}" defer></script>
+<script src="{{ url_for('static',filename='overview.js',v='unified-3') }}" defer></script>
 <script src="{{ url_for('static',filename='zone-channels.js',v='zone-tabs-1') }}" defer></script>
-<script src="{{ url_for('static',filename='yearly-overview.js',v='zone-channel-colors-1') }}" defer></script>
+<script src="{{ url_for('static',filename='yearly-overview.js',v='unified-3') }}" defer></script>
 <script src="{{ url_for('static',filename='opportunities.js',v='grouped-1') }}" defer></script>
 <script src="{{ url_for('static',filename='sales-analysis.js',v='grouped-1') }}" defer></script>
 <script src="{{ url_for('static',filename='sales-growth.js',v='grouped-1') }}" defer></script>
-<script src="{{ url_for('static',filename='briefing.js',v='categories-1') }}" defer></script>
+<script src="{{ url_for('static',filename='briefing.js',v='unified-3') }}" defer></script>
 {% endblock %}

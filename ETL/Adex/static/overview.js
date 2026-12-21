@@ -49,7 +49,7 @@ let tableKey = "";
 // Each table retains its own query, period rules, drill-downs and CSV export.
 const tableGroups = [
   ["Channel Performance", [
-    ["overview","Overview"], ["yearly","Yearly"], ["tables","FCT comparison","overview"],
+    ["overview","Overview"], ["yearly","Yearly"],
     ["scorecard","Channel scorecard","sales-analysis"]
   ]],
   ["Zone Performance", [
@@ -57,11 +57,11 @@ const tableGroups = [
   ]],
   ["Advertiser Intelligence", [
     ["activity","Channel activity"], ["advertisers","Advertiser comparison","sales-analysis"],
-    ["movement","Client movement","sales-growth"], ["overlap","Advertiser overlap","sales-growth"],
+    ["movement","Client movement","sales-growth"],
     ["monthly","Monthly buying patterns","sales-growth"]
   ]],
   ["Agency Intelligence", [
-    ["opportunities","Opportunities by zone"], ["shortlist","Sales shortlist"],
+    ["opportunities","Opportunities by zone"],
     ["agencies","Agency ranking","sales-analysis"], ["agency","Agency portfolio","sales-growth"]
   ]],
   ["Category & Brand Intelligence", [
@@ -69,6 +69,9 @@ const tableGroups = [
   ]]
 ];
 const tableRoutes = new Map();
+// Detail reports keep their own period, filters and export but belong to a main section.
+tableRoutes.set("overlap",{parent:"activity",label:"Advertiser overlap",report:"sales-growth"});
+tableRoutes.set("shortlist",{parent:"opportunities",label:"Agency & zone details",report:"shortlist"});
 for (const [group,items] of tableGroups) {
   for (const [key,label,report=key] of items) tableRoutes.set(key,{group,label,report});
 }
@@ -78,7 +81,6 @@ const csvExports = new Map();
 const reportDownload = el("reportDownload");
 let view = "overview";
 let basis = "channel";
-let overviewChannelReport;
 const showOverviewRows = progressiveRows(el("leaders"), el("overviewLoaded"));
 const showActivityRows = progressiveRows(el("activityRows"), el("activityLoaded"));
 let drillRequest;
@@ -468,31 +470,17 @@ function finishReport(current) {
   el("reportLoading").hidden = true;
 }
 
-async function report(tableOnly = false) {
+async function report() {
   const current = beginReport("Loading Overview…");
-  const refreshCharts = !tableOnly || !overviewChannelReport;
   channels = [];
   el("overviewTableDownload").disabled = true;
   showOverviewRows([]);
-  if (refreshCharts) {
-    overviewChannelReport = undefined;
-    renderOverviewInsights(null);
-  }
   el("reportStatus").textContent = "Loading report…";
   try {
-    if (refreshCharts) {
-      const params = new URLSearchParams(active);
-      params.set("insights", "1");
-      const summary = await get("/api/report?" + params, current.signal);
-      if (current !== reportRequest) return;
-      overviewChannelReport = summary;
-      revision = summary.revision;
-      renderOverviewInsights(summary);
-    }
     const advertiser = basis === "advertiser";
-    const result = advertiser ? await get("/api/advertisers?" + active, current.signal) : overviewChannelReport;
+    const result = await get((advertiser ? "/api/advertisers?" : "/api/report?") + active, current.signal);
     if (current !== reportRequest) return;
-    if (result.revision !== overviewChannelReport.revision) return report();
+    revision = result.revision;
     channels = advertiser ? result.advertisers : result.channels;
     renderTable();
     el("reportStatus").textContent = result.records
@@ -503,7 +491,6 @@ async function report(tableOnly = false) {
       el("reportStatus").textContent = error.message;
       channels = [];
       showOverviewRows([], null, 5, error.message);
-      if (!overviewChannelReport) renderOverviewInsights(null, error.message);
     }
   } finally {
     finishReport(current);
@@ -1251,13 +1238,14 @@ function openTable(key,recordHistory=true) {
 function selectReportView(button, recordHistory = true, key = "") {
   if (view === button.dataset.view && key === tableKey) return;
   tableKey=key;
-  const mode=key==="tables"?"tables":key?"old":"";
+  const mode=key?"old":"";
   reportMode = mode;
   if (activityPicker.matches(":popover-open")) activityPicker.hidePopover();
   view = button.dataset.view;
   if (recordHistory) {
     const url = new URL(location.href);
-    url.hash = key ? "tables/"+key : view === "overview" ? "" : view;
+    const parent=tableRoutes.get(key)?.parent;
+    url.hash = parent ? parent+"/"+key : key ? "tables/"+key : view === "overview" ? "" : view;
     history.pushState(null, "", url);
   }
   const basisSlot = document.querySelector(`[data-basis-slot="${view}"]`);
@@ -1277,6 +1265,8 @@ function selectReportView(button, recordHistory = true, key = "") {
 
 function restoreReport(initial=false) {
   const hash=location.hash.slice(1);
+  if(["tables","tables/tables","old-tables"].includes(hash))return selectReportView(viewButtons.find(b=>b.dataset.view==="sales-growth"),false);
+  if(hash==="activity/overlap" || hash==="opportunities/shortlist")return openTable(hash.split("/")[1],false);
   const legacy=hash.startsWith("old-")?hash.slice(4):"";
   const key=hash.startsWith("tables/")?hash.slice(7):
     legacy==="sales-analysis"?"scorecard":legacy==="sales-growth"?"category":
@@ -1308,8 +1298,7 @@ for (const button of basisButtons) button.onclick = () => {
   updateOverviewHead(sortButtons, order, direction);
   closePanels();
   updateFilterReset();
-  if (view === "overview") report(true);
-  else refreshView();
+  refreshView();
 };
 
 

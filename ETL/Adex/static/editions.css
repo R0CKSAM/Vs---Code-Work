@@ -64,7 +64,7 @@ body.edition-two{display:grid;grid-template-columns:clamp(178px,14.5vw,222px) mi
   --workspace-row-hover:#e1f4ec;
   padding-top:16px;
 }
-.edition-two.old-report main :is(.channel-board,.overview-card,.yearly-section-header){
+.edition-two.old-report main :is(.channel-board,.yearly-section-header){
   border:1px solid var(--card-edge);
   border-radius:var(--card-radius);
   box-shadow:0 2px 3px #184b4003;
@@ -74,13 +74,11 @@ body.edition-two{display:grid;grid-template-columns:clamp(178px,14.5vw,222px) mi
   background:white;
   padding:var(--card-inset);
 }
-.edition-two.old-report main .overview-card:not(.overview-lead){background:white}
 .edition-two.old-report main .channel-board .table-toolbar{
   background:white;border:0;margin:0;padding:0 0 10px;
 }
 .edition-two.old-report main .yearly-section-header{margin-bottom:12px}
-.edition-two.old-report main .table-toolbar :is(h2,h3),
-.edition-two.old-report main .overview-card h2{
+.edition-two.old-report main .table-toolbar :is(h2,h3){
   font-size:18px;font-weight:700;line-height:1.3;letter-spacing:-.025em;color:#10283a;
 }
 .edition-two.old-report main .channel-board .table-scroll{
@@ -97,7 +95,7 @@ body.edition-two{display:grid;grid-template-columns:clamp(178px,14.5vw,222px) mi
 .edition-two.old-report main :is(.view-basis,.analysis-nav){
   background:#f3f8f7;border-color:#cfe2df;padding:3px;gap:3px;border-radius:11px;
 }
-.edition-two.old-report main :is(.table-toolbar,.overview-card-head) :is(button,input[type=search],input[type=text]){
+.edition-two.old-report main .table-toolbar :is(button,input[type=search],input[type=text]){
   border-radius:8px;font-size:13px;min-height:30px;
 }
 .edition-two.old-report main .analysis-nav button[aria-pressed=true]{background:#006951;color:white}
