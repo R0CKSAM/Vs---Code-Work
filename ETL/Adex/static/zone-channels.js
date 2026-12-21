@@ -5,7 +5,8 @@ const zoneMetrics = {
   share: {label: "Zone Share", format: share},
   clients: {label: "Distinct Advertisers", format: number},
 };
-const zoneMetricButtons = [...document.querySelectorAll("[data-zone-metric]")];
+const zoneViews = {zones:"yearly", "zone-share":"share", "zone-clients":"clients"};
+let singleZoneScope;
 const zoneScrollTools = el("zoneScrollTools");
 const zoneSorts = new Map();
 const zoneTotalColumn = Symbol("Total FCT seconds");
@@ -135,8 +136,17 @@ function addZoneTable(root, period) {
 }
 
 async function zonesReport() {
-  const current = beginReport("Loading Zones…");
+  zoneMetric = zoneViews[tableKey];
   const yearly = zoneMetric === "yearly";
+  // Shares and distinct buyers come from the same filtered channel matrix.
+  const scope = active.toString();
+  if (!yearly && zoneTables.length && singleZoneScope?.params === scope &&
+      revision && singleZoneScope.revision === revision) {
+    renderZoneTables();
+    return;
+  }
+  singleZoneScope = undefined;
+  const current = beginReport("Loading Zones…");
   const single = el("zoneSingleTable");
   const yearlyTables = el("zoneYearlyTables");
   zoneTables = [];
@@ -175,6 +185,7 @@ async function zonesReport() {
       if (!zoneTables.length) yearlyTables.append(node("p", "No zone activity matches the filters.", "empty"));
     } else {
       addZoneTable(single, result);
+      singleZoneScope = {params:scope, revision:result.revision};
     }
     renderZoneTables();
     el("zoneStatus").textContent = yearly ? zoneTables.length + " yearly zone tables"
@@ -189,15 +200,6 @@ async function zonesReport() {
     finishReport(current);
   }
 }
-
-for (const button of zoneMetricButtons) button.onclick = () => {
-  if (button.dataset.zoneMetric === zoneMetric) return;
-  const switchReport = (zoneMetric === "yearly") !== (button.dataset.zoneMetric === "yearly");
-  zoneMetric = button.dataset.zoneMetric;
-  for (const control of zoneMetricButtons) control.setAttribute("aria-pressed", String(button === control));
-  if (switchReport) zonesReport();
-  else if (zoneTables.length) renderZoneTables();
-};
 
 csvExports.set("zones", () => {
   if (zoneMetric === "yearly") {

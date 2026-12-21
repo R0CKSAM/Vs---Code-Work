@@ -1,6 +1,5 @@
 "use strict";
 
-const growthTabs = [...document.querySelectorAll("[data-growth-section]")];
 const growthRegion = el("growthRegion");
 const growthMatrix = growthRegion.firstElementChild;
 const growthScroll = bindReportScroll(el("growthScrollTools"), el("growthView"), () => [growthRegion]);
@@ -156,7 +155,8 @@ function filteredGrowthRows(columns) {
   const order = growthSort ? growthDirection : -1;
   rows.sort((a, b) => (column.format ? sortMetric(column.get(a), column.get(b), order) :
     order * String(column.get(a) ?? "").localeCompare(String(column.get(b) ?? ""), "en-IN"))
-    || a.labels[0].localeCompare(b.labels[0], "en-IN"));
+    || a.labels[0].localeCompare(b.labels[0], "en-IN")
+    || a.labels.join("\u0000").localeCompare(b.labels.join("\u0000"), "en-IN"));
   return {rows, column, order};
 }
 
@@ -374,16 +374,13 @@ async function openGrowthDrill(row) {
   }
 }
 
-for (const button of growthTabs) button.onclick = () => {
-  if (button.dataset.growthSection === growthSection) return;
-  growthSection = button.dataset.growthSection;
+function setGrowthSection(section,label) {
+  growthSection = section;
   growthSort = undefined;
   growthSubset = "all";
   growthSearch.value = "";
-  el("growthHeading").textContent = button.textContent;
-  for (const tab of growthTabs) tab.setAttribute("aria-pressed", String(tab === button));
-  loadGrowthReport();
-};
+  el("growthHeading").textContent = label;
+}
 
 growthSearch.oninput = () => renderGrowthReport();
 csvExports.set("sales-growth", () => {

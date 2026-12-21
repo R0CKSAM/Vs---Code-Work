@@ -3,8 +3,6 @@
 const el = id => document.getElementById(id);
 const fieldButtons = [...document.querySelectorAll("[data-field]")];
 const labels = new Map(fieldButtons.map(button => [button.dataset.field, button.textContent]));
-const compactFieldButtons = [...fieldButtons].sort((left, right) =>
-  labels.get(left.dataset.field).localeCompare(labels.get(right.dataset.field), "en-IN", {sensitivity: "base"}));
 const filterRules = new Map(fieldButtons.map(button => [button.dataset.field, {
   aliases: button.dataset.valueAliases ? JSON.parse(button.dataset.valueAliases) : null,
   ignoreCase: button.hasAttribute("data-ignore-case"),
@@ -23,11 +21,9 @@ function channelHue(name) {
 const blank = value => value === "" ? "(Blank)" : value;
 const accountName = document.querySelector(".account-details strong")?.textContent;
 const filterStorageKey = "adex.filters:" + accountName;
-const layoutStorageKey = "adex.layout:" + accountName;
 const filterHeader = document.querySelector(".filter-header");
 const defaultChannels = JSON.parse(filterHeader.dataset.defaultChannels);
 const filterControls = filterHeader.querySelector(".filter-controls");
-const filterToolbar = filterHeader.querySelector(".filter-toolbar");
 const filterSiteHeader = filterHeader.closest(".site-header");
 const workspaceRail = document.querySelector(".workspace-rail");
 const narrowReport = matchMedia("(max-width:720px)");
@@ -48,7 +44,34 @@ let order = "fct_seconds";
 let direction = -1;
 const sortButtons = [...document.querySelectorAll("[data-sort]")];
 // A running server may still render the pre-merge V2 sidebar.
-if (el("briefing")) document.querySelector('[data-view="yearly"]')?.remove();
+let reportMode = "";
+let tableKey = "";
+// Each table retains its own query, period rules, drill-downs and CSV export.
+const tableGroups = [
+  ["Channel Performance", [
+    ["overview","Overview"], ["yearly","Yearly"], ["tables","FCT comparison","overview"],
+    ["scorecard","Channel scorecard","sales-analysis"]
+  ]],
+  ["Zone Performance", [
+    ["zones","By year"], ["zone-share","Zone share %","zones"], ["zone-clients","Advertisers","zones"]
+  ]],
+  ["Advertiser Intelligence", [
+    ["activity","Channel activity"], ["advertisers","Advertiser comparison","sales-analysis"],
+    ["movement","Client movement","sales-growth"], ["overlap","Advertiser overlap","sales-growth"],
+    ["monthly","Monthly buying patterns","sales-growth"]
+  ]],
+  ["Agency Intelligence", [
+    ["opportunities","Opportunities by zone"], ["shortlist","Sales shortlist"],
+    ["agencies","Agency ranking","sales-analysis"], ["agency","Agency portfolio","sales-growth"]
+  ]],
+  ["Category & Brand Intelligence", [
+    ["category","Category opportunities","sales-growth"], ["brand","Brand gaps","sales-growth"]
+  ]]
+];
+const tableRoutes = new Map();
+for (const [group,items] of tableGroups) {
+  for (const [key,label,report=key] of items) tableRoutes.set(key,{group,label,report});
+}
 const viewButtons = [...document.querySelectorAll("[data-view]")];
 const basisButtons = [...document.querySelectorAll("[data-basis]")];
 const csvExports = new Map();
@@ -80,7 +103,7 @@ function node(tag, text, className) {
 async function get(url, signal) {
   const response = await fetch(url, {signal});
   if (response.status === 401) {
-    location.assign(el("briefing") ? "/login?v=2" : "/login");
+    location.assign("/login");
     throw new Error("Session expired.");
   }
   if (!response.ok) {
@@ -125,14 +148,14 @@ function updateDateLabel() {
     : availableDateMonths === null ? "Dates unavailable"
     : dateLabel(availableDateMonths[0], availableDateMonths.at(-1));
   const button = el("openDates");
-  el("dateLabel").textContent = el("briefing") && !selected && availableDateMonths?.length
+  el("dateLabel").textContent = reportMode !== "old" && !selected && availableDateMonths?.length
     ? dateLabel(availableDateMonths.at(-1).slice(0,4)+"-01",availableDateMonths.at(-1)) : label;
   button.classList.toggle("has-selection", selected);
   button.title = selected ? "Selected date range" : "Available months for the applied filters";
 }
 
 function dateCoverageParams(filters) {
-  if (el("briefing")) return new URLSearchParams();
+  if (reportMode !== "old") return new URLSearchParams();
   const params = new URLSearchParams(filters);
   params.delete("from");
   params.delete("to");
@@ -503,7 +526,7 @@ function sortMetric(a, b, direction) {
 
 function refreshView() {
   refreshAvailableDates();
-  if (window.adexBriefing) return window.adexBriefing();
+  if (window.adexBriefing && reportMode !== "old") return window.adexBriefing();
   if (view === "zones") zonesReport();
   else if (view === "yearly") loadYearlyOverview();
   else if (view === "activity") loadActivity();
@@ -545,12 +568,7 @@ function confirmCsvDownload(reportName, download) {
 reportDownload.onclick = () => {
   const download = csvExports.get(view);
   if (!download) return;
-  if (view === "sales-growth") {
-    confirmCsvDownload(el("growthHeading").textContent, download);
-    return;
-  }
-  const tab = viewButtons.find(button => button.dataset.view === view);
-  confirmCsvDownload(tab.getAttribute("aria-label") || tab.textContent.trim(), download);
+  confirmCsvDownload(tableRoutes.get(tableKey)?.label || "Overview", download);
 };
 el("csvDownloadDialog").addEventListener("close", event => {
   if (!event.currentTarget.open) pendingCsvDownload = undefined;
@@ -591,7 +609,7 @@ function clientCount(item, status, year) {
     activityReference = item.channel;
     activitySort = null;
     setActivityStatus(status);
-    selectReportView(el("activityTab"));
+    openTable("activity");
   };
   return button;
 }
@@ -683,9 +701,8 @@ function placeSinglePicker() {
     activityPicker.hidePopover();
     return;
   }
-  const compact = document.body.classList.contains("compact-layout");
-  const avoidNavigation = !activityPickerAnchor.closest("dialog") && (compact || !filterHeader.contains(activityPickerAnchor));
-  const navigationBottom = (compact ? workspaceRail : filterSiteHeader).getBoundingClientRect().bottom;
+  const avoidNavigation = !activityPickerAnchor.closest("dialog") && !filterHeader.contains(activityPickerAnchor);
+  const navigationBottom = filterSiteHeader.getBoundingClientRect().bottom;
   const safeTop = avoidNavigation ? Math.max(8, navigationBottom + 8) : 8;
   activityPicker.style.maxHeight = `${window.innerHeight - 16}px`;
   const belowTop = Math.max(anchor.bottom + 6, safeTop);
@@ -984,26 +1001,10 @@ function closePanels(restoreFocus = false) {
 }
 
 function placePanel(panel, anchor) {
-  if (window.adexBriefing) {
-    const rect = anchor.getBoundingClientRect();
-    panel.style.insetInlineStart = popupLeft(panel, rect.left) + "px";
-    panel.style.insetBlockStart = Math.min(rect.bottom + 5, innerHeight * .35) + "px";
-    panel.style.maxHeight = (innerHeight - parseFloat(panel.style.insetBlockStart) - 10) + "px";
-    return;
-  }
-  if (narrowReport.matches) {
-    panel.style.removeProperty("inset-inline-start");
-    panel.style.removeProperty("inset-block-start");
-    panel.style.removeProperty("max-height");
-    return;
-  }
-  const bounds = filterSiteHeader.getBoundingClientRect();
-  const compact = document.body.classList.contains("compact-layout");
-  const left = compact ? bounds.right + 8 : anchor.getBoundingClientRect().left;
-  const top = compact ? Math.max(8, workspaceRail.getBoundingClientRect().bottom + 8, bounds.top) : bounds.bottom + 8;
-  panel.style.insetInlineStart = `${popupLeft(panel, left)}px`;
-  panel.style.insetBlockStart = `${top}px`;
-  panel.style.maxHeight = `${Math.max(0, window.innerHeight - top - 8)}px`;
+  const rect = anchor.getBoundingClientRect();
+  panel.style.insetInlineStart = popupLeft(panel, rect.left) + "px";
+  panel.style.insetBlockStart = Math.min(rect.bottom + 5, innerHeight * .35) + "px";
+  panel.style.maxHeight = (innerHeight - parseFloat(panel.style.insetBlockStart) - 10) + "px";
 }
 
 function revealFilterPanel(panel) {
@@ -1041,7 +1042,7 @@ function paintDates() {
     return button;
   }));
   const presets = [[months.length ? dateLabel(months[0], months.at(-1)) : "Full available range", "", ""]];
-  if (el("briefing") && months.length) {
+  if (reportMode !== "old" && months.length) {
     presets[0].splice(1,2,months[0],months.at(-1));
     presets.unshift(["Latest year to date","",""]);
   }
@@ -1173,7 +1174,7 @@ function repositionFilterPanel() {
   if (activityPicker.matches(":popover-open")) placeSinglePicker();
   const panel = el("filterValues").hidden ? el("datePanel") : el("filterValues");
   if (panel.hidden) return;
-  if (!narrowReport.matches && document.body.classList.contains("compact-layout") && filterControls.contains(fieldOpener)) {
+  if (filterControls.contains(fieldOpener)) {
     const anchor = fieldOpener.getBoundingClientRect();
     const list = filterControls.getBoundingClientRect();
     if (anchor.bottom <= Math.max(0, list.top) || anchor.top >= Math.min(window.innerHeight, list.bottom)) {
@@ -1239,13 +1240,24 @@ for (const button of sortButtons) button.onclick = () => {
   renderTable();
 };
 el("overviewTableDownload").onclick = () => reportDownload.click();
-function selectReportView(button, recordHistory = true) {
-  if (view === button.dataset.view) return;
+function openTable(key,recordHistory=true) {
+  const {report,label}=tableRoutes.get(key);
+  if(key===tableKey)return;
+  if(report==="sales-analysis")setAnalysisMode(key);
+  if(report==="sales-growth")setGrowthSection(key,label);
+  selectReportView(viewButtons.find(tab=>tab.dataset.view===report),recordHistory,key);
+}
+
+function selectReportView(button, recordHistory = true, key = "") {
+  if (view === button.dataset.view && key === tableKey) return;
+  tableKey=key;
+  const mode=key==="tables"?"tables":key?"old":"";
+  reportMode = mode;
   if (activityPicker.matches(":popover-open")) activityPicker.hidePopover();
   view = button.dataset.view;
   if (recordHistory) {
     const url = new URL(location.href);
-    url.hash = view === "overview" ? "" : view;
+    url.hash = key ? "tables/"+key : view === "overview" ? "" : view;
     history.pushState(null, "", url);
   }
   const basisSlot = document.querySelector(`[data-basis-slot="${view}"]`);
@@ -1257,28 +1269,34 @@ function selectReportView(button, recordHistory = true) {
     el(tab.getAttribute("aria-controls")).hidden = !selected;
   }
   closePanels();
+  window.syncBriefingMode?.(mode,button);
   updateFilterReset();
   document.querySelector(".adex-workspace main").scrollTop = 0;
   refreshView();
 }
 
-function reportTabFromUrl() {
-  if (el("briefing") && location.hash === "#yearly") {
-    history.replaceState(history.state, "", location.pathname + location.search);
-  }
-  return viewButtons.find(button => location.hash === "#" + button.dataset.view) ?? viewButtons[0];
+function restoreReport(initial=false) {
+  const hash=location.hash.slice(1);
+  const legacy=hash.startsWith("old-")?hash.slice(4):"";
+  const key=hash.startsWith("tables/")?hash.slice(7):
+    legacy==="sales-analysis"?"scorecard":legacy==="sales-growth"?"category":
+    legacy || (["tables","yearly","shortlist"].includes(hash)?hash:"");
+  if(tableRoutes.has(key))return openTable(key,false);
+  const button=viewButtons.find(tab=>tab.dataset.view===hash && !tab.hidden) ?? viewButtons[0];
+  if(initial && button.dataset.view===view)refreshView();
+  else selectReportView(button,false);
 }
 
 window.addEventListener("popstate", () => {
   for (const id of ["advertiserDrill", "resetFiltersDialog", "csvDownloadDialog"]) {
     if (el(id).open) el(id).close();
   }
-  selectReportView(reportTabFromUrl(), false);
+  restoreReport();
 });
 for (const button of viewButtons) button.onclick = () => {
   if (button.dataset.view === "shortlist" && view !== "shortlist") resetSalesShortlist();
   if (button.dataset.view === "activity" && view !== "activity") activityYear = undefined;
-  selectReportView(button);
+  selectReportView(button,true,"");
 };
 for (const button of basisButtons) button.onclick = () => {
   if (button.dataset.basis === basis) return;
@@ -1294,47 +1312,10 @@ for (const button of basisButtons) button.onclick = () => {
   else refreshView();
 };
 
-const layoutToggle = el("toggleWorkspaceLayout");
-function setWorkspaceLayout(compact) {
-  closePanels();
-  filterToolbar.prepend(...(compact ? compactFieldButtons : fieldButtons));
-  (compact ? el("filterFooter") : filterToolbar).append(el("reportControls"), el("filterActions"));
-  if (compact) {
-    el("filterSidebarHeading").append(el("openDates"));
-    filterSiteHeader.before(workspaceRail);
-  } else {
-    filterToolbar.prepend(el("openDates"));
-    filterSiteHeader.after(workspaceRail);
-  }
-  document.body.classList.toggle("compact-layout", compact);
-  layoutToggle.setAttribute("aria-pressed", String(compact));
-}
-
-layoutToggle.onclick = () => {
-  const compact = layoutToggle.getAttribute("aria-pressed") !== "true";
-  setWorkspaceLayout(compact);
-  try {
-    localStorage.setItem(layoutStorageKey, compact ? "compact" : "standard");
-  } catch {
-    // The layout can still be switched for this page.
-  }
-  const menu = el("accountMenu");
-  menu.open = false;
-  menu.querySelector("summary").focus({preventScroll:true});
-};
-let useCompactLayout = true;
-try {
-  useCompactLayout = localStorage.getItem(layoutStorageKey) !== "standard";
-} catch {
-  // Keep the default layout when browser storage is unavailable.
-}
-setWorkspaceLayout(el("briefing") ? false : useCompactLayout);
 
 updateDraft();
 document.addEventListener("DOMContentLoaded", () => {
-  const initialTab = reportTabFromUrl();
-  if (initialTab.dataset.view === view) refreshView();
-  else selectReportView(initialTab, false);
+  restoreReport(true);
 }, {once: true});
 setInterval(async () => {
   if (document.hidden || el("advertiserDrill").open || el("resetFiltersDialog").open ||

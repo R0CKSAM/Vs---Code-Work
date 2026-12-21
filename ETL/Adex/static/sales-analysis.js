@@ -1,6 +1,5 @@
 "use strict";
 
-const analysisModes = [...document.querySelectorAll("[data-analysis-view]")];
 const analysisRegion = el("salesAnalysisRegion");
 const analysisMatrix = analysisRegion.firstElementChild;
 const analysisScroll = bindReportScroll(el("salesAnalysisScrollTools"), el("salesAnalysisView"), () => [analysisRegion]);
@@ -151,15 +150,14 @@ function setAnalysisMode(mode) {
   analysisMode = mode;
   analysisSort = undefined;
   el("salesAnalysisSearch").value = "";
-  for (const button of analysisModes) button.setAttribute("aria-pressed", String(button.dataset.analysisView === mode));
+  el("salesAnalysisHeading").textContent=tableRoutes.get(mode).label;
 }
 
 function inspectAnalysisClients(row, cohort) {
-  setAnalysisMode("advertisers");
   analysisCohort = cohort;
   analysisFocus = row.channel;
   if (analysisBenchmark === analysisFocus) analysisBenchmark = undefined;
-  loadSalesAnalysis();
+  openTable("advertisers");
 }
 
 function renderSalesAnalysis(restoreSort = false) {
@@ -254,11 +252,6 @@ async function loadSalesAnalysis() {
   }
 }
 
-for (const button of analysisModes) button.onclick = () => {
-  if (analysisMode === button.dataset.analysisView) return;
-  setAnalysisMode(button.dataset.analysisView);
-  renderSalesAnalysis();
-};
 function bindGovernmentPicker() {
   governmentButton.textContent = analysisGovernment === "all" ? "Government group" : governmentGroups.get(analysisGovernment);
   bindSinglePicker(governmentButton, "Government advertiser group", () => [...governmentGroups], analysisGovernment, choice => {

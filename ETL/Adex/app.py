@@ -229,8 +229,6 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
             "SELECT u.username,u.role " + auth.ACTIVE_SESSION,
             (auth.digest(token), time(), 0),
         ).fetchone() if token else None
-        if request.endpoint == "overview" and not g.user and request.args.get("v") == "2":
-            return redirect(url_for("login", v=2))
         if request.method == "POST":
             supplied = request.form.get("csrf", "").encode()
             expected = session.get("csrf", "").encode()
@@ -262,7 +260,7 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
 
     @app.route("/login", methods=["GET", "POST"])
     def login():
-        destination = url_for("overview", v=2) if request.args.get("v") == "2" else url_for("overview")
+        destination = url_for("overview")
         if g.user:
             return redirect(destination, code=303)
         if request.method == "POST":
@@ -293,7 +291,7 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
                     g.db.execute("INSERT INTO login_failures VALUES (?, ?)", (client, now))
                     error, status = "Check your email and password.", 401
             session["login_feedback"] = (error, status, email[:254])
-            return redirect(url_for("login", v=2) if request.args.get("v") == "2" else url_for("login"), code=303)
+            return redirect(url_for("login"), code=303)
         error, status, email = session.pop("login_feedback", ("", 200, ""))
         return render_template("login.html", error=error, email=email,
                                csrf=session.setdefault("csrf", secrets.token_urlsafe(32))), status

@@ -53,7 +53,7 @@ function resetSalesShortlist(group, type = "all") {
 
 function openSalesShortlist(group, type) {
   resetSalesShortlist(group, type);
-  selectReportView(el("shortlistTab"));
+  openTable("shortlist");
   el("shortlistHeading").focus({preventScroll: true});
 }
 

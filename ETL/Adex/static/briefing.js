@@ -1,4 +1,4 @@
-// V2 shares the existing authenticated shell, filter state, confirmation dialogs and CSV writer.
+// Briefing and original reports share filters, confirmation dialogs and CSV export.
 (() => {
   const cards = el("briefCards"), scope = el("briefScope");
   const nav = document.querySelector(".workspace-nav");
@@ -14,25 +14,103 @@
     b.onclick=click;
     return b;
   }
-  const heading=make("h1"), csv=action("↓  CSV",()=>confirmCsvDownload(heading.textContent,
-    ()=>downloadCsv(heading.textContent+".csv",exportRows[0],exportRows.slice(1))));
+  const heading=make("h1"), csv=action("↓  CSV",()=>{
+    const label=tableRoutes.get(tableKey)?.label||heading.textContent;
+    confirmCsvDownload(label,()=>downloadCsv(label+".csv",exportRows[0],exportRows.slice(1)));
+  });
   const filters=action("Filters",()=>toggleFilters(filterControls.hidden));
   const other=make("div","","brief-peers");
-  const tableButton=action("Data tables",()=>{
-    if(location.hash!=="#tables")history.pushState(null,"","#tables");
-    paint();
-  });
   const logo=workspaceRail.querySelector("img");
   logo.src="/assets/india-tv-logo.png";
   nav.prepend(make("small","Performance"));
   nav.querySelector('[data-view="opportunities"]').before(make("small","Sales"));
   nav.querySelector('[data-view="shortlist"]').hidden=true;
-  tableButton.prepend(make("span","","workspace-icon"));
-  tableButton.classList.add("brief-data-tab");
-  nav.append(tableButton);
-  nav.after(other);
-  layoutToggle.hidden=true;
+  nav.querySelector('[data-view="yearly"]').hidden=true;
+  nav.append(make("small","Data tables","table-divider"));
+  const categories=new Map(),compactNav=matchMedia("(max-width:850px)");
+  function expandCategory(group){
+    for(const [name,{button,menu}] of categories){
+      const open=name===group;
+      button.setAttribute("aria-expanded",String(open));
+      menu.hidden=!open;
+    }
+  }
+  function chooseTable(key){
+    if(compactNav.matches){
+      categories.get(tableRoutes.get(key).group).button.focus({preventScroll:true});
+      expandCategory(null);
+    }
+    if(key===tableKey)return;
+    if(key==="shortlist")resetSalesShortlist();
+    if(key==="activity")activityYear=undefined;
+    openTable(key);
+  }
+  for(const [group,items] of tableGroups){
+    const first=items[0][0];
+    const menu=make("div","","table-children");
+    menu.id="reports-"+first;
+    menu.hidden=true;
+    menu.setAttribute("role","group");
+    menu.setAttribute("aria-label",group);
+    const button=action(group,()=>{
+      const opening=menu.hidden;
+      expandCategory(opening?group:null);
+      if(opening && !compactNav.matches)menu.scrollIntoView({block:"nearest"});
+    },"brief-data-tab");
+    button.dataset.tableGroup=first;
+    button.setAttribute("aria-expanded","false");
+    button.setAttribute("aria-controls",menu.id);
+    button.prepend(make("span","","workspace-icon"));
+    categories.set(group,{button,menu});
+    nav.append(button,menu);
+    for(const [key,label] of items){
+      const item=action(label,()=>chooseTable(key));
+      item.dataset.tableKey=key;
+      item.setAttribute("aria-pressed","false");
+      menu.append(item);
+    }
+  }
+  compactNav.addEventListener("change",()=>expandCategory(compactNav.matches?null:tableRoutes.get(tableKey)?.group));
+  document.addEventListener("pointerdown",event=>{
+    if(compactNav.matches && !event.target.closest(".table-children,[data-table-group]"))expandCategory(null);
+  });
+  nav.addEventListener("keydown",event=>{
+    if(event.key!=="Escape")return;
+    const button=nav.querySelector("[data-table-group][aria-expanded=true]");
+    if(button){
+      expandCategory(null);
+      button.focus({preventScroll:true});
+    }
+  });
+  nav.append(other);
   filterHeader.prepend(heading,el("openDates"),filters,el("resetFilters"),el("applyFilters"),csv);
+  filterHeader.append(el("reportControls"),reportDownload);
+  window.syncBriefingMode=(mode,tab)=>{
+    const old=mode==="old";
+    document.body.classList.toggle("old-report",old);
+    el("briefing").hidden=old;
+    csv.hidden=old;
+    const group=tableRoutes.get(tableKey)?.group;
+    other.hidden=!!group;
+    filterControls.hidden=true;
+    filters.setAttribute("aria-expanded","false");
+    expandCategory(compactNav.matches?null:group);
+    for(const [name,{button,menu}] of categories){
+      button.classList.toggle("current-category",name===group);
+      for(const item of menu.children)item.setAttribute("aria-pressed",String(item.dataset.tableKey===tableKey));
+    }
+    if(group){
+      tab.setAttribute("aria-pressed","false");
+      heading.textContent=tableRoutes.get(tableKey).label;
+    }
+    if(!old && reportRequest){
+      reportRequest.abort();
+      finishReport(reportRequest);
+    }
+    const selected=categories.get(group)?.button||tab;
+    selected.scrollIntoView({block:"nearest",inline:"nearest"});
+    if(group && !compactNav.matches)categories.get(group).menu.querySelector('[aria-pressed=true]').scrollIntoView({block:"nearest"});
+  };
   el("resetFilters").textContent="↺";
   el("resetFilters").title="Reset filters";
   el("resetFilters").setAttribute("aria-label","Reset filters");
@@ -44,7 +122,7 @@
     closePanels();
     filterControls.hidden=!open;
     filters.setAttribute("aria-expanded",String(open));
-    if(!open) filters.focus();
+    if(!open) filters.focus({preventScroll:true});
   }
   document.addEventListener("keydown",e=>{
     if(e.key==="Escape" && !filterControls.hidden && !document.querySelector("dialog[open]") &&
@@ -60,13 +138,6 @@
     if(view===id) paint();
     else viewButtons.find(b=>b.dataset.view===id).click();
   }
-  nav.addEventListener("click",e=>{
-    if(location.hash==="#tables" && e.target.closest("[data-view]")?.dataset.view===view){
-      history.pushState(null,"",view==="overview"?location.pathname+location.search:"#"+view);
-      paint();
-    }
-  },true);
-  window.addEventListener("popstate",paint);
   // Build sparse per-channel advertiser sets once per applied filter selection.
   function peerIndex(report,focus){
     const buyers=new Map(),byChannel=new Map();
@@ -84,19 +155,22 @@
     }
     return {buyers,byChannel};
   }
+  const scroller=el("briefing").parentElement;
+  const currentPage=()=>reportMode==="tables"?"tables":view==="shortlist"?"opportunities":view;
   window.adexBriefing=async()=>{
+    const previousTop=cards.dataset.page===currentPage()?scroller.scrollTop:0;
     filterControls.hidden=true;
     filters.setAttribute("aria-expanded","false");
     const params=active.toString();
     const cached=data && key===params && dateCoverageKey!==undefined && revision===data.revision && availableDateMonths!==undefined?data:null;
     const peerPeriods=view==="sales-analysis"?2:["activity","opportunities","shortlist"].includes(view)?1:0;
     if(cached && (view!=="zones"||cached.zoneReports) && (!peerPeriods||cached.peers?.length>=peerPeriods)) {
-      paint(); return;
+      paint(previousTop); return;
     }
     const current=beginReport("Preparing sales briefing…");
     csv.disabled=true;
     data=null;
-    heading.textContent=titles[view];
+    heading.textContent=tableRoutes.get(tableKey)?.label||titles[view];
     scope.replaceChildren();
     cards.replaceChildren();
     other.replaceChildren();
@@ -135,7 +209,7 @@
       }
       if(current!==reportRequest) return;
       data=response; key=params; revision=data.revision;
-      paint();
+      paint(previousTop);
     } catch(err) {
       if(!current.signal.aborted) cards.replaceChildren(make("p",err.message));
     } finally {finishReport(current);}
@@ -252,14 +326,14 @@
       return [group,buyers.length,before,after,after-before];
     });
   }
-  function advertiserFlow(card,groups,priorLabel,currentLabel,showChanges=false){
+  function advertiserFlow(card,groups,priorLabel,currentLabel,selectGroup){
     const lapsed=groups.Lapsed.length,added=groups.Added.length;
     const retained=groups.Retained.length;
     const previous=retained+lapsed,current=retained+added;
     const totals=make("div","","buyer-totals");
     for(const [label,value,isCurrent] of [[priorLabel,previous,false],[currentLabel,current,true]]){
       const side=make("div");
-      const total=isCurrent?action("",()=>go("activity","Active")):make("div");
+      const total=isCurrent?action("",()=>selectGroup("Active")):make("div");
       total.append(make("b",label?num(value):"—")," active");
       side.append(make("small",label||"Prior unavailable"),total);
       totals.append(side);
@@ -300,13 +374,9 @@
     cap(592,0,current*unit,"#153638");
     cap(264,146-loss,loss,"#bc5905");
     cap(328,146-gain,gain,"#235ca6");
-    const changes=showChanges?groupTotals(groups):["Lapsed","Retained","Added"].map(group=>[group,groups[group].length]);
-    for(const [group,n,,,change] of changes){
-      const button=action(num(n)+" "+group.toLowerCase(),()=>go("activity",group),group.toLowerCase());
-      if(showChanges){
-        button.append(make("span",(change>0?"+":"")+num(change)+" sec","buyer-seconds"));
-        button.title="Year-on-year FCT change · "+group;
-      }
+    for(const group of ["Lapsed","Retained","Added"]){
+      const n=groups[group].length;
+      const button=action(num(n)+" "+group.toLowerCase(),()=>selectGroup(group),group.toLowerCase());
       button.style.top=(group==="Retained"?split/2:146-n*unit/2)/146*100+"%";
       button.disabled=!n;
       plot.append(button);
@@ -386,15 +456,17 @@
       if(card.isConnected)status.textContent=error.message;
     }
   }
-  function paint(){
+  function paint(previousTop=0){
     if(!data)return;
-    const page=location.hash==="#tables"?"tables":view==="shortlist"?"opportunities":view;
-    heading.textContent=titles[page];
-    tableButton.setAttribute("aria-pressed",String(page==="tables"));
+    const page=currentPage();
+    renderPage(page);
+    scroller.scrollTop=previousTop;
+  }
+  function renderPage(page){
+    heading.textContent=tableRoutes.get(tableKey)?.label||titles[page];
     for(const b of viewButtons)b.setAttribute("aria-pressed",String(b.dataset.view===page));
     cards.replaceChildren();scope.replaceChildren();other.replaceChildren();
     cards.dataset.page=page;
-    el("briefing").parentElement.scrollTop=0;
     csv.disabled=true;
     const {periods,focus,channels,zones,clients}=data;
     const year=Math.max(...Object.keys(periods).map(Number));
@@ -591,8 +663,8 @@
       const [leader,seconds]=peersFor(name)[0]||[];
       return [name,current,ok?previous:null,peer,leader,seconds];
     }
-    function peerChart(title,headers,values,barIndex,description){
-      const box=panel(title,12,"peer-chart");
+    function peerChart(title,headers,values,barIndex,description,box=panel(title,12,"peer-chart")){
+      box.replaceChildren(box.firstElementChild);
       box.append(make("p",description));
       if(page==="sales-analysis"){
         box.classList.add("peer-movement");
@@ -952,13 +1024,14 @@
       wrap.append(matrix);
       z.append(wrap);
     }
+    let selectAdvertisers=group=>go("activity",group);
     if(["overview","activity"].includes(page)){
       const buyers=panel("Advertisers on "+focus,page==="overview"?5:12,"buyer-card");
       const header=make("div","","fct-title");
       header.append(buyers.firstElementChild);
       link(header,"View movement","sales-analysis");
       buyers.append(header);
-      advertiserFlow(buyers,groups,ok?range(year-1):null,range(year));
+      advertiserFlow(buyers,groups,ok?range(year-1):null,range(year),group=>selectAdvertisers(group));
       if(page==="overview")yearlyDetails();
       if(page==="overview"&&focus==="India TV"){
         monthlyHeatmap(panel("India TV · Monthly FCT",12,"monthly-heat"),data,periods[year],active);
@@ -1025,36 +1098,76 @@
         link(r,"View list","opportunities",k);sales.append(r);
       }
     }
+    function selectButton(button,selected){
+      button.classList.toggle("chosen",selected);
+      button.setAttribute("aria-pressed",String(selected));
+    }
+    function resetResults(results){
+      // Preserve enough space for the current viewport when a list shrinks.
+      if(results.childElementCount)results.style.minHeight="min(60vh, "+results.offsetHeight+"px)";
+      results.replaceChildren();
+    }
     if(page==="opportunities"){
       const choices=["All","Win back","Prospect"];
       if(!choices.includes(list))list="All";
-      const shortlist=choices.slice(1).filter(k=>list==="All"||list===k);
-      const byPeer=new Map(now.filter(r=>r[0]!==focus).map(([name])=>[name,[name,0,0,0]]));
-      for(const k of shortlist)for(const [buyer] of groups[k]){
-        for(const [peer,sec] of peersFor(buyer)){
-          const entry=byPeer.get(peer);
-          if(entry){entry[1]+=sec;entry[k==="Win back"?2:3]++;}
-        }
-      }
-      peerChart("Where shortlisted advertisers are buying",["Peer channel","FCT seconds","Win back","Prospects"],
-        [...byPeer.values()].sort((a,b)=>b[1]-a[1]),1,range(year)+" · "+list+" · Advertisers can appear on multiple channels.");
-      const p=panel(focus+" · Sales shortlist");
+      const chartTitle="Where shortlisted advertisers are buying";
+      const chart=panel(chartTitle,12,"peer-chart");
+      const p=panel(focus+" · Sales shortlist",12,"sales-shortlist");
+      const buttons=new Map(), results=make("div");
       for(const k of choices){
-        const button=action(k+"  "+num(k==="All"?leads:groups[k].length),()=>{list=k;paint();},k===list?"chosen":"");
-        button.setAttribute("aria-pressed",String(k===list));
+        const button=action(k+"  "+num(k==="All"?leads:groups[k].length),()=>showShortlist(k));
+        buttons.set(k,button);
         p.append(button);
       }
       p.append(make("p","Win back includes former clients still active on peers. Prospects ran on peers but had no FCT on "+focus+" in either period."));
-      const results=shortlist.flatMap(k=>groups[k].map(r=>[k,...clientRow(r)])).sort((a,b)=>b[4]-a[4]);
-      table(p,["Group",...clientHead],results);
+      p.append(results);
+      function showShortlist(group){
+        if(group===list && results.childElementCount)return;
+        list=group;
+        for(const [name,button] of buttons)selectButton(button,name===group);
+        const shortlist=group==="All"?choices.slice(1):[group];
+        const byPeer=new Map(now.filter(r=>r[0]!==focus).map(([name])=>[name,[name,0,0,0]]));
+        for(const k of shortlist)for(const [buyer] of groups[k]){
+          for(const [peer,sec] of peersFor(buyer)){
+            const entry=byPeer.get(peer);
+            if(entry){entry[1]+=sec;entry[k==="Win back"?2:3]++;}
+          }
+        }
+        peerChart(chartTitle,["Peer channel","FCT seconds","Win back","Prospects"],
+          [...byPeer.values()].sort((a,b)=>b[1]-a[1]),1,range(year)+" · "+group+" · Advertisers can appear on multiple channels.",chart);
+        const rows=shortlist.flatMap(k=>groups[k].map(r=>[k,...clientRow(r)])).sort((a,b)=>b[4]-a[4]);
+        resetResults(results);
+        table(results,["Group",...clientHead],rows);
+        csv.disabled=!rows.length;
+      }
+      showShortlist(list);
       line(p,"Lapsed clients without current peer FCT · excluded",num(groups.Lapsed.length-wins));
     }
     if(page==="activity"){
       const choices=ok?["Active","Retained","Lapsed","Added"]:["Active"];
       if(!choices.includes(list))list=choices[0];
-      const p=panel(focus+" · "+count(list)+" advertisers");
-      for(const k of choices)p.append(action(k+"  "+count(k),()=>{list=k;paint();},k===list?"chosen":""));
-      table(p,clientHead,groups[list].map(clientRow));
+      const p=panel("",12,"advertiser-list");
+      const title=p.firstElementChild, results=make("div","","advertiser-results");
+      title.setAttribute("aria-live","polite");
+      const buttons=new Map();
+      for(const k of choices){
+        const button=action(k+"  "+count(k),()=>selectAdvertisers(k));
+        buttons.set(k,button);
+        p.append(button);
+      }
+      p.append(results);
+      // Keep the surrounding report mounted so only the result list resets.
+      selectAdvertisers=group=>{
+        if(group===list && results.childElementCount)return;
+        list=group;
+        title.textContent=focus+" · "+count(group)+" advertisers";
+        title.setAttribute("aria-label",focus+" · "+count(group)+" "+group.toLowerCase()+" advertisers");
+        for(const [name,button] of buttons)selectButton(button,name===group);
+        resetResults(results);
+        table(results,clientHead,groups[group].map(clientRow));
+        csv.disabled=exportRows.length<2;
+      };
+      selectAdvertisers(list);
     }
     if(page==="overview"||page==="sales-growth"){
       const plan=panel("What-if scenario",4,"blue");
@@ -1072,9 +1185,20 @@
         const input=make("input");input.type="number";input.min=1;input.max=100000000;input.value=seconds;
         const label=make("label","Additional seconds per advertiser");
         label.append(input);
-        for(const v of [25,50,75,100])plan.append(action(v+"%",()=>{target=v;paint();},v===target?"chosen":""));
+        const targets=new Map();
+        for(const v of [25,50,75,100]){
+          const button=action(v+"%",()=>{
+            if(v===target)return;
+            target=v;
+            for(const [value,control] of targets)selectButton(control,value===target);
+            updatePlan();
+          });
+          targets.set(v,button);
+          selectButton(button,v===target);
+          plan.append(button);
+        }
         plan.append(label,make("p","Assumes equal additions and unchanged existing bookings."));
-        input.oninput=()=>{
+        function updatePlan(){
           comparisonTable.replaceChildren(make("h2","How the target changes"));
           csv.disabled=!input.value||!input.validity.valid;
           if(csv.disabled){output.replaceChildren(make("p","Enter a positive whole number up to 100,000,000."));return;}
@@ -1085,8 +1209,9 @@
           const bar=make("progress");bar.max=gap;bar.value=gain;output.append(bar);
           line(output,pct(gain/gap)+" of gap",num(Math.max(0,gap-gain))+" seconds remain");
           table(comparisonTable,["Seconds per advertiser","Advertisers","Share of shortlist"],[...new Set([Math.max(1,Math.round(seconds/2)),seconds,seconds*2])].map(s=>[s,need(s),pct(ratio(need(s),leads))]));
-        };
-        input.oninput();
+        }
+        input.oninput=updatePlan;
+        updatePlan();
       }
       link(plan,page==="overview"?"Open planner":"Sales opportunities",page==="overview"?"sales-growth":"opportunities");
     }

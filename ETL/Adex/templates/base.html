@@ -1,4 +1,4 @@
-{% macro account_menu(layout_switch=false) %}
+{% macro account_menu() %}
 {% if g.user %}
   <details class="account-menu" id="accountMenu">
     <summary aria-label="Account menu" title="Account menu">{{ g.user.username[0] | upper }}</summary>
@@ -7,7 +7,6 @@
       <nav aria-label="Account navigation">
         <a href="{{ url_for('overview') }}" {% if request.endpoint == 'overview' %}aria-current="page"{% endif %}>Overview</a>
         {% if g.user.role == 'admin' %}<a href="{{ url_for('admin') }}" {% if request.endpoint == 'admin' %}aria-current="page"{% endif %}>Admin</a>{% endif %}
-        {% if layout_switch %}<button type="button" id="toggleWorkspaceLayout" aria-pressed="false">Compact layout</button>{% endif %}
         <form method="post" action="{{ url_for('logout') }}">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <button type="submit">Sign out</button>
@@ -24,8 +23,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>{% block title %}Adex Dashboard{% endblock %}</title>
   <link rel="icon" href="{{ url_for('india_tv_logo') }}" type="image/png">
-  <link rel="stylesheet" href="{{ url_for('static',filename='style.css',v='adex-overview-full-figures-1') }}">
-  {% if request.endpoint == 'overview' %}<link rel="stylesheet" href="{{ url_for('static',filename='editions.css',v='4') }}">{% endif %}
+  <link rel="stylesheet" href="{{ url_for('static',filename='style.css',v='unified-1') }}">
+  {% if request.endpoint == 'overview' %}<link rel="stylesheet" href="{{ url_for('static',filename='editions.css',v='categories-1') }}">{% endif %}
 </head>
 <body{% block body_attributes %}{% endblock %}>
 <header class="site-header">
