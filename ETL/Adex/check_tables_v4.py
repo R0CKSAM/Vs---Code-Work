@@ -48,6 +48,19 @@ with tempfile.TemporaryDirectory() as d,sync_playwright() as pw:
     p.wait_for_selector('#v4 tbody tr',timeout=12000)
     print("Verified",w,i,flush=True)
     assert p.evaluate('active.toString()')==initial
+    if i==0:
+     label=p.locator('#v4 .v-insight-controls span')
+     count=int(label.inner_text().split('/')[-1])
+     assert count>=5
+     facts=[]
+     for _ in range(count):
+      facts.append(p.locator('#v4 .v-story h2').inner_text())
+      p.click('[aria-label="Next finding"]')
+     assert len(set(facts))==count
+     assert p.locator('#v4 .v-story h2').inner_text()==facts[0]
+     p.click('[aria-label="Previous finding"]')
+     assert p.locator('#v4 .v-story h2').inner_text()==facts[-1]
+     print(facts,flush=True)
     if w==1450:
      import csv
      p.locator('button:visible').filter(has_text='CSV').first.click()
@@ -65,6 +78,7 @@ with tempfile.TemporaryDirectory() as d,sync_playwright() as pw:
     p.locator('#v4 th button').nth(1).click()
     p.locator('#v4 .v-head button').nth(1).click()
     p.get_by_text('Reset view',exact=True).click()
+    if i==0:assert p.locator('#v4 .v-story h2').inner_text()==facts[-1]
     assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
    except Exception as e:
     print(str(e)[:240],errors,p.locator('#briefCards').inner_text()[:350])

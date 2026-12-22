@@ -98,9 +98,77 @@ function renderV4(root,data,tab,switchTab,publish){
     summary(gains.length+" months above the prior year",peak.name+" had the highest current FCT at "+fmt(peak.current)+" seconds.",
       "Growth months",gains.length+" of "+rows.length,period(now));
   }else if(zones){
-    const top=(total.change<0?losses:gains).sort((a,b)=>b.size-a.size).slice(0,2);
-    summary(total.change?top.map(r=>r.name).join(" and ")+" account for "+(100*sum(top,"size")/total.size).toFixed(1)+"% of the net "+(total.change<0?"decline":"gain"):"Total FCT was unchanged",
-      fmt(total.old)+" prior → "+fmt(total.current)+" current seconds","Net FCT change",signed(total.change)+" sec",pct(total.growth)+" YoY",total.change);
+    const insights=[];
+    const fact=(topic,title,detail)=>insights.push({topic,title,detail});
+    const percent=(a,b)=>(100*a/b).toFixed(1)+"%";
+    const lead=largest(rows,"current");
+    const before=largest(rows,"old");
+    const summaryLine=r=>fmt(r.old)+" prior → "+fmt(r.current)+" current FCT seconds.";
+    const movers=(total.change<0?losses:gains).slice().sort((a,b)=>b.size-a.size);
+    if(total.size&&movers.length>=2&&rows.length>2){
+      const pair=movers.slice(0,2),amount=sum(pair,"size");
+      fact("Impact",pair.map(r=>r.name).join(" and ")+" account for "+percent(amount,total.size)+" of the net "+(total.change<0?"decline":"gain"),
+        "Together they "+(total.change<0?"lost ":"gained ")+fmt(amount)+" seconds. "+pair[0].name+" alone contributed "+fmt(pair[0].size)+".");
+    }
+    if(rows.length>1&&total.current>0){
+      fact("FCT mix",lead.name+" accounts for "+percent(lead.current,total.current)+" of "+focus+" FCT",summaryLine(lead));
+      if(total.old>0){
+        const shift=rows.map(r=>({name:r.name,a:r.old/total.old,b:r.current/total.current}))
+          .sort((x,y)=>Math.abs(y.b-y.a)-Math.abs(x.b-x.a))[0];
+        if(Math.abs(shift.b-shift.a)>=0.0001)fact("Mix shift",shift.name+" share of "+focus+" FCT "+(shift.b>shift.a?"rose":"fell")+" by "+(100*Math.abs(shift.b-shift.a)).toFixed(2)+" pp",
+          "Its share moved from "+percent(shift.a,1)+" to "+percent(shift.b,1)+" across the selected zones.");
+        if(before.name!==lead.name&&before.old>lead.old&&lead.current>before.current)
+          fact("Leadership",lead.name+" overtook "+before.name+" in FCT","It trailed by "+fmt(before.old-lead.old)+" seconds and now leads by "+fmt(lead.current-before.current)+".");
+      }
+    }
+    if(gains.length&&losses.length){
+      const up=sum(gains,"size"),down=sum(losses,"size");
+      fact("Offset","Gains "+(up>down?"exceeded losses by "+fmt(up-down)+" seconds":"offset "+percent(up,down)+" of losses"),
+        "Growing zones added "+fmt(up)+" seconds while declining zones lost "+fmt(down)+".");
+    }
+    for(const [list,verb] of [[losses,"lost"],[gains,"gained"]]){
+      const r=largest(list,"size");
+      if(r)fact(list.length>1?"Largest "+(verb==="lost"?"loss":"gain"):"Zone change",r.name+" "+verb+" "+fmt(r.size)+" FCT seconds",
+        summaryLine(r)+(r.growth==null?" No prior FCT.":" "+pct(r.growth)+" YoY."));
+    }
+    const report=data.zoneReports?.[0];
+    if(report?.channels.length>1){
+      const zone=report.zones.find(z=>z.name===lead.name);
+      const competitors=report.channels.map((name,i)=>({name,value:zone?.cells[i]?.seconds??0})).filter(c=>c.name!==focus);
+      const peer=largest(competitors,"value");
+      if(peer?.value>0&&lead.current>0&&zone?.cells[report.channels.indexOf(focus)]?.seconds===lead.current){
+        const gap=lead.current-peer.value;
+        fact("Competition",lead.name+" · "+focus+(gap===0?" tied with ":gap>0?" led ":" trailed ")+peer.name+(gap?" by "+fmt(Math.abs(gap))+" sec":""),
+          focus+" recorded "+fmt(lead.current)+" seconds against "+fmt(peer.value)+" for the strongest selected peer.");
+      }
+    }
+    if(!insights.length)fact("Comparison","FCT held steady",summaryLine(total));
+    // Shuffle once per report, keeping the order stable during table interactions.
+    for(let i=insights.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [insights[i],insights[j]]=[insights[j],insights[i]];
+    }
+    summary("","","Net FCT change",signed(total.change)+" sec",total.growth==null?"No prior FCT":pct(total.growth)+" YoY",total.change);
+    const controls=add(note,"div","","v-insight-controls");
+    note.prepend(controls);
+    const label=note.querySelector("small"),headline=note.querySelector("h2"),body=note.querySelector("span");
+    controls.append(label);
+    headline.setAttribute("aria-live","polite");
+    let index=0;
+    function display(step){
+      index=(index+step+insights.length)%insights.length;
+      const item=insights[index];
+      label.textContent="Key finding · "+item.topic;
+      headline.textContent=item.title;
+      body.textContent=item.detail;
+      position.textContent=insights.length>1?(index+1)+" / "+insights.length:"";
+    }
+    const position=add(controls,"span");
+    if(insights.length>1){
+      button(controls,"‹",()=>display(-1)).setAttribute("aria-label","Previous finding");
+      button(controls,"›",()=>display(1)).setAttribute("aria-label","Next finding");
+    }
+    display(0);
   }else{
     const r=largest(rows,"size");
     summary(r.name,fmt(r.old)+" prior → "+fmt(r.current)+" current FCT seconds","Largest absolute change",signed(r.change)+" sec",r.growth==null?"New advertiser":pct(r.growth)+" YoY",r.change);

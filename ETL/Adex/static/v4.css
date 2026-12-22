@@ -48,3 +48,9 @@
 #briefCards #v4 tbody tr.v-total{background:#f1f6f7;cursor:default}
 #v4 .v-scroll{scrollbar-width:thin}
 @container (max-width:570px){#briefCards #v4 :is(td,th):first-child{max-width:130px}#briefCards #v4 :is(td,th){padding:10px 6px}}
+
+#v4 .v-insight-controls{display:flex;align-items:center;gap:6px}
+#v4 .v-insight-controls small{margin-right:auto}
+#v4 .v-insight-controls span{white-space:nowrap;font-size:12px;font-weight:650}
+#briefCards #v4 .v-insight-controls button{background:#e6f5ef;color:#006451;font-size:22px;padding:0;width:32px;line-height:1;flex:none;border-radius:50%}
+#briefCards #v4 .v-insight-controls button:hover{background:#006451;color:white}
