@@ -221,7 +221,82 @@ function renderSalesAnalysis(restoreSort = false) {
   setReportDownload("sales-analysis", rows.length > 0);
 }
 
+const scoreSummary=node("div","","score-summary");
+el("salesAnalysisView").prepend(scoreSummary);
+function buildScorecard(report){
+  if(analysisMode!=="scorecard" || !report.channels?.length)return;
+  const rows=period=>report.scorecard.filter(r=>r.period===period&&!r.is_total)
+    .sort((a,b)=>(b.seconds??-1)-(a.seconds??-1)||a.channel.localeCompare(b.channel));
+  const before=rows("prior"), after=rows("current");
+  if(!after.length||!before.length||!analysisPeriods.every(p=>report.periods[p].complete))return;
+  const focus=report.focus||after[0].channel;
+  const prior=new Map(before.map(r=>[r.channel,r]));
+  const block=title=>{
+    const box=node("section","","score-block");
+    box.append(node("h2",title));scoreSummary.append(box);return box;
+  };
+  const chart=block("Channel rank by FCT");
+  const lead=block(focus+" vs the leader");
+  const left=prior.get(focus),right=after.find(r=>r.channel===focus);
+  if(!left||!right){scoreSummary.replaceChildren();return;}
+  const gap=after[0].seconds-right.seconds;
+  lead.append(node("p",gap?after[0].channel+" ahead by":"Tied for first place"),
+    node("strong",fct.format(gap)+" sec"),node("p","Prior gap: "+fct.format(before[0].seconds-left.seconds)+" sec"));
+  if(!gap)lead.querySelector("p").textContent=right===after[0]?"Gap to first place":"Tied for first place";
+  if(left.rank&&right.rank)lead.append(node("b","Rank "+left.rank+" \u2192 "+right.rank));
+  const matrix=(box,labels)=>{
+    const wrap=node("div","","score-scroll"),table=node("table","");
+    wrap.tabIndex=0;wrap.append(table);box.append(wrap);
+    const tr=table.createTHead().insertRow();
+    for(const label of labels)tr.append(node("th",label));
+    return table.createTBody();
+  };
+  const periods=analysisPeriods.map(analysisPeriodLabel);
+  const plot=after.length<=20;
+  chart.append(node("p",periods.join("  /  "),"score-dates"));
+  const ranks=matrix(chart,["Prior","Seconds","Rank","Current","Seconds","YoY"]);
+  const shares=matrix(block("Share and change in FCT"),["Channel","Prior share","Current share","Change (pp)","FCT change (sec)","Current sec per hour"]);
+  function delta(row,value,fmt){
+    const cell=row.insertCell();
+    cell.textContent=value==null?"\u2014":(value>0?"+":"")+fmt.format(value);
+    cell.className=value>0?"gain":value<0?"loss":"";
+  }
+  for(const [i,r] of after.entries()){
+    const old=prior.get(r.channel),a=before[i],tr=ranks.insertRow();
+    const label=v=>(v.rank??"\u2014")+"  "+v.channel;
+    tr.insertCell().textContent=label(a);
+    tr.insertCell().textContent=fct.format(a.seconds);
+    const link=tr.insertCell();
+    const movement=(old.rank??"-")+" to "+(r.rank??"-");
+    if(plot){
+      link.className="rank-link";
+      link.setAttribute("aria-label",r.channel+" rank "+movement);
+      const start=before.indexOf(old), y=20+40*(start-i);
+      const ink=r.channel===focus?"#00674f":start===i?"#93aeb5":"#38649d";
+      const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+      svg.setAttribute("viewBox","0 0 100 40");
+      svg.setAttribute("preserveAspectRatio","none");
+      svg.setAttribute("aria-hidden","true");
+      svg.innerHTML='<path d="M4 '+y+' C50 '+y+' 50 20 96 20" fill="none" stroke="'+ink+'" stroke-width="2"/><circle cx="4" cy="'+y+'" r="3" fill="white" stroke="'+ink+'" stroke-width="2"/><circle cx="96" cy="20" r="3.5" fill="'+ink+'"/>';
+      link.append(svg);
+    }else link.textContent=movement;
+    tr.insertCell().textContent=label(r);
+    tr.insertCell().textContent=fct.format(r.seconds);
+    delta(tr,old.seconds>0?(r.seconds-old.seconds)/old.seconds:null,share);
+    if(a.channel===focus)tr.cells[0].className="focus";
+    if(r.channel===focus)tr.cells[3].className="focus";
+    const sr=shares.insertRow();
+    if(r.channel===focus)sr.className="focus";
+    sr.insertCell().textContent=r.channel;
+    for(const v of [old.share,r.share])sr.insertCell().textContent=v==null?"\u2014":share.format(v);
+    delta(sr,r.share==null||old.share==null?null:(r.share-old.share)*100,fct);
+    delta(sr,r.seconds-old.seconds,fct);
+    sr.insertCell().textContent=r.share==null?"\u2014":fct.format(3600*r.share);
+  }
+}
+
 async function loadSalesAnalysis() {
+  scoreSummary.replaceChildren();
   const current = beginReport("Loading sales analysis…");
   const params = new URLSearchParams(active);
   if (!el("salesAnalysisDeck").checked) params.set("include_promos", "1");
@@ -233,6 +308,7 @@ async function loadSalesAnalysis() {
     if (current !== reportRequest) return;
     revision = result.revision;
     analysisReport = result;
+    buildScorecard(result);
     analysisFocus = result.focus;
     analysisBenchmark = result.benchmark ?? undefined;
     renderSalesAnalysis();

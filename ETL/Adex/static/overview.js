@@ -52,8 +52,9 @@ const tableGroups = [
     ["overview","Overview"], ["yearly","Yearly"],
     ["scorecard","Channel scorecard","sales-analysis"]
   ]],
-  ["Zone Performance", [
-    ["zones","By year"], ["zone-share","Zone share %","zones"], ["zone-clients","Advertisers","zones"]
+  ["Yearly Zone Performance", [
+    ["zones","All metrics"], ["zone-seconds","FCT seconds","zones"],
+    ["zone-share","FCT share %","zones"], ["zone-clients","Advertiser count","zones"]
   ]],
   ["Advertiser Intelligence", [
     ["activity","Channel activity"], ["advertisers","Advertiser comparison","sales-analysis"],
@@ -184,6 +185,7 @@ async function refreshAvailableDates() {
     dateCoverageKey = undefined;
   }
   updateDateLabel();
+  window.updateLibraryDates?.();
 }
 
 function filterLabel(field, value) {
@@ -438,6 +440,8 @@ function overviewRow(item, year) {
   row.append(heading, node("td", displayMetric(item.fct_seconds), "number"),
     node("td", displayMetric(item.fct_share === null ? null : item.fct_share / 100, share), "number share"),
     count, last);
+  if(item.fct_share!=null)row.querySelector(".share").style.setProperty("--fct-share",item.fct_share+"%");
+  if(!advertiser && item.channel==="India TV")row.classList.add("india-channel");
   return row;
 }
 
@@ -512,7 +516,10 @@ function sortMetric(a, b, direction) {
 }
 
 function refreshView() {
+  updateDateLabel();
   refreshAvailableDates();
+  window.refreshLibrary?.();
+  if(view==="data-tables")return;
   if (window.adexBriefing && reportMode !== "old") return window.adexBriefing();
   if (view === "zones") zonesReport();
   else if (view === "yearly") loadYearlyOverview();
@@ -1238,7 +1245,7 @@ function openTable(key,recordHistory=true) {
 function selectReportView(button, recordHistory = true, key = "") {
   if (view === button.dataset.view && key === tableKey) return;
   tableKey=key;
-  const mode=key?"old":"";
+  const mode=key || button.dataset.view==="data-tables" ? "old":"";
   reportMode = mode;
   if (activityPicker.matches(":popover-open")) activityPicker.hidePopover();
   view = button.dataset.view;

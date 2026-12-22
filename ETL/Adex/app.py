@@ -1301,11 +1301,11 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
                 cells = []
                 for channel in channels:
                     seconds, clients = values.get(channel, (0, 0))
+                    cell = {"seconds": seconds, "clients": clients, "share": seconds / total if total else None}
                     if yearly:
                         prior = previous.get(zone, {}).get(channel, (0, 0))[0]
-                        cells.append({"seconds": seconds, "growth": (seconds - prior) / prior if prior > 0 else None})
-                    else:
-                        cells.append({"seconds": seconds, "clients": clients, "share": seconds / total if total else None})
+                        cell["growth"] = (seconds - prior) / prior if prior > 0 else None
+                    cells.append(cell)
                 results.append({"name": zone, "cells": cells})
             reports[year] = results
         if yearly:

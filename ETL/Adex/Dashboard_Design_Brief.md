@@ -1,4 +1,4 @@
-# India TV Adex dashboard design brief
+﻿# India TV Adex dashboard design brief
 
 Design a desktop-first dashboard for India TV’s TV advertising sales team. A stakeholder should quickly see how India TV performed, where the change came from, and which advertisers the team should approach. Propose a layout and visual mockup, with the tables and drill-downs available when someone needs the detail.
 
@@ -11,10 +11,43 @@ Design a desktop-first dashboard for India TV’s TV advertising sales team. A s
 - Compare matching months for YoY. Show growth when both periods have coverage and the prior value is positive. Use `—` for unavailable comparisons. Missing coverage and a verified zero have different meanings.
 - Reporting rolls local variants into North, South, East and West. GOVT and Unassigned stay separate.
 
-## Current dashboard behavior
+## Current dashboard · 22 December 2026
 
-- Views include Overview, Yearly Overview, Zones, Advertisers, Opportunities, Sales Shortlist, Sales Analysis and Sales Growth. Available detail includes monthly FCT and share, zone-by-channel comparisons, agency and category gaps, advertiser overlap, client movement and monthly buying patterns.
-- One shared filter state persists across tabs and refresh. Defaults are India TV, Aaj Tak, News18 India, ABP News and TV9 Bharatvarsh, with Inhouse `#N/A`. Clearing Channel uses all channels that match the other filters. Keep one date selector, one Apply action for pending changes, and the existing reset confirmation. Calendar sheet is an internal source field.
+[Open Adex locally](http://127.0.0.1:8842/). Keep one dashboard with six main views. Yearly Overview is part of Overview. Sales Shortlist lives in Opportunities.
+
+| View | What to show |
+| --- | --- |
+| Overview | Lead with FCT, share, active advertisers and rank. Show channel rank movement, gap to leader, zones, advertiser movement and FCT by advertiser group. India TV also has a monthly FCT heatmap and advertiser impact panel. |
+| Zones | Compare channels within each zone. Clicking a zone in Overview applies the zone filter and opens this comparison. |
+| Advertisers | Compare shared, peer-only and exclusive buyers. Open Advertiser overlap for details. |
+| Opportunities | Identify win-back accounts and prospects, see where they buy and open Agency & zone details. |
+| Sales Analysis | Compare advertiser movement and retention by channel. |
+| Sales Growth | Compare channel FCT and YoY growth. Distinguish what-if targets from recorded results. |
+
+### Data tables
+
+| Category | Reports |
+| --- | --- |
+| Channel Performance | Overview, Yearly, Channel scorecard |
+| Yearly Zone Performance | All metrics, FCT seconds, FCT share %, Advertiser count |
+| Advertiser Intelligence | Channel activity, Advertiser comparison, Client movement, Monthly buying patterns |
+| Agency Intelligence | Opportunities by zone, Agency ranking, Agency portfolio |
+| Category & Brand Intelligence | Category opportunities, Brand gaps |
+
+**Yearly Zone Performance → All metrics** groups three tables per year, oldest first. Individual reports show one metric across years. Keep zones frozen on the left, sortable channels across the top, bold green leaders and clickable positive values for advertiser details by channel, zone and year.
+
+- **FCT seconds** shows recorded seconds, YoY growth when available, and row and column totals.
+- **FCT share %** divides each channel’s seconds by the selected channels’ total in that zone and year. Rows with positive totals sum to 100% before rounding. Zero denominators mean unavailable share.
+- **Advertiser count** counts distinct valid advertiser names per channel, zone and year. Adding these counts across zones or channels can double-count buyers.
+- CSV exports include year, date range, month coverage, metric, zone and channel values. YoY percentages have separate rows.
+
+## Filters and comparison rules
+
+- Preserve applied filters across views and refresh. Defaults are India TV, Aaj Tak, News18 India, ABP News and TV9 Bharatvarsh with Inhouse `#N/A`. Clearing Channel includes all channels matching the remaining filters. Use one date selector, show Apply only for pending changes and confirm reset and CSV download. Calendar sheet is internal.
+- Overview defaults to January through the latest available month in the latest year. Compare the selected window with the same window shifted back one year. Label both periods and the focus channel. India TV is the default focus. If an explicit channel selection excludes it, use the first selected channel.
+- Yearly zone tables align calendar months. Jan–Nov 2026 gives Jan–Nov in 2024, 2025 and 2026. Flag incomplete coverage and show actual dates on detail reports.
+- YoY % = (current − prior) ÷ prior × 100. Share change is the difference in percentage points. Rank 1 has the highest FCT. Per-hour FCT equals fractional channel share × 3,600 seconds of selected FCT.
+- Retained buyers are active in both periods, added buyers only in the current period and lapsed buyers only in the prior period. Win-back accounts are lapsed buyers still active on peers. Prospects are current peer buyers absent from the focus channel in both periods.
 
 ## Real example to design with
 

@@ -2,7 +2,8 @@
 (() => {
   const cards = el("briefCards"), scope = el("briefScope");
   const nav = document.querySelector(".workspace-nav");
-  const titles = {
+  let v4Tab="zones";
+  const titles = {v4:"Data tables V4",
     overview:"Performance overview", zones:"Zone performance",
     activity:"Advertisers", opportunities:"Sales opportunities",
     "sales-analysis":"Advertiser movement", "sales-growth":"Sales growth"
@@ -26,62 +27,164 @@
   nav.querySelector('[data-view="opportunities"]').before(make("small","Sales"));
   nav.querySelector('[data-view="shortlist"]').hidden=true;
   nav.querySelector('[data-view="yearly"]').hidden=true;
-  nav.append(make("small","Data tables","table-divider"));
-  const categories=new Map(),compactNav=matchMedia("(max-width:850px)");
+  const library=el("reportLibrary"), bar=el("libraryBar");
+  const libraryButton=nav.querySelector('[data-view="data-tables"]');
+  const reportLink=(key,label)=>{
+    const button=action(label,()=>{
+      if(key==="activity")activityYear=undefined;
+      openTable(key);
+    });
+    button.dataset.tableKey=key;
+    return button;
+  };
+  const compactNav=matchMedia("(max-width:850px)");
+  const categories=new Map();
+  const shortNames={overview:"Channel",zones:"Yearly zones",activity:"Advertisers",opportunities:"Agencies",category:"Category & brand"};
   function expandCategory(group){
-    for(const [name,{button,menu}] of categories){
-      const open=name===group;
-      button.setAttribute("aria-expanded",String(open));
-      menu.hidden=!open;
+    for(const [name,{toggle,menu}] of categories){
+      menu.hidden=name!==group;
+      toggle.setAttribute("aria-expanded",String(!menu.hidden));
     }
   }
-  function chooseTable(key){
-    if(compactNav.matches){
-      categories.get(tableRoutes.get(key).group).button.focus({preventScroll:true});
-      expandCategory(null);
-    }
-    if(key===tableKey)return;
-    if(key==="activity")activityYear=undefined;
-    openTable(key);
-  }
+  nav.append(make("small","Reports"));
   for(const [group,items] of tableGroups){
+    const card=make("section","","library-card");
+    card.append(make("h2",group));
     const first=items[0][0];
     const menu=make("div","","table-children");
     menu.id="reports-"+first;
     menu.hidden=true;
     menu.setAttribute("role","group");
     menu.setAttribute("aria-label",group);
-    const button=action(group,()=>{
-      const opening=menu.hidden;
-      expandCategory(opening?group:null);
-      if(opening && !compactNav.matches)menu.scrollIntoView({block:"nearest"});
+    const toggle=action(shortNames[first],()=>{
+      expandCategory(menu.hidden?group:null);
+      if(!menu.hidden&&!compactNav.matches)menu.scrollIntoView({block:"nearest"});
     },"brief-data-tab");
-    button.dataset.tableGroup=first;
-    button.setAttribute("aria-expanded","false");
-    button.setAttribute("aria-controls",menu.id);
-    button.prepend(make("span","","workspace-icon"));
-    categories.set(group,{button,menu});
-    nav.append(button,menu);
+    toggle.dataset.tableGroup=first;
+    toggle.title=group;
+    toggle.setAttribute("aria-label",group);
+    toggle.setAttribute("aria-controls",menu.id);
+    toggle.setAttribute("aria-expanded","false");
+    toggle.prepend(make("span","","workspace-icon"));
     for(const [key,label] of items){
-      const item=action(label,()=>chooseTable(key));
-      item.dataset.tableKey=key;
-      item.setAttribute("aria-pressed","false");
-      menu.append(item);
+      card.append(reportLink(key,label));
+      menu.append(reportLink(key,label));
+    }
+    menu.addEventListener("click",()=>{
+      if(compactNav.matches){
+        expandCategory(null);
+        toggle.focus({preventScroll:true});
+      }
+    });
+    categories.set(group,{menu,toggle});
+    nav.append(toggle,menu);
+    library.append(card);
+  }
+  function syncCategories(){
+    const group=tableRoutes.get(tableKey)?.group;
+    expandCategory(compactNav.matches?null:group);
+    for(const [name,{menu,toggle}] of categories){
+      toggle.classList.toggle("current-category",name===group);
+      for(const link of menu.children){
+        link.setAttribute("aria-pressed",String(link.dataset.tableKey===tableKey));
+      }
     }
   }
-  compactNav.addEventListener("change",()=>expandCategory(compactNav.matches?null:tableRoutes.get(tableKey)?.group));
+  compactNav.addEventListener("change",syncCategories);
   document.addEventListener("pointerdown",event=>{
-    if(compactNav.matches && !event.target.closest(".table-children,[data-table-group]"))expandCategory(null);
+    if(compactNav.matches&&!event.target.closest(".table-children,[data-table-group]"))expandCategory(null);
   });
   nav.addEventListener("keydown",event=>{
     if(event.key!=="Escape")return;
-    const button=nav.querySelector("[data-table-group][aria-expanded=true]");
-    if(button){
+    const toggle=nav.querySelector("[data-table-group][aria-expanded=true]");
+    if(toggle){
       expandCategory(null);
-      button.focus({preventScroll:true});
+      toggle.focus({preventScroll:true});
     }
   });
-  nav.append(other);
+  const windowCard=make("section","","library-card library-window");
+  const periodText=make("strong"), yearsText=make("p");
+  windowCard.append(make("h2","Reporting window"),periodText,yearsText,
+    make("p","Yearly zone reports compare matching calendar months. Select a value to see its advertisers."));
+  library.append(windowCard);
+  window.updateLibraryDates=()=>{
+    const months=availableDateMonths;
+    periodText.textContent=months?.length ? dateLabel(active.get("from")||months[0],active.get("to")||months.at(-1))
+      : months===undefined?"Loading dates...":"No matching dates";
+    const names=active.getAll("channel");
+    yearsText.textContent=names.length ? names.length+(names.length===1?" selected channel":" selected channels"):"All matching channels";
+  };
+  const layouts=new Map([["classic","V1"],["new","V2"],["hybrid","V3"]]);
+  let version=sessionStorage.getItem("adex-table-layout");
+  if(!layouts.has(version))version="new";
+  const layout=make("div","","library-tabs layout-choice");
+  layout.setAttribute("role","group");
+  layout.setAttribute("aria-label","Table layout");
+  const shortcuts=new Map();
+  for(const [key,label] of layouts){
+    const option=action(label,()=>switchLayout(key));
+    option.title={classic:"Original tables",new:"Redesigned tables",hybrid:"Compact tables with visual comparisons"}[key];
+    layout.append(option);
+    const shortcut=key==="new"?libraryButton:action("Data tables "+label,()=>{
+      switchLayout(key);
+      if(!tableRoutes.get(tableKey)?.group)openTable("overview");
+    });
+    if(shortcut!==libraryButton)shortcut.prepend(libraryButton.querySelector(".workspace-icon").cloneNode(true));
+    shortcuts.set(key,shortcut);
+  }
+  function applyLayout(){
+    const report=!!tableRoutes.get(tableKey)?.group;
+    const home=view==="data-tables";
+    document.body.classList.toggle("library-report",report&&version==="new");
+    document.body.classList.toggle("classic-report",report&&version==="classic");
+    document.body.classList.toggle("hybrid-report",report&&version==="hybrid");
+    document.body.classList.toggle("hybrid-library",home&&version==="hybrid");
+    let i=0;
+    for(const [key,shortcut] of shortcuts){
+      layout.children[i++].setAttribute("aria-pressed",String(key===version));
+      shortcut.setAttribute("aria-pressed",String((report||home)&&key===version));
+    }
+    if(report&&view==="zones")syncZoneLayout();
+  }
+  function switchLayout(value){
+    version=value;
+    sessionStorage.setItem("adex-table-layout",value);
+    applyLayout();
+    document.querySelector(".adex-workspace main").scrollTop=0;
+  }
+  libraryButton.addEventListener("click",()=>switchLayout("new"));
+  window.refreshLibrary=()=>{
+    const group=tableRoutes.get(tableKey)?.group;
+    const home=view==="data-tables";
+    document.body.classList.toggle("library-home",home);
+    applyLayout();
+    bar.hidden=!group&&!home;
+    bar.replaceChildren();
+    if(!home&&!group)return;
+    const channels=active.getAll("channel");
+    other.replaceChildren(make("small",channels.length?channels.length+" channels":"All channels"),
+      ...channels.slice(0,6).map((c,i)=>make(i?"span":"b",c)));
+    if(channels.length>6)other.append(make("span","+"+(channels.length-6)+" others"));
+    window.updateLibraryDates();
+    if(home){
+      bar.append(layout);
+      if(reportRequest){reportRequest.abort();finishReport(reportRequest);}
+      return;
+    }
+    const tabs=make("div","","library-tabs");
+    for(const [key,label] of tableGroups.find(([g])=>g===group)[1]){
+      const t=reportLink(key,label);
+      t.setAttribute("aria-pressed",String(key===tableKey));
+      tabs.append(t);
+    }
+    bar.append(tabs,layout,action("Report library \u2192",()=>selectReportView(libraryButton),"library-back"));
+  };
+  const fourth=nav.querySelector('[data-view="v4"]');
+  nav.append(...shortcuts.values(),fourth,other);
+  layout.append(action("V4",()=>{
+    v4Tab=/month/.test(tableKey)?"months":/shortlist|opportun/.test(tableKey)?"shortlist":/movement|activity|advertiser/.test(tableKey)?"movement":"zones";
+    fourth.click();
+  }));
   filterHeader.prepend(heading,el("openDates"),filters,el("resetFilters"),el("applyFilters"),csv);
   filterHeader.append(el("reportControls"),reportDownload);
   const detailButton=action("",()=>{
@@ -103,26 +206,23 @@
     const detailKey=view==="activity"?"overlap":view==="opportunities"?"shortlist":null;
     detailButton.hidden=!parent && (old || !detailKey);
     detailButton.textContent=parent?"← "+(parent==="activity"?"Advertisers":"Opportunities"):tableRoutes.get(detailKey)?.label||"";
-    other.hidden=!!group;
+    other.hidden=false;
     filterControls.hidden=true;
     filters.setAttribute("aria-expanded","false");
-    expandCategory(compactNav.matches?null:group);
-    for(const [name,{button,menu}] of categories){
-      button.classList.toggle("current-category",name===group);
-      for(const item of menu.children)item.setAttribute("aria-pressed",String(item.dataset.tableKey===tableKey));
-    }
     if(old){
       tab.setAttribute("aria-pressed","false");
-      heading.textContent=route.label;
+      heading.textContent=group==="Yearly Zone Performance"?group:route?.label||"Data tables";
     }
     if(!old && reportRequest){
       reportRequest.abort();
       finishReport(reportRequest);
     }
-    const selected=categories.get(group)?.button||viewButtons.find(b=>b.dataset.view===parent)||tab;
-    if(parent)selected.setAttribute("aria-pressed","true");
+    syncCategories();
+    const category=categories.get(group);
+    const selected=category?.toggle||viewButtons.find(b=>b.dataset.view===parent)||tab;
+    if(!category)selected.setAttribute("aria-pressed","true");
     selected.scrollIntoView({block:"nearest",inline:"nearest"});
-    if(group && !compactNav.matches)categories.get(group).menu.querySelector('[aria-pressed=true]').scrollIntoView({block:"nearest"});
+    if(category&&!compactNav.matches)category.menu.querySelector('[aria-pressed=true]').scrollIntoView({block:"nearest"});
   };
   el("resetFilters").textContent="↺";
   el("resetFilters").title="Reset filters";
@@ -176,8 +276,11 @@
     filters.setAttribute("aria-expanded","false");
     const params=active.toString();
     const cached=data && key===params && dateCoverageKey!==undefined && revision===data.revision && availableDateMonths!==undefined?data:null;
-    const peerPeriods=view==="sales-analysis"?2:["activity","opportunities"].includes(view)?1:0;
-    if(cached && (view!=="zones"||cached.zoneReports) && (!peerPeriods||cached.peers?.length>=peerPeriods)) {
+    const fourthTab=view==="v4"?v4Tab:null;
+    const needsZones=view==="zones"||fourthTab==="zones";
+    const needsMonthly=fourthTab==="months";
+    const peerPeriods=view==="sales-analysis"||fourthTab==="movement"?2:fourthTab==="shortlist"?1:["activity","opportunities"].includes(view)?1:0;
+    if(cached && (!needsZones||cached.zoneReports) && (!needsMonthly||cached.v4Months) && (!peerPeriods||cached.peers?.length>=peerPeriods)) {
       paint(previousTop); return;
     }
     const current=beginReport("Preparing sales briefing…");
@@ -206,7 +309,7 @@
         if(current!==reportRequest)return;
         response.peers=peers;
       }
-      if(view==="zones" && response.channels?.length && !response.zoneReports){
+      if(needsZones && response.channels?.length && !response.zoneReports){
         const year=Math.max(...Object.keys(response.periods).map(Number));
         const reports=await Promise.all([year,year-1].map(y=>{
           const period=response.periods[y];
@@ -221,6 +324,22 @@
         response.zoneReports=reports;
       }
       if(current!==reportRequest) return;
+      if(needsMonthly && response.channels?.length && !response.v4Months){
+        if(response.focus==="India TV" && response.monthly)response.v4Months=response.monthly;
+        else if(response.comparable){
+          const y=Math.max(...Object.keys(response.periods).map(Number));
+          const q=new URLSearchParams(params);
+          q.set("channel",response.focus);
+          q.set("from",response.periods[y-1].from);
+          q.set("to",response.periods[y].to);
+          q.set("insights","1");
+          const report=await get("/api/report?"+q,current.signal);
+          if(current!==reportRequest)return;
+          const i=report.insights.chart_channels.indexOf(response.focus);
+          if(report.revision!==response.revision||i<0)throw new Error("Monthly comparison unavailable. Refresh the report.");
+          response.v4Months=Object.fromEntries(report.insights.trend.map(p=>[p.month,p.seconds[i]]));
+        }
+      }
       data=response; key=params; revision=data.revision;
       paint(previousTop);
     } catch(err) {
@@ -481,6 +600,14 @@
     cards.replaceChildren();scope.replaceChildren();other.replaceChildren();
     cards.dataset.page=page;
     csv.disabled=true;
+    if(page==="v4"){
+      renderV4(cards,data,v4Tab,tab=>{v4Tab=tab;window.adexBriefing()},(title,rows)=>{
+        heading.textContent=title;
+        exportRows=rows;
+        csv.disabled=rows.length<2;
+      });
+      return;
+    }
     const {periods,focus,channels,zones,clients}=data;
     const year=Math.max(...Object.keys(periods).map(Number));
     if(!channels?.length || !channels.some(r=>r[1]!=null)){

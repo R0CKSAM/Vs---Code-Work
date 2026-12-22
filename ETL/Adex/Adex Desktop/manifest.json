@@ -1,0 +1,8 @@
+{
+  "name": "India TV Adex • 22 desktop frames",
+  "api": "1.0.0",
+  "main": "code.js",
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": {"allowedDomains": ["none"]}
+}

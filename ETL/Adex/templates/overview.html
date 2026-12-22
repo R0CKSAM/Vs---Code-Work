@@ -93,6 +93,8 @@
   <button type="button" data-view="shortlist" id="shortlistTab" aria-controls="shortlistView" aria-pressed="false" aria-label="Sales Shortlist"><span class="workspace-icon" aria-hidden="true"></span><span class="opportunity-nav-label">Sales Shortlist</span><span class="opportunity-nav-short" aria-hidden="true">Shortlist</span></button>
   <button type="button" data-view="sales-analysis" aria-controls="salesAnalysisView" aria-pressed="false" aria-label="Sales Analysis"><span class="workspace-icon" aria-hidden="true"></span><span class="opportunity-nav-label">Sales Analysis</span><span class="opportunity-nav-short" aria-hidden="true">Analysis</span></button>
   <button type="button" data-view="sales-growth" aria-controls="growthView" aria-pressed="false" aria-label="Sales Growth"><span class="workspace-icon" aria-hidden="true"><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3v18h18M6 16l5-5 4 3 6-8M16 6h5v5"/></svg></span><span class="opportunity-nav-label">Sales Growth</span><span class="opportunity-nav-short" aria-hidden="true">Growth</span></button>
+  <button type="button" data-view="data-tables" aria-controls="reportLibrary" aria-pressed="false"><span class="workspace-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1" y="2" width="16" height="14" rx="2"/><path d="M1 7h16M1 11h16M7 7v9"/></svg></span>Data tables V2</button>
+  <button type="button" data-view="v4" aria-controls="briefing" aria-pressed="false"><span class="workspace-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1" y="2" width="16" height="14" rx="2"/><path d="M1 7h16M1 11h16M7 7v9"/></svg></span>Data tables V4</button>
 </nav>
 <div class="workspace-account">
   {{ csv_download_button("reportDownload") }}
@@ -105,6 +107,8 @@
 <section id="briefing" aria-label="Sales briefing">
   <div id="briefScope"></div><div id="briefCards"></div>
 </section>
+<div id="libraryBar" hidden></div>
+<section id="reportLibrary" hidden aria-label="Data tables"></section>
 <div id="overviewView">
 <p class="sr-only" id="reportStatus" role="status" aria-live="polite">Loading report…</p>
   <section class="card channel-board" id="overviewDetails" aria-labelledby="channelTableLabel" tabindex="-1">
@@ -147,14 +151,10 @@
   <p class="sr-only" id="zoneStatus" role="status" aria-live="polite"></p>
   <section class="card channel-board" aria-labelledby="zoneHeading">
     <div class="page-head table-toolbar zone-section-header">
-      <div class="zone-heading"><h2 id="zoneHeading">Zones by channel</h2><p id="zoneScope"></p></div>
+      <div class="zone-heading"><h2 id="zoneHeading">Yearly Zone Performance</h2><p id="zoneScope"></p></div>
       {{ report_scroll("zone") }}
     </div>
-    <div class="table-scroll" id="zoneSingleTable" tabindex="0" role="region" aria-labelledby="zoneHeading"><table class="report-matrix zone-matrix">
-      <thead id="zoneHead"></thead>
-      <tbody id="zoneRows"></tbody>
-    </table></div>
-    <div id="zoneYearlyTables" hidden></div>
+    <div id="zoneYearlyTables"></div>
   </section>
 </div>
 <template id="zoneYearTemplate">
@@ -281,11 +281,12 @@
     <strong id="reportLoadingLabel"></strong>
   </div>
 </div>
-<script src="{{ url_for('static',filename='overview.js',v='unified-3') }}" defer></script>
-<script src="{{ url_for('static',filename='zone-channels.js',v='zone-tabs-1') }}" defer></script>
-<script src="{{ url_for('static',filename='yearly-overview.js',v='unified-3') }}" defer></script>
+<script src="{{ url_for('static',filename='overview.js',v='hybrid-1') }}" defer></script>
+<script src="{{ url_for('static',filename='zone-channels.js',v='hybrid-1') }}" defer></script>
+<script src="{{ url_for('static',filename='yearly-overview.js',v='hybrid-1') }}" defer></script>
 <script src="{{ url_for('static',filename='opportunities.js',v='grouped-1') }}" defer></script>
-<script src="{{ url_for('static',filename='sales-analysis.js',v='grouped-1') }}" defer></script>
+<script src="{{ url_for('static',filename='sales-analysis.js',v='hybrid-1') }}" defer></script>
 <script src="{{ url_for('static',filename='sales-growth.js',v='grouped-1') }}" defer></script>
-<script src="{{ url_for('static',filename='briefing.js',v='unified-3') }}" defer></script>
+<script src="{{ url_for('static',filename='v4.js',v='four-1') }}" defer></script>
+<script src="{{ url_for('static',filename='briefing.js',v='four-1') }}" defer></script>
 {% endblock %}
