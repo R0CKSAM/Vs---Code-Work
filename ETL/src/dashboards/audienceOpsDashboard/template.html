@@ -1293,7 +1293,7 @@ function setPreset(p){p=(p==="all"||p==="yesterday")?p:Number(p);state.preset=p;
 function setDateMode(){state.dateMode="range";syncFilters();}
 function setDateInputs(){const r=sourceRange();state.start=el("startDate").value||r.min;state.end=el("endDate").value||r.max;if(state.start>state.end){const t=state.start;state.start=state.end;state.end=t}enforceDateMode();state.preset="custom";syncFilters();renderAll();refreshModalChart()}
 function setModalDateInputs(){const r=sourceRange();state.start=el("modalStartDate").value||r.min;state.end=el("modalEndDate").value||r.max;if(state.start>state.end){const t=state.start;state.start=state.end;state.end=t}enforceDateMode();state.preset="custom";syncFilters();renderAll();refreshModalChart()}
-function setSource(v){state.source=v;state.platform="all";state.channel="all";rebuildPlatformOptions();rebuildChannelOptions();if(state.preset==="custom"){clampDateRange()}else{applyPresetRange(state.preset)}syncFilters();renderAll();refreshModalChart()}
+function setSource(v){closeMultiPickers();state.source=v;state.platform="all";state.channel="all";rebuildPlatformOptions();rebuildChannelOptions();if(state.preset==="custom"){clampDateRange()}else{applyPresetRange(state.preset)}syncFilters();renderAll();refreshModalChart()}
 function setPlatformValues(values){state.platform=encodeFilterValues(values);rebuildChannelOptions();syncFilters();renderAll();refreshModalChart()}
 function setChannelValues(values){state.channel=encodeFilterValues(values);syncFilters();renderAll();refreshModalChart()}
 function setPlatformFromElement(select){setPlatformValues(Array.from(select.selectedOptions).map(function(option){return option.value}))}
@@ -1480,28 +1480,47 @@ function amagiMinuteRows(){
     .filter(function(row){return String(row.source||"").toLowerCase()==="amagi"});
 }
 const allRequestIpCache=new Map();
-function exactAllRequestIps(payload,source,start,end,channels){
-  if(source!=="stream"&&source!=="fast")return {value:null,note:"Available for STREAM and FAST only."};
-  if(!start||!end||start>end)return {value:null,note:"Select a valid date range."};
-  if(start<(payload.start_date||"2026-11-11"))return {value:null,note:"Available from 11 November 2026. Select dates on or after that date."};
-  const coverage=new Set((payload.coverage||[]).filter(r=>r[0]===source).map(r=>r[1]));
+function allRequestScope(payload,source,start,end,channels,platforms){
+  if(source!=="stream"&&source!=="fast")return {note:"Available for STREAM and FAST only."};
+  if(!start||!end||start>end)return {note:"Select a valid date range."};
+  if(start<(payload.start_date||"2026-11-11"))return {note:"Available from 11 November 2026. Select dates on or after that date."};
+  const days=rows=>new Set((rows||[]).filter(r=>r[0]===source).map(r=>r[1]));
+  const coverage=days(payload.coverage),platformDays=days(payload.platform_coverage);
   for(let day=start;day<=end;day=addIsoDays(day,1)){
-    if(!coverage.has(day))return {value:null,note:"All-request IP data is not yet complete for "+day+". No partial total shown."};
+    if(!coverage.has(day))return {note:"All-request IP data is incomplete for "+day+". No partial total shown."};
+    if(platforms.length&&!platformDays.has(day))return {note:"Platform breakdown unavailable for "+day+". Choose a covered range or All Platforms."};
   }
-  const selected=new Set(channels),ids=new Set();
-  (payload.groups||[]).forEach(function(group){
-    if(group[0]!==source||group[1]<start||group[1]>end||(selected.size&&!selected.has(group[2])))return;
+  const selected=new Set(channels),chosen=new Set(platforms);
+  return {matches:g=>g[0]===source&&g[1]>=start&&g[1]<=end&&(!selected.size||selected.has(g[2]))&&(!chosen.size||chosen.has(g[g.length-1]))};
+}
+function exactAllRequestIps(payload,source,start,end,channels,platforms=[]){
+  const scope=allRequestScope(payload,source,start,end,channels,platforms);
+  if(!scope.matches)return {value:null,note:scope.note};
+  // Allocate a bit per ID in touched 64K blocks instead of millions of Set entries.
+  const blocks=[];
+  let count=0;
+  for(const group of payload.groups||[]){
+    if(!scope.matches(group))continue;
     const binary=atob(group[3]);
-    for(let i=0;i<binary.length;i+=4)ids.add((binary.charCodeAt(i)|(binary.charCodeAt(i+1)<<8)|(binary.charCodeAt(i+2)<<16)|(binary.charCodeAt(i+3)<<24))>>>0);
-  });
-  return {value:ids.size,note:"Exact distinct trimmed cliIP across selected source, dates and channels. All paths and HTTP statuses; blank IPs excluded. Platform/status filters do not affect this metric. Shared IPs count once, not as individual people."};
+    for(let i=0;i<binary.length;i+=4){
+      const block=binary.charCodeAt(i+2)|(binary.charCodeAt(i+3)<<8);
+      const bits=blocks[block]||(blocks[block]=new Uint8Array(8192));
+      const id=binary.charCodeAt(i)|(binary.charCodeAt(i+1)<<8),idx=id>>>3,bit=1<<(id&7);
+      if(!(bits[idx]&bit)){bits[idx]|=bit;count++}
+    }
+  }
+  return {value:count,note:[source.toUpperCase(),start===end?start:start+" to "+end,platforms.join(", ")||"All platforms",channels.join(", ")||"All channels"].join(" / ")+". Each nonblank IP counts once across all request paths and HTTP statuses."};
+}
+function requestIpSelection(){
+  const channels=selectedFilterValues(state.channel).sort(),platforms=selectedFilterValues(state.platform).sort();
+  const args=[state.source,state.start,state.end,channels,platforms];
+  return {args,key:JSON.stringify(args)};
 }
 function renderAllRequestIps(){
-  const channels=selectedFilterValues(state.channel);
-  const key=JSON.stringify([state.source,state.start,state.end,channels.slice().sort()]);
+  const {args,key}=requestIpSelection();
   if(!allRequestIpCache.has(key)){
     if(allRequestIpCache.size>50)allRequestIpCache.clear();
-    allRequestIpCache.set(key,exactAllRequestIps(DATA.all_request_ip_membership||{},state.source,state.start,state.end,channels));
+    allRequestIpCache.set(key,exactAllRequestIps(DATA.all_request_ip_membership||{},...args));
   }
   const metric=allRequestIpCache.get(key);
   el("allRequestIpCard").innerHTML=stakeholderKpi("Unique client IPs — All requests",metric.value==null?"Not Available":fmtInt(metric.value),metric.note,metric.value==null?"wip-box":"gold");
@@ -1997,12 +2016,12 @@ function geoIpValue(rows){
 }
 function geoIpText(rows,keyFn,key){return geoIpValue(geoIpGroups(rows,keyFn).get(key)||[]).label}
 const regionalAllIpCache=new Map();
-function exactRegionalAllRequestIps(payload,source,start,end,channels){
-  const guard=exactAllRequestIps({...payload,groups:[]},source,start,end,channels);
-  if(guard.value==null)return {available:false,note:guard.note,regions:new Map(),cities:new Map()};
-  const regions=new Map(),cities=new Map(),selected=new Set(channels);
+function exactRegionalAllRequestIps(payload,source,start,end,channels,platforms=[]){
+  const guard=allRequestScope(payload,source,start,end,channels,platforms);
+  if(!guard.matches)return {available:false,note:guard.note,regions:new Map(),cities:new Map()};
+  const regions=new Map(),cities=new Map();
   (payload.groups||[]).forEach(function(g){
-    if(g[0]!==source||g[1]<start||g[1]>end||(selected.size&&!selected.has(g[2])))return;
+    if(!guard.matches(g))return;
     const region=[g[3]||"Unknown",g[4]||"Unknown"].join(" / ");
     const city=[g[3]||"Unknown",g[4]||"Unknown",g[5]||"Unknown / NA"].join(" / ");
     if(!regions.has(region))regions.set(region,new Set());
@@ -2013,10 +2032,10 @@ function exactRegionalAllRequestIps(payload,source,start,end,channels){
   return {available:true,note:"",regions:new Map(Array.from(regions,([key,ids])=>[key,ids.size])),cities:new Map(Array.from(cities,([key,ids])=>[key,ids.size]))};
 }
 function regionalAllRequestIps(){
-  const channels=selectedFilterValues(state.channel),key=JSON.stringify([state.source,state.start,state.end,channels.slice().sort()]);
+  const {args,key}=requestIpSelection();
   if(!regionalAllIpCache.has(key)){
     if(regionalAllIpCache.size>20)regionalAllIpCache.clear();
-    regionalAllIpCache.set(key,exactRegionalAllRequestIps(DATA.all_request_geo_membership||{},state.source,state.start,state.end,channels));
+    regionalAllIpCache.set(key,exactRegionalAllRequestIps(DATA.all_request_geo_membership||{},...args));
   }
   return regionalAllIpCache.get(key);
 }
@@ -2034,7 +2053,7 @@ function renderRegionalIpTables(geo,scopeLabel){
       const ts=tsRows.length?geoIpValue(tsRows).label:"0 (no TS rows)";
       return [r.key,scopeLabel,fmt(r.raw_watch_hours,1),fmt(r.status_200_watch_hours,1),ts,all.available?fmtInt(counts.get(r.key)||0)+" (exact)":"Not Available"];
     }),[2,3]);
-    renderPieNote(table,"All-request IPs: exact within each location across selected source, dates and channels, including playlists and all HTTP statuses; platform filters ignored. Do not sum locations: the same IP can appear in several. Tables include locations without TS requests. Hours are TS requests × assumed 6 seconds, not measured viewing."+(all.available?"":" "+all.note));
+    renderPieNote(table,"All-request IPs: exact within each location across selected source, dates, platforms and channels, including playlists and all HTTP statuses. Do not sum locations: the same IP can appear in several. Tables include locations without TS requests. Hours are TS requests × assumed 6 seconds, not measured viewing."+(all.available?"":" "+all.note));
   });
 }
 function renderGeoIps(rows){

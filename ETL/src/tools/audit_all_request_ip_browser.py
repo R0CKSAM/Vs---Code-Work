@@ -1,56 +1,68 @@
-"""Validate the visible all-request card against SQL distinct counts."""
-import json,sys
+"""Check the published file through Chrome against independent SQL counts."""
 from pathlib import Path
+import sys
 import duckdb
 from playwright.sync_api import sync_playwright
 
-ROOT=Path(__file__).resolve().parents[2]
+root=Path(__file__).resolve().parents[2]
 path=Path(sys.argv[1]).resolve()
-con=duckdb.connect()
-con.execute('CREATE TABLE members AS SELECT * FROM read_parquet(?)',[str(ROOT/'output/watch_hours/daily_tables/channel_ip_all_requests_daily.parquet')])
-def expected(source,channels=None):
-    sql="SELECT count(DISTINCT nullif(trim(cliIP),'')) FROM members WHERE source=? AND log_date='2026-11-11'"
-    args=[source]
-    if channels:sql+=' AND channel_name IN ('+','.join('?' for _ in channels)+')';args+=channels
-    return con.execute(sql,args).fetchone()[0]
-with sync_playwright() as p:
-    browser=p.chromium.launch(headless=True)
-    page=browser.new_page(viewport={'width':1440,'height':1000})
-    errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
-    page.goto(path.as_uri(),wait_until='load',timeout=180000)
-    results={}
-    for source in ['fast','stream']:
-        page.locator('#sourceSelect').select_option(source)
-        page.locator('#startDate').fill('2026-11-11');page.locator('#startDate').blur()
-        page.locator('#endDate').fill('2026-11-11');page.locator('#endDate').blur()
-        page.wait_for_function("document.querySelector('#allRequestIpCard .kpi span').textContent !== 'Not Available'")
-        number=int(page.locator('#allRequestIpCard .kpi span').inner_text().replace(',',''))
-        assert number==expected(source),(source,number,expected(source))
-        results[source+'_all_channels']=number
-    page.locator('#channelToggle').click()
-    page.locator('#channelMenu input[data-value="Weightlifting (dreamboat-ch01)"]').check()
-    page.wait_for_function("state.channel!=='all'")
-    number=int(page.locator('#allRequestIpCard .kpi span').inner_text().replace(',',''))
-    assert number==expected('stream',['Weightlifting (dreamboat-ch01)'])
-    results['stream_weightlifting']=number
-    channels=['Weightlifting (dreamboat-ch01)','Veto VOD']
-    page.evaluate('(channels)=>setChannelValues(channels)',channels)
-    number=int(page.locator('#allRequestIpCard .kpi span').inner_text().replace(',',''))
-    assert number==expected('stream',channels)
-    results['two_channel_union']=number
-    page.evaluate("state.platform='not-a-real-platform';renderAllRequestIps()")
-    assert int(page.locator('#allRequestIpCard .kpi span').inner_text().replace(',',''))==number
-    results['platform_ignored']=True
-    page.evaluate("state.start='2026-11-10';renderAllRequestIps()")
-    assert page.locator('#allRequestIpCard .kpi span').inner_text()=='Not Available'
-    page.evaluate("state.start='2026-11-11';state.end='2026-11-12';renderAllRequestIps()")
-    assert page.locator('#allRequestIpCard .kpi span').inner_text()=='Not Available'
-    results['historical_and_missing_days_guarded']=True
-    page.evaluate("state.start='2026-11-11';state.end='2026-11-11';state.platform='all';setChannelValues([]);renderAllRequestIps()")
-    page.locator('#allRequestIpCard').scroll_into_view_if_needed()
-    page.locator('#allRequestIpCard').screenshot(path=str(path.with_suffix('.audit.png')))
+source_file=Path(sys.argv[2]) if len(sys.argv)>2 else root/'output/watch_hours/daily_tables/channel_ip_all_requests_daily.parquet'
+db=duckdb.connect(config={'threads':2,'memory_limit':'1500MB'})
+db.read_parquet(str(source_file)).create_view('members')
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(channel='chrome',headless=True)
+    page=browser.new_page()
+    errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.goto(path.as_uri(),wait_until='load',timeout=240000)
+    page.set_default_timeout(60000)
+    def check():
+        scope=page.evaluate('''()=>[state.source,state.start,state.end,selectedFilterValues(state.platform),selectedFilterValues(state.channel)]''')
+        source,start,end,platforms,channels=scope
+        query="select count(distinct nullif(trim(cliIP),'')) from members where source=? and log_date between ? and ?"
+        args=[source,start,end]
+        for col,values in [('platform_name',platforms),('channel_name',channels)]:
+            if values:
+                query+=f" and {col} in (select unnest(?))"
+                args.append(values)
+        expected=db.execute(query,args).fetchone()[0]
+        actual=page.locator('#allRequestIpCard .kpi span').inner_text()
+        print(scope,actual,expected,flush=True)
+        assert int(actual.replace(',',''))==expected
+    page.select_option('#sourceSelect','fast')
+    page.evaluate("setPreset('yesterday')")
+    check()
+    page.click('#platformToggle')
+    options=page.locator('#platformMenu input[data-value]')
+    options.first.check()
+    check()
+    options.nth(1).check()
+    check()
+    page.click('#channelToggle')
+    page.locator('#channelMenu input[data-value]').first.check()
+    check()
+    page.evaluate("setPreset(3)")
+    check()
+    page.evaluate("setChannelValues([]);setPlatformValues([])")
+    check()
+    page.select_option('#sourceSelect','stream')
+    check()
+    page.click('#channelToggle')
+    page.locator('#channelMenu input[data-value]').first.check()
+    check()
+    page.select_option('#sourceSelect','fast')
+    page.evaluate("setPreset(30)")
+    check()
+    page.evaluate("state.start='2026-11-11';state.end=D.meta.max_date;state.preset='custom';syncFilters();renderAll()")
+    check()
+    if len(sys.argv)==2:
+        page.click('#platformToggle')
+        options.first.check()
+        check()
+        page.evaluate("setPlatformValues([])")
+        check()
     assert not errors,errors
-    results['browser_errors']=errors
-    path.with_suffix('.audit.json').write_text(json.dumps(results,indent=2),encoding='utf-8')
-    print(json.dumps(results,indent=2))
+    print("All browser comparisons passed",flush=True)
+    page.close()
     browser.close()
+db.close()

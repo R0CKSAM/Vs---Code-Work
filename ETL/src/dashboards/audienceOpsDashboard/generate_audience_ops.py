@@ -48,30 +48,45 @@ class DashboardDataError(RuntimeError):
 
 
 def build_all_request_ip_membership(watch_dir: Path, max_date: str, geography: bool = False) -> dict:
-    """Collision-free integer membership; never send raw IP addresses to the HTML."""
-    frame = read_parquet(watch_dir / 'channel_ip_all_requests_daily.parquet')
-    result = {'start_date': '2026-11-11', 'coverage': [], 'groups': []}
-    if frame.empty:
+    """Use dense integer IDs across dates and platforms. Never publish raw IPs."""
+    import duckdb
+    import numpy as np
+
+    path = watch_dir / 'channel_ip_all_requests_daily.parquet'
+    result = {'start_date': '2026-11-11', 'coverage': [], 'platform_coverage': [], 'groups': []}
+    if not path.exists():
         return result
-    frame = frame.copy()
-    if geography:
-        if 'geo_membership_version' not in frame.columns:
+    with tempfile.TemporaryDirectory(dir=watch_dir.parent) as scratch, duckdb.connect(
+        config={'threads': 3, 'memory_limit': '1800MB', 'temp_directory': scratch}
+    ) as db:
+        columns = set(db.read_parquet(str(path)).columns)
+        if geography and 'geo_membership_version' not in columns:
             return result
-        frame = frame[frame.geo_membership_version == 1].copy()
-        for column in ['country', 'state', 'city']:
-            frame[column] = frame[column].fillna('')
-    frame['log_date'] = date_string(frame['log_date'])
-    frame = frame[(frame.log_date >= result['start_date']) & (frame.log_date <= str(max_date))]
-    result['coverage'] = frame[['source', 'log_date']].drop_duplicates().values.tolist()
-    frame['cliIP'] = frame['cliIP'].astype('string').str.strip().replace('', pd.NA)
-    codes, identifiers = pd.factorize(frame['cliIP'], sort=False)
-    if len(identifiers) >= 2**32:
-        raise DashboardDataError('Exact IP membership exceeds its 32-bit identifier capacity')
-    frame['_ip_id'] = codes
-    dimensions = ['source', 'log_date', 'channel_name'] + (['country', 'state', 'city'] if geography else [])
-    for keys, group in frame.groupby(dimensions, dropna=False):
-        ids = group.loc[group._ip_id >= 0, '_ip_id'].drop_duplicates().to_numpy(dtype='<u4')
-        result['groups'].append([*keys, base64.b64encode(ids.tobytes()).decode('ascii')])
+        platform = "coalesce(trim(platform_name),'')" if 'platform_name' in columns else "''"
+        geo = ", coalesce(country,'') country_name, coalesce(state,'') region_name, coalesce(city,'') city_name" if geography else ""
+        guard = "and geo_membership_version=1" if geography else ""
+        db.execute(f"""
+            create temp table members as select source, cast(log_date as date) as day_key, channel_name,
+                {platform} as platform_key {geo},
+                case when ip is not null then cast(dense_rank() over(order by ip)-1 as uinteger) end as ip_id
+            from (select *, nullif(trim(cliIP),'') as ip from read_parquet(?)
+                  where cast(log_date as date) between ?::date and ?::date {guard})
+        """, [str(path), result['start_date'], str(max_date)])
+        days = db.execute("""select source, day_key, bool_and(platform_key <> '')
+                             from members group by 1,2 order by 1,2""").fetchall()
+        dimensions = 'channel_name' + (',country_name,region_name,city_name' if geography else '')
+        for source, day, complete in days:
+            pair = [source, day.isoformat()]
+            result['coverage'].append(pair)
+            if complete:
+                result['platform_coverage'].append(pair)
+            rows = db.execute(f"""
+                select {dimensions}, platform_key, list(distinct ip_id) filter(where ip_id is not null)
+                from members where source=? and day_key=? group by all
+            """, [source, day]).fetchall()
+            for *keys, platform_name, ids in rows:
+                encoded = base64.b64encode(np.asarray(ids or [], dtype='<u4').tobytes()).decode('ascii')
+                result['groups'].append([*pair,*keys,encoded,platform_name])
     return result
 
 

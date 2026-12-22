@@ -318,6 +318,22 @@ resolved AS (
 """
 
 
+def all_request_ip_sql(where_sql: str) -> str:
+    from src.tools.build_concurrency import platform_name_sql
+    return f"""
+        {channel_base_cte(where_sql, all_requests=True)}
+        SELECT DISTINCT
+            printf('%04d-%02d-%02d', year, CAST(month AS INTEGER), CAST(day AS INTEGER)) AS log_date,
+            source, channel_name, nullif(trim(cliIP), '') AS cliIP,
+            country, state, city, 1 AS geo_membership_version,
+            CASE WHEN source='fast' THEN {platform_name_sql("reqHost")}
+                 ELSE coalesce(nullif(trim({url_decode_text_sql("platform")}), ''), 'Unknown / NA')
+            END AS platform_name
+        FROM resolved
+        WHERE printf('%04d-%02d-%02d', year, CAST(month AS INTEGER), CAST(day AS INTEGER)) >= '2026-11-11'
+    """
+
+
 def write_daily_tables(
     con: duckdb.DuckDBPyConnection,
     out: Path,
@@ -879,15 +895,7 @@ def write_daily_tables(
     }
 
     # Membership, not pre-summed counts: downstream can union IPs across channels/days.
-    queries['channel_ip_all_requests_daily'] = f"""
-        {channel_base_cte(where_sql, all_requests=True)}
-        SELECT DISTINCT
-            printf('%04d-%02d-%02d', year, CAST(month AS INTEGER), CAST(day AS INTEGER)) AS log_date,
-            source, channel_name, nullif(trim(cliIP), '') AS cliIP,
-            country, state, city, 1 AS geo_membership_version
-        FROM resolved
-        WHERE printf('%04d-%02d-%02d', year, CAST(month AS INTEGER), CAST(day AS INTEGER)) >= '2026-11-11'
-    """
+    queries['channel_ip_all_requests_daily'] = all_request_ip_sql(where_sql)
 
     if not include_forensic_query_keys:
         if only_tables is not None and "query_param_keys_daily" in only_tables:
