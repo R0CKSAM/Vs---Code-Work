@@ -4,6 +4,7 @@ import {REPORT_ORDER,ALL_REPORT_ORDER,REPORT_COLUMNS,EXCEL_SHEETS,DEFINITIONS} f
 import {normalizeSelection,selectedColumns,FIELD_LABELS} from './metric-catalog.mjs';
 import {exportCellValue} from './picked-export.mjs';
 import {parseDashboardUrl} from './core.mjs';
+import {crc32} from './crc32.mjs';
 const TE=new TextEncoder();
 const esc=x=>String(x??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'');
 const colName=n=>{let x=n+1,out='';while(x){out=String.fromCharCode(65+(x-1)%26)+out;x=Math.floor((x-1)/26);}return out;};
@@ -29,7 +30,6 @@ function buildSheet(columns,records,options={}){
   xml+=`</sheetData><autoFilter ref="A1:${last}${Math.max(count,2)}"/></worksheet>`;
   return xml;
 }
-function crc32(u8){let c=0xFFFFFFFF;for(const b of u8){c^=b;for(let k=0;k<8;k++)c=(c>>>1)^(0xEDB88320&-(c&1));}return(c^0xFFFFFFFF)>>>0;}
 function zip(files){
  const chunks=[],list=[];let at=0;
  const w16=(v,o,n)=>v.setUint16(o,n,true),w32=(v,o,n)=>v.setUint32(o,n>>>0,true);

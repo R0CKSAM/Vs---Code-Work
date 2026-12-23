@@ -1,6 +1,5 @@
-/* Smart Export v2.3.0 — production UI with isolated views and a flat metric picker.
-   The Grafana background engine and export writers are unchanged. */
-import {DEFAULT_CONFIG,parseDashboardUrl,datesForLastCompleteDays,istToday,assertDateRange} from './core.mjs';
+/* Workspace reporting engine, saved selections and export actions. */
+import {DEFAULT_CONFIG,parseDashboardUrl,datesForLastCompleteDays,istToday,assertDateRange,summarize} from './core.mjs';
 import {REPORT_ORDER,ALL_REPORT_ORDER,REPORTS} from './reports.mjs';
 import {GROUPS,DETAILS,FIELD_LABELS,PRESETS,DEFAULT_SELECTION,normalizeSelection,selectedColumns,selectionCounts,selectionReports} from './metric-catalog.mjs';
 import {allReportRows} from './report-db.mjs';
@@ -11,8 +10,8 @@ import {buildCsvZip} from './csv-zip.mjs';
 const $=id=>document.getElementById(id);
 const STORE='smartExportSmartPicker_v21',VIEWS='smartExportSavedViews_v21';
 let selection=normalizeSelection(DEFAULT_SELECTION),working=false,config={...DEFAULT_CONFIG};
-let summaries={},coverage={},allData={},savedViews={},lastDataKey='',latestActivity=null,filter={field:'',text:''};
-let activePreset='overview';
+let summaries={},allData={},savedViews={},lastDataKey='',filter={field:'',text:''};
+let selectedDataCache=null,remoteStateTimer=null,pendingDataReload=true;
 let scanningPanels=false;
 let exporting=false,remoteBusy=false,feedbackTimer=null,stateRefreshTimer=null;
 let stateLoadVersion=0,savingView=false;
@@ -120,7 +119,6 @@ function renderQuickPicks(){
   }
   const active=identical(selection,p.selection);
   b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));b.disabled=working;
-  if(active)activePreset=key;
  }
 }
 function renderCategoryTabs(){
@@ -242,7 +240,12 @@ function filterConfig(){return ids().length===1 && !$('exportFilterBox').hidden 
  field:$('filterField').value,text:$('filterText').value.trim()
  }:null;}
 function sourceMatches(){try{const key=parseDashboardUrl($('dashboardUrl').value.trim()).datasetKey;return key===parseDashboardUrl(config.dashboardUrl).datasetKey&&key===lastDataKey;}catch{return false;}}
-function dataSelected(){return sourceMatches()&&ids().length?rowsForExport(allData,selection,filterConfig(),{from:$('dateFrom').value,to:$('dateTo').value}):{};}
+function dataSelected(){
+ const key=JSON.stringify([$('dashboardUrl').value,config.dashboardUrl,lastDataKey,selection,filterConfig(),$('dateFrom').value,$('dateTo').value]);
+ if(selectedDataCache?.rows===allData&&selectedDataCache.key===key)return selectedDataCache.value;
+ const value=sourceMatches()&&ids().length?rowsForExport(allData,selection,filterConfig(),{from:$('dateFrom').value,to:$('dateTo').value}):{};
+ selectedDataCache={rows:allData,key,value};return value;
+}
 function renderPreview(){
  const types=ids(),table=$('previewTable'),thead=table.querySelector('thead'),tbody=table.querySelector('tbody');
  thead.replaceChildren();tbody.replaceChildren();
@@ -291,18 +294,24 @@ function updateSettings(){
  $('scheduleDetails').textContent=scope?`${config.enabled?'Scheduled sections':'Enable for'}: ${scope}. Checks hourly from ${scheduleTime} and refreshes the last ${config.autoRefreshDays||3} completed days. Chrome must be running with Grafana signed in.`:'Choose panels before enabling daily updates. You can always pause an active schedule here.';
  $('lastSynced').textContent=`Last successful fetch (manual or automatic): ${dateStamp(config.lastSuccessAt)}.`;
 }
-async function loadState({showActivity=false}={}){
+async function loadState({showActivity=false,reloadData=true}={}){
  const version=++stateLoadVersion;
+ if(reloadData)pendingDataReload=true;
  try{
-  const r=await send('STATE_V2'),nextConfig={...DEFAULT_CONFIG,...r.config};
-  const spec=parseDashboardUrl(nextConfig.dashboardUrl),rows=await allReportRows(spec.datasetKey);
+  const r=await send('STATE_V2',{metadataOnly:true}),nextConfig={...DEFAULT_CONFIG,...r.config};
+  const spec=parseDashboardUrl(nextConfig.dashboardUrl);
+  const readRows=pendingDataReload||spec.datasetKey!==lastDataKey||nextConfig.lastSuccessAt!==config.lastSuccessAt;
+  const rows=readRows?await allReportRows(spec.datasetKey):allData;
   if(version!==stateLoadVersion)return;
-  config=nextConfig;summaries=r.summaries||{};coverage=r.coverage||{};remoteBusy=!!r.busy;allData=rows;lastDataKey=spec.datasetKey;
+  config=nextConfig;if(readRows){summaries=Object.fromEntries(Object.entries(rows).map(([id,records])=>[id,summarize(records)]));pendingDataReload=false;}remoteBusy=!!r.busy;allData=rows;lastDataKey=spec.datasetKey;
   if(document.activeElement!==$('dashboardUrl'))$('dashboardUrl').value=config.dashboardUrl;
   updateStats();renderPreview();updateButtons();
   window.dispatchEvent(new Event('smart-export-busy'));
   if(showActivity&&r.activity&&Date.now()-(r.activity.time||0)<240000)show(r.activity.message,r.activity.kind);
  }catch(e){if(version===stateLoadVersion)show(e.message,'error');}
+ finally{
+  if(version===stateLoadVersion){clearTimeout(remoteStateTimer);if(remoteBusy&&!document.hidden)remoteStateTimer=setTimeout(()=>loadState({reloadData:false}),3000);}
+ }
 }
 async function saveSource(){
  const reports=ids();if(!reports.length)throw new Error('Choose at least one metric.');
@@ -311,7 +320,7 @@ async function saveSource(){
  return spec;
 }
 async function fetchSelected(){if(isBusy())return false;busy(true);try{
- const spec=await saveSource();const from=$('dateFrom').value,to=$('dateTo').value;
+ await saveSource();const from=$('dateFrom').value,to=$('dateTo').value;
  const result=await send('SYNC_PICKED',{reports:ids(),from,to});
  lastDataKey='';
  switchView('results');show(result.warning||`${prettyCount(result.rows)} records merged across ${result.reports} report ${result.reports===1?'category':'categories'}. Review and download below.`,result.warning?'warning':'success');return true;
@@ -419,8 +428,8 @@ async function init(){
  $('downloadXlsx').addEventListener('click',()=>exportNow('xlsx'));
  $('downloadCsv').addEventListener('click',()=>exportNow('csv'));
  $('autoDaily').addEventListener('change',toggleSchedule);
- $('filterField').addEventListener('change',()=>{filter.field=$('filterField').value;renderPreview();});
- $('filterText').addEventListener('input',()=>{filter.text=$('filterText').value;renderPreview();});
+ $('filterField').addEventListener('change',()=>{filter.field=$('filterField').value;updateStats();renderPreview();updateButtons();});
+ $('filterText').addEventListener('input',()=>{filter.text=$('filterText').value;updateStats();renderPreview();updateButtons();});
  $('savePreset').addEventListener('click',savePreset);$('loadPreset').addEventListener('click',loadPreset);$('deletePreset').addEventListener('click',deletePreset);
  $('presetName').addEventListener('input',updateButtons);$('savedPresets').addEventListener('change',updateButtons);
  $('classic').addEventListener('click',()=>chrome.tabs.create({url:chrome.runtime.getURL('legacy-popup.html')}));
@@ -437,11 +446,13 @@ async function init(){
  $('clearData').addEventListener('click',async()=>{if(working)return;const url=config.dashboardUrl;if(!confirm(`Clear locally saved reports for this dashboard?\n\n${url}\n\nDaily updates will pause. Downloaded files, saved panel selections, Grafana source data and the legacy GEO store are kept.`))return;busy(true);try{await send('CLEAR_V2');lastDataKey='';allData={};await loadState();show('Saved reports cleared for this dashboard. Daily updates paused.','success');}catch(e){show(e.message,'error');}finally{busy(false);}});
  chrome.storage.onChanged.addListener(ch=>{
   const event=ch.smartExportActivity?.newValue;
-  if(event){show(event.message,event.kind);remoteBusy=event.kind==='info';updateButtons();window.dispatchEvent(new Event('smart-export-busy'));}
+  if(event){show(event.message,event.kind);remoteBusy=event.kind==='info';updateButtons();window.dispatchEvent(new Event('smart-export-busy'));if(remoteBusy&&!working&&!document.hidden){clearTimeout(remoteStateTimer);remoteStateTimer=setTimeout(()=>loadState({reloadData:false}),3000);}}
   if(ch.smartExportConfig||event&&event.kind!=='info'){
-   clearTimeout(stateRefreshTimer);stateRefreshTimer=setTimeout(()=>loadState().catch(()=>{}),100);
+   clearTimeout(stateRefreshTimer);stateRefreshTimer=setTimeout(()=>loadState({reloadData:!!event&&event.kind!=='info'}),100);
   }
  });
+ window.addEventListener('focus',()=>loadState({reloadData:false}));
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(remoteStateTimer);else loadState({reloadData:false});});
 }
 // Internal, UI-only facade. This exposes the existing certified reporting engine
 // to the modern parameter studio without fragile DOM click/search simulation.

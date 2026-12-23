@@ -8,7 +8,7 @@ body.parameter-studio .sidebar,body.parameter-studio .topbar,body.parameter-stud
 body.parameter-studio .ps-header{position:relative!important;z-index:12;grid-column:1!important;grid-row:1!important;width:100%!important;min-width:0;height:auto!important;min-height:0!important;padding:0!important;display:flex!important;flex-direction:column;gap:0!important;border:0!important;background:#10151b!important;margin:0!important;box-shadow:none!important}
 .gx-topbar,.gx-toolbar,.gx-navline{display:flex;min-width:0;width:100%;align-items:center}
 .gx-topbar{min-height:53px;gap:12px;padding:8px clamp(18px,2vw,34px);border-bottom:1px solid #2b3541;background:#121820}
-.gx-brand{display:flex;gap:12px;align-items:center;min-width:0;flex:1}
+.gx-brand{display:flex;gap:12px;align-items:center;min-width:170px;flex:1}
 .gx-mark{display:grid;place-items:center;color:#65ed78}
 .gx-brand strong{font-size:19px;font-weight:800;letter-spacing:-.45px;color:#f4f6f8;white-space:nowrap}
 .gx-separator{height:22px;width:1px;background:#3a4654;flex:none;margin:0 1px}
@@ -103,6 +103,9 @@ body.parameter-studio #view-results .preview-scroll td{color:#dbe5ed;border-colo
 body.parameter-studio #view-results .preview-scroll tr:nth-child(2n) td{background:#1b2530}
 body.parameter-studio #view-results .summary-stats>div{background:#183526;border-color:#35674c}
 body.parameter-studio #view-results .summary-stats strong{color:#65ed78}
+body.parameter-studio #view-results #previewName,
+body.parameter-studio #view-results .gx-results-actions label,
+body.parameter-studio #view-results .summary-stats small{color:#b6c8d9}
 body.parameter-studio #view-results .preview-panel{min-height:250px}
 body.parameter-studio .feedback-wrap{background:#202b36;color:#f2f5fa;border:1px solid #415367}
 body.parameter-studio .feedback-wrap[data-kind=error]{background:#4a2530;border-color:#a96479}
@@ -114,6 +117,8 @@ body.parameter-studio .feedback-wrap[data-kind=warning]{background:#3e3220;borde
 @media(max-width:900px){.gx-toolbar{align-items:flex-start}.gx-section-intro{flex-wrap:wrap}.gx-search-group{width:100%}body.parameter-studio .gx-search-group input{flex:1;width:100%}.gx-actionbar{flex-wrap:wrap}.gx-count{flex:0 0 100%}.gx-output{flex:1}.gx-output label{min-width:0;flex:1}.gx-output label small{display:none}.gx-brand .gx-crumbs{display:none}}
 @media(max-width:680px){.gx-topbar{flex-wrap:wrap;gap:6px}.gx-top-actions{margin-left:auto}.gx-daterange{width:100%}.gx-daterange label{flex:1}body.parameter-studio .gx-daterange input[type=date]{width:100%!important;min-width:120px!important}.gx-metric-grid{grid-template-columns:1fr}.gx-toolbar{padding:10px 14px}.gx-navline{padding:0 14px}.gx-builder{padding:14px 14px 145px}.gx-actionbar{padding:10px 14px}.gx-primary{padding:9px 16px}.gx-output label{padding:7px 8px!important}.gx-output label strong{font-size:10px}.gx-results-actions{flex-wrap:wrap;justify-content:flex-end}.gx-section-copy small{display:none}}
 @media(max-width:410px){.gx-top-actions #gxBackGrafana{display:none}.gx-top-actions #gxConnection{display:inline-flex!important;align-items:center}.gx-topbar{padding:8px 12px}.gx-brand strong{font-size:16px}.gx-connection{font-size:10px}.gx-section-intro h1{font-size:20px}.gx-search-group button{font-size:10px;padding:6px 9px}.gx-output{flex:1 1 100%}.gx-actionbar .gx-primary{flex:1}.gx-count{display:none}.gx-toolbar .gx-range-heading{display:none}.gx-presets{width:100%}.gx-presets button{flex:1}.gx-section-count{display:none}}
+
+@media(max-width:680px){.gx-brand{flex:1 0 100%}.gx-top-actions{margin-left:0;max-width:100%;flex-wrap:wrap;gap:8px}.gx-brand .gx-separator{display:none}}
 
 /* The new export header is the only download control users need. Legacy buttons remain in the DOM for the underlying engine readiness state. */
 body.parameter-studio #view-results .export-panel{display:none!important}

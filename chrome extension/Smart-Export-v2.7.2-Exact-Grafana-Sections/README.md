@@ -1,4 +1,10 @@
-# Smart Export v2.7.5 — Grafana Panel Sections
+# Smart Export v2.7.6 — Grafana Panel Sections
+
+## Second audit — 23 December 2026
+
+Fixed stale export-filter totals and buttons, interrupted-worker busy recovery, reconnect controls during fetching, and an unhandled schedule-initialization error. Large-data controls reuse filtered results and read saved data only when needed. Excel/CSV archive writers share a faster checksum implementation. Removed unused UI state/helpers and corrected preview text contrast and narrow header overlap.
+
+The second pass includes 14 automated suites, 30 resilience checks at each of two viewport sizes with 120,000 saved rows, 23 fresh live Grafana query checks and an actual fetch/save/preview/Excel-download test. See [second audit and measurements](AUDIT-2026-12-23-SECOND-PASS.md).
 
 ## Audit and filter safeguards — 23 December 2026
 

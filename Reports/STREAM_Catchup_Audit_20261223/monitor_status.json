@@ -1,14 +1,14 @@
 {
   "pid": 28440,
   "running": true,
-  "last_update_ist": "2026-12-23T12:11:56+05:30",
+  "last_update_ist": "2026-12-23T12:28:24+05:30",
   "last_observation_ist": "2026-12-23T12:02:03+05:30",
   "summary": [
     {
       "audit_status": "OBSERVATION_INTERRUPTED",
-      "checked_at_ist": "2026-12-23T12:11:56+05:30",
+      "checked_at_ist": "2026-12-23T12:28:24+05:30",
       "last_observation_ist": "2026-12-23T12:02:03+05:30",
-      "observation_age_seconds": 592.1,
+      "observation_age_seconds": 1580.6,
       "service_started_ist": "2026-12-23T11:44:53+05:30",
       "observed_elapsed_minutes": 17.18,
       "first_observed_fresh_data_ist": "2026-12-23T11:46:37+05:30",

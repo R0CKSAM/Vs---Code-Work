@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {crc32} from '../crc32.mjs';
+import {buildCsvZip} from '../csv-zip.mjs';
+const encode=s=>new TextEncoder().encode(s);
+assert.equal(crc32(encode('')),0);
+assert.equal(crc32(encode('123456789')),0xCBF43926);
+assert.equal(crc32(Uint8Array.from({length:256},(_,i)=>i)),0x29058C73);
+const content='City,Minutes\r\nDelhi,12\r\n',zip=buildCsvZip([{name:'geo.csv',csv:content}]),v=new DataView(zip.buffer);
+assert.equal(v.getUint32(14,true),crc32(encode(content)));
+const central=30+encode('geo.csv').length+encode(content).length;
+assert.equal(v.getUint32(central+16,true),crc32(encode(content)));
+assert.throws(()=>buildCsvZip([{name:'geo.csv',csv:''},{name:'GEO.csv',csv:''}]),/Duplicate/);
+console.log('PASS known ZIP checksum vectors, local/central headers and duplicate names');

@@ -1,0 +1,69 @@
+{
+  "version": "2.7.6",
+  "startedAt": "2026-12-23T06:52:22.466Z",
+  "checks": [
+    {
+      "ok": true,
+      "message": "New version loaded"
+    },
+    {
+      "ok": true,
+      "message": "Actual selection saved"
+    },
+    {
+      "ok": true,
+      "message": "UI shows all active filters"
+    },
+    {
+      "ok": true,
+      "message": "Real fetch saved only the selected scope"
+    },
+    {
+      "ok": true,
+      "message": "Actual preview reflects the saved row"
+    },
+    {
+      "ok": true,
+      "message": "Excel download flow completed"
+    },
+    {
+      "ok": true,
+      "message": "CSV ZIP flow completed without another Grafana fetch"
+    },
+    {
+      "ok": true,
+      "message": "Background lock released"
+    }
+  ],
+  "files": [
+    {
+      "name": "Smart-Export-Selected-2026-12-23.xlsx",
+      "verified_file": "D:\\Vs - Code Work\\Reports\\Smart_Export_Audit_20261223\\v276_Smart-Export-Selected-2026-12-23.xlsx"
+    },
+    {
+      "name": "Smart-Export-Selected-2026-12-23-Individual-CSV-Parameters.zip",
+      "verified_file": "D:\\Vs - Code Work\\Reports\\Smart_Export_Audit_20261223\\v276_Smart-Export-Selected-2026-12-23-Individual-CSV-Parameters.zip"
+    }
+  ],
+  "fetchSaveSeconds": 1.1672999992370605,
+  "rows": [
+    {
+      "date": "2026-12-22",
+      "country": "AU",
+      "state": "Victoria",
+      "city": "MELBOURNE",
+      "playtime_minutes": 278.3,
+      "id": "[\"https://grafana-apj.trafficpeak.live|db7ce6f6-d689-4976-89e5-ddf0b5401f97|org=743|filters=%5B%7B%22key%22%3A%22country%22%2C%22operator%22%3A%22%3D%22%2C%22value%22%3A%22AU%22%7D%2C%7B%22key%22%3A%22state%22%2C%22operator%22%3A%22%3D%22%2C%22value%22%3A%22Victoria%22%7D%2C%7B%22key%22%3A%22statusCode%22%2C%22operator%22%3A%22%3E%3D%22%2C%22value%22%3A%220%22%7D%5D\",\"geo\",\"2026-12-22\",\"AU\",\"Victoria\",\"MELBOURNE\"]",
+      "datasetKey": "https://grafana-apj.trafficpeak.live|db7ce6f6-d689-4976-89e5-ddf0b5401f97|org=743|filters=%5B%7B%22key%22%3A%22country%22%2C%22operator%22%3A%22%3D%22%2C%22value%22%3A%22AU%22%7D%2C%7B%22key%22%3A%22state%22%2C%22operator%22%3A%22%3D%22%2C%22value%22%3A%22Victoria%22%7D%2C%7B%22key%22%3A%22statusCode%22%2C%22operator%22%3A%22%3E%3D%22%2C%22value%22%3A%220%22%7D%5D",
+      "report": "geo",
+      "updatedAt": "2026-12-23T06:52:24.264Z"
+    }
+  ],
+  "preserved": {
+    "config": true,
+    "savedReportSummaries": true
+  },
+  "completedAt": "2026-12-23T06:52:24.818Z",
+  "physical_chrome_download": "C:\\Users\\Intern\\Downloads\\Smart-Export-Audit-2.7.6-Smart-Export-Selected-2026-12-23.xlsx",
+  "verification": "PASS: physical Chrome Excel download, openpyxl rows/headers/filters, CSV ZIP CRC and values"
+}

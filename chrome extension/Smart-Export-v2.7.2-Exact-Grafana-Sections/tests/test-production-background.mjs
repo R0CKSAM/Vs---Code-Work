@@ -8,7 +8,7 @@ import {DEFAULT_DASHBOARD_URL} from '../core.mjs';
 import {parseDashboardUrl} from '../core.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const state={local:{smartExportConfig:{dashboardUrl:DEFAULT_DASHBOARD_URL,enabled:false}},queries:0,commits:[],targets:[],failKey:null,queryFailure:null,changedSource:false,gate:null,now:Date.parse('2026-10-27T04:00:00Z')};
+const state={local:{smartExportConfig:{dashboardUrl:DEFAULT_DASHBOARD_URL,enabled:false}},queries:0,commits:[],targets:[],failKey:null,queryFailure:null,changedSource:false,gate:null,missingAlarm:true,failAlarm:true,now:Date.parse('2026-10-27T04:00:00Z')};
 let listener;
 let tabs=[{id:1,url:DEFAULT_DASHBOARD_URL,active:true}];
 class Clock extends Date{constructor(...args){super(...(args.length?args:[state.now]));}static now(){return state.now;}}
@@ -17,7 +17,7 @@ const ctx=vm.createContext({console,URL,Date:Clock,setTimeout,clearTimeout,Abort
  TEST:state,
  chrome:{
   runtime:{onMessage:{addListener:fn=>listener=fn},onInstalled:{addListener(){}},onStartup:{addListener(){}}},
-  alarms:{onAlarm:{addListener(){}},get:async()=>({}),create:async()=>{}},
+  alarms:{onAlarm:{addListener(){}},get:async()=>state.missingAlarm?null:{},create:async()=>{if(state.failAlarm)throw new Error('Synthetic alarm setup failure');}},
   action:{setBadgeText:async()=>{if(state.failBadge)throw new Error('Badge failure');},setBadgeBackgroundColor:async()=>{}},
   storage:{local:{get:async defaults=>({...defaults,...state.local}),set:async patch=>{
    if(state.failKey&&Object.hasOwn(patch,state.failKey)){state.failKey=null;throw new Error('Synthetic storage failure');}
@@ -25,7 +25,7 @@ const ctx=vm.createContext({console,URL,Date:Clock,setTimeout,clearTimeout,Abort
   }}},tabs:{query:async()=>tabs},
   scripting:{executeScript:async request=>{state.targets.push(request.target.tabId);const result=await request.func(...request.args);if(request.args[0]?.sourceIds&&state.changeAfterInspection)ctx.location.href=state.changeAfterInspection;return [{result}];}}
  },
- DB:{read:async()=>Object.fromEntries(ALL_REPORT_ORDER.map(id=>[id,[]])),put:async(key,from,to,rows)=>{state.lastCommitKey=key;state.commits.push(structuredClone(rows));if(state.failAfterCommit)state.failKey='smartExportConfig';return Object.values(rows).reduce((n,r)=>n+r.length,0);}},
+ DB:{read:async()=>{state.reads=(state.reads||0)+1;return Object.fromEntries(ALL_REPORT_ORDER.map(id=>[id,[]]));},put:async(key,from,to,rows)=>{state.lastCommitKey=key;state.commits.push(structuredClone(rows));if(state.failAfterCommit)state.failKey='smartExportConfig';return Object.values(rows).reduce((n,r)=>n+r.length,0);}},
  fetch:async(url,options={})=>{
   assert.equal(options.headers?.['X-Grafana-Org-Id'],'743');
   assert(options.signal,'Every Grafana request must have a timeout signal');
@@ -46,11 +46,17 @@ async function moduleFor(name){
  const mod=new vm.SourceTextModule(source,{context:ctx,identifier:name});cache.set(name,mod);
  await mod.link(specifier=>moduleFor(path.basename(specifier)));return mod;
 }
+const unhandled=[],onUnhandled=error=>unhandled.push(error);
+process.on('unhandledRejection',onUnhandled);
 const background=await moduleFor('background.mjs');await background.evaluate();
+await new Promise(resolve=>setTimeout(resolve,20));
+state.missingAlarm=false;state.failAlarm=false;
 const request=(type,options={})=>new Promise(resolve=>listener({type,...options},{},resolve));
 const sync=()=>request('SYNC_PICKED',{from:'2026-10-20',to:'2026-10-20',reports:['geo']});
 let checks=0;
 const check=(ok,message)=>{assert(ok,message);checks++;};
+check(unhandled.length===0,'Alarm initialization failure must not escape as an unhandled rejection');
+process.off('unhandledRejection',onUnhandled);
 let response=await sync();check(response.ok&&state.commits.length===1,'Successful query must commit');
 check(state.commits[0].geo[0].city==='','Missing city must be retained');
 state.failKey='smartExportActivity';response=await sync();check(!response.ok&&response.error.includes('storage'),'Activity write failure must be returned');
@@ -112,4 +118,11 @@ check(!response.ok&&state.queries===queryBefore,'Long validator ranges rejected 
 response=await request('VALIDATOR_CAPTURE',{report:'arbitrary',from:'2026-10-20',to:'2026-10-20'});
 check(!response.ok&&state.queries===queryBefore,'Validator cannot run arbitrary reports or SQL');
 response=await sync();check(response.ok,'Validator failures must leave the export lock released');
+response=await request('STATE_V2');check(response.ok&&response.data.summaries.geo.rows===0,'Full state must retain summaries for existing callers');
+const readsBeforeMetadata=state.reads;
+response=await request('STATE_V2',{metadataOnly:true});
+check(response.ok&&typeof response.data.busy==='boolean'&&response.data.config.dashboardUrl&&!response.data.summaries,'Metadata state must return lock/configuration without report arrays');
+check(state.reads===readsBeforeMetadata,'Metadata polling must not reread the migrated report master');
+response=await request('CLEAR_V2');
+check(response.ok&&state.local.smartExportActivity.kind==='warning'&&state.local.smartExportActivity.message.includes('cleared'),'Clear must notify other workspaces to invalidate cached rows');
 console.log(`PASS ${checks} production background checks: requests, locks, filters and read-only validator`);

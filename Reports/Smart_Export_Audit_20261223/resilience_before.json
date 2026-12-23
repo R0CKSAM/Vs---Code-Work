@@ -1,0 +1,14 @@
+{
+  "status": "FAIL",
+  "checks": 20,
+  "rows": 120000,
+  "repeated_update_median_ms": 29.2,
+  "repeated_update_max_ms": 33.2,
+  "failures": [
+    "Export filter must refresh row totals",
+    "Export filter with no matches must disable downloads",
+    "Unchanged configuration must not reread the saved master",
+    "Returning to the workspace must recover a stale remote busy state",
+    "Fetch must lock reconnect to prevent a conflicting source change"
+  ]
+}

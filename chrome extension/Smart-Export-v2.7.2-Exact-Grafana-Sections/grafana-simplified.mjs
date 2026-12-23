@@ -1,32 +1,22 @@
-/* Smart Export v2.6 — Grafana-ordered, honest metric selector.
- * No added data endpoint: this controls the existing certified report engine.
- */
-import {REPORT_ORDER, ALL_REPORT_ORDER, REPORTS} from './reports.mjs';
+/* Grafana panel selection and workspace controls. */
+import {ALL_REPORT_ORDER, REPORTS} from './reports.mjs';
 import {DETAILS, normalizeSelection} from './metric-catalog.mjs';
 import {SECTIONS} from './grafana-panel-catalog.mjs';
 import {datesForLastCompleteDays, istToday, validYMD, parseDashboardUrl} from './core.mjs';
 const $ = id => document.getElementById(id);
-// Exact Grafana panel naming where the current certified query returns the same measure.
-// Hourly and combined Platform/OS exports are explicitly labeled to avoid implying
-// unsupported 1-minute or 5-minute or separate-panel queries.
-
-// One selectable card per certified metric, no synthetic data or duplicated exports.
-
 const VISIBLE_FIELDS=SECTIONS.flatMap(s=>s.panels.flatMap(p=>(p.fields||[p.field]).map(field=>`${p.report}:${field}`)));
 if(VISIBLE_FIELDS.some(k=>{const [id,field]=k.split(':');return !REPORTS[id]?.metrics.includes(field);})||
   new Set(SECTIONS.flatMap(s=>s.panels.filter(p=>!p.composite).map(p=>`${p.report}:${p.field}`))).size!==SECTIONS.flatMap(s=>s.panels.filter(p=>!p.composite)).length){
  throw new Error('Smart Export panel map is inconsistent with certified Grafana metrics.');
 }
-const FRIENDLY=Object.fromEntries(SECTIONS.flatMap(s=>s.panels.filter(p=>!p.composite).map(p=>[`${p.report}:${p.field}`,p.name])));
 const state={bridge:null,working:false,connected:false,source:'',selection:{},search:'',format:'xlsx',initialized:false,
- expanded:new Set(SECTIONS.map(s=>s.key)),verifiedSnapshot:null,saveQueue:Promise.resolve(),saveVersion:0};
+ expanded:new Set(SECTIONS.map(s=>s.key)),saveQueue:Promise.resolve(),saveVersion:0};
 const OUTPUT_KEY='smartExportExportFormat_v26';
 const visibleSelection=raw=>{
  const clean=normalizeSelection(raw,{allowEmpty:true});
  return Object.fromEntries(Object.entries(clean).map(([id,fields])=>[id,fields.filter(field=>VISIBLE_FIELDS.includes(`${id}:${field}`))]).filter(([,fields])=>fields.length));
 };
 const DATE_KEY='smartExportDateRange_v26';
-const snapshot=()=>JSON.stringify({from:$('gxFrom').value,to:$('gxTo').value,selection:state.selection,source:state.source});
 const validDate = v => typeof v==='string'&&validYMD(v);
 const count=()=>SECTIONS.reduce((n,section)=>n+section.panels.filter(p=>panelSelection(p)>0).length,0);
 const reportsSelected=()=>ALL_REPORT_ORDER.filter(id=>(state.selection[id]||[]).length);
@@ -38,7 +28,6 @@ function canDownload(){
  const dates=state.bridge?.getDates();
  return !state.bridge?.isBusy()&&JSON.stringify(state.bridge?.getSelection())===JSON.stringify(state.selection)&&dates?.from===$('gxFrom').value&&dates?.to===$('gxTo').value&&!$('downloadXlsx').disabled;
 }
-function formatMessage(){return state.format==='xlsx'?'Excel workbook · one sheet per parameter':'Individual CSVs · ZIP file';}
 function validate(){
  if(!state.initialized||!state.bridge?.ready)return 'Loading reporting engine…';
  if(!validDate($('gxFrom').value)||!validDate($('gxTo').value))return 'Select valid start and end dates.';
@@ -89,7 +78,7 @@ function refreshActions(){
  $('gxFetch').title=msg||'Fetch the selected Grafana panels';
  const hint=$('gxValidation');if(hint){hint.textContent=locked?'Please wait for the current task to finish.':msg;hint.hidden=!hint.textContent;}
  $('gxFetch').innerHTML=state.working?'Fetching Grafana data…':'Get data <span aria-hidden="true">→</span>';
- for(const btn of ['gxSelectVisible','gxClear','settingsReconnect'])if($(btn))$(btn).disabled=locked;
+ for(const btn of ['gxSelectVisible','gxClear','gxConnection','settingsReconnect'])if($(btn))$(btn).disabled=locked;
  for(const input of ['gxFrom','gxTo','gxSearch','gxResultFormat'])$(input).disabled=locked;
  for(const btn of document.querySelectorAll('.gx-presets button'))btn.disabled=locked;
  // Date/configuration warnings shown only once user requests data, not at startup.
@@ -174,7 +163,7 @@ async function updateSelection(next){
  const old=state.selection;
  let clean;
  try{clean=visibleSelection(next);}catch(e){warn(e.message);return;}
- state.selection=clean;state.verifiedSnapshot=null;updateChecks();clearWarn();
+ state.selection=clean;updateChecks();clearWarn();
  // Serialize changes: fast consecutive checkbox clicks must not save out of order.
  const version=++state.saveVersion;
  const latest=state.saveQueue.catch(()=>{}).then(()=>state.bridge.setSelection(clean));
@@ -189,7 +178,7 @@ async function toggleMetric(id,fields,on){
  await updateSelection(next);
 }
 function setDates(from,to){
- $('gxFrom').value=from;$('gxTo').value=to;state.verifiedSnapshot=null;state.bridge?.setDates({from,to});
+ $('gxFrom').value=from;$('gxTo').value=to;state.bridge?.setDates({from,to});
  if(validDate(from)&&validDate(to))chrome.storage.local.set({[DATE_KEY]:{from,to}}).catch(()=>{});
  const presets= [7,30].map(n=>[n,datesForLastCompleteDays(n)]);
  for(const btn of document.querySelectorAll('.gx-presets button')){
@@ -201,7 +190,7 @@ function setDates(from,to){
 }
 async function connectGrafana(){
  try{
-  const url=await state.bridge.useGrafana();state.source=url;state.verifiedSnapshot=null;
+  const url=await state.bridge.useGrafana();state.source=url;
   setConnected(true,'Grafana connected');clearWarn();
  }catch(e){setConnected(false,'Connect Grafana');warn(e.message);}
 }
@@ -213,7 +202,7 @@ async function testConnection(){
    resolve(r.data);
   }));
   // Use the actual open Grafana tab, not a stale saved URL, before reporting connected.
-  if(res?.url&&res.url!==state.source){state.source=await state.bridge.useGrafana();state.verifiedSnapshot=null;}
+  if(res?.url&&res.url!==state.source)state.source=await state.bridge.useGrafana();
   setConnected(true,'Grafana connected');
  }catch{setConnected(false,'Connect Grafana');}
 }
@@ -225,10 +214,10 @@ async function fetchData(){
   await state.saveQueue;
   // Grafana can change filters after the workspace opened. Re-select the live
   // tab before saving/fetching so its data goes into the correct filter dataset.
-  state.source=await state.bridge.useGrafana();state.verifiedSnapshot=null;
+  state.source=await state.bridge.useGrafana();
   setConnected(true,'Grafana connected');
   const success=await state.bridge.fetch();
-  if(success){state.verifiedSnapshot=snapshot();state.bridge.showView('results');syncNavigation();refreshActions();}
+  if(success){state.bridge.showView('results');syncNavigation();refreshActions();}
   else warn($('feedback')?.textContent||'Grafana did not complete the request. Open Settings → Troubleshooting for details.');
  }catch(e){warn(e.message);}
  finally{state.working=false;updateChecks();}
@@ -292,7 +281,7 @@ function bindEvents(){
  window.addEventListener('smart-export-selection-changed',async event=>{
   const clean=visibleSelection(event.detail.selection);
   if(JSON.stringify(clean)===JSON.stringify(state.selection))return;
-  state.selection=clean;state.verifiedSnapshot=null;renderSections();syncNavigation();
+  state.selection=clean;renderSections();syncNavigation();
   if(JSON.stringify(clean)!==JSON.stringify(event.detail.selection)){
    try{await state.bridge.setSelection(clean);}catch(e){warn(e.message);}
   }

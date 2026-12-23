@@ -1,6 +1,7 @@
 /* Zero-dependency, standards-compliant XLSX writer (ZIP store method).
    Only trusted workbook structure and safely XML-escaped cell content. */
 import { normalizeRows, dailyTotals } from './core.mjs';
+import {crc32} from './crc32.mjs';
 const TE=new TextEncoder();
 const escapeXml=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'');
 const colName=n=>{let x=n+1,r='';while(x){r=String.fromCharCode(65+(x-1)%26)+r;x=Math.floor((x-1)/26);}return r;};
@@ -20,7 +21,6 @@ function worksheet(rows,widths,createCell) {
   xml+=`</sheetData><autoFilter ref="A1:${colName(header.length-1)}${rows.length}"/></worksheet>`;
   return xml;
 }
-function crc32(u8){let c=0xFFFFFFFF;for(const b of u8){c^=b;for(let k=0;k<8;k++)c=(c>>>1)^(0xEDB88320&-(c&1));}return(c^0xFFFFFFFF)>>>0;}
 function zip(files){
   const chunks=[], directory=[];let pos=0;
   const w16=(v,o,n)=>{v.setUint16(o,n,true);};const w32=(v,o,n)=>{v.setUint32(o,n>>>0,true);};

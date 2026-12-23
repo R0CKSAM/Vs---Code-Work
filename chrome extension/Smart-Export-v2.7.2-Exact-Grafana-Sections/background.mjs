@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG, FALLBACK_DATASOURCE_UID, PANEL_NAME, parseDashboardUrl, assertDateRange, istMidnightMs, buildGeoSql, parseGrafanaFrames, summarize, istToday, istHour, addDays, datesForLastCompleteDays } from './core.mjs';
+import { DEFAULT_CONFIG, FALLBACK_DATASOURCE_UID, PANEL_NAME, parseDashboardUrl, assertDateRange, istMidnightMs, buildGeoSql, parseGrafanaFrames, summarize, istToday, istHour, addDays } from './core.mjs';
 import { replaceRange, readDataset, clearDataset } from './database.mjs';
 import {REPORT_ORDER,ALL_REPORT_ORDER,REPORTS,datasetsFor,sqlForReport,parseReportFrames,assertSourcePanels} from './reports.mjs';
 import {putReportsAtomically,allReportRows,clearReportRows} from './report-db.mjs';
@@ -20,7 +20,7 @@ async function bestEffort(task){try{await task();}catch(e){console.warn('Smart E
 async function activity(message,kind='info'){
   await chrome.storage.local.set({[ACTIVITY_KEY]:{message:String(message).slice(0,550),kind,time:Date.now()}});
 }
-function findMatchingURL(url, uid){try{return new URL(url).pathname.split('/')[2]===uid;}catch{return false;}}
+function findMatchingURL(url,uid){try{return new URL(url).pathname.split('/')[2]===uid;}catch{return false;}}
 async function findDashboardTab(spec){
   const tabs=await chrome.tabs.query({url:`${spec.origin}/*`});
   const matches=tabs.filter(t=>{try{return t.id&&parseDashboardUrl(t.url).datasetKey===spec.datasetKey;}catch{return false;}});
@@ -207,15 +207,17 @@ async function syncV2(from,to,report,{automatic=false,typesOverride=null}={}){
     throw e;
   }finally{busy=false;}
 }
-async function getV2State(){
+async function getV2State({metadataOnly=false}={}){
   const conf={...V2_DEFAULT,...await config()},spec=parseDashboardUrl(conf.dashboardUrl);
   await migrateLegacyGeo(spec);
+  const logdata=await chrome.storage.local.get({[ACTIVITY_KEY]:null,[LOG_KEY]:[]});
+  const status={config:conf,busy,activity:logdata[ACTIVITY_KEY],logs:(Array.isArray(logdata[LOG_KEY])?logdata[LOG_KEY]:[]).slice(0,12)};
+  if(metadataOnly)return status;
   const datasets=await allReportRows(spec.datasetKey);
   const summaries={};
   for(const id of ALL_REPORT_ORDER)summaries[id]=summarize(datasets[id]);
-  const logdata=await chrome.storage.local.get({[ACTIVITY_KEY]:null,[LOG_KEY]:[]});
   const dates=new Set();for(const rows of Object.values(datasets))for(const row of rows)dates.add(row.date);
-  return {config:conf,summaries,coverage:{uniqueDays:dates.size},busy,activity:logdata[ACTIVITY_KEY],logs:(Array.isArray(logdata[LOG_KEY])?logdata[LOG_KEY]:[]).slice(0,12)};
+  return {...status,summaries,coverage:{uniqueDays:dates.size}};
 }
 async function saveV2Settings(payload){
   if(busy)throw new Error('Wait for the current fetch before changing the data source.');
@@ -301,7 +303,6 @@ async function saveSettings(request){
   const old=await config();
   const url=String(request.dashboardUrl||'').trim();
   const spec=parseDashboardUrl(url);
-  if(request.enabled && !spec)throw new Error('Select your Grafana dashboard.');
   // If source changes, suspend scheduling until owner explicitly re-enables it.
   const oldKey=parseDashboardUrl(old.dashboardUrl).datasetKey;
   const change=spec.datasetKey!==oldKey;
@@ -346,7 +347,7 @@ chrome.runtime.onMessage.addListener((msg,_sender,reply)=>{
           return {schema:'smart-export-validation-snapshot/v1',mode:'live',capturedAt:new Date().toISOString(),source:{url:url.toString(),datasetKey:spec.datasetKey,filters:spec.filters,orgId:spec.orgId,timezone:'Asia/Kolkata'},from:msg.from,to:msg.to,queries:{[msg.report]:sql},diagnostics,datasets:{[msg.report]:rows}};
         }finally{busy=false;}
       }
-      case 'STATE_V2':return await getV2State();
+      case 'STATE_V2':return await getV2State({metadataOnly:msg.metadataOnly===true});
       case 'SAVE_PICKER':return {config:await savePickerSettings(msg)};
       case 'SYNC_PICKED':return await syncV2(msg.from,msg.to,'picked',{typesOverride:validateReports(msg.reports)});
       case 'ENABLE_PICKED':{
@@ -370,6 +371,7 @@ chrome.runtime.onMessage.addListener((msg,_sender,reply)=>{
         const c=await config(),spec=parseDashboardUrl(c.dashboardUrl);
         await clearReportRows(spec.datasetKey);
         await patchConfig({enabled:false,lastSuccessAt:null,v2LastAutoDates:{}});
+        await bestEffort(()=>activity('Saved reports cleared for this dashboard. Daily updates paused.','warning'));
         await bestEffort(()=>log('warning','Local v2 report master cleared by user; original v1 GEO store retained.'));
         return {ok:true};
         }finally{busy=false;}
@@ -436,4 +438,4 @@ async function ensureAlarm(){await chrome.alarms.create(ALARM,{delayInMinutes:1,
 chrome.runtime.onInstalled.addListener(()=>{ensureAlarm().catch(console.error);});
 chrome.runtime.onStartup.addListener(()=>{ensureAlarm().then(automaticCheck).catch(console.error);});
 // If Chrome cleared the alarm unexpectedly, recreate it when worker starts.
-chrome.alarms.get(ALARM).then(a=>{if(!a)ensureAlarm();}).catch(()=>{});
+chrome.alarms.get(ALARM).then(a=>{if(!a)return ensureAlarm();}).catch(e=>console.warn('Smart Export schedule could not initialize:',cleanError(e)));

@@ -1,10 +1,8 @@
 /* Standalone ZIP STORE writer for separate CSV exports. No CDN or dependencies.
  * Inputs are the already sanitized CSV strings from picked-export.mjs.
  * Applies ZIP32 conservative size limits, no duplicate file names. */
+import {crc32} from './crc32.mjs';
 const encoder=new TextEncoder();
-const table=new Uint32Array(256);
-for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?0xEDB88320^(c>>>1):c>>>1;table[n]=c>>>0;}
-function crc32(data){let crc=0xFFFFFFFF;for(const byte of data)crc=table[(crc^byte)&0xFF]^(crc>>>8);return(crc^0xFFFFFFFF)>>>0;}
 const u16=(out,at,n)=>{out[at]=n&255;out[at+1]=(n>>>8)&255;};
 const u32=(out,at,n)=>{out[at]=n&255;out[at+1]=(n>>>8)&255;out[at+2]=(n>>>16)&255;out[at+3]=(n>>>24)&255;};
 export function buildCsvZip(files){
