@@ -1,4 +1,12 @@
-# Smart Export v2.7.3 — Grafana Panel Sections
+# Smart Export v2.7.5 — Grafana Panel Sections
+
+## Audit and filter safeguards — 23 December 2026
+
+Queries now recheck the Grafana dashboard, organization and filters after receiving a response. If the source changed during the request, the response is rejected and saved reports stay intact. Reconnect and choose **Get data** to fetch the new selection.
+
+Excel's Definitions sheet now records the dashboard, organization, applied Grafana filters and requested dates. It also distinguishes the requested range from the dates actually available in the downloaded data. Arbitrary URL parameters and old query-error diagnostics are excluded.
+
+The audit passed 13 automated suites, desktop/narrow browser checks and all 23 live report query templates. A filtered GEO export for 22 December matched the original Grafana panel exactly. See [the audit record](AUDIT-2026-12-23.md) for evidence and coverage limits.
 
 ## Grafana filters — 29 October 2026
 

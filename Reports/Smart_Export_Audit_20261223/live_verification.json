@@ -1,0 +1,600 @@
+{
+  "schema": "smart-export-live-audit/v1",
+  "version": "2.7.5",
+  "startedAt": "2026-12-23T06:36:58.902Z",
+  "completedAt": "2026-12-23T06:39:43.973Z",
+  "from": "2026-12-22",
+  "to": "2026-12-22",
+  "source": {
+    "url": "https://grafana-apj.trafficpeak.live/d/db7ce6f6-d689-4976-89e5-ddf0b5401f97/6ea3fc9?orgId=743&from=2026-12-22T00%3A00%3A00%2B05%3A30&to=2026-12-23T00%3A00%3A00%2B05%3A30&timezone=Asia%2FKolkata&var-filter=country%7C%3D%7CAU",
+    "datasetKey": "https://grafana-apj.trafficpeak.live|db7ce6f6-d689-4976-89e5-ddf0b5401f97|org=743|filters=%5B%7B%22key%22%3A%22country%22%2C%22operator%22%3A%22%3D%22%2C%22value%22%3A%22AU%22%7D%5D",
+    "filters": [
+      {
+        "key": "country",
+        "operator": "=",
+        "value": "AU"
+      }
+    ],
+    "orgId": "743",
+    "timezone": "Asia/Kolkata"
+  },
+  "captureSeconds": 1.5253999996185303,
+  "comparison": {
+    "originalRows": 6,
+    "extensionRows": 6,
+    "originalSeconds": 0.4491999998092651,
+    "originalTotalMinutes": 541.9,
+    "extensionTotalMinutes": 541.9,
+    "mismatches": [],
+    "match": true,
+    "onlyRequestedCountry": true
+  },
+  "sourceChecks": [
+    {
+      "report": "kpis",
+      "ok": true
+    },
+    {
+      "report": "channel",
+      "ok": true
+    },
+    {
+      "report": "geo",
+      "ok": true
+    },
+    {
+      "report": "devices",
+      "ok": true
+    },
+    {
+      "report": "content",
+      "ok": true
+    },
+    {
+      "report": "traffic",
+      "ok": true
+    },
+    {
+      "report": "ts_device_1m",
+      "ok": true
+    },
+    {
+      "report": "ts_device_5m",
+      "ok": true
+    },
+    {
+      "report": "ts_session_1m",
+      "ok": true
+    },
+    {
+      "report": "ts_session_5m",
+      "ok": true
+    },
+    {
+      "report": "ts_views_1m",
+      "ok": true
+    },
+    {
+      "report": "ts_views_5m",
+      "ok": true
+    },
+    {
+      "report": "ts_ip_1m",
+      "ok": true
+    },
+    {
+      "report": "ts_ip_5m",
+      "ok": true
+    },
+    {
+      "report": "ts_ipua_1m",
+      "ok": true
+    },
+    {
+      "report": "ts_ipua_5m",
+      "ok": true
+    },
+    {
+      "report": "viewership_stats",
+      "ok": true
+    },
+    {
+      "report": "viewership_minute",
+      "ok": true
+    },
+    {
+      "report": "geo_ips",
+      "ok": true
+    },
+    {
+      "report": "platform_devices",
+      "ok": true
+    },
+    {
+      "report": "os_devices",
+      "ok": true
+    },
+    {
+      "report": "platform_ips",
+      "ok": true
+    },
+    {
+      "report": "os_ips",
+      "ok": true
+    }
+  ],
+  "queryChecks": [
+    {
+      "report": "geo",
+      "ok": true,
+      "rows": 6,
+      "seconds": 1.5253999996185303
+    },
+    {
+      "report": "kpis",
+      "ok": true,
+      "rows": 1,
+      "seconds": 0.433,
+      "diagnostics": {
+        "duplicatesSkipped": 0,
+        "frameCount": 1,
+        "missingValues": 0
+      }
+    },
+    {
+      "report": "channel",
+      "ok": true,
+      "rows": 33,
+      "seconds": 0.4696000003814697,
+      "diagnostics": {
+        "duplicatesSkipped": 0,
+        "frameCount": 1,
+        "missingValues": 0
+      }
+    },
+    {
+      "report": "devices",
+      "ok": true,
+      "rows": 7,
+      "seconds": 0.3945,
+      "diagnostics": {
+        "duplicatesSkipped": 0,
+        "frameCount": 1,
+        "missingValues": 0
+      }
+    },
+    {
+      "report": "content",
+      "ok": true,
+      "rows": 18,
+      "seconds": 0.5545,
+      "diagnostics": {
+        "duplicatesSkipped": 0,
+        "frameCount": 1,
+        "missingValues": 0
+      }
+    },
+    {
+      "report": "traffic",
+      "ok": true,
+      "rows": 24,
+      "seconds": 0.6969000005722046,
+      "diagnostics": {
+        "duplicatesSkipped": 0,
+        "frameCount": 1,
+        "missingValues": 9
+      }
+    },
+    {
+      "report": "ts_device_1m",
+      "ok": true,
+      "rows": 1440,
+      "seconds": 0.26880000019073486,
+      "diagnostics": {
+        "duplicatesSkipped": 0,
+        "frameCount": 1,
+        "missingValues": 0
+      }
+    },
+    {
+      "report": "ts_device_5m",
+      "ok": true,
+      "rows": 288,
+      "seconds": 0.4825999994277954,
+      "diagnostics": {
+        "duplicatesSkipped": 0,
+        "frameCount": 1,
+        "missingValues": 0
+      }
+    },
+    {
+      "report": "ts_session_1m",
+      "ok": true,
+      "rows": 1440,
+      "seconds": 0.24180000019073486,
+      "diagnostics": {
+        "duplicatesSkipped": 0,
+        "frameCount": 1,
+        "missingValues": 0
+      }
+    },
+    {
+      "report": "ts_session_5m",
+      "ok": true,
+      "rows": 288,
+      "seconds": 0.4213000001907349,
+      "diagnostics": {
+        "duplicatesSkipped": 0,
+        "frameCount": 1,
+        "missingValues": 0
+      }
+    },
+    {
+      "report": "ts_views_1m",
+      "ok": true,
+      "rows": 97,
+      "seconds": 0.298,
+      "diagnostics": {
+        "duplicatesSkipped": 0,
+        "frameCount": 1,
+        "missingValues": 0
+      }
+    },
+    {
+      "report": "ts_views_5m",
+      "ok": true,
+      "rows": 288,
+      "seconds": 0.40870000076293944,
+      "diagnostics": {
+        "duplicatesSkipped": 0,
+        "frameCount": 1,
+        "missingValues": 0
+      }
+    },
+    {
+      "report": "ts_ip_1m",
+      "ok": true,
+      "rows": 1440,
+      "seconds": 0.22940000057220458,
+      "diagnostics": {
+        "duplicatesSkipped": 0,
+        "frameCount": 1,
+        "missingValues": 0
+      }
+    },
+    {
+      "report": "ts_ip_5m",
+      "ok": true,
+      "rows": 288,
+      "seconds": 0.4445,
+      "diagnostics": {
+        "duplicatesSkipped": 0,
+        "frameCount": 1,
+        "missingValues": 0
+      }
+    },
+    {
+      "report": "ts_ipua_1m",
+      "ok": true,
+      "rows": 1440,
+      "seconds": 0.21710000038146973,
+      "diagnostics": {
+        "duplicatesSkipped": 0,
+        "frameCount": 1,
+        "missingValues": 0
+      }
+    },
+    {
+      "report": "ts_ipua_5m",
+      "ok": true,
+      "rows": 288,
+      "seconds": 0.42670000076293946,
+      "diagnostics": {
+        "duplicatesSkipped": 0,
+        "frameCount": 1,
+        "missingValues": 0
+      }
+    },
+    {
+      "report": "viewership_stats",
+      "ok": true,
+      "rows": 1,
+      "seconds": 0.20760000038146972,
+      "diagnostics": {
+        "duplicatesSkipped": 0,
+        "frameCount": 1,
+        "missingValues": 0
+      }
+    },
+    {
+      "report": "viewership_minute",
+      "ok": true,
+      "rows": 406,
+      "seconds": 0.2285,
+      "diagnostics": {
+        "duplicatesSkipped": 0,
+        "frameCount": 1,
+        "missingValues": 0
+      }
+    },
+    {
+      "report": "geo_ips",
+      "ok": true,
+      "rows": 6,
+      "seconds": 0.3499000005722046,
+      "diagnostics": {
+        "duplicatesSkipped": 0,
+        "frameCount": 1,
+        "missingValues": 0
+      }
+    },
+    {
+      "report": "platform_devices",
+      "ok": true,
+      "rows": 6,
+      "seconds": 0.21230000019073486,
+      "diagnostics": {
+        "duplicatesSkipped": 0,
+        "frameCount": 1,
+        "missingValues": 0
+      }
+    },
+    {
+      "report": "os_devices",
+      "ok": true,
+      "rows": 5,
+      "seconds": 0.1995,
+      "diagnostics": {
+        "duplicatesSkipped": 0,
+        "frameCount": 1,
+        "missingValues": 0
+      }
+    },
+    {
+      "report": "platform_ips",
+      "ok": true,
+      "rows": 6,
+      "seconds": 0.213,
+      "diagnostics": {
+        "duplicatesSkipped": 0,
+        "frameCount": 1,
+        "missingValues": 0
+      }
+    },
+    {
+      "report": "os_ips",
+      "ok": true,
+      "rows": 5,
+      "seconds": 0.20670000076293946,
+      "diagnostics": {
+        "duplicatesSkipped": 0,
+        "frameCount": 1,
+        "missingValues": 0
+      }
+    }
+  ],
+  "querySeconds": 7.6065,
+  "filterChecks": [
+    {
+      "name": "AND equals",
+      "filters": [
+        "country|=|AU",
+        "state|=|Victoria"
+      ],
+      "ok": true,
+      "rows": 1,
+      "seconds": 1.6075999994277954
+    },
+    {
+      "name": "AND not equals",
+      "filters": [
+        "country|=|AU",
+        "state|!=|Victoria"
+      ],
+      "ok": true,
+      "rows": 5,
+      "seconds": 1.6451999998092652
+    },
+    {
+      "name": "Multi-value OR",
+      "filters": [
+        "country|=__gfp__|AU|NZ"
+      ],
+      "ok": true,
+      "rows": 6,
+      "seconds": 1.8405
+    },
+    {
+      "name": "Multi-value OR with both countries populated",
+      "filters": [
+        "country|=__gfp__|AU|IN"
+      ],
+      "ok": true,
+      "rows": 42,
+      "countries": [
+        "AU",
+        "IN"
+      ],
+      "seconds": 1.1683000001907349
+    }
+  ],
+  "preserved": {
+    "config": true,
+    "savedReportSummaries": true,
+    "scheduleEnabled": false
+  },
+  "capture": {
+    "schema": "smart-export-validation-snapshot/v1",
+    "mode": "live",
+    "capturedAt": "2026-12-23T06:37:09.904Z",
+    "source": {
+      "url": "https://grafana-apj.trafficpeak.live/d/db7ce6f6-d689-4976-89e5-ddf0b5401f97/6ea3fc9?orgId=743&from=2026-12-22T00%3A00%3A00%2B05%3A30&to=2026-12-23T00%3A00%3A00%2B05%3A30&timezone=Asia%2FKolkata&var-filter=country%7C%3D%7CAU",
+      "datasetKey": "https://grafana-apj.trafficpeak.live|db7ce6f6-d689-4976-89e5-ddf0b5401f97|org=743|filters=%5B%7B%22key%22%3A%22country%22%2C%22operator%22%3A%22%3D%22%2C%22value%22%3A%22AU%22%7D%5D",
+      "filters": [
+        {
+          "key": "country",
+          "operator": "=",
+          "value": "AU"
+        }
+      ],
+      "orgId": "743",
+      "timezone": "Asia/Kolkata"
+    },
+    "from": "2026-12-22",
+    "to": "2026-12-22",
+    "queries": {
+      "geo": "SELECT\n toDate(toTimeZone(reqTimeSec, 'Asia/Kolkata')) AS report_date,\n decodeURLComponent(country) AS country,\n decodeURLComponent(state) AS state,\n decodeURLComponent(city) AS city,\n round(count() * 6.0 / 60.0, 2) AS playtime_minutes\nFROM Veto_Streamin.logs\nWHERE reqTimeSec >= toDateTime(1797877800, 'UTC')\n AND reqTimeSec < toDateTime(1797964200, 'UTC')\n AND $__adHocFilter()\n AND reqPath LIKE '%.ts'\n AND statusCode IN (200, 206)\n AND state != ''\n AND extract(reqPath, '[-_](\\\\d+)\\\\.ts$') != ''\nGROUP BY report_date, country, state, city\nORDER BY report_date ASC, playtime_minutes DESC\nSETTINGS hdx_query_max_execution_time=60"
+    },
+    "diagnostics": {
+      "duplicatesSkipped": 0,
+      "frameCount": 1,
+      "missingValues": 0
+    },
+    "datasets": {
+      "geo": [
+        {
+          "date": "2026-12-22",
+          "country": "AU",
+          "state": "Victoria",
+          "city": "MELBOURNE",
+          "playtime_minutes": 278.3
+        },
+        {
+          "date": "2026-12-22",
+          "country": "AU",
+          "state": "New South Wales",
+          "city": "SYDNEY",
+          "playtime_minutes": 161.6
+        },
+        {
+          "date": "2026-12-22",
+          "country": "AU",
+          "state": "South Australia",
+          "city": "ADELAIDE",
+          "playtime_minutes": 61.5
+        },
+        {
+          "date": "2026-12-22",
+          "country": "AU",
+          "state": "Western Australia",
+          "city": "PERTH",
+          "playtime_minutes": 20.3
+        },
+        {
+          "date": "2026-12-22",
+          "country": "AU",
+          "state": "New South Wales",
+          "city": "",
+          "playtime_minutes": 12
+        },
+        {
+          "date": "2026-12-22",
+          "country": "AU",
+          "state": "Queensland",
+          "city": "BRISBANE",
+          "playtime_minutes": 8.2
+        }
+      ]
+    }
+  },
+  "original": {
+    "panel": {
+      "id": 20,
+      "rawSql": "\n  SELECT \n    decodeURLComponent(country) as country,\n    decodeURLComponent(state) as state,\n   decodeURLComponent(city) as city,\n  count() * 6 / 60.0 as playtime_hours\nFROM ${table}\nWHERE $__timeFilter(reqTimeSec)\n  AND reqPath LIKE '%.ts'\n  AND statusCode IN (200, 206)\n  AND state!= ''\n  AND extract(reqPath, '[-_](\\\\d+)\\\\.ts$') != ''\n  AND $__adHocFilter()\nGROUP BY  state,country,city\nORDER BY playtime_hours DESC\n  SETTINGS hdx_query_max_execution_time=60, hdx_query_admin_comment='db=${__dashboard}; dp=Playtime by Geography; du=${__user.login}'",
+      "title": "Playtime by GEO"
+    },
+    "payload": {
+      "results": {
+        "A": {
+          "frames": [
+            {
+              "data": {
+                "values": [
+                  [
+                    "AU",
+                    "AU",
+                    "AU",
+                    "AU",
+                    "AU",
+                    "AU"
+                  ],
+                  [
+                    "Victoria",
+                    "New South Wales",
+                    "South Australia",
+                    "Western Australia",
+                    "New South Wales",
+                    "Queensland"
+                  ],
+                  [
+                    "MELBOURNE",
+                    "SYDNEY",
+                    "ADELAIDE",
+                    "PERTH",
+                    null,
+                    "BRISBANE"
+                  ],
+                  [
+                    278.3,
+                    161.6,
+                    61.5,
+                    20.3,
+                    12,
+                    8.2
+                  ]
+                ]
+              },
+              "schema": {
+                "fields": [
+                  {
+                    "name": "country",
+                    "type": "string",
+                    "typeInfo": {
+                      "frame": "string",
+                      "nullable": true
+                    }
+                  },
+                  {
+                    "name": "state",
+                    "type": "string",
+                    "typeInfo": {
+                      "frame": "string",
+                      "nullable": true
+                    }
+                  },
+                  {
+                    "name": "city",
+                    "type": "string",
+                    "typeInfo": {
+                      "frame": "string",
+                      "nullable": true
+                    }
+                  },
+                  {
+                    "name": "playtime_hours",
+                    "type": "number",
+                    "typeInfo": {
+                      "frame": "float64"
+                    }
+                  }
+                ],
+                "meta": {
+                  "executedQueryString": "\n  SELECT \n    decodeURLComponent(country) as country,\n    decodeURLComponent(state) as state,\n   decodeURLComponent(city) as city,\n  count() * 6 / 60.0 as playtime_hours\nFROM Veto_Streamin.logs\nWHERE reqTimeSec >= toDateTime(1797877800, 'UTC') AND reqTimeSec < toDateTime(1797964200, 'UTC')\n  AND reqPath LIKE '%.ts'\n  AND statusCode IN (200, 206)\n  AND state!= ''\n  AND extract(reqPath, '[-_](\\\\d+)\\\\.ts$') != ''\n  AND country = 'AU'\nGROUP BY  state,country,city\nORDER BY playtime_hours DESC\n  SETTINGS hdx_query_max_execution_time=60, hdx_query_admin_comment='db=Smart Export audit; dp=Playtime by Geography; du=audit'",
+                  "preferredVisualisationType": "table",
+                  "typeVersion": [
+                    0,
+                    0
+                  ]
+                },
+                "name": "A",
+                "refId": "A"
+              }
+            }
+          ],
+          "status": 200
+        }
+      }
+    },
+    "seconds": 0.4491999998092651
+  }
+}

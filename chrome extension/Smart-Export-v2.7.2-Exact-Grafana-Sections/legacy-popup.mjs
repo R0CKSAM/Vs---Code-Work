@@ -51,7 +51,7 @@ async function exportFile(type){
   }else{
    const types=report==='executive'?REPORT_ORDER:[report];
    const allDates=types.flatMap(id=>(datasets[id]||[]).map(row=>row.date)).sort();
-   const workbook=buildReportWorkbook(datasets,{report,from:allDates[0],to:allDates.at(-1)});
+   const workbook=buildReportWorkbook(datasets,{report,from:allDates[0],to:allDates.at(-1),dashboardUrl:spec.url});
    download(workbook,`Smart-Export-${report}-${period}.xlsx`);
   }
   msg(`Exported ${REPORTS[report].title} as ${type.toUpperCase()}.`,'success');

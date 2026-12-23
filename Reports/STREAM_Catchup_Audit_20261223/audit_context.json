@@ -1,0 +1,14 @@
+{
+  "process_started_epoch": 1798006414.766674,
+  "dashboard_ready_epoch": 1798006496.087,
+  "auto_start": "Configured per-user Startup shortcut; starts after Windows sign-in.",
+  "previous_observed_scan_ist": "2026-12-21T20:02:53+05:30",
+  "discovery_utc_days": [
+    "2026-12-22",
+    "2026-12-23"
+  ],
+  "coverage_caveat": "Today-only discovery lists whole UTC-day folders intersecting today IST. A backlog clear does not prove every missed offline date was backfilled. No extra backfill is started during this audit.",
+  "audit_window_handle": 460196,
+  "audit_window_title": "STREAM Catch-up Audit 23 Dec",
+  "sampling_dependency": "Separate audit window, same signed-in browser session; no DevTools dependency."
+}

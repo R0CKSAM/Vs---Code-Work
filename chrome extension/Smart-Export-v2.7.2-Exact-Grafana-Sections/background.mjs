@@ -39,6 +39,7 @@ async function fetchDailyViaGrafana(tabId, spec, sql, fromMs, toMs){
         if(location.origin!=='https://grafana-apj.trafficpeak.live')throw new Error('Incorrect Grafana origin.');
         if(!location.pathname.startsWith(`/d/${params.uid}/`))throw new Error('Grafana tab is not on the saved dashboard.');
         const checkSource=()=>{
+          if(location.origin!=='https://grafana-apj.trafficpeak.live'||!location.pathname.startsWith(`/d/${params.uid}/`))throw new Error('Grafana navigated away from the selected dashboard.');
           const live=new URL(location.href||location.origin+location.pathname);
           const filters=[...new Set(live.searchParams.getAll('var-filter').filter(v=>v.trim()))].sort();
           if((live.searchParams.get('orgId')||'743')!==params.orgId||JSON.stringify(filters)!==JSON.stringify(params.filterParams||[])||[...live.searchParams].some(([k,v])=>k.startsWith('var-')&&!['var-filter','var-hdx_query_errors'].includes(k)&&v.trim()))throw new Error('Grafana filters changed while fetching. Click Get data again to use the current selection.');
@@ -69,6 +70,7 @@ async function fetchDailyViaGrafana(tabId, spec, sql, fromMs, toMs){
         const reply=await response.text();
         let data;try{data=JSON.parse(reply);}catch{throw new Error('Grafana query did not return JSON. Your session may have expired.');}
         if(!response.ok)throw new Error(`Grafana query failed HTTP ${response.status}: ${data?.message||data?.error||'access/query denied'}`);
+        checkSource();
         // Return data frame only, never session details, personal data, headers or tokens.
         return {ok:true,data,ds,sourcePanelId:panel.id};
       }catch(e){return {ok:false,error:String(e?.message||e).slice(0,700)};}
@@ -112,13 +114,17 @@ async function fetchV2ViaGrafana(tabId,spec,report,sql,fromMs,toMs){
   }],func:async p=>{
     try{
       if(location.origin!=='https://grafana-apj.trafficpeak.live'||!location.pathname.startsWith(`/d/${p.uid}/`))throw new Error('Grafana navigated away from the selected dashboard.');
-      const live=new URL(location.href||location.origin+location.pathname);
-      const filters=[...new Set(live.searchParams.getAll('var-filter').filter(v=>v.trim()))].sort();
-      if((live.searchParams.get('orgId')||'743')!==p.orgId||JSON.stringify(filters)!==JSON.stringify(p.filterParams||[])||[...live.searchParams].some(([k,v])=>k.startsWith('var-')&&!['var-filter','var-hdx_query_errors'].includes(k)&&v.trim()))throw new Error('Grafana filters changed while fetching. Click Get data again to use the current selection.');
+      const checkSource=()=>{
+        if(location.origin!=='https://grafana-apj.trafficpeak.live'||!location.pathname.startsWith(`/d/${p.uid}/`))throw new Error('Grafana navigated away from the selected dashboard.');
+        const live=new URL(location.href||location.origin+location.pathname);
+        const filters=[...new Set(live.searchParams.getAll('var-filter').filter(v=>v.trim()))].sort();
+        if((live.searchParams.get('orgId')||'743')!==p.orgId||JSON.stringify(filters)!==JSON.stringify(p.filterParams||[])||[...live.searchParams].some(([k,v])=>k.startsWith('var-')&&!['var-filter','var-hdx_query_errors'].includes(k)&&v.trim()))throw new Error('Grafana filters changed while fetching. Click Get data again to use the current selection.');
+      };checkSource();
       const body={queries:[{datasource:{type:'hydrolix-hydrolix-datasource',uid:p.ds},refId:'A',format:1,rawSql:p.sql,filters:p.filters||[],intervalMs:60000,maxDataPoints:100000}],from:String(p.fromMs),to:String(p.toMs)};
       const response=await fetch('/api/ds/query',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json','X-Grafana-Org-Id':String(p.orgId)},body:JSON.stringify(body),signal:AbortSignal.timeout(90000)});
       let data;try{data=await response.json();}catch{throw new Error('Grafana returned non-JSON data. Check sign-in and try a smaller date range.');}
       if(!response.ok)throw new Error(`Grafana query HTTP ${response.status}: ${data?.message||data?.error||'request failed'}`);
+      checkSource();
       return {ok:true,data};
     }catch(e){return {ok:false,error:e?.name==='TimeoutError'?'Grafana query timed out after 90 seconds. Choose fewer panels or a shorter date range.':String(e?.message||e).slice(0,550)};}
   }});

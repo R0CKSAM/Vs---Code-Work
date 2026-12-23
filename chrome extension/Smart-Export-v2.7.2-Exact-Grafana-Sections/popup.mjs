@@ -341,7 +341,7 @@ async function exportNow(format){if(isBusy())return false;exporting=true;updateB
    download(new Blob([buildCsvZip(entries)],{type:'application/zip'}),`${base}-Individual-CSV-Parameters.zip`);
   }
  }else{
-  const wb=buildPickedWorkbook(selected,{selection:choice,from:dateList[0],to:dateList.at(-1),filter:filterConfig(),perMetricSheets:true,skipped,missingCells});
+  const wb=buildPickedWorkbook(selected,{selection:choice,from:dateList[0],to:dateList.at(-1),requestedFrom:from,requestedTo:to,dashboardUrl:spec.url,filter:filterConfig(),perMetricSheets:true,skipped,missingCells});
   download(wb,`${base}.xlsx`);
  }
  const notes=[];

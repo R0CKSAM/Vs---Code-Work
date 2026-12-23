@@ -3,6 +3,7 @@
 import {REPORT_ORDER,ALL_REPORT_ORDER,REPORT_COLUMNS,EXCEL_SHEETS,DEFINITIONS} from './reports.mjs';
 import {normalizeSelection,selectedColumns,FIELD_LABELS} from './metric-catalog.mjs';
 import {exportCellValue} from './picked-export.mjs';
+import {parseDashboardUrl} from './core.mjs';
 const TE=new TextEncoder();
 const esc=x=>String(x??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'');
 const colName=n=>{let x=n+1,out='';while(x){out=String.fromCharCode(65+(x-1)%26)+out;x=Math.floor((x-1)/26);}return out;};
@@ -62,12 +63,14 @@ function standardSheet(id,rows){
  return {name:EXCEL_SHEETS[id],xml:buildSheet(columns,data)};
 }
 function definitionsSheet(meta){
+ const source=meta.dashboardUrl?parseDashboardUrl(meta.dashboardUrl):null;
  const info=[
   ['Workbook generated (UTC)',new Date().toISOString()],
   ['Grafana dataset','Veto_Streamin.logs'],
   ['Timezone','Asia/Kolkata'],
   ['Export type',meta.report==='executive'?'Executive Workbook':meta.report],
   ['Date range',`${meta.from||'Stored history'} to ${meta.to||'Stored history'}`],
+  ...(meta.requestedFrom&&meta.requestedTo?[['Requested date range',`${meta.requestedFrom} to ${meta.requestedTo}`]]:[]),
   ['Date grouping','Daily for KPIs/channel/GEO/devices/content; hourly IST for traffic'],
   ['Export method','Grafana Hydrolix datasource query via signed-in browser tab'],
   ['Missing values','Blank cells mean the value was not available. Available values, including zero, are retained.'],
@@ -75,7 +78,12 @@ function definitionsSheet(meta){
   ...(meta.missingCells ? [['Missing selected values (before splitting sheets)',meta.missingCells]] : []),
   ...(meta.selection ? Object.entries(normalizeSelection(meta.selection)).map(([id,fields])=>[EXCEL_SHEETS[id]+' selected metrics',fields.map(f=>FIELD_LABELS[f]||f).join(', ')]) : []),
   ...(meta.filter?.text ? [['Export-only dimension filter',String(meta.filter.field)+': '+String(meta.filter.text).slice(0,120)]] : []),
-  ['Filter handling','Ad hoc Grafana filters are not supported in this release'],
+  ['Filter handling','Supported Grafana dashboard filters are applied by the datasource before aggregation. Downloads use the saved dataset for the selected source.'],
+  ...(source?[
+   ['Grafana dashboard',`${source.origin}/d/${source.uid}`],
+   ['Grafana organization',source.orgId],
+   ['Grafana dashboard filters',source.filters.length?JSON.stringify(source.filters):'None (unfiltered dataset)']
+  ]:[['Grafana dashboard filters','Source-filter metadata was not supplied by the caller.']]),
   ...DEFINITIONS
  ];
  return {name:'Definitions',xml:buildSheet([{title:'Metric / item',width:31},{title:'Definition / caveat',width:83}],info)};

@@ -1,0 +1,13 @@
+{
+  "status": "PASS",
+  "version": "2.7.5",
+  "live_query_templates": 23,
+  "source_checks": 23,
+  "live_filter_checks": 4,
+  "geo_rows": 6,
+  "geo_minutes": 541.9,
+  "workbook_headers": "bold black",
+  "saved_config_and_reports_preserved": true,
+  "workbook": "D:\\Vs - Code Work\\Reports\\Smart_Export_Audit_20261223\\Live_Grafana_GEO_AU_2026-12-22.xlsx",
+  "csv": "D:\\Vs - Code Work\\Reports\\Smart_Export_Audit_20261223\\Live_Grafana_GEO_AU_2026-12-22.csv"
+}
