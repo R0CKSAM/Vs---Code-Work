@@ -200,3 +200,12 @@ ETL/asrun_demo/backups/
 ETL/SportTodo/sports_batch_process.json
 ETL/SportTodo/sports_store/*
 !ETL/SportTodo/sports_store/README.txt
+
+# Local binaries and archives above the GitHub file limit.
+/Lumen-Linux.zip
+/Smarth/VIDEO/packages/imageio_ffmpeg/binaries/ffmpeg-win-x86_64-v9.0.2.exe
+/Smarth/VSCodeUserSetup-x64-1.127.0.exe
+/Smarth/gfpgan/weights/detection_Resnet50_Final.pth
+/Smarth/run_upscaler.zip
+/Smarth/upscaled.zip
+/Smarth/weights/GFPGANv1.3.pth
