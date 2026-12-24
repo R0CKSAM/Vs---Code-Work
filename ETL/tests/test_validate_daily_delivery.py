@@ -195,7 +195,7 @@ class DailyDeliveryValidationTests(unittest.TestCase):
                     "log_date": f"2026-08-0{day}",
                     "source": "stream",
                     "channel_name": "India TV",
-                    "raw_ts_chunks": 10000,
+                    "raw_ts_chunks": 20000 if day == 4 else 10000,
                 }
                 for day in range(4, 9)
             ]
@@ -215,11 +215,12 @@ class DailyDeliveryValidationTests(unittest.TestCase):
                 baseline_days=28,
                 threshold_pct=5,
                 min_baseline_days=3,
-                min_median_rows=1000,
+                min_mean_rows=1000,
             )
             self.assertFalse(warnings)
             self.assertEqual(len(anomalies), 1)
             self.assertEqual(anomalies[0]["channel"], "India TV")
+            self.assertEqual(anomalies[0]["mean_raw_ts_chunks"], 12000)
 
     def test_ended_davis_event_is_scoped_to_stream_and_effective_date(self) -> None:
         with tempfile.TemporaryDirectory(dir=TEST_TEMP_ROOT) as temp:
@@ -237,7 +238,7 @@ class DailyDeliveryValidationTests(unittest.TestCase):
                 flags = []
                 anomalies, _ = validator.channel_anomalies(
                     profile, target, ['stream', 'fast'], baseline_days=28,
-                    threshold_pct=5, min_baseline_days=3, min_median_rows=1000,
+                    threshold_pct=5, min_baseline_days=3, min_mean_rows=1000,
                     expected_inactive=flags)
                 self.assertEqual({r['source'] for r in anomalies},
                                  {'fast', 'stream'} if target.day == 3 else {'fast'})
@@ -257,7 +258,7 @@ class DailyDeliveryValidationTests(unittest.TestCase):
             flags = []
             anomalies, warnings = validator.channel_anomalies(
                 profile, date(2026, 8, 10), ['stream'], baseline_days=28,
-                threshold_pct=5, min_baseline_days=3, min_median_rows=1000,
+                threshold_pct=5, min_baseline_days=3, min_mean_rows=1000,
                 expected_inactive=flags)
             self.assertFalse(warnings)
             self.assertEqual([item['channel'] for item in anomalies], ['India TV'])
@@ -300,7 +301,7 @@ class DailyDeliveryValidationTests(unittest.TestCase):
                 baseline_days=28,
                 threshold_pct=5,
                 min_baseline_days=3,
-                min_median_rows=1000,
+                min_mean_rows=1000,
                 expected_inactive=expected_inactive,
             )
 

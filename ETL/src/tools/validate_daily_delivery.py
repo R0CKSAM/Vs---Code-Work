@@ -18,7 +18,6 @@ import sys
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
-from statistics import median
 from typing import Any, Iterable
 from zoneinfo import ZoneInfo
 
@@ -433,7 +432,7 @@ def channel_anomalies(
     baseline_days: int,
     threshold_pct: float,
     min_baseline_days: int,
-    min_median_rows: int,
+    min_mean_rows: int,
     min_active_ratio: float = 0.7,
     event_driven_channels: Iterable[str] = DEFAULT_EVENT_DRIVEN_CHANNELS,
     expected_inactive: list[dict[str, Any]] | None = None,
@@ -478,8 +477,8 @@ def channel_anomalies(
         active_ratio = (len(nonzero) / available_days) if available_days else 0.0
         if active_ratio < min_active_ratio:
             continue
-        normal = float(median(nonzero.tolist()))
-        if normal < min_median_rows:
+        normal = float(nonzero.mean())
+        if normal < min_mean_rows:
             continue
         pct = (target_rows / normal * 100) if normal else 0.0
         if pct <= threshold_pct:
@@ -497,7 +496,7 @@ def channel_anomalies(
                         "channel": channel,
                         "date": target.isoformat(),
                         "target_raw_ts_chunks": int(target_rows),
-                        "median_raw_ts_chunks": int(normal),
+                        "mean_raw_ts_chunks": round(normal, 2),
                         "baseline_nonzero_days": int(len(nonzero)),
                         "baseline_available_days": available_days,
                         "baseline_active_ratio": round(active_ratio, 4),
@@ -510,7 +509,7 @@ def channel_anomalies(
                 "channel": channel,
                 "date": target.isoformat(),
                 "target_raw_ts_chunks": int(target_rows),
-                "median_raw_ts_chunks": int(normal),
+                "mean_raw_ts_chunks": round(normal, 2),
                 "baseline_nonzero_days": int(len(nonzero)),
                 "baseline_available_days": available_days,
                 "baseline_active_ratio": round(active_ratio, 4),
@@ -604,7 +603,7 @@ def main() -> None:
     parser.add_argument("--baseline-days", type=int, default=28)
     parser.add_argument("--channel-threshold-pct", type=float, default=5.0)
     parser.add_argument("--channel-min-baseline-days", type=int, default=3)
-    parser.add_argument("--channel-min-median-rows", type=int, default=1000)
+    parser.add_argument("--channel-min-mean-rows", "--channel-min-median-rows", type=int, default=1000)
     parser.add_argument(
         "--channel-min-active-ratio",
         type=float,
@@ -671,7 +670,7 @@ def main() -> None:
             args.baseline_days,
             args.channel_threshold_pct,
             args.channel_min_baseline_days,
-            args.channel_min_median_rows,
+            args.channel_min_mean_rows,
             args.channel_min_active_ratio,
             args.event_driven_channel,
             expected_inactive_channels,
