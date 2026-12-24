@@ -276,7 +276,9 @@
     filterControls.hidden=true;
     filters.setAttribute("aria-expanded","false");
     const params=active.toString();
-    const cached=data && key===params && dateCoverageKey!==undefined && revision===data.revision && availableDateMonths!==undefined?data:null;
+    const overview=view==="overview";
+    const needsImpact=overview && data?.focus==="India TV" && !data.impact?.category;
+    const cached=data && !needsImpact && key===params && dateCoverageKey!==undefined && revision===data.revision && availableDateMonths!==undefined?data:null;
     const fourthTab=view==="v4"?v4Tab:null;
     const needsZones=view==="zones"||fourthTab==="zones";
     const needsMonthly=fourthTab==="months";
@@ -292,7 +294,7 @@
     cards.replaceChildren();
     other.replaceChildren();
     try {
-      const response=cached||await get("/api/briefing?"+params,current.signal);
+      const response=cached||await get("/api/briefing?"+(overview?"impact=1&":"")+params,current.signal);
       if(current!==reportRequest) return;
       if(peerPeriods && response.channels?.length){
         const year=Math.max(...Object.keys(response.periods).map(Number));
@@ -1215,48 +1217,54 @@
         yearlyDetails();
       }
       if(page==="overview"&&focus==="India TV"){
-        const insights=panel("India TV · Advertiser impact",12,"buyer-impact");
-        const header=make("div","","fct-title");
-        header.append(insights.firstElementChild);
-        link(header,"Active advertisers","activity","Active");
-        const grid=make("div","","impact-grid");
-        insights.append(header,periodKey(),grid);
-        const leaders=[],gains=[],addedGains=[],losses=[],limit=5;
-        function keepTop(items,name,seconds){
-          if(items.length===limit&&Math.abs(seconds)<Math.abs(items[limit-1].seconds))return;
-          items.push({name,seconds});
-          items.sort((a,b)=>Math.abs(b.seconds)-Math.abs(a.seconds)||a.name.localeCompare(b.name,"en"));
-          if(items.length>limit)items.pop();
+        function impactSection(title,plural,rows){
+          const kind=title.toLowerCase();
+          const insights=panel("India TV · "+title+" impact",12,"buyer-impact "+kind+"-impact");
+          const header=make("div","","fct-title");
+          header.append(insights.firstElementChild);
+          if(kind==="advertiser")link(header,"Active advertisers","activity","Active");
+          const grid=make("div","","impact-grid");
+          insights.append(header,periodKey(),grid);
+          const leaders=[],gains=[],addedGains=[],losses=[],limit=5;
+          function keepTop(items,name,seconds){
+            if(items.length===limit&&Math.abs(seconds)<Math.abs(items[limit-1].seconds))return;
+            items.push({name,seconds});
+            items.sort((a,b)=>Math.abs(b.seconds)-Math.abs(a.seconds)||a.name.localeCompare(b.name,"en"));
+            if(items.length>limit)items.pop();
+          }
+          for(const [name,current,prior] of rows){
+            if(current>0)keepTop(leaders,name,current);
+            if(!ok)continue;
+            const change=(current??0)-(prior??0);
+            if(current>0 && !(prior>0))keepTop(addedGains,name,current);
+            if(change)keepTop(change>0?gains:losses,name,change);
+          }
+          function impact(title,items,tone){
+            const box=make("div","",tone);
+            const sum=items.reduce((s,r)=>s+r.seconds,0);
+            const format=n=>(tone==="up"?"+":"")+num(n);
+            box.append(make("b",items.length?"Top "+items.length+" · "+title:title));
+            if(items.length){
+              box.append(make("strong",format(sum)+" sec"),make("small",tone==="top"&&cur>0?
+                pct(sum/cur)+" of India TV FCT":tone==="top"?"Current FCT":items===addedGains?"No FCT on India TV in the prior period":"YoY change for listed "+plural));
+              for(const {name,seconds} of items){
+                const row=make("div");
+                row.append(make("span",name),make("b",format(seconds)));
+                box.append(row);
+              }
+            }else box.append(make("small","No matching "+plural));
+            grid.append(box);
+          }
+          impact("Current FCT",leaders,"top");
+          if(ok){
+            impact("FCT gains",gains,"up");
+            impact("New "+kind+" gains",addedGains,"up");
+            impact("FCT declines",losses,"down");
+          }
         }
-        for(const [name,current,prior] of clients){
-          if(current>0)keepTop(leaders,name,current);
-          if(!ok)continue;
-          const change=(current??0)-(prior??0);
-          if(current>0 && !(prior>0))keepTop(addedGains,name,current);
-          if(change)keepTop(change>0?gains:losses,name,change);
-        }
-        function impact(title,items,tone){
-          const box=make("div","",tone);
-          const sum=items.reduce((s,r)=>s+r.seconds,0);
-          const format=n=>(tone==="up"?"+":"")+num(n);
-          box.append(make("b",items.length?"Top "+items.length+" · "+title:title));
-          if(items.length){
-            box.append(make("strong",format(sum)+" sec"),make("small",tone==="top"&&cur>0?
-              pct(sum/cur)+" of India TV FCT":tone==="top"?"Current FCT":items===addedGains?"No FCT on India TV in the prior period":"YoY change for listed advertisers"));
-            for(const {name,seconds} of items){
-              const row=make("div");
-              row.append(make("span",name),make("b",format(seconds)));
-              box.append(row);
-            }
-          }else box.append(make("small","No matching advertisers"));
-          grid.append(box);
-        }
-        impact("Current FCT",leaders,"top");
-        if(ok){
-          impact("FCT gains",gains,"up");
-          impact("New advertiser gains",addedGains,"up");
-          impact("FCT declines",losses,"down");
-        }
+        if(data.impact?.category)impactSection("Category","categories",data.impact.category);
+        impactSection("Advertiser","advertisers",clients);
+        if(data.impact?.brand)impactSection("Brand","brands",data.impact.brand);
       }
     }
     if(page==="overview")yearlyChannels();

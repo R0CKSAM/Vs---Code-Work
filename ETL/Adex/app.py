@@ -88,6 +88,12 @@ def bootstrap_admin(database, seed):
         db.execute("INSERT INTO users VALUES (?, ?, 'admin')", tuple(row))
 
 
+empty_labels = "('', '-', 'na', 'n.a', 'n.a.', 'n/a', '#n/a', 'unknown', 'null')"
+
+def known(field):
+    return f"CASE WHEN lower(trim(coalesce({field}, ''))) NOT IN {empty_labels} THEN trim({field}) END"
+
+
 def filter_scope(params, skip=None):
     conditions, values = [], []
     for name in DIMENSIONS:
@@ -387,13 +393,15 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
             where += (" AND " if where else " WHERE ") + "nullif(trim(channel), '') IS NOT NULL"
             chosen = request.args.getlist("channel")
             focus = DEFAULT_CHANNEL if not chosen or DEFAULT_CHANNEL in chosen else chosen[0]
+            include_impact = focus == DEFAULT_CHANNEL and request.args.get("impact") == "1"
+            impact_fields = ", category, brand" if include_impact else ""
             # Keep the two periods separate even when the same buyer uses several zones.
             db.execute(f"""
                 CREATE TEMP TABLE facts AS
                 WITH windows AS (SELECT unnest(?::DATE[]) AS month_key, unnest(?::INT[]) AS yr)
                 SELECT yr, month_key, trim(channel) AS station,
                        coalesce({ZONE_SQL}, 'Unassigned') AS area,
-                       {CLIENT_SQL} AS buyer, trim(advertiser) AS label, airtime AS sec
+                       {CLIENT_SQL} AS buyer, trim(advertiser) AS label, airtime AS sec{impact_fields}
                 FROM read_parquet(?) JOIN windows ON report_month=month_key {where}
             """, [current+prior, [year]*len(current)+[year-1]*len(prior), str(snapshot), *args])
             channels = db.execute("""
@@ -435,10 +443,20 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
                 ORDER BY 4 DESC NULLS LAST, 2 DESC NULLS LAST, 1
             """,
                 [year, focus, year - 1, focus, year, focus]).fetchall()
+            impact = {}
+            if include_impact and focus == DEFAULT_CHANNEL:
+                for field in ("category", "brand"):
+                    impact[field] = db.execute(f"""
+                        WITH named AS (
+                            SELECT {known(field)} AS item, yr, sec FROM facts WHERE station=?
+                        )
+                        SELECT min(item), sum(sec) FILTER(WHERE yr=?), sum(sec) FILTER(WHERE yr=?)
+                        FROM named WHERE item IS NOT NULL GROUP BY lower(item)
+                    """, [focus, year, year - 1]).fetchall()
         return compressed_json(periods=periods, focus=focus, channels=channels, zones=zones,
                                comparable=focus in complete, coveredChannels=complete,
                                currentCovered=focus_dates.issuperset(current), monthly=monthly,
-                               clients=clients, revision=version)
+                               clients=clients, impact=impact, revision=version)
 
     @app.get("/api/report")
     @auth.require_login
@@ -1057,11 +1075,6 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
         brand_where, brand_args = filter_scope(MultiDict(("brand", value) for value in brand_values))
         brand_condition = brand_where.removeprefix(" WHERE ") or "TRUE"
         path = str(snapshot)
-        empty_labels = "('', '-', 'na', 'n.a', 'n.a.', 'n/a', '#n/a', 'unknown', 'null')"
-
-        def known(field):
-            return f"CASE WHEN lower(trim(coalesce({field}, ''))) NOT IN {empty_labels} THEN trim({field}) END"
-
         dimensions = {
             "category_name": f"coalesce({known('category')}, 'Unassigned')", "zone": ZONE_SQL,
             "master": f"coalesce({known(DIMENSION_SQL['master_agency'])}, 'Unassigned')",

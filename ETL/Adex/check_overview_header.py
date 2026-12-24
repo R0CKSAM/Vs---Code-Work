@@ -42,19 +42,20 @@ with tempfile.TemporaryDirectory() as d,sync_playwright() as pw:
   assert p.locator('.ym').count()==1
   assert p.locator('.monthly-heat').count()==1
   assert bar.bounding_box()['y'] < p.locator('.monthly-heat').bounding_box()['y'] < p.locator('.ym').bounding_box()['y']
-  assert p.locator('.year-summary + .buyer-card + .fct-waterfall + .zone-summary + .yr-gap + .buyer-impact + .ym').count()==1
+  assert p.locator('.year-summary + .buyer-card + .fct-waterfall + .zone-summary + .yr-gap + .category-impact + .advertiser-impact + .brand-impact + .ym').count()==1
   for selector in ['.year-summary','.zone-summary','.yr-gap']:
    card=p.locator(selector)
    assert card.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
    if w in [1440,390]:card.screenshot(path=f'instance/swap-{w}-{selector[1:]}.png')
   assert '18,21,534' in p.locator('.gap-hero').inner_text()
   assert '16,16,700' in p.locator('.gap-note').inner_text()
-  impact=p.locator('.buyer-impact')
-  boxes=impact.locator('.impact-grid>div')
-  assert boxes.count()==4 and 'New advertiser gains' in boxes.nth(2).inner_text()
-  assert all(box.locator(':scope > div').count()==5 for box in boxes.all())
-  assert impact.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
-  if w in [1440,390]:impact.screenshot(path=f'instance/impact-{w}.png')
+  for kind in ['category','advertiser','brand']:
+   impact=p.locator('.'+kind+'-impact')
+   boxes=impact.locator('.impact-grid>div')
+   assert boxes.count()==4 and f'New {kind} gains' in boxes.nth(2).inner_text()
+   assert all(box.locator(':scope > div').count()==5 for box in boxes.all())
+   assert impact.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+   if w in [1440,390]:impact.screenshot(path=f'instance/impact-{kind}-{w}.png')
   wf=p.locator('.fct-waterfall')
   assert wf.count()==1 and wf.locator('.wf-retained').count()==1
   values=[int(x.replace(',','').replace(chr(8722),'-')) for x in wf.locator('.wf-col b').evaluate_all("els=>els.map(e=>e.firstChild.textContent)")]

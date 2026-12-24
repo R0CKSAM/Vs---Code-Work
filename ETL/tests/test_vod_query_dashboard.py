@@ -354,7 +354,11 @@ def test_dashboard_has_searchable_multiselect_and_safe_payload() -> None:
     assert 'id="davisHeaderStatus"' in html
     assert 'id="universalExportExcel"' in html
     assert "Export selected Excel" in html
-    assert 'id="davisExportExcel"' not in html
+    assert 'id="videoPerformanceExcel"' in html
+    assert 'id="videoWithoutUnknown"' in html
+    assert 'id="videoOnlyUnknown"' in html
+    assert "Peak Concurrent CLI IPs" in html
+    assert "function videoTableSheets(videos,daily)" in html
     assert "function exportUniversalExcel()" in html
     assert "function xlsxBlob(sheets)" in html
     assert "'Video Title','Video Key','First Seen'" in html

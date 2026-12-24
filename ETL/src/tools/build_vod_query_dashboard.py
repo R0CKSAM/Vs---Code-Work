@@ -840,6 +840,7 @@ function selectedDates(){
 async function refreshData(){
   const version=++loadVersion;
   by('minuteExport').disabled=true;
+  updateVideoExports();
   const dates=selectedDates();
   const dateWord=dates.length===1?'date':'dates';
   const loaded=[];
@@ -974,14 +975,14 @@ function worksheetXml(rows){
   const columnCount=Math.max(1,...rows.map(row=>row.length));
   const lastCell=`${excelColumn(columnCount-1)}${Math.max(1,rows.length)}`;
   const columns=Array.from({length:columnCount},(_,index)=>{
-    const width=index===0?55:index===1?18:index===2?14:19;
+    const width=index===0?55:index===1?22:index===2?16:Math.min(36,Math.max(19,String(rows[0]?.[index]??"").length+3));
     return `<col min="${index+1}" max="${index+1}" width="${width}" customWidth="1"/>`;
   }).join('');
   const sheetRows=rows.map((row,rowIndex)=>{
     const cells=row.map((value,columnIndex)=>{
       const reference=`${excelColumn(columnIndex)}${rowIndex+1}`;
       const style=rowIndex===0?' s="1"':'';
-      if(typeof value==='number'&&Number.isFinite(value))return `<c r="${reference}"${style}><v>${Math.round(value)}</v></c>`;
+      if(typeof value==='number'&&Number.isFinite(value))return `<c r="${reference}"${style}><v>${value}</v></c>`;
       return `<c r="${reference}" t="inlineStr"${style}><is><t xml:space="preserve">${xmlText(value)}</t></is></c>`;
     }).join('');
     return `<row r="${rowIndex+1}">${cells}</row>`;
@@ -1060,15 +1061,37 @@ function xlsxBlob(sheets){
   return new Blob([...localParts,...centralParts,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 
+const isUnmarkedVideo=video=>normalized(video.title).replaceAll(' ','')==='unknown/unmarked';
+const videoExports=[
+  ['videoPerformanceExcel','VOD_Video_Performance',null],
+  ['videoWithoutUnknown','VOD_Without_Unknown',video=>!isUnmarkedVideo(video)],
+  ['videoOnlyUnknown','VOD_Unknown_Only',isUnmarkedVideo],
+];
+
+function updateVideoExports(videos=[]){
+  for(const [id,,include] of videoExports){
+    by(id).disabled=include?!videos.some(include):!videos.length;
+  }
+}
+
+function videoTableSheets(videos,daily){
+  const minutes=hours=>Number((hours*60).toFixed(6));
+  const headers=['Video Title','Video Key','First Seen',
+    ...daily.flatMap(({date})=>[date+' Watch Minutes',date+' Unique CLI IPs']),
+    'Total Watch Minutes','Total Unique CLI IPs','Peak Concurrent CLI IPs'];
+  const rows=videos.map(video=>[
+    video.title,String(video.code),video.first,
+    ...daily.flatMap(({date})=>{
+      const entry=video.daily.get(date);
+      return [minutes(entry?.hours||0),entry?.ips.size||0];
+    }),
+    minutes(video.hours),video.ips.size,video.peak
+  ]);
+  return {'Video Performance':[headers,...rows]};
+}
+
 async function exportUniversalExcel(){
-  const button=by('universalExportExcel');
-  const originalLabel=button.textContent;
-  button.disabled=true;
-  button.textContent='Preparing Excel...';
-  await yieldToBrowser();
-  try{
-    const {videos,daily}=performanceData();
-    if(!videos.length){setLoadStatus('No selected video data to export.');return;}
+  return exportPerformance('universalExportExcel',(videos,daily)=>{
     const dateHeaders=daily.map(day=>dateLabel(day.date).replace(' 2026',''));
     const watchRows=[
       ['Video Title','Video Key','First Seen',...dateHeaders.map(value=>`Watch Minutes - ${value}`),'Total Watch Minutes'],
@@ -1086,12 +1109,28 @@ async function exportUniversalExcel(){
         video.ips.size,
       ]),
     ];
+    return {'Watch Minutes':watchRows,'CLI IPs':cliRows};
+  },'VOD_Performance');
+}
+
+async function exportPerformance(id,buildSheets,filename,include=null){
+  const button=by(id);
+  const originalLabel=button.textContent;
+  const revision=renderVersion,load=loadVersion;
+  button.disabled=true;
+  button.textContent='Preparing Excel...';
+  await yieldToBrowser();
+  try{
+    if(revision!==renderVersion||load!==loadVersion)return;
+    const {videos:allVideos,daily}=performanceData();
+    const videos=include?allVideos.filter(include):allVideos;
+    if(!videos.length){setLoadStatus('No selected video data to export.');return;}
     const from=by('dateFrom').value||daily[0]?.date||'start';
     const to=by('dateTo').value||daily.at(-1)?.date||'end';
-    const url=URL.createObjectURL(xlsxBlob({'Watch Minutes':watchRows,'CLI IPs':cliRows}));
+    const url=URL.createObjectURL(xlsxBlob(buildSheets(videos,daily)));
     const link=document.createElement('a');
     link.href=url;
-    link.download=`VOD_Performance_${from}_to_${to}.xlsx`;
+    link.download=`${filename}_${from}_to_${to}.xlsx`;
     document.body.append(link);
     link.click();
     link.remove();
@@ -1101,7 +1140,7 @@ async function exportUniversalExcel(){
     setLoadStatus(`Excel export failed: ${error.message}`);
     console.error(error);
   }finally{
-    button.disabled=false;
+    if(id==='universalExportExcel'||(revision===renderVersion&&load===loadVersion))button.disabled=false;
     button.textContent=originalLabel;
   }
 }
@@ -1150,6 +1189,7 @@ function renderDavisCup(){
   by('davisHeaderStatus').textContent=daily.length
     ?`Video performance: ${dateLabel(daily[0].date)} to ${dateLabel(daily.at(-1).date)}`
     :'No matching video data available';
+  updateVideoExports(videos);
   by('davisTitlesHead').innerHTML=`<tr><th>Video title</th><th>Video key</th><th>First seen</th>${daily.map(day=>`<th class="num">${esc(dateLabel(day.date).replace(' 2026',''))}<br>Watch / CLI IPs</th>`).join('')}<th class="num">Total watch</th><th class="num">CLI IPs</th><th class="num">Peak concurrent</th></tr>`;
   by('davisTitles').innerHTML=rowsHtml(videos,video=>`<tr><td>${esc(video.title)}</td><td>${esc(video.code)}</td><td>${esc(dateLabel(video.first))}</td>${daily.map(day=>{const value=video.daily.get(day.date)||{hours:0,ips:new Set()};return `<td class="num daily-metric"><strong>${duration(value.hours)}</strong><span>${countFmt.format(value.ips.size)} CLI IPs</span></td>`;}).join('')}<td class="num">${duration(video.hours)}</td><td class="num">${countFmt.format(video.ips.size)}</td><td class="num">${countFmt.format(video.peak)}</td></tr>`,daily.length+6);
 }
@@ -1401,6 +1441,7 @@ function render(){
 
 function scheduleRender(delay=80){
   by('minuteExport').disabled=true;
+  updateVideoExports();
   renderVersion+=1;
   clearTimeout(renderTimer);
   renderTimer=setTimeout(render,delay);
@@ -1433,6 +1474,9 @@ by('requestSearch').addEventListener('input',()=>{clearTimeout(ledgerTimer);ledg
 by('davisPreset').addEventListener('click',selectDavisCup);
 by('davisViewToggle').addEventListener('click',()=>setDavisMode(!davisMode));
 by('universalExportExcel').addEventListener('click',exportUniversalExcel);
+for(const [id,filename,include] of videoExports){
+  by(id).addEventListener('click',()=>exportPerformance(id,videoTableSheets,filename,include));
+}
 by('minuteExport').addEventListener('click',exportMinuteConcurrency);
 by('customView').addEventListener('toggle',()=>{if(by('customView').open)renderCustom(activeRows);});
 by('customJump').addEventListener('click',()=>{
@@ -1490,9 +1534,9 @@ input{height:33px;min-width:0;border:1px solid #b8c7d8;border-radius:4px;backgro
 .picker-menu{display:none;position:absolute;z-index:30;top:calc(100% + 4px);left:0;width:max(100%,320px);max-width:calc(100vw - 24px);overflow:hidden;border:1px solid #b8c7d8;border-radius:5px;background:#fff;box-shadow:0 12px 28px rgba(15,23,42,.18)}.picker.open .picker-menu{display:block}.picker-search{display:block;width:calc(100% - 12px);margin:6px}.picker-actions{display:flex;align-items:center;gap:6px;padding:0 6px 6px;border-bottom:1px solid #edf1f4}.picker-actions button{border:1px solid #cbd5e1;border-radius:3px;background:#f8fafc;color:var(--ink);padding:4px 8px;font-size:10px;font-weight:800;cursor:pointer}.picker-actions button:hover{border-color:var(--teal);background:#e6f2f0;color:var(--teal)}.picker-result-count{margin-left:auto;color:var(--muted);font-size:10px;font-weight:700}.picker-options{max-height:260px;overflow:auto;overscroll-behavior:contain;padding:4px}.picker-option{display:flex;align-items:flex-start;gap:7px;margin:0;padding:7px 6px;border-radius:3px;color:var(--ink);font-size:11px;font-weight:600;cursor:pointer}.picker-option:hover{background:#eef6f5}.picker-option input{width:14px;height:14px;flex:0 0 auto;margin:0;padding:0}.picker-option span{overflow-wrap:anywhere}.picker-empty{padding:14px 8px;color:var(--muted);font-size:11px;text-align:center}.native-filter{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important;clip-path:inset(50%)}
 main{max-width:1440px;margin:auto;padding:16px}.kpis{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px}.kpi{min-width:0;border:1px solid var(--line);border-top:3px solid var(--teal);background:var(--surface);padding:10px}.kpi:nth-child(2){border-top-color:var(--orange)}.kpi span{display:block;color:var(--muted);font-size:9px;font-weight:800;text-transform:uppercase}.kpi strong{display:block;overflow-wrap:anywhere;margin-top:6px;font-size:22px;font-variant-numeric:tabular-nums}
 .view-bar{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-bottom:10px}.load-status{margin-right:auto;color:var(--muted);font-size:10px;font-weight:700}.load-status.busy::before{content:'';display:inline-block;width:10px;height:10px;margin-right:6px;border:2px solid #cbd5e1;border-top-color:var(--teal);border-radius:50%;vertical-align:-2px;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}.view-toggle{height:33px;border:1px solid var(--teal);border-radius:4px;background:#fff;color:var(--teal);padding:6px 12px;font-weight:800;cursor:pointer}.view-toggle:hover,.view-toggle[aria-pressed="true"],.preset-button:hover{background:var(--teal);color:#fff}.preset-button{height:33px;border:1px solid #b8c7d8;border-radius:4px;background:#fff;color:var(--ink);padding:6px 12px;font-weight:800;cursor:pointer}.davis-header-status{display:none;margin-top:7px;color:var(--ink);font-size:12px;font-weight:800}.davis-mode .date-availability{display:none}.davis-mode .davis-header-status{display:block}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}section{min-width:0;border:1px solid var(--line);background:var(--surface)}h2{margin:0;padding:10px 12px;border-bottom:1px solid var(--line);font-size:13px}.section-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:7px 10px 7px 12px}.section-heading h2{border:0;padding:0}.export-button{display:inline-flex;align-items:center;height:33px;border:1px solid #b8c7d8;border-radius:4px;background:#fff;color:var(--ink);padding:6px 12px;font-size:11px;font-weight:800;text-decoration:none;cursor:pointer}.export-button:hover,.export-button:focus{border-color:var(--teal);color:var(--teal);outline:none;box-shadow:0 0 0 2px rgba(15,118,110,.12)}.export-button:disabled{cursor:wait;opacity:.65}.wide-section{margin-top:12px}.table-wrap{max-height:335px;overflow:auto}table{width:100%;border-collapse:collapse;font-size:11px}th,td{padding:7px 9px;border-bottom:1px solid #edf1f4;text-align:left;vertical-align:top}th{position:sticky;top:0;z-index:1;background:#f8fafc;color:var(--muted);font-size:9px;text-transform:uppercase}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}.empty-cell{padding:18px;color:var(--muted);text-align:center}.event-controls{display:grid;grid-template-columns:minmax(240px,520px) 1fr;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line)}.ledger-count{color:var(--muted);font-size:10px;text-align:right}.note{margin:12px 0 0;color:var(--muted);font-size:11px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}section{min-width:0;border:1px solid var(--line);background:var(--surface)}h2{margin:0;padding:10px 12px;border-bottom:1px solid var(--line);font-size:13px}.section-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:7px 10px 7px 12px}.video-exports{display:flex;flex-wrap:wrap;gap:6px}.video-exports button{justify-content:center}@media(max-width:520px){.video-exports,.video-exports button{width:100%}}.section-heading h2{border:0;padding:0}.export-button{display:inline-flex;align-items:center;height:33px;border:1px solid #b8c7d8;border-radius:4px;background:#fff;color:var(--ink);padding:6px 12px;font-size:11px;font-weight:800;text-decoration:none;cursor:pointer}.export-button:hover,.export-button:focus{border-color:var(--teal);color:var(--teal);outline:none;box-shadow:0 0 0 2px rgba(15,118,110,.12)}.export-button:disabled{cursor:wait;opacity:.65}.wide-section{margin-top:12px}.table-wrap{max-height:335px;overflow:auto}table{width:100%;border-collapse:collapse;font-size:11px}th,td{padding:7px 9px;border-bottom:1px solid #edf1f4;text-align:left;vertical-align:top}th{position:sticky;top:0;z-index:1;background:#f8fafc;color:var(--muted);font-size:9px;text-transform:uppercase}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}.empty-cell{padding:18px;color:var(--muted);text-align:center}.event-controls{display:grid;grid-template-columns:minmax(240px,520px) 1fr;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line)}.ledger-count{color:var(--muted);font-size:10px;text-align:right}.note{margin:12px 0 0;color:var(--muted);font-size:11px}
 .davis-kpis{grid-template-columns:repeat(5,minmax(0,1fr))}.chart-panel{padding-bottom:8px}.chart-legend{display:flex;flex-wrap:wrap;gap:14px;padding:9px 12px 0;color:var(--muted);font-size:10px;font-weight:700}.chart-legend span{display:inline-flex;align-items:center;gap:5px}.chart-legend i{width:14px;height:3px}.chart{width:100%;min-height:250px;padding:0 6px}.chart svg{display:block;width:100%;height:auto;min-height:250px}.chart-grid{stroke:#e7edf2;stroke-width:1}.chart-axis-line{stroke:#94a3b8;stroke-width:1}.chart-axis{fill:#64748b;font:10px Inter,Segoe UI,Arial,sans-serif}.chart-empty{display:grid;min-height:250px;place-items:center;color:var(--muted)}.davis-table{max-height:440px}.daily-metric strong,.daily-metric span{display:block;white-space:nowrap}.daily-metric span{margin-top:2px;color:var(--muted);font-size:9px}.davis-note{padding:0 2px}
-@media(max-width:1000px){.kpis,.davis-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.grid{grid-template-columns:1fr}}@media(max-width:760px){.filters{grid-template-columns:1fr 1fr}.date-range{grid-column:span 2}.kpis,.davis-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){header{position:static}.filters{grid-template-columns:1fr}.date-range{grid-column:auto}.picker-menu{width:100%}main{padding:10px}.event-controls{grid-template-columns:1fr}.ledger-count{text-align:left}.view-bar{display:grid;grid-template-columns:1fr 1fr}.load-status{grid-column:1/-1}.view-toggle,.preset-button,.export-button{width:100%}}
+@media(max-width:1000px){.kpis,.davis-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.grid{grid-template-columns:1fr}}@media(max-width:760px){.filters{grid-template-columns:1fr 1fr}.date-range{grid-column:span 2}.kpis,.davis-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){header{position:static}.filters{grid-template-columns:1fr}.date-range{grid-column:auto}.picker-menu{width:100%}main{padding:10px}.event-controls{grid-template-columns:1fr}.ledger-count{text-align:left}.view-bar{display:grid;grid-template-columns:1fr 1fr}.load-status{grid-column:1/-1}.view-toggle,.preset-button,.view-bar .export-button{width:100%}.section-heading{flex-wrap:wrap}}
 </style></head><body>
 <header><div class="filters">
 <div class="date-range"><input id="dateFrom" type="date" aria-label="From date"><span>to</span><input id="dateTo" type="date" aria-label="To date"></div>
@@ -1517,7 +1561,7 @@ main{max-width:1440px;margin:auto;padding:16px}.kpis{display:grid;grid-template-
 <section class="chart-panel"><h2>Daily Distinct CLI IPs</h2><div class="chart-legend" id="davisAudienceLegend"></div><div class="chart" id="davisAudienceChart"></div></section>
 <section class="chart-panel"><h2>Daily Estimated Watch Time</h2><div class="chart-legend" id="davisWatchLegend"></div><div class="chart" id="davisWatchChart"></div></section>
 </div>
-<section class="wide-section"><h2>Video Performance</h2><div class="table-wrap davis-table"><table><thead id="davisTitlesHead"></thead><tbody id="davisTitles"></tbody></table></div></section>
+<section class="wide-section"><div class="section-heading"><h2>Video Performance</h2><div class="video-exports" role="group" aria-label="Video Performance Excel downloads"><button class="export-button" type="button" id="videoPerformanceExcel" disabled>Export Excel</button><button class="export-button" type="button" id="videoWithoutUnknown" disabled>Exclude Unknown / Unmarked</button><button class="export-button" type="button" id="videoOnlyUnknown" disabled>Unknown / Unmarked only</button></div></div><div class="table-wrap davis-table"><table><thead id="davisTitlesHead"></thead><tbody id="davisTitles"></tbody></table></div></section>
 <p class="note davis-note"><strong>First seen</strong> is the earliest CDN request date available in this dashboard and is used as the upload-date proxy; it is not CMS upload metadata. Estimated watch time counts all mapped .ts requests at 6 seconds each. Peak concurrency is the largest distinct CLI IP count observed in one IST minute.</p>
 </div>
 <details id="customView" class="wide-section" style="scroll-margin-top: 110px">
