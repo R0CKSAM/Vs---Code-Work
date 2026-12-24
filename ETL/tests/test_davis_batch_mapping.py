@@ -55,16 +55,27 @@ def test_existing_channels_unchanged():
 
 
 @pytest.mark.parametrize("register", [core._register_mapping_tables, build_concurrency.register_maps])
-def test_approved_vod_and_weightlifting_host_scope(register):
+def test_approved_channel_host_scope(register):
     cases = [
         ('tennis-vod.akamaized.net', '693ac32e6ca0d700028320f5', 'Davis VOD (693ac)'),
-        ('vetointv.akamaized.net', 'dreamboat-ch01', 'Weightlifting (dreamboat-ch01)'),
+        ('vetointv.akamaized.net', 'dreamboat-ch01', 'DreamBot Channel 1'),
         ('veto-vod.akamaized.net', '693ac32e6ca0d700028320f5', 'Veto VOD'),
         ('tennis-vod.akamaized.net', '693ac', 'Other'),
-        ('vetointv.akamaized-staging.net', 'dreamboat-ch01', 'Other'),
+        ('vetointv.akamaized-staging.net', 'dreamboat-ch01', 'DreamBot Channel 1'),
+        ('vetointv.akamaized.net:443', 'dreamboat-ch02', 'DreamBot Channel 2'),
+        ('vetointv.akamaized.net', 'dreamboat-ch03', 'DreamBot Channel 3'),
+        ('unrelated.net', 'dreamboat-ch01', 'Other'),
+        ('vetostreams.akamaized.net', 'haruko-ch4', 'Haruko Channel 4'),
+        ('b4u-veto-m.akamaized-staging.net', 'b4u_movies', 'B4U Movies'),
+        *(('vetostreams.akamaized.net', feed, state.upper()+' Government Live')
+          for state in ('up','uk','mp') for feed in (state+'govlive','haruko-'+state+'gov')),
+        *((host, 'b4u_'+brand.lower(), 'B4U '+brand)
+          for host in ('b4u-vetoplay.akamaized.net','b4u-vetoplay.akamaized-staging.net')
+          for brand in ('Music','Kadak','Movies','Bhojpuri')),
         ('vetostreams.akamaized.net', 'upgovlive', 'UP Government Live'),
         ('vetostreams.akamaized.net', 'ukgovlive', 'UK Government Live'),
-        ('vetostreams.akamaized-staging.net', 'ukgovlive', 'Other'),
+        ('vetostreams.akamaized-staging.net', 'ukgovlive', 'UK Government Live'),
+        ('vetostreams.akamaized-staging.net', 'indiatv', 'Other'),
     ]
     with duckdb.connect() as con:
         register(con)

@@ -46,13 +46,23 @@ HOST_MAP = {
 HOST_CANDIDATE_MAP = {
     # Operator-approved full feed IDs; parenthesized prefixes are display labels only.
     ("tennis-vod.akamaized.net", "693ac32e6ca0d700028320f5"): "Davis VOD (693ac)",
-    ("vetointv.akamaized.net", "dreamboat-ch01"): "Weightlifting (dreamboat-ch01)",
     # Host-specific approval: do not map staging vetostreams indiatv.
     ("vetostreams.akamaized.net", "indiatv"): "India TV",
     ("vetostreams.akamaized.net:443", "indiatv"): "India TV",
-    ("vetostreams.akamaized.net", "upgovlive"): "UP Government Live",
-    ("vetostreams.akamaized.net", "ukgovlive"): "UK Government Live",
 }
+
+# Keep aliases scoped to their distributor. All report SQL joins use this same map.
+for _port in ("", ":443"):
+    for _domain in ("akamaized.net", "akamaized-staging.net"):
+        for _state in ("up", "uk", "mp"):
+            for _feed in (f"{_state}govlive", f"haruko-{_state}gov"):
+                HOST_CANDIDATE_MAP[f"vetostreams.{_domain}{_port}", _feed] = f"{_state.upper()} Government Live"
+        HOST_CANDIDATE_MAP[f"vetostreams.{_domain}{_port}", "haruko-ch4"] = "Haruko Channel 4"
+        for _number in range(1, 100):
+            HOST_CANDIDATE_MAP[f"vetointv.{_domain}{_port}", f"dreamboat-ch{_number:02d}"] = f"DreamBot Channel {_number}"
+        for _brand in ("Movies", "Music", "Kadak", "Bhojpuri"):
+            HOST_CANDIDATE_MAP[f"b4u-vetoplay.{_domain}{_port}", f"b4u_{_brand.lower()}"] = f"B4U {_brand}"
+        HOST_CANDIDATE_MAP[f"b4u-veto-m.{_domain}{_port}", "b4u_movies"] = "B4U Movies"
 
 
 PATH_MAP = {

@@ -36,7 +36,7 @@ GOVERNMENT_EVENT_CHANNELS = (
 )
 DEFAULT_EVENT_DRIVEN_CHANNELS = (
     "Veto Cricket Live",
-    "Weightlifting (dreamboat-ch01)",
+    "Weightlifting (dreamboat-ch01)", "DreamBot Channel 1",
     *GOVERNMENT_EVENT_CHANNELS,
 )
 ARCHIVE_ENV_NAMES = (
@@ -487,7 +487,7 @@ def channel_anomalies(
             # Operator confirmed the event ended: residual STREAM traffic is expected.
             ended_davis_event = (source == "stream" and channel_key == "davis cup (f98c8)"
                                  and target >= date(2026, 11, 4))
-            weightlifting_event = source == "stream" and channel_key == "weightlifting (dreamboat-ch01)"
+            weightlifting_event = source == "stream" and channel_key in {"weightlifting (dreamboat-ch01)", "dreambot channel 1"}
             if ended_davis_event or (channel_key in event_channel_keys and
                                      (target_rows == 0 or government_event or weightlifting_event)):
                 if expected_inactive is not None:
