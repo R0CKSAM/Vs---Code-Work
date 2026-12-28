@@ -17,6 +17,20 @@ from metrics import normalize,KPI_KEYS,bounds
 from app import Store
 
 class ChannelChecks(unittest.TestCase):
+    def test_distributor_aliases(self):
+        mapper=current_mapper()
+        for host,candidate,label in [
+            ('vetointv.akamaized.net','dreamboat-ch01','DreamBot Channel 1'),
+            ('vetointv.akamaized-staging.net:443','dreamboat-ch99','DreamBot Channel 99'),
+            ('other.net','dreamboat-ch01','Other'),
+            ('vetostreams.akamaized.net','haruko-mpgov','MP Government Live'),
+            ('vetostreams.akamaized.net','haruko-ch4','Haruko Channel 4'),
+            ('b4u-vetoplay.akamaized-staging.net','b4u_music','B4U Music'),
+            ('tennis-vod.akamaized.net','693ac32e6ca0d700028320f5','Davis VOD (693ac)'),
+            ('tennis-vod.akamaized.net','693ac','Other'),
+        ]:
+            self.assertEqual(mapper.tags(host.upper(),'/'+candidate+'/a.ts')['mapped_channel'],label)
+
     def test_approved_examples_and_staging_restrictions(self):
         mapper=current_mapper()
         for host,path,label,rule in [
@@ -46,15 +60,20 @@ class ChannelChecks(unittest.TestCase):
         source=Path(mapper.payload['source_file'])
         namespace=None
         if source.exists():
+            from tools.sync_channels import extract
+            self.assertEqual(ChannelMapper(extract(source)).version,mapper.version)
             tree=ast.parse(source.read_bytes());namespace={'unquote':unquote,'re':re}
             for node in tree.body:
                 if isinstance(node,ast.Assign):
                     for target in node.targets:
                         if isinstance(target,ast.Name) and target.id in {'HOST_MAP','PATH_MAP','HOST_CANDIDATE_MAP','ARTIFACT_IDS','SKIP_PATH_SEGMENTS'}:
                             namespace[target.id]=ast.literal_eval(node.value)
-            selected=[node for node in tree.body if isinstance(node,ast.FunctionDef) and
+            selected=[node for node in tree.body if isinstance(node,ast.For) and
+                      any(isinstance(x,ast.Name) and x.id=='HOST_CANDIDATE_MAP' for x in ast.walk(node))]
+            selected+=[node for node in tree.body if isinstance(node,ast.FunctionDef) and
                       node.name in {'normalize_token','resolve_channel','channel_candidate_sql'}]
             exec(compile(ast.Module(body=selected,type_ignores=[]),str(source),'exec'),namespace)
+            self.assertEqual(mapper.pairs,namespace['HOST_CANDIDATE_MAP'])
         paths=['/live/out/a-1.ts','/v1/yrfmusic/main.m3u8','/hls/national/a.ts','plain.ts',
                'national_1080.ts','/VGLIVE-SK-274906/a.ts','/%79rfmusic/a.ts','/%2579rfmusic/a.ts',None,'',
                '/live/vglive-sk-274906/a.ts','/live/not-vglive-sk-x/a.ts','//indiatv/a.ts','/v1//yrfmusic/a.ts']

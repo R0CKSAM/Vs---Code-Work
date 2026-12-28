@@ -568,5 +568,3634 @@
       "database_bytes": 11677741056
     }
   ],
-  "errors": []
+  "errors": [
+    {
+      "sample_time": 1798009926.2611358,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798009946.715869,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798009967.279007,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798009987.737326,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010008.2629666,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010028.7420645,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010049.2729886,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010069.804063,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010090.2824183,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010110.7951632,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010131.3141549,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010151.8130636,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010172.2912655,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010192.774715,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010213.3237658,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010233.80099,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010254.388971,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010274.89191,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010295.3808966,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010315.850358,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010336.3505833,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010356.9003668,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010377.3784835,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010397.863734,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010418.2903652,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010438.7862897,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010459.2676194,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010479.7668228,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010500.2725194,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010520.72436,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010541.2240064,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010561.6795278,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010582.1417084,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010602.642958,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010623.124554,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010643.6222034,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010664.1385047,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010684.6564717,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010705.1808085,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010725.727675,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010746.2860923,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010766.814778,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010787.2782245,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010807.7428215,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010828.2391388,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010848.7947755,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010869.2744956,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010889.7579756,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010910.2260482,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010930.739999,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010951.211689,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010971.696527,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798010992.2457912,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011012.713585,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011033.1706722,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011053.6816216,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011074.194931,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011094.674688,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011115.1766517,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011135.7012937,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011156.1557615,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011176.6215794,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011197.1264994,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011217.5989575,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011238.1382453,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011258.6726797,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011279.2194712,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011299.7043288,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011320.214012,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011340.6731355,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011361.1463568,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011381.588833,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011402.046065,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011422.639787,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011443.1363404,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011463.634578,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011484.201097,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011504.6762414,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011525.1679358,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011545.709985,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011566.2837882,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011586.8187375,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011607.3904653,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011627.9261487,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011648.4116285,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011668.8655634,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011689.401809,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011709.8713076,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011730.3657293,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011750.8313098,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011771.338573,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011791.8216817,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011812.2756362,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011832.7846158,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011853.3208075,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011873.828541,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011894.3096638,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011914.802227,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011935.2834182,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011955.8064094,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011976.3020253,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798011996.7957807,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012017.312085,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012037.8243566,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012058.273483,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012078.7440205,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012099.2105691,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012119.8766234,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012140.3784416,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012160.9129956,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012181.374394,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012201.8307145,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012222.328732,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012242.8251514,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012263.3743954,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012283.8373132,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012304.3669412,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012324.856534,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012345.4843924,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012366.0383456,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012386.5555923,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012407.140638,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012427.651186,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012448.1322136,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012468.6083102,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012489.0963328,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012509.551186,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012530.0028968,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012550.478238,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012571.002314,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012591.486461,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012611.93903,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012632.4011364,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012652.8623948,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012673.403189,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012693.869264,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012714.4284806,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012734.8852992,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012755.374252,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012775.9560137,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012796.4596949,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012817.022564,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012837.5588906,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012858.1381726,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012878.6967587,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012899.2498236,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012919.8018746,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012940.3390143,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012960.8174374,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798012981.3439982,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013001.814502,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013022.293205,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013042.7747252,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013063.3473241,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013083.8640268,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013104.353603,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013124.8206508,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013145.3165538,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013165.8049054,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013186.2756474,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013206.7441363,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013227.2409139,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013247.7037926,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013268.1988406,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013288.6822238,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013309.1868858,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013329.6216843,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013350.1422336,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013370.582892,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013391.0272772,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013411.4560668,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013431.9098191,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013452.38635,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013472.8358183,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013493.3092358,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013513.7944033,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013534.285865,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013554.7649448,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013575.2904778,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013595.7994244,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013616.2837021,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013636.863315,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013657.4391706,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013677.974726,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013698.4714797,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013719.0058641,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013739.4716845,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013759.989935,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013780.514936,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013801.0010407,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013821.5484045,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013842.0476437,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013862.5445929,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013883.019268,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013903.531738,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013923.9967983,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013944.521196,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013964.9976652,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798013985.4954393,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014006.0105267,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014026.5229998,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014047.0225823,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014067.5069087,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014087.982109,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014108.4693434,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014128.9375439,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014149.4714575,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014169.9767091,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014190.514059,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014210.993949,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014231.4811428,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014251.9704988,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014272.5513089,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014293.132353,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014313.6544387,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014334.1399634,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014354.6632116,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014375.2062542,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014395.6997902,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014416.1876326,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014436.6891127,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014457.161898,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014477.6849134,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014498.2221463,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014518.7397654,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014539.3070195,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014559.8278248,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014580.3741772,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014600.8961892,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014621.426278,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014641.9783745,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014662.495856,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014683.0075436,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014703.558959,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014724.1383412,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014744.8719509,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014765.4868493,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014786.0162299,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014806.645873,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014827.1930544,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014847.7954304,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014868.3480084,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014888.8820124,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014909.393269,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014929.923183,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014950.4303658,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014971.020825,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798014991.5524805,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015012.1335068,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015032.670089,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015053.2430172,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015073.7459831,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015094.2445128,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015114.791683,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015135.295634,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015155.783919,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015176.2815242,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015196.7914722,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015217.2958589,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015237.8391871,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015258.3141646,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015278.8159335,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015299.3207934,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015319.8417776,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015340.3766212,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015360.881024,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015381.3810284,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015401.9126565,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015422.4264145,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015442.9452422,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015463.4931736,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015483.9664516,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015504.3921247,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015524.8747902,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015545.3982341,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015565.9132435,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015586.4005985,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015606.9213383,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015627.4347866,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015647.97187,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015668.4564223,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015688.9555411,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015709.4919393,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015729.991448,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015750.485894,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015771.0162926,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015791.507803,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015812.0236135,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015832.5132763,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015853.0288959,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015873.5604265,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015894.0600493,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015914.5954578,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015935.1054745,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015955.5778437,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015976.0932362,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798015996.5737355,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016017.0611992,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016037.5707777,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016058.160686,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016078.6625376,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016099.2111342,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016119.7213705,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016140.2282,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016160.7148116,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016181.2610915,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016201.789053,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016222.3069868,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016242.7874358,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016263.2808888,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016283.8025892,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016304.2660773,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016324.7770882,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016345.3361611,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016365.7958338,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016386.366276,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016406.9023895,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016427.3902023,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016447.8841512,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016468.4184368,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016488.9290404,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016509.418109,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016529.9228456,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016550.4344842,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016570.9680238,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016591.4448683,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016611.990235,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016632.471701,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016652.9821284,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016673.4713142,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016693.995183,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016714.513571,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016735.0318928,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016755.5840654,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016776.0676496,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016796.5849261,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016817.0790617,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016837.5829096,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016858.1644812,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016878.7204354,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016899.2047825,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016919.7010202,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016940.2000258,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016960.724703,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798016981.2168937,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017001.7397652,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017022.2933614,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017042.8064067,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017063.2881658,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017083.7880003,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017104.3282325,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017124.9196393,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017145.5018458,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017166.075845,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017186.5856261,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017207.0882223,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017227.599364,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017248.057754,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017268.6218395,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017289.1120281,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017309.6186204,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017330.1171293,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017350.6232958,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017371.112385,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017391.6154368,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017412.1667113,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017432.6957352,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017453.1903636,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017473.717626,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017494.238475,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017514.757282,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017535.2890584,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017555.79264,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017576.348193,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017596.8671188,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017617.4017308,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017637.935683,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017658.459777,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017678.9892774,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017699.534401,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017720.0601194,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017740.6317155,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017761.1474097,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017783.3561058,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017803.9573753,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017828.1055052,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017855.1301985,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017882.2320333,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017902.8641386,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017923.5750148,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017944.26302,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017964.7277317,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798017985.6052446,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018006.1385717,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018026.6919851,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018047.2491863,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018067.7477567,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018088.4538767,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018108.9299614,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018129.4557943,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018150.0049555,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018170.4840844,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018190.9844315,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018211.499426,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018231.9845817,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018252.4751759,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018272.9884708,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018293.5121024,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018314.0009673,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018334.4927142,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018355.036739,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018375.559542,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018396.0469613,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018416.520997,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018437.0305495,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018457.518958,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018478.035993,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018498.5204523,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018519.0382466,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018539.526416,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018560.015269,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018580.4875023,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018600.9463718,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018621.407097,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018641.9043639,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018662.3846219,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018682.9071078,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018703.4244924,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018723.9421637,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018744.424963,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018764.961449,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018785.4468458,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018805.9204628,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018826.3843205,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018846.8850095,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018867.3464382,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018887.835905,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018908.4196994,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018928.953447,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018949.4797947,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018970.0629418,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798018990.52852,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019011.0227785,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019031.5321476,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019052.0131383,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019072.5423267,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019093.002697,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019113.5134916,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019134.0394483,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019154.5647285,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019175.0067184,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019195.5162084,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019215.9875288,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019236.5128531,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019257.0132456,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019277.485151,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019297.9611456,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019318.493825,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019338.9894547,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019359.5245092,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019380.0659328,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019400.5395617,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019421.009094,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019441.4957216,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019462.0243921,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019482.5122085,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019502.988171,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019523.4880958,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019543.9965537,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019564.4618168,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019584.951013,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019605.4712696,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019625.932564,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019646.4120839,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019666.946803,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019687.407239,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019707.9063816,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019728.4457045,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019748.9867952,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019769.497718,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019789.9772408,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019810.4549983,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019830.9252632,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019851.418426,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019871.8809445,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019892.3793042,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019912.8564038,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019933.4019046,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019953.8932025,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019974.3922534,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798019994.877595,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020015.3756766,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020035.8603215,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020056.3839374,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020076.9150681,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020097.404784,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020117.895221,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020138.4151,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020158.8970652,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020179.3753734,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020199.8640316,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020220.3408988,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020240.8102083,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020261.2754798,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020281.742969,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020302.2438316,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020322.7589755,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020343.2660725,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020363.7741702,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020384.2932208,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020404.7947745,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020425.3030276,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020445.8351996,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020466.3200347,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020486.8566377,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020507.3711188,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020527.853356,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020548.3444426,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020568.8278987,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020589.2743385,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020609.791151,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020630.3578813,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020650.8676894,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020671.3777473,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020691.8554232,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020712.385916,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020732.9056773,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020753.4589071,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020773.986609,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020794.5287693,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020815.0819488,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020835.6285825,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020856.1195347,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020876.6073754,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020897.079661,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020917.670799,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020938.1580608,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020958.704336,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020979.1816664,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798020999.6639922,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021020.2024295,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021040.6471317,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021061.1339116,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021081.614539,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021102.1118116,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021122.5942981,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021143.0926485,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021163.5699298,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021184.0469556,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021204.5993326,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021225.111674,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021245.6183918,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021266.1254854,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021286.6201727,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021307.085594,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021327.595137,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021348.072254,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021368.5523553,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021389.0922613,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021409.5465674,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021430.088444,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021450.5999434,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021471.0825713,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021491.5816162,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021512.064231,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021532.5354404,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021553.0464177,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021573.5157692,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021594.023808,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021614.5183716,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021634.9988763,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021655.4982843,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021675.9768608,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021696.459783,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021716.9572823,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021737.508525,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021757.9943104,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021778.496609,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021798.9900842,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021819.4639208,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021839.951009,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021860.4174752,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021880.913286,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021901.4571135,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021921.933959,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021942.4096844,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021962.9085107,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798021983.399189,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022003.8774462,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022024.3604739,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022044.8861806,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022065.3807921,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022085.8538468,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022106.3294218,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022126.8524678,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022147.3794467,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022167.893944,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022188.385823,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022208.8560927,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022229.431038,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022249.900763,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022270.42001,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022290.929917,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022311.3988407,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022331.8819954,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022352.417818,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022372.8884363,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022393.3693712,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022413.8453174,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022434.3657522,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022454.88175,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022475.3712554,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022495.9151845,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022516.40556,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022536.9266253,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022557.3895247,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022577.8677995,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022598.3350601,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022618.8206947,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022639.2461739,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022659.7121162,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022680.1980972,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022700.720555,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022721.2364736,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022741.7001717,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022762.2014647,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022782.7084932,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022803.2216735,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022823.6854568,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022844.1876667,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022864.7199514,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022885.1757846,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022905.6567962,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022926.106386,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022946.5565307,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022967.0428605,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798022987.5067635,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023008.0100098,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023028.521936,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023049.012373,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023069.458109,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023089.9550555,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023110.461721,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023130.9840045,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023151.4296172,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023171.9237604,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023192.4208875,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023212.9018383,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023233.3642623,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023253.8495202,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023274.411396,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023294.9122713,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023315.395284,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023335.8599699,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023356.3200753,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023376.7984118,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023397.2650383,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023417.734025,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023438.1973348,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023458.7069585,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023479.2270892,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023499.6786325,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023520.1340575,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023540.5778039,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023561.0590732,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023581.5294228,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023602.0025973,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023622.5204842,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023643.0170891,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023663.4926412,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023683.9922595,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023704.4947233,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023725.0039263,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023745.5006027,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023766.1168866,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023786.6144948,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023807.13125,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023827.638539,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023848.1423144,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023868.6239915,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023889.1332552,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023909.6134357,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023930.1159122,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023950.6131659,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023971.154027,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798023991.6080625,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024012.0857227,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024032.5761702,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024053.0601559,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024073.5486295,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024094.050913,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024114.5410118,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024135.065629,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024155.531669,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024175.9908469,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024196.4907937,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024216.9597578,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024237.4141726,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024257.831719,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024278.2652493,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024298.6664689,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024319.1093845,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024339.5212271,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024359.9264483,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024380.3640208,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024400.7994502,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024421.2445085,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024441.6743937,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024462.1082134,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024482.549443,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024502.9862962,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024523.396596,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024543.8134592,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024564.2614179,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024584.6756084,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024605.121484,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024625.5559971,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024645.996067,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024666.3933947,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024686.8049471,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024707.2689471,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024727.7571661,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024748.1977522,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024768.6327598,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024789.074228,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024809.4744291,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024829.8927429,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024850.2889583,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024870.7077076,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024891.1384673,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024911.553962,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024931.9993267,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024952.4307525,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024972.873988,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798024993.275474,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025013.6941445,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025034.1148794,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025054.5669014,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025074.9981349,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025095.4388354,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025115.857822,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025136.2738817,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025156.6905775,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025177.1405056,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025197.6147563,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025218.0401735,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025238.4718342,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025258.8964999,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025279.3006976,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025299.7308886,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025320.1908793,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025340.5996168,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025361.0235007,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025381.4103909,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025401.8112183,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025422.2204795,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025442.6201432,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025463.0518098,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025483.4684982,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025503.9196718,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025524.3347974,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025544.7955258,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025565.2107253,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025585.607087,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025606.0204103,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025626.4550698,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025646.879079,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025667.3058531,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025687.7163496,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025708.130166,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025728.5703902,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025749.0110137,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025769.4654045,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025789.8792162,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025810.3053536,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025830.7095294,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025851.1166773,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025871.5694387,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025892.0049403,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025912.4007435,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025932.8268461,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025953.2479818,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025973.660938,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798025994.0672061,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026014.4958029,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026034.9314048,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026055.3679144,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026075.7818012,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026096.2075887,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026116.622727,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026137.0450826,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026157.487125,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026177.9169111,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026198.3443558,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026218.7917535,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026239.2667096,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026259.7462063,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026280.1437724,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026300.554007,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026320.9699616,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026341.4000437,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026361.8230052,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026382.2540693,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026402.6511416,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026423.052444,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026443.4502048,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026463.8768034,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026484.2764454,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026504.710049,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026525.150883,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026545.5865777,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026566.0189025,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026586.4243252,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026606.8644178,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026627.2980838,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026647.7042809,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026668.142689,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026688.5626216,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026708.9740486,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026729.4065878,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026749.8476782,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026770.270959,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026790.6991668,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026811.12244,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026831.5500557,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026851.96447,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026872.4006505,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026892.8097441,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026913.2161195,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026933.6361804,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026954.0521007,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026974.5122454,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798026994.9608214,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027015.3918674,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027035.851514,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027056.2626765,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027076.6881745,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027097.0991008,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027117.5126967,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027137.964177,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027158.3774452,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027178.8032417,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027199.2309294,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027219.6612782,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027240.1049643,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027260.5303116,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027280.9431753,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027301.3800874,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027321.780729,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027342.1917953,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027362.5803814,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027382.9885685,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027403.4342234,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027423.8504496,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027444.2580724,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027464.6739373,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027485.1091735,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027505.525921,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027525.9685261,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027546.3797069,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027566.8128264,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027587.2158694,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027607.6609654,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027628.08693,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027648.4929144,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027668.909124,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027689.3166966,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027709.7174168,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027730.1478477,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027750.5671222,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027770.987901,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027791.4038024,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027811.8300223,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027832.2772524,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027852.6957245,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027873.1031024,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027893.5295231,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027913.9679441,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027934.4066212,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027954.841267,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027975.2555075,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798027995.6787825,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798028016.1147175,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798028036.540782,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798028056.9836922,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798028077.4474957,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798028097.9007347,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798028118.3341444,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798028138.7348337,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798028159.15048,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798028179.566657,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798028199.9829025,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798028220.4044585,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798028240.841942,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798028261.2906227,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798028281.7259114,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798028302.182459,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798028322.6037817,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798028343.0120137,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798028363.4679067,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798028383.8969953,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798028404.302465,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798028424.7315905,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798028445.1460552,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798028465.5619826,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798028485.9968417,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    },
+    {
+      "sample_time": 1798028506.4197345,
+      "error": "Cannot read the dashboard console; keep its Chrome tab/DevTools open."
+    }
+  ]
 }

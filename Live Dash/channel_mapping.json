@@ -1,7 +1,7 @@
 {
   "source_file": "Z:\\Vs - Code Work\\ETL\\src\\profile\\vglive_core.py",
-  "source_sha256": "fe5c243329cdc65870ccc65d2cfb894cd07cbc5399afc76312c60db50b9f3987",
-  "synced_at_utc": "2026-12-07T09:27:42.618653+00:00",
+  "source_sha256": "31ab85ea73204618fae381a753b75cc220a7ebcb548a415431e090af46966dc2",
+  "synced_at_utc": "2026-12-24T06:36:00.381153+00:00",
   "host_map": {
     "veto-vod.akamaized.net": "Veto VOD",
     "ndtvprofit-veto.akamaized.net": "NDTV Profit",
@@ -84,11 +84,6 @@
       "label": "Davis VOD (693ac)"
     },
     {
-      "host": "vetointv.akamaized.net",
-      "candidate": "dreamboat-ch01",
-      "label": "Weightlifting (dreamboat-ch01)"
-    },
-    {
       "host": "vetostreams.akamaized.net",
       "candidate": "indiatv",
       "label": "India TV"
@@ -105,8 +100,2218 @@
     },
     {
       "host": "vetostreams.akamaized.net",
+      "candidate": "haruko-upgov",
+      "label": "UP Government Live"
+    },
+    {
+      "host": "vetostreams.akamaized.net",
       "candidate": "ukgovlive",
       "label": "UK Government Live"
+    },
+    {
+      "host": "vetostreams.akamaized.net",
+      "candidate": "haruko-ukgov",
+      "label": "UK Government Live"
+    },
+    {
+      "host": "vetostreams.akamaized.net",
+      "candidate": "mpgovlive",
+      "label": "MP Government Live"
+    },
+    {
+      "host": "vetostreams.akamaized.net",
+      "candidate": "haruko-mpgov",
+      "label": "MP Government Live"
+    },
+    {
+      "host": "vetostreams.akamaized.net",
+      "candidate": "haruko-ch4",
+      "label": "Haruko Channel 4"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch01",
+      "label": "DreamBot Channel 1"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch02",
+      "label": "DreamBot Channel 2"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch03",
+      "label": "DreamBot Channel 3"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch04",
+      "label": "DreamBot Channel 4"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch05",
+      "label": "DreamBot Channel 5"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch06",
+      "label": "DreamBot Channel 6"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch07",
+      "label": "DreamBot Channel 7"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch08",
+      "label": "DreamBot Channel 8"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch09",
+      "label": "DreamBot Channel 9"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch10",
+      "label": "DreamBot Channel 10"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch11",
+      "label": "DreamBot Channel 11"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch12",
+      "label": "DreamBot Channel 12"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch13",
+      "label": "DreamBot Channel 13"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch14",
+      "label": "DreamBot Channel 14"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch15",
+      "label": "DreamBot Channel 15"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch16",
+      "label": "DreamBot Channel 16"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch17",
+      "label": "DreamBot Channel 17"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch18",
+      "label": "DreamBot Channel 18"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch19",
+      "label": "DreamBot Channel 19"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch20",
+      "label": "DreamBot Channel 20"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch21",
+      "label": "DreamBot Channel 21"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch22",
+      "label": "DreamBot Channel 22"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch23",
+      "label": "DreamBot Channel 23"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch24",
+      "label": "DreamBot Channel 24"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch25",
+      "label": "DreamBot Channel 25"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch26",
+      "label": "DreamBot Channel 26"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch27",
+      "label": "DreamBot Channel 27"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch28",
+      "label": "DreamBot Channel 28"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch29",
+      "label": "DreamBot Channel 29"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch30",
+      "label": "DreamBot Channel 30"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch31",
+      "label": "DreamBot Channel 31"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch32",
+      "label": "DreamBot Channel 32"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch33",
+      "label": "DreamBot Channel 33"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch34",
+      "label": "DreamBot Channel 34"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch35",
+      "label": "DreamBot Channel 35"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch36",
+      "label": "DreamBot Channel 36"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch37",
+      "label": "DreamBot Channel 37"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch38",
+      "label": "DreamBot Channel 38"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch39",
+      "label": "DreamBot Channel 39"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch40",
+      "label": "DreamBot Channel 40"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch41",
+      "label": "DreamBot Channel 41"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch42",
+      "label": "DreamBot Channel 42"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch43",
+      "label": "DreamBot Channel 43"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch44",
+      "label": "DreamBot Channel 44"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch45",
+      "label": "DreamBot Channel 45"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch46",
+      "label": "DreamBot Channel 46"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch47",
+      "label": "DreamBot Channel 47"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch48",
+      "label": "DreamBot Channel 48"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch49",
+      "label": "DreamBot Channel 49"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch50",
+      "label": "DreamBot Channel 50"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch51",
+      "label": "DreamBot Channel 51"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch52",
+      "label": "DreamBot Channel 52"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch53",
+      "label": "DreamBot Channel 53"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch54",
+      "label": "DreamBot Channel 54"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch55",
+      "label": "DreamBot Channel 55"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch56",
+      "label": "DreamBot Channel 56"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch57",
+      "label": "DreamBot Channel 57"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch58",
+      "label": "DreamBot Channel 58"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch59",
+      "label": "DreamBot Channel 59"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch60",
+      "label": "DreamBot Channel 60"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch61",
+      "label": "DreamBot Channel 61"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch62",
+      "label": "DreamBot Channel 62"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch63",
+      "label": "DreamBot Channel 63"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch64",
+      "label": "DreamBot Channel 64"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch65",
+      "label": "DreamBot Channel 65"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch66",
+      "label": "DreamBot Channel 66"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch67",
+      "label": "DreamBot Channel 67"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch68",
+      "label": "DreamBot Channel 68"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch69",
+      "label": "DreamBot Channel 69"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch70",
+      "label": "DreamBot Channel 70"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch71",
+      "label": "DreamBot Channel 71"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch72",
+      "label": "DreamBot Channel 72"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch73",
+      "label": "DreamBot Channel 73"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch74",
+      "label": "DreamBot Channel 74"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch75",
+      "label": "DreamBot Channel 75"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch76",
+      "label": "DreamBot Channel 76"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch77",
+      "label": "DreamBot Channel 77"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch78",
+      "label": "DreamBot Channel 78"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch79",
+      "label": "DreamBot Channel 79"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch80",
+      "label": "DreamBot Channel 80"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch81",
+      "label": "DreamBot Channel 81"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch82",
+      "label": "DreamBot Channel 82"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch83",
+      "label": "DreamBot Channel 83"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch84",
+      "label": "DreamBot Channel 84"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch85",
+      "label": "DreamBot Channel 85"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch86",
+      "label": "DreamBot Channel 86"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch87",
+      "label": "DreamBot Channel 87"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch88",
+      "label": "DreamBot Channel 88"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch89",
+      "label": "DreamBot Channel 89"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch90",
+      "label": "DreamBot Channel 90"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch91",
+      "label": "DreamBot Channel 91"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch92",
+      "label": "DreamBot Channel 92"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch93",
+      "label": "DreamBot Channel 93"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch94",
+      "label": "DreamBot Channel 94"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch95",
+      "label": "DreamBot Channel 95"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch96",
+      "label": "DreamBot Channel 96"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch97",
+      "label": "DreamBot Channel 97"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch98",
+      "label": "DreamBot Channel 98"
+    },
+    {
+      "host": "vetointv.akamaized.net",
+      "candidate": "dreamboat-ch99",
+      "label": "DreamBot Channel 99"
+    },
+    {
+      "host": "b4u-vetoplay.akamaized.net",
+      "candidate": "b4u_movies",
+      "label": "B4U Movies"
+    },
+    {
+      "host": "b4u-vetoplay.akamaized.net",
+      "candidate": "b4u_music",
+      "label": "B4U Music"
+    },
+    {
+      "host": "b4u-vetoplay.akamaized.net",
+      "candidate": "b4u_kadak",
+      "label": "B4U Kadak"
+    },
+    {
+      "host": "b4u-vetoplay.akamaized.net",
+      "candidate": "b4u_bhojpuri",
+      "label": "B4U Bhojpuri"
+    },
+    {
+      "host": "b4u-veto-m.akamaized.net",
+      "candidate": "b4u_movies",
+      "label": "B4U Movies"
+    },
+    {
+      "host": "vetostreams.akamaized-staging.net",
+      "candidate": "upgovlive",
+      "label": "UP Government Live"
+    },
+    {
+      "host": "vetostreams.akamaized-staging.net",
+      "candidate": "haruko-upgov",
+      "label": "UP Government Live"
+    },
+    {
+      "host": "vetostreams.akamaized-staging.net",
+      "candidate": "ukgovlive",
+      "label": "UK Government Live"
+    },
+    {
+      "host": "vetostreams.akamaized-staging.net",
+      "candidate": "haruko-ukgov",
+      "label": "UK Government Live"
+    },
+    {
+      "host": "vetostreams.akamaized-staging.net",
+      "candidate": "mpgovlive",
+      "label": "MP Government Live"
+    },
+    {
+      "host": "vetostreams.akamaized-staging.net",
+      "candidate": "haruko-mpgov",
+      "label": "MP Government Live"
+    },
+    {
+      "host": "vetostreams.akamaized-staging.net",
+      "candidate": "haruko-ch4",
+      "label": "Haruko Channel 4"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch01",
+      "label": "DreamBot Channel 1"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch02",
+      "label": "DreamBot Channel 2"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch03",
+      "label": "DreamBot Channel 3"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch04",
+      "label": "DreamBot Channel 4"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch05",
+      "label": "DreamBot Channel 5"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch06",
+      "label": "DreamBot Channel 6"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch07",
+      "label": "DreamBot Channel 7"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch08",
+      "label": "DreamBot Channel 8"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch09",
+      "label": "DreamBot Channel 9"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch10",
+      "label": "DreamBot Channel 10"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch11",
+      "label": "DreamBot Channel 11"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch12",
+      "label": "DreamBot Channel 12"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch13",
+      "label": "DreamBot Channel 13"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch14",
+      "label": "DreamBot Channel 14"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch15",
+      "label": "DreamBot Channel 15"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch16",
+      "label": "DreamBot Channel 16"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch17",
+      "label": "DreamBot Channel 17"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch18",
+      "label": "DreamBot Channel 18"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch19",
+      "label": "DreamBot Channel 19"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch20",
+      "label": "DreamBot Channel 20"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch21",
+      "label": "DreamBot Channel 21"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch22",
+      "label": "DreamBot Channel 22"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch23",
+      "label": "DreamBot Channel 23"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch24",
+      "label": "DreamBot Channel 24"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch25",
+      "label": "DreamBot Channel 25"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch26",
+      "label": "DreamBot Channel 26"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch27",
+      "label": "DreamBot Channel 27"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch28",
+      "label": "DreamBot Channel 28"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch29",
+      "label": "DreamBot Channel 29"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch30",
+      "label": "DreamBot Channel 30"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch31",
+      "label": "DreamBot Channel 31"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch32",
+      "label": "DreamBot Channel 32"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch33",
+      "label": "DreamBot Channel 33"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch34",
+      "label": "DreamBot Channel 34"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch35",
+      "label": "DreamBot Channel 35"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch36",
+      "label": "DreamBot Channel 36"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch37",
+      "label": "DreamBot Channel 37"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch38",
+      "label": "DreamBot Channel 38"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch39",
+      "label": "DreamBot Channel 39"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch40",
+      "label": "DreamBot Channel 40"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch41",
+      "label": "DreamBot Channel 41"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch42",
+      "label": "DreamBot Channel 42"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch43",
+      "label": "DreamBot Channel 43"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch44",
+      "label": "DreamBot Channel 44"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch45",
+      "label": "DreamBot Channel 45"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch46",
+      "label": "DreamBot Channel 46"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch47",
+      "label": "DreamBot Channel 47"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch48",
+      "label": "DreamBot Channel 48"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch49",
+      "label": "DreamBot Channel 49"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch50",
+      "label": "DreamBot Channel 50"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch51",
+      "label": "DreamBot Channel 51"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch52",
+      "label": "DreamBot Channel 52"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch53",
+      "label": "DreamBot Channel 53"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch54",
+      "label": "DreamBot Channel 54"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch55",
+      "label": "DreamBot Channel 55"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch56",
+      "label": "DreamBot Channel 56"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch57",
+      "label": "DreamBot Channel 57"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch58",
+      "label": "DreamBot Channel 58"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch59",
+      "label": "DreamBot Channel 59"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch60",
+      "label": "DreamBot Channel 60"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch61",
+      "label": "DreamBot Channel 61"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch62",
+      "label": "DreamBot Channel 62"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch63",
+      "label": "DreamBot Channel 63"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch64",
+      "label": "DreamBot Channel 64"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch65",
+      "label": "DreamBot Channel 65"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch66",
+      "label": "DreamBot Channel 66"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch67",
+      "label": "DreamBot Channel 67"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch68",
+      "label": "DreamBot Channel 68"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch69",
+      "label": "DreamBot Channel 69"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch70",
+      "label": "DreamBot Channel 70"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch71",
+      "label": "DreamBot Channel 71"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch72",
+      "label": "DreamBot Channel 72"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch73",
+      "label": "DreamBot Channel 73"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch74",
+      "label": "DreamBot Channel 74"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch75",
+      "label": "DreamBot Channel 75"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch76",
+      "label": "DreamBot Channel 76"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch77",
+      "label": "DreamBot Channel 77"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch78",
+      "label": "DreamBot Channel 78"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch79",
+      "label": "DreamBot Channel 79"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch80",
+      "label": "DreamBot Channel 80"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch81",
+      "label": "DreamBot Channel 81"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch82",
+      "label": "DreamBot Channel 82"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch83",
+      "label": "DreamBot Channel 83"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch84",
+      "label": "DreamBot Channel 84"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch85",
+      "label": "DreamBot Channel 85"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch86",
+      "label": "DreamBot Channel 86"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch87",
+      "label": "DreamBot Channel 87"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch88",
+      "label": "DreamBot Channel 88"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch89",
+      "label": "DreamBot Channel 89"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch90",
+      "label": "DreamBot Channel 90"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch91",
+      "label": "DreamBot Channel 91"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch92",
+      "label": "DreamBot Channel 92"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch93",
+      "label": "DreamBot Channel 93"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch94",
+      "label": "DreamBot Channel 94"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch95",
+      "label": "DreamBot Channel 95"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch96",
+      "label": "DreamBot Channel 96"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch97",
+      "label": "DreamBot Channel 97"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch98",
+      "label": "DreamBot Channel 98"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net",
+      "candidate": "dreamboat-ch99",
+      "label": "DreamBot Channel 99"
+    },
+    {
+      "host": "b4u-vetoplay.akamaized-staging.net",
+      "candidate": "b4u_movies",
+      "label": "B4U Movies"
+    },
+    {
+      "host": "b4u-vetoplay.akamaized-staging.net",
+      "candidate": "b4u_music",
+      "label": "B4U Music"
+    },
+    {
+      "host": "b4u-vetoplay.akamaized-staging.net",
+      "candidate": "b4u_kadak",
+      "label": "B4U Kadak"
+    },
+    {
+      "host": "b4u-vetoplay.akamaized-staging.net",
+      "candidate": "b4u_bhojpuri",
+      "label": "B4U Bhojpuri"
+    },
+    {
+      "host": "b4u-veto-m.akamaized-staging.net",
+      "candidate": "b4u_movies",
+      "label": "B4U Movies"
+    },
+    {
+      "host": "vetostreams.akamaized.net:443",
+      "candidate": "upgovlive",
+      "label": "UP Government Live"
+    },
+    {
+      "host": "vetostreams.akamaized.net:443",
+      "candidate": "haruko-upgov",
+      "label": "UP Government Live"
+    },
+    {
+      "host": "vetostreams.akamaized.net:443",
+      "candidate": "ukgovlive",
+      "label": "UK Government Live"
+    },
+    {
+      "host": "vetostreams.akamaized.net:443",
+      "candidate": "haruko-ukgov",
+      "label": "UK Government Live"
+    },
+    {
+      "host": "vetostreams.akamaized.net:443",
+      "candidate": "mpgovlive",
+      "label": "MP Government Live"
+    },
+    {
+      "host": "vetostreams.akamaized.net:443",
+      "candidate": "haruko-mpgov",
+      "label": "MP Government Live"
+    },
+    {
+      "host": "vetostreams.akamaized.net:443",
+      "candidate": "haruko-ch4",
+      "label": "Haruko Channel 4"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch01",
+      "label": "DreamBot Channel 1"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch02",
+      "label": "DreamBot Channel 2"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch03",
+      "label": "DreamBot Channel 3"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch04",
+      "label": "DreamBot Channel 4"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch05",
+      "label": "DreamBot Channel 5"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch06",
+      "label": "DreamBot Channel 6"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch07",
+      "label": "DreamBot Channel 7"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch08",
+      "label": "DreamBot Channel 8"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch09",
+      "label": "DreamBot Channel 9"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch10",
+      "label": "DreamBot Channel 10"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch11",
+      "label": "DreamBot Channel 11"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch12",
+      "label": "DreamBot Channel 12"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch13",
+      "label": "DreamBot Channel 13"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch14",
+      "label": "DreamBot Channel 14"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch15",
+      "label": "DreamBot Channel 15"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch16",
+      "label": "DreamBot Channel 16"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch17",
+      "label": "DreamBot Channel 17"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch18",
+      "label": "DreamBot Channel 18"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch19",
+      "label": "DreamBot Channel 19"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch20",
+      "label": "DreamBot Channel 20"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch21",
+      "label": "DreamBot Channel 21"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch22",
+      "label": "DreamBot Channel 22"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch23",
+      "label": "DreamBot Channel 23"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch24",
+      "label": "DreamBot Channel 24"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch25",
+      "label": "DreamBot Channel 25"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch26",
+      "label": "DreamBot Channel 26"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch27",
+      "label": "DreamBot Channel 27"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch28",
+      "label": "DreamBot Channel 28"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch29",
+      "label": "DreamBot Channel 29"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch30",
+      "label": "DreamBot Channel 30"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch31",
+      "label": "DreamBot Channel 31"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch32",
+      "label": "DreamBot Channel 32"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch33",
+      "label": "DreamBot Channel 33"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch34",
+      "label": "DreamBot Channel 34"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch35",
+      "label": "DreamBot Channel 35"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch36",
+      "label": "DreamBot Channel 36"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch37",
+      "label": "DreamBot Channel 37"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch38",
+      "label": "DreamBot Channel 38"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch39",
+      "label": "DreamBot Channel 39"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch40",
+      "label": "DreamBot Channel 40"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch41",
+      "label": "DreamBot Channel 41"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch42",
+      "label": "DreamBot Channel 42"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch43",
+      "label": "DreamBot Channel 43"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch44",
+      "label": "DreamBot Channel 44"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch45",
+      "label": "DreamBot Channel 45"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch46",
+      "label": "DreamBot Channel 46"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch47",
+      "label": "DreamBot Channel 47"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch48",
+      "label": "DreamBot Channel 48"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch49",
+      "label": "DreamBot Channel 49"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch50",
+      "label": "DreamBot Channel 50"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch51",
+      "label": "DreamBot Channel 51"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch52",
+      "label": "DreamBot Channel 52"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch53",
+      "label": "DreamBot Channel 53"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch54",
+      "label": "DreamBot Channel 54"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch55",
+      "label": "DreamBot Channel 55"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch56",
+      "label": "DreamBot Channel 56"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch57",
+      "label": "DreamBot Channel 57"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch58",
+      "label": "DreamBot Channel 58"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch59",
+      "label": "DreamBot Channel 59"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch60",
+      "label": "DreamBot Channel 60"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch61",
+      "label": "DreamBot Channel 61"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch62",
+      "label": "DreamBot Channel 62"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch63",
+      "label": "DreamBot Channel 63"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch64",
+      "label": "DreamBot Channel 64"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch65",
+      "label": "DreamBot Channel 65"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch66",
+      "label": "DreamBot Channel 66"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch67",
+      "label": "DreamBot Channel 67"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch68",
+      "label": "DreamBot Channel 68"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch69",
+      "label": "DreamBot Channel 69"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch70",
+      "label": "DreamBot Channel 70"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch71",
+      "label": "DreamBot Channel 71"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch72",
+      "label": "DreamBot Channel 72"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch73",
+      "label": "DreamBot Channel 73"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch74",
+      "label": "DreamBot Channel 74"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch75",
+      "label": "DreamBot Channel 75"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch76",
+      "label": "DreamBot Channel 76"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch77",
+      "label": "DreamBot Channel 77"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch78",
+      "label": "DreamBot Channel 78"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch79",
+      "label": "DreamBot Channel 79"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch80",
+      "label": "DreamBot Channel 80"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch81",
+      "label": "DreamBot Channel 81"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch82",
+      "label": "DreamBot Channel 82"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch83",
+      "label": "DreamBot Channel 83"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch84",
+      "label": "DreamBot Channel 84"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch85",
+      "label": "DreamBot Channel 85"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch86",
+      "label": "DreamBot Channel 86"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch87",
+      "label": "DreamBot Channel 87"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch88",
+      "label": "DreamBot Channel 88"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch89",
+      "label": "DreamBot Channel 89"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch90",
+      "label": "DreamBot Channel 90"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch91",
+      "label": "DreamBot Channel 91"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch92",
+      "label": "DreamBot Channel 92"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch93",
+      "label": "DreamBot Channel 93"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch94",
+      "label": "DreamBot Channel 94"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch95",
+      "label": "DreamBot Channel 95"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch96",
+      "label": "DreamBot Channel 96"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch97",
+      "label": "DreamBot Channel 97"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch98",
+      "label": "DreamBot Channel 98"
+    },
+    {
+      "host": "vetointv.akamaized.net:443",
+      "candidate": "dreamboat-ch99",
+      "label": "DreamBot Channel 99"
+    },
+    {
+      "host": "b4u-vetoplay.akamaized.net:443",
+      "candidate": "b4u_movies",
+      "label": "B4U Movies"
+    },
+    {
+      "host": "b4u-vetoplay.akamaized.net:443",
+      "candidate": "b4u_music",
+      "label": "B4U Music"
+    },
+    {
+      "host": "b4u-vetoplay.akamaized.net:443",
+      "candidate": "b4u_kadak",
+      "label": "B4U Kadak"
+    },
+    {
+      "host": "b4u-vetoplay.akamaized.net:443",
+      "candidate": "b4u_bhojpuri",
+      "label": "B4U Bhojpuri"
+    },
+    {
+      "host": "b4u-veto-m.akamaized.net:443",
+      "candidate": "b4u_movies",
+      "label": "B4U Movies"
+    },
+    {
+      "host": "vetostreams.akamaized-staging.net:443",
+      "candidate": "upgovlive",
+      "label": "UP Government Live"
+    },
+    {
+      "host": "vetostreams.akamaized-staging.net:443",
+      "candidate": "haruko-upgov",
+      "label": "UP Government Live"
+    },
+    {
+      "host": "vetostreams.akamaized-staging.net:443",
+      "candidate": "ukgovlive",
+      "label": "UK Government Live"
+    },
+    {
+      "host": "vetostreams.akamaized-staging.net:443",
+      "candidate": "haruko-ukgov",
+      "label": "UK Government Live"
+    },
+    {
+      "host": "vetostreams.akamaized-staging.net:443",
+      "candidate": "mpgovlive",
+      "label": "MP Government Live"
+    },
+    {
+      "host": "vetostreams.akamaized-staging.net:443",
+      "candidate": "haruko-mpgov",
+      "label": "MP Government Live"
+    },
+    {
+      "host": "vetostreams.akamaized-staging.net:443",
+      "candidate": "haruko-ch4",
+      "label": "Haruko Channel 4"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch01",
+      "label": "DreamBot Channel 1"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch02",
+      "label": "DreamBot Channel 2"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch03",
+      "label": "DreamBot Channel 3"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch04",
+      "label": "DreamBot Channel 4"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch05",
+      "label": "DreamBot Channel 5"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch06",
+      "label": "DreamBot Channel 6"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch07",
+      "label": "DreamBot Channel 7"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch08",
+      "label": "DreamBot Channel 8"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch09",
+      "label": "DreamBot Channel 9"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch10",
+      "label": "DreamBot Channel 10"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch11",
+      "label": "DreamBot Channel 11"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch12",
+      "label": "DreamBot Channel 12"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch13",
+      "label": "DreamBot Channel 13"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch14",
+      "label": "DreamBot Channel 14"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch15",
+      "label": "DreamBot Channel 15"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch16",
+      "label": "DreamBot Channel 16"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch17",
+      "label": "DreamBot Channel 17"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch18",
+      "label": "DreamBot Channel 18"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch19",
+      "label": "DreamBot Channel 19"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch20",
+      "label": "DreamBot Channel 20"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch21",
+      "label": "DreamBot Channel 21"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch22",
+      "label": "DreamBot Channel 22"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch23",
+      "label": "DreamBot Channel 23"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch24",
+      "label": "DreamBot Channel 24"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch25",
+      "label": "DreamBot Channel 25"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch26",
+      "label": "DreamBot Channel 26"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch27",
+      "label": "DreamBot Channel 27"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch28",
+      "label": "DreamBot Channel 28"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch29",
+      "label": "DreamBot Channel 29"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch30",
+      "label": "DreamBot Channel 30"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch31",
+      "label": "DreamBot Channel 31"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch32",
+      "label": "DreamBot Channel 32"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch33",
+      "label": "DreamBot Channel 33"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch34",
+      "label": "DreamBot Channel 34"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch35",
+      "label": "DreamBot Channel 35"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch36",
+      "label": "DreamBot Channel 36"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch37",
+      "label": "DreamBot Channel 37"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch38",
+      "label": "DreamBot Channel 38"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch39",
+      "label": "DreamBot Channel 39"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch40",
+      "label": "DreamBot Channel 40"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch41",
+      "label": "DreamBot Channel 41"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch42",
+      "label": "DreamBot Channel 42"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch43",
+      "label": "DreamBot Channel 43"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch44",
+      "label": "DreamBot Channel 44"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch45",
+      "label": "DreamBot Channel 45"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch46",
+      "label": "DreamBot Channel 46"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch47",
+      "label": "DreamBot Channel 47"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch48",
+      "label": "DreamBot Channel 48"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch49",
+      "label": "DreamBot Channel 49"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch50",
+      "label": "DreamBot Channel 50"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch51",
+      "label": "DreamBot Channel 51"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch52",
+      "label": "DreamBot Channel 52"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch53",
+      "label": "DreamBot Channel 53"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch54",
+      "label": "DreamBot Channel 54"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch55",
+      "label": "DreamBot Channel 55"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch56",
+      "label": "DreamBot Channel 56"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch57",
+      "label": "DreamBot Channel 57"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch58",
+      "label": "DreamBot Channel 58"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch59",
+      "label": "DreamBot Channel 59"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch60",
+      "label": "DreamBot Channel 60"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch61",
+      "label": "DreamBot Channel 61"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch62",
+      "label": "DreamBot Channel 62"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch63",
+      "label": "DreamBot Channel 63"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch64",
+      "label": "DreamBot Channel 64"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch65",
+      "label": "DreamBot Channel 65"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch66",
+      "label": "DreamBot Channel 66"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch67",
+      "label": "DreamBot Channel 67"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch68",
+      "label": "DreamBot Channel 68"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch69",
+      "label": "DreamBot Channel 69"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch70",
+      "label": "DreamBot Channel 70"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch71",
+      "label": "DreamBot Channel 71"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch72",
+      "label": "DreamBot Channel 72"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch73",
+      "label": "DreamBot Channel 73"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch74",
+      "label": "DreamBot Channel 74"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch75",
+      "label": "DreamBot Channel 75"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch76",
+      "label": "DreamBot Channel 76"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch77",
+      "label": "DreamBot Channel 77"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch78",
+      "label": "DreamBot Channel 78"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch79",
+      "label": "DreamBot Channel 79"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch80",
+      "label": "DreamBot Channel 80"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch81",
+      "label": "DreamBot Channel 81"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch82",
+      "label": "DreamBot Channel 82"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch83",
+      "label": "DreamBot Channel 83"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch84",
+      "label": "DreamBot Channel 84"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch85",
+      "label": "DreamBot Channel 85"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch86",
+      "label": "DreamBot Channel 86"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch87",
+      "label": "DreamBot Channel 87"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch88",
+      "label": "DreamBot Channel 88"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch89",
+      "label": "DreamBot Channel 89"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch90",
+      "label": "DreamBot Channel 90"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch91",
+      "label": "DreamBot Channel 91"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch92",
+      "label": "DreamBot Channel 92"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch93",
+      "label": "DreamBot Channel 93"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch94",
+      "label": "DreamBot Channel 94"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch95",
+      "label": "DreamBot Channel 95"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch96",
+      "label": "DreamBot Channel 96"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch97",
+      "label": "DreamBot Channel 97"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch98",
+      "label": "DreamBot Channel 98"
+    },
+    {
+      "host": "vetointv.akamaized-staging.net:443",
+      "candidate": "dreamboat-ch99",
+      "label": "DreamBot Channel 99"
+    },
+    {
+      "host": "b4u-vetoplay.akamaized-staging.net:443",
+      "candidate": "b4u_movies",
+      "label": "B4U Movies"
+    },
+    {
+      "host": "b4u-vetoplay.akamaized-staging.net:443",
+      "candidate": "b4u_music",
+      "label": "B4U Music"
+    },
+    {
+      "host": "b4u-vetoplay.akamaized-staging.net:443",
+      "candidate": "b4u_kadak",
+      "label": "B4U Kadak"
+    },
+    {
+      "host": "b4u-vetoplay.akamaized-staging.net:443",
+      "candidate": "b4u_bhojpuri",
+      "label": "B4U Bhojpuri"
+    },
+    {
+      "host": "b4u-veto-m.akamaized-staging.net:443",
+      "candidate": "b4u_movies",
+      "label": "B4U Movies"
     }
   ],
   "skip_path_segments": [
