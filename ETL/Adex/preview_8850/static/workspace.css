@@ -51,6 +51,32 @@
   --scroll-color: #7188a6;
   --drop-glow: #1962b8;
 }
+:root[data-theme="custom"] {
+  --accent: var(--custom-tone);
+  --accent-dark: color-mix(in srgb, var(--accent) 76%, #091324);
+  --navy: color-mix(in srgb, var(--accent) 48%, #091324);
+  --ink: color-mix(in srgb, var(--accent) 24%, #131c29);
+  --muted: color-mix(in srgb, var(--accent) 30%, #536172);
+  --line: color-mix(in srgb, var(--accent) 20%, white);
+  --focus: var(--accent);
+  --tint: color-mix(in srgb, var(--accent) 12%, white);
+  --hover: color-mix(in srgb, var(--accent) 6%, white);
+  --surface: color-mix(in srgb, var(--accent) 3%, white);
+  --control: color-mix(in srgb, var(--accent) 48%, white);
+  --disabled: color-mix(in srgb, var(--accent) 8%, white);
+  --header-start: var(--navy);
+  --header-mid: var(--accent-dark);
+  --header-end: var(--accent);
+  --banner-mid: var(--accent-dark);
+  --page-glow: color-mix(in srgb, var(--accent) 10%, white);
+  --brand-light: color-mix(in srgb, var(--custom-color) 50%, white);
+  --brand-edge: color-mix(in srgb, var(--accent) 32%, white);
+  --table-head: var(--accent-dark);
+  --channel-heading: var(--accent-dark);
+  --icon-ink: color-mix(in srgb, var(--accent) 90%, white);
+  --scroll-color: color-mix(in srgb, var(--accent) 76%, white);
+  --drop-glow: var(--accent);
+}
 :root {
   --amber: #ffac3e;
   --hover-wash: #fff2d9;
@@ -337,6 +363,30 @@
   cursor: pointer;
 }
 .theme-picker input[value="blue"] { accent-color: #105bb8; }
+.theme-custom {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 36px 76px;
+  align-items: center;
+  gap: 5px;
+}
+.theme-custom input[type="radio"] { accent-color: var(--accent); }
+.theme-custom label { gap: 4px; }
+#themeColor, #themeHex {
+  height: 36px;
+  padding: 3px;
+  border: 1px solid var(--control);
+  border-radius: 10px;
+  background: white;
+  color: var(--ink);
+}
+#themeColor { cursor: pointer; }
+#themeColor::-webkit-color-swatch-wrapper { padding: 0; }
+#themeColor::-webkit-color-swatch { border: none; border-radius: 6px; }
+#themeColor::-moz-color-swatch { border: none; border-radius: 6px; }
+#themeHex { font: 600 14px ui-monospace, monospace; text-align: center; }
+#themeHex:invalid { border-color: #b9420a; background: #fff2df; }
+#themeColor:hover, #themeHex:hover { border-color: var(--accent); }
 .account-panel nav :is(a, button) { color: var(--ink); }
 .account-panel nav :is(a, button):is(:hover, [aria-current=page]), .notice {
   background: var(--hover);

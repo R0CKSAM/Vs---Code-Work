@@ -12,6 +12,11 @@
         <legend>Dashboard theme</legend>
         <label><input type="radio" name="workspace-theme" value="cyan">Cyan</label>
         <label><input type="radio" name="workspace-theme" value="blue">Blue</label>
+        <div class="theme-custom">
+          <label><input type="radio" name="workspace-theme" value="custom">Custom</label>
+          <input type="color" id="themeColor" value="#7745cc" aria-label="Choose a custom color" title="Choose a custom color">
+          <input type="text" id="themeHex" aria-label="Custom hex color" title="Enter a hex color, e.g. #7745CC" spellcheck="false" autocomplete="off" maxlength="7" pattern="#?[0-9a-fA-F]{6}">
+        </div>
       </fieldset>
       {% endif %}
       <nav aria-label="Account navigation">
@@ -35,11 +40,11 @@
   <title>{% block title %}Adex Dashboard{% endblock %}</title>
   <link rel="icon" href="{{ url_for('india_tv_logo') }}" type="image/png">
   {% if g.user and config.get('WORKBOOK_ADMIN') %}
-  <script src="{{ url_for('static',filename='theme.js',v='1') }}" data-user="{{ g.user.username }}"></script>
+  <script src="{{ url_for('static',filename='theme.js',v='custom-1') }}" data-user="{{ g.user.username }}"></script>
   {% endif %}
   <link rel="stylesheet" href="{{ url_for('static',filename='style.css',v='palette-1') }}">
   {% if allowed_sections %}
-  <link rel="stylesheet" href="{{ url_for('static',filename='editions.css',v='compact-scope-1') }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='editions.css',v='insight-color-1') }}">
   <link rel="stylesheet" href="{{ url_for('static',filename='v4.css',v='four-7') }}">
   {% if config.get('WORKBOOK_ADMIN') %}
   <link rel="stylesheet" href="{{ url_for('static',filename='report-dates.css',v='palette-1') }}">
@@ -48,7 +53,7 @@
   {% block page_styles %}{% endblock %}
   {% if config.get('WORKBOOK_ADMIN') %}
   <link rel="stylesheet" href="{{ url_for('static', filename='adex-brand.css', v='india-pair-2') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='workspace.css', v='compact-scope-1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='workspace.css', v='custom-1') }}">
   <script defer src="{{ url_for('static', filename='workspace.js', v='rail-5') }}"></script>
   {% endif %}
 </head>

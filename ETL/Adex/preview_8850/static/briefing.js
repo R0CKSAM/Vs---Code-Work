@@ -1923,11 +1923,11 @@
       const fct=[];
       if(cur>0){
         fct.push(finding(pct(frac),"Share of selected FCT",num(cur)+" of "+num(total)+" sec"));
-        if(growth!=null)fct.push(finding(signedShare(growth),"FCT change since last year",num(old)+" → "+num(cur)+" sec",growth));
+        if(growth!=null)fct.push(finding(signedShare(growth),"YoY change",num(old)+" → "+num(cur)+" sec",growth));
         const points=data.points?.filter(p=>p.current>0)??[];
         if(points.length>1){
           const peak=points.reduce((a,b)=>a.current>=b.current?a:b);
-          fct.push(finding(num(peak.current)+" sec","Peak FCT · "+monthLabel(peak.id),pct(peak.current/cur)+" of "+focus+" FCT this period"));
+          fct.push(finding(num(peak.current)+" sec","Peak · "+monthLabel(peak.id),pct(peak.current/cur)+" of this period’s FCT"));
         }
         if(now.length>1)fct.push(finding("#"+ranks.get(cur)+" of "+now.length,"Rank by FCT",num(cur)+" sec on "+focus));
       }else fct.push(finding("",cur==null?"No current records available.":"No FCT matched the current filters."));
@@ -1950,16 +1950,16 @@
           if(change<(loss?.change??0))loss={name,change,current,previous};
         }
         if(leader&&cur>0){
-          options.push(finding(pct(leader[1]/cur),leader[0],"Top contributor · "+num(leader[1])+" sec of "+focus+" FCT"));
+          options.push(finding(pct(leader[1]/cur),leader[0],"Top contributor · "+num(leader[1])+" sec"));
           if(second){
             const sum=leader[1]+second[1];
-            options.push(finding(pct(sum/cur),leader[0]+" + "+second[0],"Top two · "+num(sum)+" sec of "+focus+" FCT"));
+            options.push(finding(pct(sum/cur),leader[0]+" + "+second[0],"Top two combined · "+num(sum)+" sec"));
           }
         }
         for(const {name,change,current,previous} of [gain,loss].filter(Boolean)){
           const movement=change>0?"Largest YoY gain":"Largest YoY drop";
           const detail=previous>0&&current>0?num(previous)+" → "+num(current)+" sec":
-            current>0?"No FCT last year":"No FCT this period";
+            current>0?"No prior FCT":"No current FCT";
           options.push(finding(wholeMetric(change," sec",true),name,movement+" · "+detail,change));
         }
         return options.length?options:[finding("","No named results for these filters.")];
@@ -1974,22 +1974,22 @@
         matchup.push(finding("","Both channels need FCT records for this period."));
       }else{
         const margin=cur-rival[1];
-        const lead=margin===0?"Equal FCT":margin>0?"India TV leads":"India TV trails Aaj Tak";
+        const lead=margin===0?"Equal FCT":margin>0?"India TV leads":"India TV trails";
         matchup.push(finding(margin?wholeMetric(margin," sec",true):"",lead,"India TV "+num(cur)+" vs Aaj Tak "+num(rival[1])+" sec",margin));
         const combined=cur+rival[1];
-        if(combined>0)matchup.push(finding(pct(cur/combined),"India TV’s share of the pair","Aaj Tak "+pct(rival[1]/combined)+" · "+num(combined)+" sec combined"));
+        if(combined>0)matchup.push(finding(pct(cur/combined),"India TV’s share","Aaj Tak "+pct(rival[1]/combined)+" · "+num(combined)+" sec combined"));
         if(ok&&covered.has("Aaj Tak")&&rival[2]!=null){
           const swing=margin-(old-rival[2]);
-          if(swing)matchup.push(finding(wholeMetric(swing," sec",true),swing>0?"India TV gained ground":"India TV lost ground","FCT gap vs Aaj Tak · YoY change",swing));
+          if(swing)matchup.push(finding(wholeMetric(swing," sec",true),swing>0?"India TV gained ground":"India TV lost ground","YoY change in FCT gap",swing));
         }
       }
       const topics=[
-        [focus+" FCT",fct,"screen"],
-        ["Agency",breakdown(data.impact?.master_agency??[]),"agency"],
-        ["Zone",breakdown(zones),"pin"],
-        ["Advertiser",breakdown(clients),"people"],
-        ["Brand",breakdown(data.impact?.brand??[]),"tag"],
-        ["India TV vs Aaj Tak",matchup,"rank"]
+        [focus+" FCT",fct,"screen","insight-fct"],
+        ["Agency",breakdown(data.impact?.master_agency??[]),"agency","insight-agency"],
+        ["Zone",breakdown(zones),"pin","insight-zone"],
+        ["Advertiser",breakdown(clients),"people","insight-advertiser"],
+        ["Brand",breakdown(data.impact?.brand??[]),"tag","insight-brand"],
+        ["India TV vs Aaj Tak",matchup,"rank","insight-matchup"]
       ];
       const bar=make("section","","overview-insight");
       bar.setAttribute("aria-label","AI Insights");
@@ -2002,26 +2002,26 @@
       list.setAttribute("aria-atomic","true");
       const storageKey="adex-overview-finding";
       const choices=insightSelections.get(data)??[];
-      function point(title,options,icon,cls=""){
+      function point(title,options,icon,cls){
         const item=make("li","",cls);
-        const label=make("strong",title,"insight-label");
-        label.prepend(outlineIcon(icon));
-        const copy=make("div","","insight-copy");
         // Reserve the height of the longest variant so Shuffle never moves the charts below.
         for(const {metric,subject,detail,tone} of options){
           const line=make("div","","insight-finding");
+          const heading=make("div","","insight-heading");
+          const label=make("strong",title,"insight-label");
+          label.prepend(outlineIcon(icon));
+          heading.append(label," ",make("span",subject,"insight-subject"));
+          line.append(heading);
           if(metric)line.append(make("b",metric,"insight-value "+tone));
-          line.append(make("span",subject,"insight-subject"));
           if(detail)line.append(make("span",detail,"insight-detail"));
-          copy.append(line);
+          item.append(line);
         }
-        item.append(label,copy);
         list.append(item);
         return index=>{
-          for(const line of copy.children)line.setAttribute("aria-hidden",String(line!==copy.children[index]));
+          for(const line of item.children)line.setAttribute("aria-hidden",String(line!==item.children[index]));
         };
       }
-      const items=topics.map(([title,options,icon])=>point(title,options,icon));
+      const items=topics.map(topic=>point(...topic));
       const ids=[...facts.keys()];
       const showBonus=ids.length?point("Also worth noting",ids.map(id=>finding("",facts.get(id))),"target","insight-extra"):null;
       function pick(values,last){
