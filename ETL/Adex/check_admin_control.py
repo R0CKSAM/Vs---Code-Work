@@ -1,0 +1,431 @@
+"""Isolated admin, account recovery, report scope and activity regressions."""
+import re
+import secrets
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from time import time
+from unittest import TestCase, main
+
+import duckdb
+from werkzeug.security import generate_password_hash
+
+from local_preview import ROOT, auth, mounted, preview_app
+
+
+class AdminChecks(TestCase):
+    def setUp(self):
+        folder = TemporaryDirectory(dir=ROOT/"instance")
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name)
+        self.password = secrets.token_urlsafe(24)
+        database, _ = auth.initialize(self.path)
+        self.email = "test-owner@example.org"
+        with closing(auth.connect(database)) as db, db:
+            db.execute("INSERT INTO users VALUES(?,?,'admin')",(self.email,generate_password_hash(self.password)))
+        with duckdb.connect() as db:
+            db.sql("""SELECT *, date_trunc('month',air_date::DATE)::DATE AS report_month, 'North' AS zone,
+                     'Test' AS advertiser, 'Test' AS category, 'Sample' AS brand, 'Direct' AS master_agency,
+                     CASE WHEN channel='Second' THEN repeat('a',32) END AS adex_batch
+                     FROM (VALUES ('India TV','2026-01-01','2026W01',145),('Second','2026-02-01','2026W05',16))
+                     AS t(channel,air_date,year_week,airtime)""").write_parquet(str(self.path/"adex.parquet"))
+        self.mail = {}
+        self.app = preview_app(self.path,revenue_connect=self.remote,mail_sender=self.mail.__setitem__)
+        self.control = self.app.extensions["adex_control"]
+        self.enabled = self.path/"sections.json"
+        self.enabled.write_text('["overview","zones","reports"]')
+        self.app.config.update(TESTING=True,PREVIEW_SECTIONS=self.enabled)
+        self.app.wsgi_app = mounted(self.app.wsgi_app)
+        self.admin = self.app.test_client()
+        self.signin(self.admin,self.email,self.password)
+        self.user = self.app.test_client()
+        self.reader = "reader@example.org"
+        self.temp = secrets.token_urlsafe(24)
+
+    def test_preview_does_not_share_original_site_files(self):
+        from preview_8850.import_data import SNAPSHOT
+        source = ROOT / "preview_8850"
+        self.assertEqual(Path(self.app.static_folder), source / "static")
+        for name in ("base.html", "overview.html", "login.html", "admin.html"):
+            self.assertEqual(Path(self.app.jinja_env.get_template(name).filename), source / "templates" / name)
+        self.assertEqual(SNAPSHOT, ROOT / "instance" / "preview" / "adex.parquet")
+        self.assertEqual(self.app.config["SESSION_COOKIE_PATH"], "/Adex")
+        self.assertNotEqual(self.app.config["SESSION_COOKIE_NAME"], "adex_session")
+
+    def remote(self):
+        db = sqlite3.connect(self.path/"synthetic.db")
+        db.row_factory = sqlite3.Row
+        return db
+
+    def post(self,client,path,**fields):
+        with client.session_transaction(path="/Adex/login") as session:
+            fields["csrf"] = session["csrf"]
+        return client.post("/Adex/"+path,data=fields)
+
+    def signin(self,client,email,password,recovery="0"):
+        client.get("/Adex/login")
+        return self.post(client,"login",email=email,password=password,recovery=recovery)
+
+    def manage(self,operation,email=None,**fields):
+        return self.post(self.admin,"admin?tab=access",operation=operation,
+                         email=email or self.reader,**fields)
+
+    def create(self,role="viewer"):
+        self.manage("add",password=self.temp,section="overview",role=role,scope="selected",channel="India TV")
+        self.assertTrue(self.signin(self.user,self.reader,self.temp).location.endswith("/account"))
+        self.assertEqual(self.user.get("/Adex/api/months").status_code,403)
+        self.post(self.user,"account",operation="password",current=self.temp,
+                  password=self.password,confirm=self.password)
+        self.signin(self.user,self.reader,self.password)
+
+    def test_channel_and_section_grants(self):
+        self.create()
+        comparison="/Adex/api/briefing?_section=overview&impact=1&channel=India+TV"
+        self.assertEqual(self.admin.get(comparison).get_json()["impact"]["peerChannels"],["Second"])
+        self.assertEqual(self.user.get(comparison).get_json()["impact"]["peerChannels"],[])
+        data = self.user.get("/Adex/api/months").get_json()
+        self.assertEqual(data["months"],["2026-01"])
+        self.assertEqual(list(data["calendar"]),["2026-01-01"])
+        self.assertEqual(self.user.get("/Adex/api/options/channel").json["values"],["India TV"])
+        self.assertEqual(self.user.get("/Adex/api/months?channel=Second").json["months"],[])
+        self.assertEqual(self.user.get("/Adex/api/options/channel?from=2026-01&to=2026-01").json["values"],["India TV"])
+        self.assertEqual(self.user.get("/Adex/api/report").status_code,403)
+        self.assertEqual(self.user.get("/Adex/admin?tab=activity").status_code,403)
+        self.enabled.write_text("[]")
+        dashboard = self.user.get("/Adex/").text
+        self.assertIn('id="workspaceNav"', dashboard)
+        self.assertIn("<h1>Dashboard</h1>", dashboard)
+        self.assertNotIn('href="/Adex/admin', dashboard)
+        self.assertNotIn('id="briefCards"', dashboard)
+        self.assertIn('href="/Adex/admin?tab=system"', self.admin.get("/Adex/").text)
+        self.assertEqual(self.user.get("/Adex/api/months").status_code,403)
+        self.manage("disable")
+        self.assertEqual(self.user.get("/Adex/api/months").status_code,401)
+        self.manage("enable")
+        self.assertEqual(self.user.get("/Adex/api/months").status_code,401)
+
+    def test_role_boundaries(self):
+        self.create("uploader")
+        uploads = self.user.get("/Adex/admin")
+        self.assertEqual(uploads.status_code,200)
+        self.assertIn('id="workspaceNav"', uploads.text)
+        self.assertNotIn('href="/Adex/admin?tab=', uploads.text)
+        self.assertNotIn('>Dashboard<', uploads.text)
+        self.assertEqual(self.user.get("/Adex/admin/workbooks/status").status_code,200)
+        self.assertEqual(self.user.get("/Adex/api/months").status_code,403)
+        for tab in ["system","access","rates","activity"]:
+            self.assertEqual(self.user.get("/Adex/admin?tab="+tab).status_code,403)
+        self.assertEqual(self.post(self.user,"admin/workbooks",operation="restore").status_code,403)
+        self.assertEqual(self.admin.post("/Adex/admin?tab=access",data=dict(operation="disable",email=self.reader)).status_code,403)
+        self.manage("edit",role="admin")
+        self.signin(self.user,self.reader,self.password)
+        self.assertNotIn('href="/Adex/admin?tab=system"', self.user.get("/Adex/admin").text)
+        self.assertEqual(self.user.get("/Adex/admin?tab=system").status_code,403)
+        self.post(self.user,"admin?tab=access",operation="disable",email=self.email)
+        self.assertEqual(self.admin.get("/Adex/admin?tab=system").status_code,200)
+
+    def test_journal_reset_logout(self):
+        self.create()
+        self.manage("reset",password=self.temp)
+        self.assertEqual(self.user.get("/Adex/api/months").status_code,401)
+        self.manage("reset","missing@example.org",password=self.temp)
+        self.assertIn(b"rejected", self.admin.get("/Adex/admin?tab=activity&action=reset&export=csv").data)
+        self.post(self.admin,"logout")
+        with closing(self.control.connect()) as db:
+            results = db.execute("SELECT outcome,target FROM activity WHERE action='reset' ORDER BY id").fetchall()
+            self.assertEqual([tuple(r) for r in results],[("success",self.reader),("rejected","missing@example.org")])
+            self.assertTrue(db.execute("SELECT 1 FROM activity WHERE action='sign_out'").fetchone())
+            self.assertTrue(self.control.journal.verify(db))
+            db.execute("UPDATE journal_head SET signature='inconsistent'")
+            self.assertFalse(self.control.journal.verify(db))
+
+    def test_recovery(self):
+        result = self.post(self.admin,"account",operation="recovery",current=self.password)
+        code = re.search(r"<code>(.*?)</code>",result.text)[1]
+        response = self.signin(self.user,self.email,code,"1")
+        self.assertTrue(response.location.endswith("/account"))
+        self.assertEqual(self.admin.get("/Adex/admin").status_code,302)
+        self.post(self.user,"account",operation="password",password=self.temp,confirm=self.temp)
+        self.assertTrue(self.signin(self.admin,self.email,code,"1").location.endswith("/login"))
+        self.signin(self.user,self.email,self.temp)
+        self.assertEqual(self.user.get("/Adex/admin").status_code,200)
+
+    def test_login_labels_without_placeholders(self):
+        self.app.config["ADEX_MAIL"] = False
+        login = self.user.get("/Adex/login")
+        self.assertEqual(login.status_code, 200)
+        self.assertIn(b'<label for="email">Email</label>', login.data)
+        self.assertIn(b'<label for="password">Password</label>', login.data)
+        self.assertNotIn(b'placeholder=', login.data)
+
+    def test_login_head_does_not_consume_feedback_or_count_as_attempt(self):
+        self.signin(self.user, self.email, self.temp)
+        for _ in range(auth.MAX_PASSWORD_ATTEMPTS):
+            self.assertEqual(self.user.head("/Adex/login").status_code, 200)
+        self.assertEqual(self.user.get("/Adex/login").status_code, 401)
+        with closing(self.control.connect()) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM login_failures").fetchone()[0], 1)
+        self.assertTrue(self.signin(self.user, self.email, self.password).location.endswith("/admin"))
+
+    def test_back_to_account_after_logout_returns_to_sign_in(self):
+        self.assertEqual(self.admin.head("/Adex/account").status_code, 200)
+        self.post(self.admin, "logout")
+        for path in ("account", "admin", ""):
+            response = self.admin.get("/Adex/" + path, follow_redirects=True)
+            self.assertEqual(response.request.path, "/Adex/login")
+            self.assertIn('id="signin-button"', response.text)
+            self.assertNotIn(self.email, response.text)
+        self.assertEqual(self.admin.get("/Adex/api/months").status_code, 401)
+
+    def test_incomplete_login_does_not_count_as_bad_password(self):
+        for email, password in [("", self.temp), ("name@company", self.temp),
+                                (self.email, ""), (self.email, "x" * 257)]:
+            response = self.signin(self.user, email, password)
+            self.assertEqual(response.status_code, 400)
+            self.assertNotIn(self.temp, response.text)
+        with closing(self.control.connect()) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM login_failures").fetchone()[0], 0)
+
+    def test_expired_login_form_allows_retry(self):
+        response = self.user.post("/Adex/login", data={"csrf": "stale", "password": self.temp})
+        self.assertEqual(response.status_code, 403)
+        self.assertIn(b"This sign-in form has expired", response.data)
+        self.assertNotIn(self.temp, response.text)
+        self.assertNotIn('aria-invalid="true"', response.text)
+        retry = self.post(self.user, "login", email=self.email, password=self.password)
+        self.assertTrue(retry.location.endswith("/admin"))
+
+    def test_throttled_login_uses_notice_without_field_errors(self):
+        with closing(auth.connect(self.path/"accounts.sqlite3")) as db, db:
+            db.executemany("INSERT INTO login_failures VALUES(?,?)",
+                           [("127.0.0.1", time() - auth.LOGIN_WINDOW + 42)] * auth.MAX_PASSWORD_ATTEMPTS)
+        response = self.signin(self.user, self.email, self.password)
+        self.assertEqual(response.status_code, 429)
+        self.assertTrue(0 < int(response.headers["Retry-After"]) <= 42)
+        self.assertIn("Try again in a minute", response.text)
+        self.assertIn("Too many sign-in attempts", response.text)
+        self.assertNotIn('aria-invalid="true"', response.text)
+        self.assertNotIn(self.password, response.text)
+        with closing(self.control.connect()) as db, db:
+            db.execute("UPDATE login_failures SET time=0")
+        self.assertTrue(self.signin(self.user, self.email, self.password).location.endswith("/admin"))
+
+    def test_mail_ui_hidden_when_disabled(self):
+        self.app.config["ADEX_MAIL"] = False
+        self.control.sender = None
+        with self.user.session_transaction(path="/Adex/login") as session:
+            session["mail_notice"] = "Old email notice"
+        login = self.user.get("/Adex/login")
+        self.assertEqual(login.status_code, 200)
+        self.assertNotIn(b"Old email notice", login.data)
+        self.assertNotIn(b"recovery", login.data.lower())
+        self.assertNotIn(b"recovery", self.admin.get("/Adex/account").data.lower())
+        self.assertEqual(self.post(self.admin, "account", operation="recovery", current=self.password).status_code, 400)
+        self.assertEqual(self.signin(self.user, self.email, self.temp, "1").status_code, 400)
+        self.signin(self.user, self.email, self.temp)
+        failure = self.user.get("/Adex/login")
+        self.assertEqual(failure.status_code, 401)
+        self.assertIn(b"Check your email and password.", failure.data)
+        self.assertEqual(failure.text.count('aria-invalid="true"'), 2)
+        self.assertNotIn(b"recovery", failure.data.lower())
+        self.manage("add", role="viewer", section="overview", password=self.temp)
+        for page, hidden in [("system", b"Account email"), ("access&new=1", b'name="invite"'),
+                             ("access&edit=" + self.reader, b'value="invite"')]:
+            response = self.admin.get("/Adex/admin?tab=" + page)
+            self.assertEqual(response.status_code, 200)
+            self.assertNotIn(hidden, response.data)
+
+    def test_invite_and_recovery_email(self):
+        self.assertIn(b'name="recovery"', self.user.get("/Adex/login").data)
+        self.manage("add",role="viewer",section="overview",invite="1")
+        code = self.mail[self.reader]
+        self.assertTrue(self.signin(self.user,self.reader,code,"1").location.endswith("/account"))
+        self.post(self.user,"account",operation="password",password=self.temp,confirm=self.temp)
+        self.assertTrue(self.signin(self.user,self.reader,code,"1").location.endswith("/login"))
+        with closing(self.control.connect()) as db,db:
+            db.execute("UPDATE mail_limits SET expires=0")
+        self.post(self.user,"account/request",email=self.reader)
+        self.assertNotEqual(code,self.mail[self.reader])
+        self.manage("disable")
+        self.manage("enable")
+        self.assertTrue(self.signin(self.user,self.reader,self.mail[self.reader],"1").location.endswith("/login"))
+        with closing(self.control.connect()) as db:
+            self.assertFalse(db.execute("SELECT 1 FROM activity WHERE instr(detail,?)",(code,)).fetchone())
+
+    def test_rejected_actions_and_access(self):
+        self.assertEqual(self.admin.post("/Adex/admin?tab=access",data={"operation":"add"}).status_code,403)
+        self.manage("add",role="viewer",section="overview",scope="selected",channel="Missing",password=self.temp)
+        with closing(self.control.connect()) as db:
+            self.assertIsNone(db.execute("SELECT 1 FROM users WHERE username=?",(self.reader,)).fetchone())
+        self.assertEqual(self.user.get("/Adex/admin?tab=activity&export=csv").status_code,302)
+        self.assertEqual(self.user.get("/Adex/admin/workbooks/status").status_code,302)
+        self.assertEqual(self.admin.get("/Adex/admin?tab=access&edit="+self.email).status_code,403)
+        self.assertEqual(self.admin.get("/Adex/admin?tab=activity&start=invalid").status_code,400)
+        self.assertEqual(self.admin.get("/Adex/admin?tab=activity&verify=1").status_code,200)
+        self.assertEqual(self.admin.get("/Adex/admin?tab=system").status_code,200)
+
+    def test_source_gaps_are_admin_only_and_refresh_after_publication(self):
+        path = "/Adex/admin?tab=gaps"
+        self.create()
+        self.assertEqual(self.user.get(path).status_code, 403)
+        self.assertEqual(self.admin.get(path).status_code, 200)
+        with duckdb.connect() as db:
+            db.sql("""SELECT *, date_trunc('month',air_date::DATE)::DATE AS report_month,
+                       'North' AS zone, 'Buyer' AS advertiser FROM (VALUES
+                       ('India TV','2025-01-01','2025W01',10), ('India TV','2025-01-03','2025W01',0),
+                       ('Peer','2025-01-02','2025W01',15),
+                       ('India TV','2026-01-01','2026W01',20), ('India TV','2026-01-02','2026W01',25),
+                       ('India TV','2026-01-03','2026W01',30))
+                       AS t(channel,air_date,year_week,airtime)""").write_parquet(str(self.path/"adex.parquet"))
+        filtered = self.admin.get(path+"&channel=India+TV").get_data(as_text=True)
+        self.assertIn("02 Jan 2025", filtered)
+        self.assertIn("Between records", filtered)
+        self.assertNotIn("Before first record", filtered)
+        self.assertNotIn("After last record", filtered)
+        def report(start, end):
+            response = self.admin.get("/Adex/api/briefing",query_string={
+                "_section":"overview", "channel":"India TV", "from":start, "to":end})
+            self.assertEqual(response.status_code, 200, response.text[:250])
+            return response.get_json()
+        daily = report("2026-01-01", "2026-01-03")
+        self.assertTrue(daily["comparable"])
+        self.assertEqual(daily["missingDays"], {"India TV":[0,1]})
+        self.assertEqual([p["prior"] for p in daily["points"]], [10, None, 0])
+        one_day = report("2026-01-02", "2026-01-02")
+        self.assertFalse(one_day["comparable"])
+        self.assertEqual(one_day["periods"]["2025"]["unreported"], ["India TV"])
+        self.assertEqual(report("2025-01-02","2025-01-02")["periods"]["2025"]["unreported"], ["India TV"])
+        monthly = report("2026-01", "2026-01")
+        self.assertEqual(monthly["points"][0]["recorded"], [3,2])
+        self.assertEqual(monthly["points"][0]["prior"], 10)
+        self.assertEqual(monthly["channels"], [["India TV",75,10]])
+
+    def test_reporting_controls(self):
+        self.create()
+        def apply(tab,op,source,**kwargs):
+            page = self.admin.get("/Adex/admin?tab="+tab)
+            version = re.search('name="version" value="([^"]+)"',page.text)[1]
+            response = self.post(self.admin,"admin?tab="+tab,operation=op,source=source,version=version,**kwargs)
+            self.assertEqual(response.status_code,303)
+        def names(client):
+            return client.get("/Adex/api/options/channel").json["values"]
+        apply("channels","save","Second",label="Peer")
+        self.assertEqual(names(self.admin),["India TV","Peer"])
+        apply("channels","archive","Second")
+        self.assertEqual(names(self.admin),["India TV"])
+        apply("channels","restore","Second")
+        review = self.admin.get("/Adex/admin?tab=channels&edit=Second&target=India+TV")
+        self.assertIn("161 seconds",review.text)
+        apply("channels","merge","Second",target="India TV")
+        self.assertEqual(names(self.admin),["India TV"])
+        self.assertEqual(self.admin.get("/Adex/api/months?channel=India+TV").json["months"],["2026-01","2026-02"])
+        self.assertEqual(self.user.get("/Adex/api/months").json["months"],["2026-01"])
+        apply("channels","undo","Second")
+        self.assertEqual(names(self.admin),["India TV","Peer"])
+        apply("dates","hide","2026-02-01")
+        self.assertEqual(names(self.admin),["India TV"])
+        self.assertEqual(list(self.admin.get("/Adex/api/months").json["calendar"]),["2026-01-01"])
+        apply("dates","show","2026-02-01")
+        self.assertEqual(names(self.admin),["India TV","Peer"])
+        apply("dates","delay","")
+        self.assertIn("Through yesterday",self.admin.get("/Adex/admin?tab=dates").text)
+        self.assertEqual(names(self.user),["India TV"])
+        apply("dates","immediate","")
+        self.assertEqual(self.user.get("/Adex/admin?tab=dates").status_code,403)
+
+    def test_archive_visibility(self):
+        queue = self.control.uploads
+        job = dict(id="a"*32,actor=self.email,state="published",tracked=True,name="second.xlsx")
+        queue.jobs.append(job)
+        queue.manage_file(job["id"],"archive",self.email,job["id"])
+        self.assertEqual(queue.visible_totals()["seconds"],145)
+        self.assertEqual(self.admin.get("/Adex/api/options/channel").json["values"],["India TV"])
+        self.assertEqual(list(self.admin.get("/Adex/api/months").json["calendar"]),["2026-01-01"])
+        queue.manage_file(job["id"],"unarchive",self.email,job["id"])
+        self.assertEqual(queue.visible_totals()["seconds"],161)
+        self.assertEqual(self.admin.get("/Adex/api/options/channel").json["values"],["India TV","Second"])
+
+    def test_legacy_archive_with_new_upload_and_restricted_viewer(self):
+        self.create()
+        queue = self.control.uploads
+        legacy = dict(id="b"*32,actor=self.email,state="published",name="legacy.xlsx",rows=1,
+                      added=1,seconds=145,added_seconds=145,channels=1,start="2026-01-01",end="2026-01-01")
+        newer = dict(id="a"*32,actor=self.email,state="published",name="new.xlsx",tracked=True,added=1)
+        queue.jobs.extend([newer,legacy])
+        queue.manage_file(legacy["id"],"archive",self.email,newer["id"])
+        self.assertEqual(queue.visible_totals()["seconds"],16)
+        self.assertEqual(self.admin.get("/Adex/api/options/channel").json["values"],["Second"])
+        self.assertIn("No reporting data available",self.user.get("/Adex/").text)
+        self.assertEqual(self.user.get("/Adex/api/months").json["calendar"],{})
+        queue.manage_file(legacy["id"],"unarchive",self.email,newer["id"])
+        self.assertEqual(queue.visible_totals()["seconds"],161)
+        self.assertEqual(self.user.get("/Adex/api/options/channel").json["values"],["India TV"])
+        self.manage("edit",role="viewer",section="overview",scope="selected",channel="Second")
+        self.assertEqual(self.user.get("/Adex/api/months").status_code,401)
+        self.signin(self.user,self.reader,self.password)
+        self.assertIn("data-default-channels='[]'",self.user.get("/Adex/").text)
+        self.assertEqual(self.user.get("/Adex/api/options/channel").json["values"],["Second"])
+
+    def test_legacy_only_archive_round_trip(self):
+        from workbook_admin import Uploads
+        path = self.control.uploads.snapshot
+        with duckdb.connect() as db:
+            db.read_parquet(str(path)).project("* EXCLUDE(adex_batch)").write_parquet(str(path.with_suffix(".new")))
+        path.with_suffix(".new").replace(path)
+        queue = self.control.uploads
+        job = dict(id="b"*32,actor=self.email,state="published",name="legacy.xlsx",
+                   added=2,added_seconds=161,**queue.published)
+        queue.jobs.append(job)
+        queue.manage_file(job["id"],"archive",self.email,job["id"])
+        self.assertEqual(Uploads(self.path).visible_totals()["rows"],0)
+        self.assertEqual(self.admin.get("/Adex/api/months").json,dict(months=[],calendar={}))
+        self.assertIn("No reporting data available",self.admin.get("/Adex/").text)
+        queue.manage_file(job["id"],"unarchive",self.email,job["id"])
+        self.assertEqual(Uploads(self.path).visible_totals()["rows"],2)
+        self.assertEqual(self.admin.get("/Adex/api/months").json["months"],["2026-01","2026-02"])
+        job["seconds"] += 1
+        queue.persist()
+        with self.assertRaises(ValueError):
+            Uploads(self.path).manage_file(job["id"],"archive",self.email,job["id"])
+
+    def test_shared_account_revocation(self):
+        with closing(self.remote()) as remote,remote:
+            remote.executescript("""CREATE TABLE users(id,password,role,active,must_change,username);
+                 CREATE TABLE user_profiles(user_id,company_name);
+                 CREATE TABLE email_accounts(user_id,email,verified);""")
+            remote.execute("INSERT INTO users VALUES(1,?,'viewer',1,0,'Synthetic user')",(generate_password_hash(self.temp),))
+        self.assertIn("Synthetic user",self.admin.get("/Adex/admin?tab=access&new=1").text)
+        self.manage("add",role="viewer",section="overview",shared="1",revenue_id="1")
+        self.signin(self.user,self.reader,self.temp)
+        self.assertEqual(self.user.get("/Adex/api/months").status_code,200)
+        with closing(self.remote()) as remote,remote:
+            remote.execute("UPDATE users SET active=0")
+        self.assertEqual(self.user.get("/Adex/api/months").status_code,401)
+        self.assertTrue(self.signin(self.user,self.reader,self.temp).location.endswith("/login"))
+
+    def test_linked_viewer_is_owner_managed(self):
+        self.create("admin")
+        linked = "linked@example.org"
+        self.manage("add",linked,role="viewer",section="overview",password=self.temp)
+        with closing(self.control.connect()) as db, db:
+            db.execute("UPDATE account_settings SET revenue_id=12 WHERE username=?", (linked,))
+        edit = "/Adex/admin?tab=access&edit="+linked
+        self.assertEqual(self.user.get(edit).status_code,403)
+        self.assertEqual(self.admin.get(edit).status_code,200)
+        self.post(self.user,"admin?tab=access",operation="disable",email=linked)
+        with closing(self.control.connect()) as db:
+            self.assertIsNone(db.execute("SELECT 1 FROM disabled_viewers WHERE username=?", (linked,)).fetchone())
+
+    def test_uploader_cannot_decide_another_users_review(self):
+        self.create("uploader")
+        queue = self.control.uploads
+        queue.jobs.append(dict(id="a"*32, actor=self.email, state="review", name="pending.xlsx"))
+        for operation in ("discard","publish"):
+            result = self.post(self.user,"admin/workbooks",operation=operation,id=queue.current["id"])
+            self.assertEqual(result.status_code,403)
+            self.assertEqual(queue.current["state"],"review")
+
+
+if __name__=="__main__":
+    main()

@@ -1,0 +1,267 @@
+:root {
+  color: #0b2e60;
+  background: #031943;
+}
+
+/* Pick a single image for the viewport. Use the matching crop on rotation. */
+body {
+  background: #031943 url("laptop.webp") center / cover no-repeat;
+}
+@media (min-width: 1367px), (min-resolution: 1.25dppx) {
+  body { background-image: url("desktop.webp"); }
+}
+@media (min-width: 1921px), (min-width: 1280px) and (min-resolution: 1.5dppx), (min-width: 1024px) and (min-resolution: 2dppx) {
+  body { background-image: url("desktop-4k.webp"); }
+}
+@media (min-width: 1920px) and (pointer: none) {
+  body { background-image: url("tv.webp"); }
+}
+@media (min-aspect-ratio: 2/1) {
+  body { background-image: url("ultrawide.webp"); }
+}
+@media (max-aspect-ratio: 3/2) {
+  body { background-image: url("tablet.webp"); }
+}
+@media (max-aspect-ratio: 1/1) {
+  body { background-image: url("portrait.webp"); }
+}
+@media (max-aspect-ratio: 2/3) {
+  body { background-image: url("phone.webp"); }
+}
+@media (max-aspect-ratio: 1/2) {
+  body { background-image: url("phone-tall.webp"); }
+}
+
+@font-face {
+  font-family: Manrope;
+  src: url("../manrope-latin.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+.signin {
+  font-family: Manrope, "Segoe UI", sans-serif;
+  justify-items: center;
+}
+.signin-panel {
+  --panel-radius: clamp(21px, 4vw, 29px);
+  --panel-border: 2px;
+  width: min(100%, 472px);
+  padding: clamp(28px, 5svh, 44px) clamp(22px, 6vw, 44px);
+  margin: 0;
+  background: radial-gradient(ellipse at 45% 30%, #fff 12%, transparent 83%),
+              linear-gradient(145deg, #f1f4f8, #fff 48%, #eef1f5);
+  border: var(--panel-border) solid #ff8b00;
+  border-radius: var(--panel-radius);
+  box-shadow: 0 24px 60px -14px #0013338c, 0 6px 20px #001c4a30;
+  backdrop-filter: none;
+}
+/* Start a square grid at each corner so resizing never leaves a partial edge tile. */
+.signin-panel::before,
+.signin-panel::after {
+  --tile-pair: clamp(48px, 17vw, 80px);
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: 0;
+  border: none;
+  border-radius: calc(var(--panel-radius) - var(--panel-border));
+  background: conic-gradient(#dce1e8 25%, #fafbfc 0 50%, #e4e8ee 0 75%, #fff 0)
+              top right / var(--tile-pair) var(--tile-pair);
+  mask-image: radial-gradient(ellipse 46% 42% at top right, #000b, transparent);
+}
+.signin-panel::after {
+  transform: rotate(180deg);
+}
+.signin-panel h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.signin .signin-brand {
+  gap: 16px;
+  margin-bottom: clamp(24px, 4svh, 32px);
+}
+.signin-brand .adex-wordmark {
+  padding-left: 16px;
+  border-color: #bfccdb;
+  min-height: 0;
+  background: none;
+}
+#signin-form { gap: 8px; }
+#signin-form label { color: #173252; font-size: .925rem; font-weight: 750; }
+#signin-form label[for="password"] { margin-top: 12px; }
+.email-field { position: relative; }
+#signin-form svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.field-icon {
+  color: #516780;
+  position: absolute;
+  inset-inline-start: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.signin-panel input {
+  min-height: 52px;
+  color: #102c54;
+  border-color: #a6b6ca;
+  box-shadow: 0 2px 4px #0c2e5206;
+  accent-color: #14509a;
+}
+.signin-panel .recover input { min-height: 16px; }
+#email, #password { padding-inline-start: 47px; border-radius: 15px; }
+.password-field:has(.password-toggle:not([hidden])) #password { padding-inline-end: 49px; }
+.signin-panel input:focus {
+  outline: 0;
+  border-color: #1868c2;
+  box-shadow: 0 0 0 3px #2379df22;
+}
+input:focus + .field-icon { color: #125aa9; }
+.password-toggle {
+  display: grid;
+  place-items: center;
+  inset-block: 4px;
+  inset-inline-end: 4px;
+  width: 44px;
+  color: #425d7b;
+  border-radius: 8px;
+}
+.password-toggle:hover { color: #064d99; background: #edf5ff; }
+#password[type="password"] ~ button .eye-slash { display: none; }
+.signin-panel .submit {
+  display: flex;
+  border-radius: 15px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  margin-top: 18px;
+  font-size: 1.18rem;
+  font-weight: 800;
+  background: linear-gradient(180deg, #ffffff42, transparent 35%),
+              linear-gradient(110deg, #f87906, #d64d00 54%, #c44002);
+  border: 1px solid #df620d;
+  text-shadow: 0 1px 2px #74280066;
+  box-shadow: inset 0 1px #ffdfb2, inset 0 -2px 5px #89290025, 0 5px 12px #c053001f;
+}
+.submit::after { content: none; }
+#signin-button svg { stroke-width: 2.2; }
+@media (hover: hover) and (pointer: fine) {
+  .submit:enabled:hover {
+    border-color: #bf4900;
+    box-shadow: inset 0 1px #fff0cf, inset 0 -2px 5px #89290030, 0 8px 18px -4px #c0530066;
+  }
+}
+.submit:enabled:active {
+  filter: brightness(.9);
+  box-shadow: inset 0 3px 7px #782a0059, 0 1px 3px #c053002b;
+}
+.submit:disabled svg { display: none; }
+.signin-panel .error,
+.signin-panel [role="status"] {
+  margin: 0 0 16px;
+  padding: 11px 13px;
+  color: #173252;
+  font-size: .9rem;
+  font-weight: 700;
+  line-height: 1.45;
+  border-radius: 15px;
+}
+.signin-panel .error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(110deg, #fff1d2, #fffbf3);
+  border: 1px solid #f4bd67;
+  border-inline-start: 4px solid #ed7500;
+}
+.error svg {
+  flex: none;
+  width: 21px;
+  height: 21px;
+  fill: #ffdf9e;
+  stroke: #994000;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.signin-panel [role="status"] {
+  background: #edf5ff;
+  border: 1px solid #9bc4f1;
+}
+.signin-panel input[aria-invalid="true"] {
+  border-color: #cc6406;
+  background: #fffdf8;
+}
+input[aria-invalid="true"] + .field-icon { color: #ad4b00; }
+.signin-panel input[aria-invalid="true"]:focus {
+  border-color: #1868c2;
+  box-shadow: 0 0 0 3px #1868c239;
+}
+:focus-visible { outline-color: #14509a; }
+@media (prefers-reduced-motion: no-preference) {
+  .submit, .password-toggle, .signin-panel input, #signin-button svg {
+    transition: box-shadow .16s, border-color .16s, background-color .16s, filter .16s, transform .16s;
+  }
+  .submit:enabled:active {
+    transform: translateY(1px) scale(.988);
+    transition-duration: .07s;
+  }
+  #signin-button:disabled::after {
+    content: "";
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    border: 2px solid #ffffff66;
+    border-top-color: white;
+    border-radius: 50%;
+    animation: signin-spin .75s linear infinite;
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  #signin-button {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+  }
+  #signin-button:enabled:hover:not(:active) { transform: translateY(-2px); }
+  #signin-button:enabled:hover svg { transform: translateX(4px); }
+  #signin-button:enabled:hover::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(110deg, transparent 32%, #fff3, transparent 68%);
+    animation: signin-glint .65s ease-out forwards;
+  }
+}
+@keyframes signin-glint {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+@keyframes signin-spin { to { transform: rotate(1turn); } }
+@media (max-height: 480px) {
+  .signin-panel { padding-block: 16px; }
+  .signin .signin-brand { margin-bottom: 14px; }
+  .signin-panel .error { margin-bottom: 8px; padding-block: 6px; }
+  #signin-form { gap: 5px; }
+  #signin-form label[for="password"] { margin-top: 6px; }
+  .signin-panel input, .signin-panel .submit { min-height: 44px; }
+  .signin-panel .submit { margin-top: 10px; }
+}
+@media (max-width: 340px) {
+  .signin .signin-brand { --logo-height: 28px; gap: 10px; }
+  .signin-brand .adex-wordmark { padding-left: 10px; }
+  .signin-panel { padding-inline: 16px; }
+}

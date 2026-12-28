@@ -1,0 +1,35 @@
+.edition-two .filter-header>#datePanel{width:min(470px,calc(100vw - 16px));padding:14px;border:1px solid var(--line);box-shadow:0 14px 44px #0b2e6033;border-radius:16px;overflow:auto;overscroll-behavior:contain}
+#dateModes{display:flex;gap:3px;border-radius:10px;background:var(--surface);padding:4px;margin:9px 0 12px}
+#dateModes button{flex:1;font-weight:750;font-size:15px;color:var(--ink);background:none;border:0;padding:7px 4px;border-radius:7px}
+#dateModes button[aria-pressed=true]{background:var(--accent);color:white;box-shadow:0 2px 6px #0b2e6022}
+#dateModes button:hover:not([aria-pressed=true]){background:var(--tint)}
+#datePanel .date-layout{grid-template-columns:minmax(0,1.9fr) minmax(122px,1fr);gap:14px}
+#datePanel #monthGrid{display:grid;gap:4px}
+#datePanel[data-mode=daily] #monthGrid{grid-template-columns:repeat(7,minmax(0,1fr));text-align:center}
+#datePanel[data-mode=daily] #monthGrid>span{font-size:13px;color:var(--muted);padding:4px 0;font-weight:700}
+#datePanel[data-mode=weekly] #monthGrid{grid-template-columns:1fr;max-height:220px;overflow-y:auto;overscroll-behavior:contain;padding:3px 5px 3px 3px}
+#datePanel[data-mode=weekly] .month{display:flex;justify-content:space-between;padding:8px 12px;align-items:center}
+#datePanel .month,#datePanel .date-preset{font-size:14px;min-height:32px;border-color:var(--line);border-radius:7px;background:var(--surface);color:var(--ink)}
+#datePanel .date-quick h3{color:var(--muted)}
+#datePanel .date-presets{padding-inline-end:3px}
+#datePanel .month.in-range{background:var(--tint);color:var(--accent-dark);border-color:var(--brand-edge)}
+#datePanel :is(.month,.date-preset):not([aria-pressed=true]):not(:disabled):hover{background:#fff3dc;border-color:var(--amber);color:var(--navy)}
+#datePanel :is(.month,.date-preset)[aria-pressed=true]{background:var(--accent);color:white;border-color:var(--accent)}
+#datePanel #dateSummary{margin:12px 0 6px;color:var(--ink);font-size:14px;font-weight:650}
+#dateComparison{background:#edf3fc;color:#1f496e;border-radius:7px;padding:7px 10px;font-size:13px;display:flex;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+#dateComparison:empty{display:none}
+#datePanel .date-actions{padding-top:10px;justify-content:space-between;border-color:var(--line)}
+#datePanel .date-actions button{font-size:15px;padding:7px 14px}
+#datePanel #doneDates{min-width:88px}
+@media(min-width:461px){
+  #datePanel[data-mode=daily] .date-preset{min-height:30px}
+  #datePanel[data-mode=weekly] .date-preset{min-height:28px}
+}
+@media(max-width:460px){
+  #datePanel .date-layout{grid-template-columns:minmax(0,1fr)}
+  #datePanel .date-quick{contain:none}
+  #datePanel .date-quick h3{display:none}
+  #datePanel .date-presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;scrollbar-gutter:auto;padding:0}
+  #datePanel .date-actions{position:sticky;bottom:-14px;background:white;padding-bottom:12px;margin-bottom:-12px}
+  #datePanel .date-preset{white-space:normal;min-width:0}
+}

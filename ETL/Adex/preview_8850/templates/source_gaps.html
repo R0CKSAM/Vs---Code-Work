@@ -1,0 +1,55 @@
+{% extends "admin_shell.html" %}
+{% block content %}
+{{ super() }}
+<section class="paper directory">
+  <div class="review-head">
+    <h2>Channel coverage</h2>
+    <a class="quiet" href="{{ url_for('admin') }}">Excel uploads ↗</a>
+  </div>
+  {% if audit %}
+  <dl class="review-metrics">
+    <div><dt>Source dates</dt><dd>{{ audit.first.strftime('%d %b %Y') }} – {{ audit.last.strftime('%d %b %Y') }}</dd></div>
+    <div><dt>Channels with gaps</dt><dd>{{ audit.affected|length }} of {{ audit.channels }}</dd></div>
+    <div><dt>Missing channel-days</dt><dd>{{ audit.missing|indian }}</dd></div>
+    <div><dt>Gap ranges</dt><dd>{{ audit.ranges|length|indian }}</dd></div>
+  </dl>
+  <p>Each missing channel-day means the source has no rows for that channel on that date.
+    Reports leave it blank and total the days with records. A recorded zero counts as a reported day.</p>
+  {% if rows %}
+  <div class="review-head">
+    <h2>Missing dates</h2>
+    <form class="actions filter-grid" method="get">
+      <input type="hidden" name="tab" value="gaps">
+      <select name="channel" aria-label="Filter gaps by channel">
+        <option value="">All affected channels</option>
+        {% for channel in audit.affected %}
+        <option{% if selected==channel %} selected{% endif %}>{{ channel }}</option>
+        {% endfor %}
+      </select>
+      <button>Filter</button>
+      {% if selected %}<a class="quiet" href="?tab=gaps">Clear</a>{% endif %}
+    </form>
+  </div>
+  <div class="table-scroll" tabindex="0" role="region" aria-label="Source data gaps">
+    <table>
+      <thead><tr><th>Channel</th><th>From</th><th>Through</th><th>Days</th><th>FCT seconds</th><th>Position</th></tr></thead>
+      <tbody>
+      {% for channel, start, end, days in rows %}
+        <tr>
+          <td><strong>{{ channel }}</strong></td>
+          <td>{{ start.strftime('%d %b %Y') }}</td><td>{{ end.strftime('%d %b %Y') }}</td>
+          <td><strong>{{ days|indian }}</strong></td>
+          <td><span class="badge review" title="No source rows">— Missing</span></td>
+          <td>{{ 'Before first record' if start==audit.first else 'After last record' if end==audit.last else 'Between records' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="notice">Every channel has records for every day in this period.</p>{% endif %}
+  <p>Checked against the published files using original channel names, including archived uploads and hidden dates. Consecutive days are grouped together.</p>
+  {% else %}
+  <p>Publish a workbook to check for missing channel records.</p>
+  {% endif %}
+</section>
+{% endblock %}

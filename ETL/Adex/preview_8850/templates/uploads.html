@@ -1,0 +1,151 @@
+{% extends "admin_shell.html" %}
+{% block title %}Excel uploads · Adex{% endblock %}
+{% macro workbook_icon() %}
+<svg viewBox="0 0 32 36" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+  <path fill="#fff" d="M8 2h14l8 8v22a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z"/><path d="M22 2v8h8M19 16h7m-7 5h7m-7 5h7"/>
+  <rect x="1" y="12" width="16" height="17" rx="3" fill="currentColor"/><path stroke="white" d="m6 16 6 9m0-9-6 9"/>
+</svg>
+{% endmacro %}
+{% macro hidden_fields() %}<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ current.id }}">{% endmacro %}
+{% block content %}
+{{ super() }}
+{% if message %}<p role="alert" class="feedback">{{ message }}</p>{% endif %}
+<div class="upload-layout">
+  <section class="paper upload-panel">
+  {% if current and current.retagged and current.state in ('review','duplicate','published') %}
+    <p class="review-notes" role="status"><strong>Inhouse changes detected</strong> · {{ current.retagged|indian }} matched rows ({{ current.retagged_seconds|indian }} FCT seconds) skipped. Existing tags stay unchanged. Review corrections separately.</p>
+  {% endif %}
+  {% if busy and not current %}<p class="review-notes">Another upload is in progress. Check again when its review is complete.</p>
+  {% elif current and current.state == "checking" %}
+    <div id="checking" data-url="{{ url_for('workbook_status') }}" role="status">
+      <span class="spinner"></span><h2>Checking workbook</h2>
+      <p>{{ current.name }}</p>
+      <strong id="processed">{{ current.processed|indian }} rows read</strong>
+      <p>You can leave this page while checks run.</p>
+    </div>
+  {% elif current and current.state == "review" %}
+    <div class="review-head"><h2>Review upload</h2><span>{{ current.channels }} channels</span></div>
+    <p class="file-line">{{ workbook_icon() }}{{ current.name }}</p>
+    <p>{{ current.start|day }} – {{ current.end|day }} · {{ current.days }} days</p>
+    <dl class="review-metrics">
+      <div><dt>File rows</dt><dd>{{ current.rows|indian }}</dd></div>
+      <div><dt>Rows skipped</dt><dd>{{ current.skipped|indian }}</dd></div>
+      <div><dt>New rows</dt><dd>{{ current.added|indian }}</dd></div>
+      <div><dt>New FCT (sec)</dt><dd>{{ current.added_seconds|indian }}</dd></div>
+    </dl>
+    {% if current.partial or current.gaps or current.overlap or current.conflicts %}
+    <ul class="review-notes">
+      {% if current.partial %}<li>Partial months in file · {{ current.partial|join(', ') }}</li>{% endif %}
+      {% if current.gaps %}<li>{{ current.gaps }} dates missing within the range</li>{% endif %}
+      {% if current.overlap %}<li>{{ current.overlap|indian }} new rows share a channel and date with published data. Check for corrections before appending.</li>{% endif %}
+      {% if current.conflicts %}<li>{{ current.conflicts }} ambiguous lookup values left unresolved in the reference files.</li>{% endif %}
+    </ul>
+    {% endif %}
+    {% if summary %}<details class="upload-preview"><summary>Review new rows by channel · {{summary|length}}</summary>
+    <div class="table-scroll"><table><thead><tr><th>Channel</th><th>Days</th><th>Added rows</th><th>FCT seconds</th></tr></thead>
+    <tbody>{% for channel,days,rows,seconds in summary %}<tr><td>{{channel}}</td><td>{{days}}</td><td>{{rows|indian}}</td><td>{{seconds|indian}}</td></tr>{% endfor %}</tbody></table></div>
+    </details>{% endif %}
+    <form method="post" action="{{ url_for('workbook_action') }}" class="actions" id="decision">
+      {{ hidden_fields() }}
+      <button name="operation" value="publish">Append {{ current.added|indian }} rows</button>
+      <button name="operation" value="discard" class="secondary">Discard</button>
+    </form>
+    <dialog id="confirm">
+      <h2>Append rows to the local dashboard?</h2>
+      <p>{{ current.added|indian }} rows will be added. {{ current.skipped|indian }} rows will be skipped. Existing rows will stay unchanged.</p>
+      <form method="dialog" class="actions">
+        <button value="cancel" class="secondary" autofocus>Cancel</button><button value="yes">Confirm append</button>
+      </form>
+    </dialog>
+  {% else %}
+    <h2>Upload workbook</h2>
+    <p>Review new rows and duplicates before adding data.</p>
+    {% if current and current.state in ('failed','duplicate') %}
+    <p class="feedback" role="alert">{{ current.error }}</p>
+    {% elif current and current.state == 'published' and current.removed_batch %}
+    <p role="status" class="success">Publication withdrawn. Restore history contains the previous dataset.</p>
+    {% elif current and current.state == 'published' and current.source_version %}
+    <p class="success" role="status">Snapshot restored. The previous dataset is available under Restore history.</p>
+    {% elif current and current.state == 'published' and not current.archived %}
+    <p class="success" role="status">{{ current.added|indian }} rows added · {{ current.skipped|indian }} rows skipped</p>
+    {% endif %}
+    <form method="post" enctype="multipart/form-data" action="{{ url_for('workbook_action') }}" id="upload">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="operation" value="upload">
+      <label class="drop" id="drop">
+        <input type="file" name="workbook" accept=".xlsx" id="file" required aria-label="Choose Excel workbook">
+        <span class="cloud"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18a5 5 0 0 1-.6-9.96A7 7 0 0 1 19 9a4.5 4.5 0 0 1-1 9M12 21V11m-4 4 4-4 4 4"/></svg></span>
+        <strong id="filename">Drop your Excel file here or <u>browse files</u></strong>
+        <small id="filehelp">.xlsx only · Up to 100 MB</small>
+      </label>
+      <div class="upload-bottom"><details><summary>Workbook format</summary>
+        <p>Use the Dashboard Data export with one 24-column data sheet and an optional Info tab. Dates come from the Date column. FCT uses Length (sec).</p>
+        <p>Matching rows in earlier uploads are skipped. Repeated spots within a file count separately.</p>
+      </details><button id="review" disabled>Review upload <span aria-hidden="true">→</span></button></div>
+      <p id="upload-error" role="alert" hidden></p>
+    </form>
+  {% endif %}
+  </section>
+  <section class="dataset">
+    <svg class="waves" viewBox="0 0 240 160" aria-hidden="true" fill="none" stroke="currentColor">{% for i in range(16) %}<path d="M0 {{ 3+i*4 }} C110 {{ 10+i*6 }} 110 {{ 162-i*5 }} 245 {{ 125-i*7 }}"/>{% endfor %}</svg>
+    <h2>Published data</h2>
+    <p>Reporting period</p>
+    <strong class="period">{{ (published.start|day ~ ' – ' ~ published.end|day) if published.rows else ('All uploads archived' if excluded_rows else 'No workbook published') }}</strong>
+    <dl>
+      {% for key,label in [('rows','Rows'),('channels','Channels'),('seconds','FCT seconds')] %}
+      <div><dt>{{ label }}</dt><dd>{{ published[key]|indian if published.rows else '—' }}</dd></div>
+      {% endfor %}
+    </dl>
+    {% if excluded_rows %}<small>{{ excluded_rows|indian }} archived rows excluded</small>{% endif %}
+    {% if published.rows and not g.uploader %}<a href="{{ url_for('overview') }}">Open dashboard <span aria-hidden="true">↗</span></a>
+    {% elif not published.rows and not excluded_rows %}<small>Only files confirmed in this preview appear here.</small>{% endif %}
+  </section>
+</div>
+<section class="paper history">
+  <div class="review-head"><h2>{{'Archived uploads' if archived else 'Upload history'}} · {{total}}</h2><a class="quiet" href="?archive={{0 if archived else 1}}">{{'Back to history' if archived else 'View archive'}}</a></div>
+  {% if jobs %}
+  <div class="history-scroll"><table>
+    <thead><tr><th>Workbook</th><th>Uploaded</th><th>Period in file</th><th>Rows</th><th>Skipped</th><th>Added</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>{% for job in jobs %}
+      <tr><td><div class="file-line">{{ workbook_icon() }}<span>{{ job.name }}<small>{{ job.actor }}</small></span></div></td>
+        <td>{{ job.created }}</td><td>{{ (job.start|day ~ ' – ' ~ job.end|day) if job.start else '—' }}</td>
+        <td>{{ job.rows|indian if job.rows is defined else '—' }}</td>
+        <td>{{ job.skipped|indian if job.skipped is defined else '—' }}</td>
+        <td>{{ job.added|indian if job.state == 'published' and job.added is defined else '—' }}</td>
+        {% set withdrawn=job.tracked and job.state=='published' and job.id not in live %}
+        <td><span class="badge {{ 'review' if withdrawn or archived else job.state }}">{{ 'Not live' if withdrawn else 'Archived' if archived and job.id in live else {'review':'In review','failed':'Failed'}.get(job.state,job.state|capitalize) }}</span>
+          {% if job.decided_by %}<small>{{ job.decided_by }} · {{ job.published_at or job.decided_at }}</small>{% endif %}
+          {% if job.error %}<details><summary>Details</summary><div class="detail">{{ job.error }}</div></details>{% endif %}
+        </td>
+        <td>
+          {% if job.retained_file %}<a class="quiet" href="{{url_for('workbook_file',job_id=job.id)}}">Download Excel</a>{% endif %}
+          {% if not g.uploader and not busy %}
+          <details><summary>Manage</summary><form class="file-controls" method="post" action="{{url_for('workbook_action')}}">
+          <input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="latest" value="{{latest}}"><input type="hidden" name="id" value="{{job.id}}">
+          <button name="operation" value="{{'unarchive' if archived else 'archive'}}" class="secondary" {% if job.id in live %}data-confirm="{{'Show' if archived else 'Hide'}} this upload’s {{job.added|indian}} rows in reports?"{% endif %}>{{'Unarchive' if archived else 'Archive'}}</button>
+          {% if g.owner and job.state=='published' and job.tracked and not withdrawn %}
+          <button name="operation" value="unpublish" class="secondary" data-confirm="Withdraw only the {{job.added}} rows added by {{job.name}}? The current dataset will be backed up.">Unpublish</button>{% endif %}
+          {% if g.owner and job.retained_file and archived and job.id not in live %}
+          <button name="operation" value="delete_file" class="secondary" data-confirm="Permanently delete the original file {{job.name}}? Published rows will remain.">Delete source</button>{% endif %}
+          </form></details>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}
+  <div class="empty">{{ workbook_icon() }}
+    {% if archived %}<strong>No archived uploads</strong>
+    {% else %}<strong>No uploads in history</strong><span>Check the archive or upload a workbook.</span>{% endif %}
+  </div>
+  {% endif %}
+</section>
+{% if total > 30 %}<nav class="actions">{% if page>1 %}<a href="?archive={{archived|int}}&page={{ page-1 }}">Newer</a>{% endif %} Page {{ page }} {% if total>page*30 %}<a href="?archive={{archived|int}}&page={{ page+1 }}">Older</a>{% endif %}</nav>{% endif %}
+{% if g.owner %}<details class="paper restore"><summary>Restore history</summary>
+<p>Restoring saves a backup of the current dataset. Archived uploads stay hidden until you unarchive them.</p>
+{% for backup in backups %}
+<form class="actions" method="post" action="{{ url_for('workbook_action') }}">{{ hidden_fields() }}
+<input type="hidden" name="version" value="{{ backup.id }}"><strong>{{ backup.created }}</strong>
+<span>{{ (backup.start|day ~ ' – ' ~ backup.end|day) if backup.start else 'Empty dataset' }} · {{ backup.rows|indian }} rows · {{ backup.seconds|indian }} seconds</span>
+<button name="operation" value="restore" data-confirm="Replace published data with the snapshot from {{ backup.created }}?" {% if current.state in ('checking','review','publishing') %}disabled{% endif %}>Restore</button></form>
+{% else %}<small>No earlier snapshots yet.</small>{% endfor %}</details>{% endif %}
+<script src="{{ url_for('static',filename='uploads.js',v=2) }}" defer></script>
+{% endblock %}

@@ -3,3 +3,6 @@ duckdb>=1.5,<2
 openpyxl>=3.1,<4
 tzdata
 waitress>=3.0.2,<4
+PyMySQL==1.2.3
+python-dotenv>=1.2,<2
+Pillow>=12.1,<13

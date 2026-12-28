@@ -1,0 +1,24 @@
+{% extends 'admin_shell.html' %}
+{% set tab='account' %}
+{% block content %}
+{{ super() }}
+<section class="paper personal">
+<h2>{{g.user.username}}</h2>
+{% if message %}<p class="feedback" role="alert">{{ message }}</p>{% endif %}
+{% if code %}<p>Save this single-use code somewhere private. It will only be displayed once.</p><code>{{code}}</code>
+{% elif g.profile.revenue_id %}<p>Manage your password in RevenueLive.</p>
+{% else %}
+{% if g.profile.must_change %}<p class="review-notes">Set a new password before continuing to Adex.</p>{% endif %}
+<form method="post" class="stack"><input type="hidden" name="csrf" value="{{csrf}}">
+{% if not session.get("recovering") %}<label>Current password<input type="password" name="current" autocomplete="current-password" required maxlength="256"></label>{% endif %}
+<label>New password<input type="password" name="password" required minlength="15" maxlength="256" autocomplete="new-password" placeholder="15–256 characters"></label>
+<label>Confirm new password<input type="password" name="confirm" required maxlength="256" autocomplete="new-password"></label>
+<small>Changing your password signs you out on every device{% if config.ADEX_MAIL %} and retires your recovery code{% endif %}.</small>
+<button name="operation" value="password">Change password and sign out</button></form>
+{% if config.ADEX_MAIL and not g.profile.must_change %}<details><summary>Account recovery</summary>
+<p>Create a one-time code to sign in if you forget your password. This replaces any existing code.</p>
+<form method="post" class="stack"><input type="hidden" name="csrf" value="{{csrf}}">
+<label>Current password<input type="password" name="current" autocomplete="current-password" required maxlength="256"></label>
+<button name="operation" value="recovery">Generate recovery code</button></form></details>{% endif %}{% endif %}
+</section>
+{% endblock %}

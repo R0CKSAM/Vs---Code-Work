@@ -1,0 +1,76 @@
+{% macro brand() %}
+  <a class="brand" href="{{ url_for('overview') }}"><img src="{{ url_for('india_tv_logo') }}" alt="India TV" width="92" height="25">{% include 'adex_wordmark.html' %}</a>
+{% endmacro %}
+{% macro account_menu() %}
+{% if g.user %}
+  <details class="account-menu" id="accountMenu">
+    <summary aria-label="Account menu" title="Account menu">{{ g.user.username[0] | upper }}</summary>
+    <div class="account-panel">
+      <div class="account-details"><strong>{{ g.user.username }}</strong><span>{{ 'Owner' if g.owner else 'Uploader' if g.uploader else 'Administrator' if g.user.role == 'admin' else 'Viewer' }}</span></div>
+      {% if config.get('WORKBOOK_ADMIN') %}
+      <fieldset class="theme-picker" id="themePicker" hidden>
+        <legend>Dashboard theme</legend>
+        <label><input type="radio" name="workspace-theme" value="cyan">Cyan</label>
+        <label><input type="radio" name="workspace-theme" value="blue">Blue</label>
+      </fieldset>
+      {% endif %}
+      <nav aria-label="Account navigation">
+        {% if not g.uploader and not (g.profile and g.profile.must_change) %}<a href="{{ url_for('overview') }}" {% if request.endpoint == 'overview' %}aria-current="page"{% endif %}>{{ 'Overview' if 'overview' in g.sections else 'Dashboard' }}</a>{% endif %}
+        {% if config.get('WORKBOOK_ADMIN') %}<a href="{{ url_for('account') }}">My account</a>{% if g.uploader and not g.profile.must_change %}<a href="{{ url_for('admin') }}">Excel uploads</a>{% endif %}{% endif %}
+        {% if g.user.role == 'admin' and not (g.profile and g.profile.must_change) %}<a href="{{ url_for('admin') }}" {% if request.endpoint == 'admin' %}aria-current="page"{% endif %}>Admin</a>{% endif %}
+        <form method="post" action="{{ url_for('logout') }}">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button type="submit">Sign out</button>
+        </form>
+      </nav>
+    </div>
+  </details>
+{% endif %}
+{% endmacro %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{% block title %}Adex Dashboard{% endblock %}</title>
+  <link rel="icon" href="{{ url_for('india_tv_logo') }}" type="image/png">
+  {% if g.user and config.get('WORKBOOK_ADMIN') %}
+  <script src="{{ url_for('static',filename='theme.js',v='1') }}" data-user="{{ g.user.username }}"></script>
+  {% endif %}
+  <link rel="stylesheet" href="{{ url_for('static',filename='style.css',v='palette-1') }}">
+  {% if allowed_sections %}
+  <link rel="stylesheet" href="{{ url_for('static',filename='editions.css',v='extra-1') }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='v4.css',v='four-7') }}">
+  {% if config.get('WORKBOOK_ADMIN') %}
+  <link rel="stylesheet" href="{{ url_for('static',filename='report-dates.css',v='palette-1') }}">
+  {% endif %}
+  {% endif %}
+  {% block page_styles %}{% endblock %}
+  {% if config.get('WORKBOOK_ADMIN') %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='adex-brand.css', v='india-pair-2') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='workspace.css', v='extra-1') }}">
+  <script defer src="{{ url_for('static', filename='workspace.js', v='rail-5') }}"></script>
+  {% endif %}
+</head>
+<body data-app-root="{{ request.script_root }}"{% block body_attributes %}{% endblock %}>
+<header class="site-header">
+  <div class="header-bar">
+  {% if config.get('WORKBOOK_ADMIN') %}
+  <button class="rail-switch" type="button" aria-controls="workspaceNav" aria-expanded="true" aria-label="Collapse sidebar" hidden>
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+      <g class="rail-collapse"><rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M9 4v16M16 9l-3 3 3 3"/></g>
+      <path class="rail-hamburger" stroke-width="2" d="M3 6h18M3 12h18M3 18h18"/>
+    </svg>
+  </button>
+  {% endif %}
+  {% block header_brand %}{{ brand() }}{% endblock %}
+  {% block header_filters %}{% endblock %}
+  {% block header_account %}{{ account_menu() }}{% endblock %}
+  </div>
+</header>
+{% block side_navigation %}{% endblock %}
+<main>{% block content %}{% endblock %}</main>
+{% block report_overlay %}{% endblock %}
+{% if g.user %}<script src="{{ url_for('static',filename='account.js') }}" defer></script>{% endif %}
+</body>
+</html>

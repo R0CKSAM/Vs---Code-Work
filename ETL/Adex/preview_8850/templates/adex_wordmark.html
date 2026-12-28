@@ -1,0 +1,5 @@
+{% if config.get('WORKBOOK_ADMIN') -%}
+<span class="adex-wordmark"><img src="{{ url_for('static', filename='adex-india.jpg') }}" alt="AdEx India" width="2560" height="1224"></span>
+{%- else -%}
+<span>Adex</span>
+{%- endif %}

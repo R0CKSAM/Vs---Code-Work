@@ -1,0 +1,10 @@
+{% extends 'admin_shell.html' %}
+{% block content %}
+{{ super() }}
+<section class="paper directory">
+{% if config.ADEX_MAIL %}<p>Account email · Configured</p>{% endif %}
+<dl class="review-metrics">{% for key,value in [('Active sessions',active),('Published rows',published.rows|indian),('Channels',published.channels),('Shared login','Configured' if linked else 'Off')] %}
+<div><dt>{{key}}</dt><dd>{{value}}</dd></div>{% endfor %}</dl>
+<h2>Recent requests</h2><p>Latest 150 entries · Local server time · Method, endpoint, HTTP status and duration</p>
+<pre class="log">{{ lines|join('') or 'No recent requests' }}</pre></section>
+{% endblock %}

@@ -1,0 +1,36 @@
+.adex-wordmark {
+  display: flex;
+  align-items: center;
+  min-height: 1.2em;
+}
+.brand .adex-wordmark,
+.admin-workspace .brand .adex-wordmark {
+  margin-left: 10px;
+  padding-left: 10px;
+  border-left: 1px solid #b7cecd;
+}
+.brand {
+  --logo-height: 28px;
+}
+.signin .signin-brand {
+  --logo-height: clamp(28px, 9vw, 38px);
+}
+.edition-two .workspace-identity {
+  --logo-height: clamp(24px, 2vw, 30px);
+}
+.header-bar .brand img,
+.edition-two .workspace-identity img,
+.signin .signin-brand img {
+  display: block;
+  width: auto;
+  height: var(--logo-height);
+}
+.signin-brand .adex-wordmark {
+  mix-blend-mode: multiply;
+}
+@media (max-width: 760px) {
+  .brand { --logo-height: clamp(18px, 6vw, 22px); }
+}
+@media (max-height: 480px) {
+  .signin .signin-brand { --logo-height: 32px; }
+}

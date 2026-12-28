@@ -1,0 +1,167 @@
+"""Exercise comparison windows using generated data, including a cross-month week."""
+from datetime import date
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase, main
+
+import duckdb
+from werkzeug.security import generate_password_hash
+
+from local_preview import ROOT, auth, mounted, preview_app
+from report_dates import Window, span, build_calendar
+
+
+class DateTests(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.folder = TemporaryDirectory(dir=ROOT / "instance")
+        path = Path(cls.folder.name)
+        with duckdb.connect() as db:
+            db.execute("CREATE TABLE spots(air_date VARCHAR,year_week VARCHAR,airtime DOUBLE)")
+            rows = []
+            for year, through, saturday in [(2025, 8, 1), (2026, 6, 31)]:
+                first = date(year, 2 if year == 2025 else 1, saturday)
+                for day in span(date(year, 1, 1), date(year, 2, through)):
+                    week = 5 + (day-first).days//7
+                    rows.append((day.isoformat(), f"{year}W{week:2}", day.day * (2 if year == 2026 else 1)))
+            db.executemany("INSERT INTO spots VALUES (?,?,?)", rows)
+            db.sql("""
+                SELECT *, date_trunc('month',air_date::DATE)::DATE AS report_month, 'India TV' AS channel,
+                    'North' AS zone, 'Sample' AS advertiser, 'Test' AS category, 'Brand' AS brand,
+                    'Agency' AS master_agency, 'Sister' AS sister_agency, '#N/A' AS inhouse,
+                    '-' AS promo_category, '-' AS promo_network
+                FROM spots
+            """).write_parquet(str(path/"adex.parquet"))
+        app = preview_app(path)
+        enabled = path / "test-sections.json"
+        enabled.write_text('["overview","zones","activity","opportunities","sales-analysis","sales-growth","reports"]')
+        app.config["PREVIEW_SECTIONS"] = enabled
+        app.testing = True
+        app.wsgi_app = mounted(app.wsgi_app)
+        with auth.connect(path/"accounts.sqlite3") as db:
+            db.execute("INSERT INTO users VALUES (?,?,'admin')", ("example@example.com",generate_password_hash("sample")))
+        db.close()
+        cls.client = app.test_client()
+        cls.client.get("/Adex/login")
+        with cls.client.session_transaction(path="/Adex/login") as s:
+            csrf = s["csrf"]
+        cls.client.post("/Adex/login",data=dict(email="example@example.com",password="sample",csrf=csrf))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.folder.cleanup()
+
+    def query(self, start, end=None, route="briefing", side=None):
+        params = {"from":start, "to":end or start, "channel":"India TV"}
+        if side:
+            params["comparison_side"] = side
+        response = self.client.get("/Adex/api/"+route,query_string=params)
+        self.assertEqual(response.status_code, 200, response.get_data(as_text=True)[:240])
+        return response.get_json()
+
+    def compare(self, start, end, current, prior):
+        result = self.query(start,end)
+        self.assertTrue(result["comparable"])
+        self.assertEqual(result["channels"],[["India TV",current,prior]])
+        for side, amount in [("current", current), ("prior", prior)]:
+            self.assertEqual(sum(p[side] for p in result["points"]), amount)
+            self.assertEqual(self.query(start,end,"report",side)["market_seconds"],amount)
+            self.assertEqual(self.query(start,end,"zone-channels",side)["zones"][0]["cells"][0]["seconds"],amount)
+        return result
+
+    def test_visible_calendar_and_filtered_months(self):
+        endpoint = "/Adex/api/months"
+        calendar = self.client.get(endpoint).get_json()
+        self.assertEqual(calendar["months"], ["2025-01", "2025-02", "2026-01", "2026-02"])
+        self.assertEqual(calendar["calendar"]["2026-01-31"], "2026W05")
+        self.assertEqual(self.client.get(endpoint, query_string={"channel": "India TV"}).json, calendar)
+        empty = self.client.get(endpoint, query_string={"channel": "Missing"}).json
+        self.assertEqual(empty["months"], [])
+
+    def test_overview_insights_follow_report_scope(self):
+        params = {"from": "2026-01-31", "to": "2026-02-02", "channel": "India TV",
+                  "impact": "1", "_section": "overview", "master_agency": "agency"}
+        def impact(**filters):
+            result = self.client.get("/Adex/api/briefing", query_string={**params, **filters})
+            self.assertEqual(result.status_code, 200)
+            return result.get_json()["impact"]
+        summary = impact()
+        self.assertEqual(summary["master_agency"], [["Agency", 68, 34]])
+        self.assertEqual(summary["brand"], [["Brand", 68, 34]])
+        self.assertEqual(impact(master_agency="Missing")["master_agency"], [])
+        self.assertEqual(impact(impact="0"), {})
+        denied = self.client.get("/Adex/api/briefing", query_string={**params, "_section": "zones"})
+        self.assertEqual(denied.status_code, 403)
+
+    def test_agency_comparisons(self):
+        def request(field, **filters):
+            params = {"from":"2026-01-31", "to":"2026-02-02", "_section":"overview",
+                      "channel":"India TV","agency_by":field}
+            return self.client.get("/Adex/api/briefing",query_string={**params, **filters})
+        for field, label in (("master_agency","Agency"), ("sister_agency","Sister")):
+            report = request(field)
+            self.assertEqual(report.status_code, 200)
+            self.assertEqual(report.json["agencyRows"], [[label,"India TV",68,34]])
+            self.assertEqual(request(field, **{"from":"2026W05", "to":"2026W05"}).json["agencyRows"],
+                             [[label,"India TV",104,28]])
+            self.assertEqual(request(field, **{field:"Missing"}).json["agencyRows"], [])
+            self.assertEqual(request(field, _section="zones").status_code,403)
+        self.assertEqual(request("advertiser").status_code,400)
+
+    def test_daily(self):
+        self.compare("2026-01-01",None,2,1)
+        result = self.compare("2026-01-31","2026-02-02",68,34)
+        self.assertEqual(len(result["points"]),3)
+        for year, period in result["periods"].items():
+            self.assertEqual((period["from"],period["to"]), (year+"-01", year+"-02"))
+            self.assertEqual((period["expected"],period["covered"]), (2,2))
+
+    def test_default_sales_window_matches_briefing(self):
+        current = self.client.get("/Adex/api/briefing").json["periods"]["2026"]["label"]
+        result = self.client.get("/Adex/api/sales-analysis")
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.json["date_labels"]["current"], current)
+        self.assertEqual(result.json["exclusions"], ["Combine Advertising", "in-house ads", "tagged promos"])
+        filtered = self.client.get("/Adex/api/sales-analysis", query_string={"inhouse": "#N/A"})
+        self.assertEqual(filtered.json["exclusions"], ["Combine Advertising", "tagged promos"])
+        inclusive = self.client.get("/Adex/api/sales-analysis?include_promos=1")
+        self.assertEqual(inclusive.json["exclusions"], [])
+        self.assertEqual(result.json["periods"]["current"]["months"], ["2026-01","2026-02"])
+        opportunities = self.client.get("/Adex/api/sales-opportunities")
+        self.assertEqual(opportunities.status_code, 200)
+        self.assertEqual(opportunities.json["scope"]["date_labels"]["current"], current)
+
+    def test_week(self):
+        result = self.compare("2026W05",None,104,28)
+        self.assertIn("01 Feb 2025",result["periods"]["2025"]["label"])
+        self.assertIn("31 Jan 2026",result["periods"]["2026"]["label"])
+        self.compare("2026W04","2026W05",104+2*sum(range(24,31)),28+sum(range(25,32)))
+
+    def test_partial_month(self):
+        result = self.compare("2026-02",None,42,21)
+        self.assertIn("06 Feb 2025",result["periods"]["2025"]["label"])
+        self.compare("2026-01","2026-02",1034,517)
+
+    def test_missing_prior(self):
+        result = self.query("2025-01-03")
+        self.assertFalse(result["comparable"])
+        self.assertIsNone(result["points"][0]["prior"])
+        self.assertFalse(Window("2024-02-29","2024-02-29",{date(2024,2,29):""},{}).prior_complete)
+
+    def test_partial_week_labels(self):
+        day = "2026-01-01"
+        for labels in [(None, "2026W 1"), ("2026W01", ""), ("2026W01", "2026w1")]:
+            days, weeks = build_calendar([(day, label) for label in labels])
+            self.assertEqual(days, {date(2026,1,1): "2026W01"})
+            self.assertEqual(weeks, {"2026W01": [date(2026,1,1)]})
+        with self.assertRaisesRegex(ValueError, "Conflicting week labels"):
+            build_calendar([(day,"2026W01"),(day,"2026W02")])
+
+    def test_invalid_dates(self):
+        for start,end in [("2026W53","2026W53"),("2026-02-03","2026-01-09"),("2026-01-01","2026W04")]:
+            result = self.client.get("/Adex/api/briefing",query_string={"from":start,"to":end})
+            self.assertEqual(result.status_code,400)
+
+
+if __name__ == "__main__":
+    main()

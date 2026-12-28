@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Sign In · India TV Adex</title>
+  <link rel="icon" href="{{ url_for('india_tv_logo') }}" type="image/png">
+  <link rel="stylesheet" href="{{ url_for('static', filename='login.css', v='adex-palette-2') }}">
+  {% set adex_login = config.get('WORKBOOK_ADMIN') %}
+  {% if adex_login %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='adex-brand.css', v='india-pair-2') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='login/broadcast.css', v='10') }}">
+  {% endif %}
+  <script src="{{ url_for('static', filename='login.js', v='4') }}" defer></script>
+</head>
+<body>
+<main class="signin">
+  <section class="signin-panel" aria-labelledby="signin-title">
+    <div class="signin-brand"><div class="logo">
+      <img src="{{ url_for('india_tv_logo') }}" alt="India TV" width="138" height="38">
+    </div>{% include 'adex_wordmark.html' %}</div>
+    <h1 id="signin-title">Sign In</h1>
+    {% if config.get('ADEX_MAIL') and mail_notice %}<p role="status">{{ mail_notice }}</p>{% endif %}
+    {% set invalid_credentials = credentials if adex_login else error %}
+    {% if adex_login %}
+    <p id="signin-error" class="error" role="alert" aria-atomic="true"{% if not error %} hidden{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3Z"/><path d="M12 9v4m0 4h.01"/></svg>
+      <span id="signin-message">{{ error }}</span>
+    </p>
+    {% elif error %}<p id="signin-error" class="error" role="alert">{{ error }}</p>{% endif %}
+    <form method="post" id="signin-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label for="email">Email</label>
+      <div class="email-field">
+        <input id="email" type="email" name="email" value="{{ email }}" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="254"
+               {% if adex_login %}pattern="(?=[^@]{1,64}@)[^@.]+(?:\.[^@.]+)*@.+\..+"{% endif %}
+               {% if invalid_credentials %}aria-describedby="signin-error" aria-invalid="true"{% endif %}>
+        {% if adex_login %}<svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="m3 6 8 6a1.7 1.7 0 0 0 2 0l8-6"/></svg>{% endif %}
+      </div>
+      <label for="password">Password</label>
+      <div class="password-field">
+        <input id="password" type="password" name="password" autocomplete="current-password" required maxlength="256" autocapitalize="none" spellcheck="false"{% if invalid_credentials %} aria-describedby="signin-error" aria-invalid="true"{% endif %}>
+        {% if adex_login %}<svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></svg>{% endif %}
+        <button id="toggle-password" class="password-toggle" type="button" aria-controls="password" aria-label="Show password" hidden>
+          {% if adex_login %}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3l18 18"/></svg>{% else %}Show{% endif %}
+        </button>
+      </div>
+      {% if config.get('ADEX_MAIL') %}<label class="recover"><input type="checkbox" name="recovery" value="1"> Sign in with a recovery code</label>{% endif %}
+      <button id="signin-button" class="submit" type="submit"><span>Sign In</span>{% if adex_login %}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>{% endif %}</button>
+    </form>
+    {% if config.get('ADEX_MAIL') %}
+    <details><summary>Forgot password?</summary>
+      <form method="post" action="{{ url_for('request_code') }}">
+        <input type="hidden" name="csrf" value="{{csrf}}">
+        <label>Adex email<input type="email" name="email" required autocomplete="email" maxlength="254"></label>
+        <button type="submit" class="submit">Email a recovery code</button>
+      </form>
+      <p>For linked accounts, reset your password in RevenueLive.</p>
+    </details>
+    {% endif %}
+  </section>
+</main>
+</body>
+</html>

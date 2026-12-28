@@ -1,0 +1,136 @@
+"""Read-only reconciliation of the local 8850 publication against Overview.
+
+Run explicitly with python check_overview_ranges.py. Uses a disposable account
+and snapshot, with independent date selection and aggregation from the raw rows.
+"""
+from collections import defaultdict
+from datetime import date, timedelta
+from shutil import copyfile
+import json
+
+import duckdb
+
+from check_admin_control import AdminChecks
+from local_preview import ROOT, SECTIONS
+
+
+CHANNELS = ["India TV", "Aaj Tak", "News18 India", "ABP News", "TV9 Bharatvarsh"]
+
+
+def audit(client, path):
+    with duckdb.connect(config={"threads": 3}) as db:
+        db.read_parquet(str(path)).create_view("raw")
+        rows = db.execute("""
+            SELECT air_date, replace(year_week,' ','') FROM raw GROUP BY 1,2 ORDER BY 1
+        """).fetchall()
+        calendar = {d: w[:5]+w[5:].zfill(2) for d,w in rows}
+        assert len(rows) == len(calendar)
+        assert client.get("/Adex/api/months").json["calendar"] == calendar
+        db.execute("""CREATE TEMP TABLE selected AS SELECT air_date, channel, airtime,
+                    lower(trim(advertiser)) buyer FROM raw
+                    WHERE channel IN (SELECT unnest(?)) AND inhouse='#N/A'""", [CHANNELS])
+        daily = dict(db.execute("""SELECT air_date, sum(airtime) FROM selected
+                                  WHERE channel='India TV' GROUP BY 1""").fetchall())
+        recorded = {d for d, in db.execute(
+            "SELECT DISTINCT air_date FROM raw WHERE channel='India TV'").fetchall()}
+        keys = {"daily":lambda d:d, "monthly":lambda d:d[:7], "weekly":calendar.get}
+        batches = []
+        for mode, key in keys.items():
+            groups = defaultdict(list)
+            for day in calendar:
+                groups[key(day)].append(day)
+            periods = list(groups)
+            print(mode, len(periods), "periods", periods[0], periods[-1])
+            batches.append((mode, periods[0], periods[-1], groups))
+            for year in sorted({p[:4] for p in periods}):
+                part = [p for p in periods if p.startswith(year)]
+                batches.append((mode, part[0], part[-1], groups))
+            for n in (1, 3, 7, 12, 30):
+                batches.append((mode, periods[-n], periods[-1], groups))
+            for a,b in {"weekly":[("2025W01","2025W01"),("2025W52","2026W01")],
+                        "daily":[("2024-02-29","2024-02-29"),("2025-05-10","2025-05-10"),
+                                 ("2026-05-10","2026-05-10"),("2025-05-07","2025-05-07"),
+                                 ("2025-12-30","2026-01-03"),("2026-01-01","2026-12-18")],
+                        "monthly":[("2025-02","2025-02"),("2025-12","2026-01")]}[mode]:
+                if a in groups and b in groups:
+                    batches.append((mode,a,b,groups))
+        checked = 0
+        for mode, start, end, groups in batches:
+            params = {"_section":"overview","impact":"1","channel":CHANNELS,
+                      "inhouse":"#N/A","from":start,"to":end}
+            response = client.get("/Adex/api/briefing", query_string=params)
+            assert response.status_code == 200, (start,end,response.status_code)
+            result = response.json
+            points = result["points"]
+            ids = [k for k in groups if start <= k <= end]
+            assert [p["id"] for p in points] == ids
+            sides = [[],[]]
+            for point in points:
+                k = point["id"]
+                cur = groups[k]
+                old = groups.get(str(int(k[:4])-1)+k[4:], [])
+                if mode == "weekly":
+                    weekdays = {date.fromisoformat(d).weekday() for d in cur}
+                    old = [d for d in old if date.fromisoformat(d).weekday() in weekdays]
+                elif mode == "monthly":
+                    if (date.fromisoformat(cur[-1])+timedelta(days=1)).day != 1:
+                        old = [d for d in old if d[-2:] <= cur[-1][-2:]]
+                    old = [d for d in old if d[-2:] >= cur[0][-2:]]
+                for i, (key, days) in enumerate((("current",cur),("prior",old))):
+                    sides[i].extend(days)
+                    total = sum(daily.get(d,0) for d in days) if recorded.intersection(days) else None
+                    assert point[key] == total, (start,end,k,key,point[key],total)
+                    assert point["recorded"][i] == len(recorded.intersection(days))
+                    checked += 1
+            for i, days in enumerate(sides):
+                assert len(set(days)) == len(days)
+                totals = dict(db.execute("""SELECT channel,sum(airtime) FROM selected
+                    WHERE air_date IN (SELECT unnest(?::VARCHAR[])) GROUP BY 1""", [days]).fetchall())
+                assert {r[0]:r[i+1] for r in result["channels"] if r[i+1]} == totals, (start,end,i)
+                clients = dict(db.execute("""SELECT buyer,sum(airtime) FROM selected
+                    WHERE channel='India TV' AND air_date IN (SELECT unnest(?::VARCHAR[]))
+                    AND buyer NOT IN ('','-','na','n.a','n/a','#n/a','unknown','null') GROUP BY 1""",
+                    [days]).fetchall())
+                assert {r[0].lower():r[i+1] for r in result["clients"] if r[i+1]} == clients, (start,end,i)
+                assert sum(r[i+1] or 0 for r in result["zones"]) == totals.get("India TV",0)
+                for channel in CHANNELS[1:]:
+                    peer = [r for r in result["impact"]["peers"] if r[0] == channel]
+                    assert sum(r[4-i] for r in peer) == totals.get(channel,0), (start,end,i,channel)
+                    assert all(r[5] == r[4]-r[3] for r in peer)
+                if mode=="monthly" and end==max(groups) and len(ids)==12:
+                    print(start,end,["current","prior"][i],totals,len(clients))
+        print(len(batches),"ranges,",checked,"heatmap values including nulls reconciled")
+        # Check every current point for every station. Source absence is NULL,
+        # while dates with rows but no matching Inhouse entries are zero.
+        actual = db.execute("""SELECT channel, air_date,
+            coalesce(sum(airtime) FILTER (WHERE inhouse='#N/A'),0)
+            FROM raw GROUP BY 1,2""").fetchall()
+        stations = sorted({r[0] for r in actual})
+        count = 0
+        for mode, key in keys.items():
+            expected = defaultdict(int)
+            for station, day, seconds in actual:
+                expected[station,key(day)] += seconds
+            ids = sorted({k for _,k in expected})
+            for station in stations:
+                params = {"_section":"overview","channel":station,"inhouse":"#N/A",
+                          "from":ids[0],"to":ids[-1]}
+                report = client.get("/Adex/api/briefing",query_string=params).json
+                assert report["focus"] == station and report["grain"] == mode
+                assert [(p["id"],p["current"]) for p in report["points"]] == [
+                    (k,expected.get((station,k))) for k in ids], (mode,station)
+                count += len(ids)
+        print(len(stations),"channels,",count,"individual current points reconciled")
+
+
+if __name__ == "__main__":
+    f = AdminChecks()
+    try:
+        f.setUp()
+        f.enabled.write_text(json.dumps(list(SECTIONS)))
+        for name in ["history.json", "adex.parquet"]:
+            copyfile(ROOT / "instance" / "preview" / name, f.path / name)
+        f.control.uploads.__init__(f.path)
+        audit(f.admin, f.path / "adex.parquet")
+    finally:
+        f.doCleanups()

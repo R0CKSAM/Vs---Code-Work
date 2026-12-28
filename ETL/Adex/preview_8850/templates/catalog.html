@@ -1,0 +1,71 @@
+{% extends 'admin_shell.html' %}
+{% macro fields(item) %}
+<input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="version" value="{{version}}">
+{% if item %}<input type="hidden" name="source" value="{{item}}">{% endif %}
+{% endmacro %}
+{% block title %}{{tab|title}} · Adex{% endblock %}
+{% block content %}
+{{super()}}
+{% if message %}<p class="notice" role="status">{{message}}</p>{% endif %}
+{% if selected %}
+<section class="paper directory">
+<div class="review-head"><h2>{{selected.label}}</h2><a class="quiet" href="?tab=channels">All channels</a></div>
+<p>Workbook name · {{selected.source}}. Access and rates stay tied to this original name.</p>
+<form class="actions filter-grid" method="post" enctype="multipart/form-data">{{fields(selected.source)}}
+<label>Reporting name<input name="label" required maxlength="120" value="{{selected.label}}" {% if selected.source=='India TV' %}readonly{% endif %}></label>
+<label>Logo · 2 MB max<input type="file" name="logo" accept="image/png,image/webp,image/jpeg"></label>
+{% if selected.branded %}<label>Remove logo<input type="checkbox" name="clear_logo" value="1"></label>{% endif %}
+<button name="operation" value="save">Save changes</button></form>
+</section>
+<section class="paper directory">
+<h2>Reporting group</h2>
+{% if selected.target %}
+<form class="actions" method="post">{{fields(selected.source)}}<span>Included with {{entries[selected.target].label}}</span>
+<button class="secondary" name="operation" value="undo" data-confirm="Show these channels separately?">Undo merge</button></form>
+{% elif selected.source!='India TV' and not selected.archived %}
+<form class="actions filter-grid" method="get">
+<input type="hidden" name="tab" value="channels"><input type="hidden" name="edit" value="{{selected.source}}">
+<label>Report under<select required name="target"><option value="">Select channel</option>
+{% for s,channel in entries.items() if not channel.archived and not channel.target and s!=selected.source %}
+<option value="{{s}}" {% if target and target.source==s %}selected{% endif %}>{{channel.label}}</option>{% endfor %}</select></label>
+<button class="secondary">Preview merge</button></form>
+{% if preview %}
+<p class="review-notes">Stored FCT · {{preview[1]|indian}} seconds across {{preview[0]}} overlapping dates and all other dates. Includes archived uploads. Only viewers with access to the entire group see combined results.</p>
+<form method="post">{{fields(selected.source)}}<input type="hidden" name="target" value="{{target.source}}">
+<button name="operation" value="merge" data-confirm="Group {{selected.label}} with {{target.label}} in reports?">Merge into {{target.label}}</button></form>
+{% endif %}
+{% else %}<p>Choose another active channel to merge into this one.</p>{% endif %}
+</section>
+{% else %}
+{% set dates=tab=='dates' %}
+{% if dates and g.owner %}<section class="paper directory">
+<form method="post" class="review-head">{{fields('')}}
+<div><h2>Viewer cutoff</h2><p>{{'Through yesterday (IST)' if delay else 'Through the latest published date'}} · Admins can see all published dates except hidden ones.</p></div>
+<button name="operation" value="{{'immediate' if delay else 'delay'}}" data-confirm="Change the reporting cutoff for all viewers?">{{'Include today' if delay else 'Limit to yesterday'}}</button>
+</form></section>{% endif %}
+<section class="paper directory">
+<div class="review-head"><h2>{{'Published dates' if dates else 'Channel directory'}} · {{names|length}}</h2>
+<form class="actions"><input type="hidden" name="tab" value="{{tab}}">
+<input name="q" type="search" aria-label="Search" value="{{query}}" placeholder="{{'YYYY-MM-DD' if dates else 'Channel name'}}">
+<button class="secondary">Search</button>{% if query %}<a class="quiet" href="?tab={{tab}}">Clear</a>{% endif %}</form></div>
+{% if not dates %}
+<details><summary>+ Add channel</summary><form method="post" class="actions">{{fields('')}}<input name="source" required maxlength="120" placeholder="Exact workbook name" aria-label="New channel"><button name="operation" value="add">Add channel</button></form></details>
+{% endif %}
+<p>Storage totals include archived uploads, archived channels and hidden dates. Reports exclude them.</p>
+<div class="table-scroll"><table><thead><tr><th>{{'Date' if dates else 'Channel'}}</th><th>{{'Channels' if dates else 'Days'}}</th><th>Rows</th><th>FCT seconds</th><th>Reporting</th><th>Manage</th></tr></thead>
+<tbody>{% for name in names %}
+{% set item=entries.get(name) %}{% set off=name in hidden if dates else item.archived %}
+{% set stats=data.get(name,(0,0,0)) %}
+<tr><td><strong>{% if dates %}{{name|day}}{% else %}
+{% if item.branded %}<img class="channel-logo" src="{{url_for('logo',logo_id=item.id)}}" alt="">{% endif %}{{item.label}}{% endif %}</strong>
+{% if item and item.label!=name %}<small>{{name}}</small>{% endif %}</td>
+<td>{{stats[2]|indian}}</td><td>{{stats[0]|indian}}</td><td>{{stats[1]|indian}}</td>
+<td><span class="badge {{'review' if off else 'published'}}">{{('Hidden' if dates else 'Archived') if off else ('Grouped with '+entries[item.target].label if item and item.target else 'Visible')}}</span></td>
+<td><form method="post" class="row-actions">{{fields(name)}}
+{% if item %}<a class="quiet" href="{{url_for('admin',tab=tab,edit=name)}}">Manage</a>{% endif %}
+{% set action=('show' if off else 'hide') if dates else ('restore' if off else 'archive') %}
+<button name="operation" value="{{action}}" data-confirm="{{action|title}} {{name}} in reports?">{{action|title}}</button></form></td></tr>
+{% else %}<tr><td colspan="6">No matching records.</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endif %}
+{% endblock %}

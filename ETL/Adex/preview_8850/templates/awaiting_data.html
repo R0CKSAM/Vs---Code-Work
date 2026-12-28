@@ -1,0 +1,26 @@
+{% extends "admin_shell.html" %}
+{% set tab = 'dashboard' %}
+{% block content %}
+<section class="paper empty">
+  {% if paused %}
+  <h2>No dashboard sections enabled</h2>
+  {% if g.user.role == "admin" %}<a href="{{ url_for('admin') }}">Go to Excel uploads →</a>{% endif %}
+  {% elif empty_scope %}
+  <h2>No reporting data available</h2>
+  {% if g.user.role == "admin" %}
+  <p>Check archived uploads, channels and reporting dates.</p>
+  <a href="{{ url_for('admin',archive=1) }}">View archived uploads →</a>
+  {% else %}
+  <p>No published rows are available for your assigned channels and dates.</p>
+  {% endif %}
+  {% else %}
+  <h2>No data published yet</h2>
+  {% if g.user.role == "admin" %}
+  <p>Review and confirm the first workbook to populate this local dashboard.</p>
+  <a href="{{ url_for('admin') }}">Go to Excel uploads →</a>
+  {% else %}
+  <p>The dashboard will be available once an administrator publishes the first workbook.</p>
+  {% endif %}
+  {% endif %}
+</section>
+{% endblock %}
