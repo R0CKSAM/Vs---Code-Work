@@ -845,7 +845,27 @@ aside#workspaceNav {
   box-shadow: inset 0 2px 4px #071e4238;
   @media (prefers-reduced-motion: no-preference) { transition-duration: 60ms; }
 }
-.edition-two #openDates { max-width: none; }
+.edition-two .filter-header > #openDates {
+  min-width: 0;
+  max-width: 100%;
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+  font-size: clamp(13px, .84vw, 15px);
+  letter-spacing: -.012em;
+}
+.edition-two #openDates #dateLabel { min-width: 0; font-weight: 750; text-wrap: balance; }
+.edition-two #openDates #dateLabel > span {
+  display: inline-block;
+  max-width: 100%;
+  color: inherit;
+  font-weight: inherit;
+  vertical-align: middle;
+}
+.edition-two #openDates #dateLabel .date-prior { font-weight: 600; }
+@media(min-width:701px) and (max-width:1150px) {
+  .edition-two:not(.old-report) .filter-header > #openDates { max-width: 44vw; padding-inline: 9px; gap: 6px; }
+}
 .edition-two:not(.old-report) .filter-header {
   display: grid;
   grid-template-columns: minmax(0,1fr);
@@ -902,11 +922,11 @@ aside#workspaceNav {
   color: var(--muted);
   font-weight: 600;
   text-shadow: none;
-  padding: 12px 0;
+  padding: 7px 0;
   margin: 0;
 }
-#briefScope .period-current { background: transparent; padding: 0; color: var(--accent-dark); }
-#briefScope .period-prior { background: transparent; padding: 0; color: var(--prior-ink); }
+#briefing #briefScope:empty { padding: 0; }
+#briefScope:empty + #briefCards:not(:empty) { padding-top: 8px; }
 #briefScope .coverage-note { color: #844509; font-weight: 600; font-size: clamp(14px, .85vw, 16px); }
 .monthly-heat .partial-period { text-decoration: underline dotted; text-underline-offset: 3px; }
 #briefCards .agency-matrix .zone-toolbar { gap: 10px 16px; }
@@ -1111,7 +1131,6 @@ aside#workspaceNav {
   background: #ee880d;
   margin-right: 6px;
 }
-.scope-details span { background: #ffffffa6; color: var(--ink); border: 1px solid var(--line); }
 .heat-scroll table + table { margin-top: 4px; }
 @container (min-width:480px) and (max-width:1060px) {
   #briefCards[data-page="overview"] .monthly-heat table { border-spacing: 3px; }
@@ -1125,9 +1144,7 @@ aside#workspaceNav {
 #briefCards .year-ranks th:nth-child(3) { width: 31%; }
 @container briefing (max-width:940px) {
   #briefing #briefScope { font-size: 14px; gap: 6px 10px; }
-  #briefScope .coverage-note, .scope-details { font-size: 13px; }
-  .scope-details { gap: 4px; }
-  .scope-details span { padding-inline: 6px; }
+  #briefScope .coverage-note { font-size: 13px; }
   #briefCards { gap: 12px; }
   #briefCards[data-page="overview"] .yr-strip { padding: 12px 7px; row-gap: 12px; font-size: 14px; --label-size: 14px; }
   #briefCards[data-page="overview"] .yr-strip strong { font-size: clamp(18px,2.55cqi,22px); }

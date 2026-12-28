@@ -153,9 +153,6 @@ body.edition-two{display:grid;grid-template-columns:clamp(178px,14.5vw,222px) mi
 
 #briefing{container:briefing / inline-size}
 #briefScope{display:flex;align-items:center;gap:7px 14px;flex-wrap:wrap;padding:12px 2px;font-size:14px;color:#486172}
-#briefScope .comparison-dates,.scope-details{display:flex;flex-wrap:wrap;align-items:center;gap:5px 9px;overflow-wrap:anywhere}
-.scope-details{font-size:clamp(14px,.85vw,16px)}
-.scope-details span{background:#0003;padding:4px 9px;border-radius:7px}
 .edition-two{
  --prior-ink:#214c85;--prior-fill:#e5efff;--prior-strong:#255695;
  --current-ink:#00534b;--current-fill:#def6ef;--current-strong:#00655c;

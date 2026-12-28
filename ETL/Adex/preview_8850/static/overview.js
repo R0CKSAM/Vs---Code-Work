@@ -114,6 +114,7 @@ let dateCoverageKey;
 let dateCoverageRequest;
 let dateCoveragePromise;
 let defaultDateLabel;
+let reportDates;
 let publishedDates = [];
 let calendarYear;
 let rangeStart = "";
@@ -181,6 +182,17 @@ function monthBounds(start, end, days) {
   return lo.endsWith("-01") && hi === monthEnd(end) ? null : [lo,hi];
 }
 
+// Compact the report's actual period labels, including partial months and workbook weeks.
+// The full labels (including week boundaries) remain available on the date button.
+function compactPeriod(label) {
+  const short = label.replace(/ \(.*\)$/, "").replace(/\b0(?=\d [A-Za-z])/g, "");
+  const [first, last] = short.split(" – ");
+  if (!last || first.slice(-4) !== last.slice(-4)) return short;
+  const day = first.match(/^(\d+) (.+)$/);
+  if (day && last.endsWith(" " + day[2])) return day[1] + "–" + last;
+  return first.slice(0, -5) + " – " + last;
+}
+
 function updateDateLabel() {
   const start = draft.get("from");
   const end = draft.get("to");
@@ -191,9 +203,18 @@ function updateDateLabel() {
     : availableDateMonths === null ? "Dates unavailable"
     : dateLabel(availableDateMonths[0], availableDateMonths.at(-1));
   const button = el("openDates");
-  el("dateLabel").textContent = reportMode !== "old" && !selected && defaultDateLabel ? defaultDateLabel : label;
+  const display = el("dateLabel");
+  const applied = reportDates && start === active.get("from") && end === active.get("to");
+  const current = applied ? reportDates.current :
+    reportMode !== "old" && !selected && defaultDateLabel ? defaultDateLabel : label;
+  const prior = applied && reportDates.prior;
+  if (prior) {
+    display.replaceChildren(node("span", compactPeriod(current), "date-current"), " ",
+      node("span", "vs " + compactPeriod(prior), "date-prior"));
+  } else display.textContent = reportMode === "old" ? current : compactPeriod(current);
   button.classList.toggle("has-selection", selected);
-  button.title = selected ? "Selected date range" : "Available months for the applied filters";
+  button.title = prior ? "Current · " + current + "\nPrior · " + prior : current;
+  button.setAttribute("aria-label", "Change dates · " + button.title.replace("\n", " · "));
 }
 
 function dateCoverageParams(filters) {
@@ -574,6 +595,7 @@ function sortMetric(a, b, direction) {
 }
 
 function refreshView() {
+  reportDates = undefined;
   updateDateLabel();
   refreshAvailableDates();
   window.refreshLibrary?.();

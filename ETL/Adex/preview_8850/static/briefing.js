@@ -1257,12 +1257,13 @@
   function coverageNote(){
     const gaps=Object.entries(data.missingDays||{});
     if(!gaps.length)return;
-    const note=make("span","Recorded days only","coverage-note");
+    const note=make("span","","coverage-note");
     note.title=gaps.map(([name,[now,prior]])=>name+" · Missing days "+now+" current, "+prior+" prior").join("\n");
     if(gaps.length===1){
       const [name,[now,prior]]=gaps[0];
-      note.append(" · "+name+" missing "+[now&&now+" current",prior&&prior+" prior"].filter(Boolean).join(" and ")+(now+prior===1?" day":" days"));
-    }else note.append(" · "+gaps.length+" channels with gaps");
+      note.append(name+" missing "+[now&&now+" current",prior&&prior+" prior"].filter(Boolean).join(" and ")+(now+prior===1?" day":" days"));
+    }else note.append(gaps.length+" channels with gaps");
+    note.title="Recorded days only\n"+note.title;
     scope.append(note);
   }
   function renderPage(page){
@@ -1298,20 +1299,15 @@
     const total=now.reduce((s,r)=>s+r[1],0), oldTotal=prior.reduce((s,r)=>s+r[2],0);
     const row=channels.find(r=>r[0]===focus), cur=row?.[1]??(data.currentCovered?0:null), old=ok?(row?.[2]??0):null;
     const delta=ok?cur-old:null, growth=ratio(delta,old), frac=ratio(cur,total), prev=ratio(old,oldTotal);
-    const dates=make("b","","comparison-dates");
-    if(ok)dates.append(make("span",range(year-1),"period-prior")," vs ");
-    dates.append(make("span",range(year),"period-current"));
-    if(!ok){
+    reportDates={current:range(year),prior:ok?range(year-1):null};
+    updateDateLabel();
+    const comparison=ok?range(year-1)+" vs "+range(year):range(year);
+    if(!ok&&!breakdown){
       const partial=data.points?.some(p=>p.prior!=null);
       const reason=!data.currentCovered?"No current records for "+focus:
-        partial?"Full prior period unavailable":"Prior year unavailable";
-      dates.append(" ",make("span",reason,"coverage-note"));
+        partial?"Prior period incomplete":"Prior year unavailable";
+      scope.append(make("span",reason,"coverage-note"));
     }
-    const comparison=dates.textContent;
-    const context=make("div","","scope-details");
-    context.append(make("span",now.length+(now.length===1?" reporting channel":" reporting channels")),make("span",active.getAll("inhouse").length?"Inhouse "+active.getAll("inhouse").join(", "):"All inhouse values"));
-    if(!breakdown)scope.append(dates);
-    scope.append(context);
     coverageNote();
     if(overviewViews.has(page) && ok && data.grain==="daily"){
       const from=data.points[0].id,to=data.points.at(-1).id;
@@ -1999,7 +1995,7 @@
       bar.setAttribute("aria-label","AI Insights");
       const head=make("div","","insight-head");
       const coverage=Object.keys(data.missingDays??{}).length?" · Recorded days only":"";
-      head.append(make("b","AI Insights","insight-title"),make("span",focus+" · "+range(year)+coverage,"insight-range"));
+      head.append(make("b","AI Insights","insight-title"),make("span",focus+" · "+compactPeriod(range(year))+coverage,"insight-range"));
       bar.title="Calculated from filtered dashboard data using preset rules.";
       const list=make("ol","","insight-list");
       list.setAttribute("aria-live","polite");
@@ -2134,7 +2130,6 @@
     }
     function overviewKpis(){
       const strip=make("div","","yr-strip");
-      if(ok)strip.append(periodKey());
       function kpi(icon,title,value,before,difference,format=signedChange){
         const item=make("div");
         const label=make("b",title,"kpi-label");
