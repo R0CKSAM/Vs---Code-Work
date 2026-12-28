@@ -1,5 +1,14 @@
 {% extends "base.html" %}
 {% block title %}Admin · Adex{% endblock %}
+{% macro section_picker(selected) %}
+  <fieldset class="section-picker">
+    <legend>Allowed sections</legend>
+    {% for key, label in sections.items() %}
+    <label><input type="checkbox" name="section" value="{{ key }}"{% if key in selected %} checked{% endif %}>{{ label }}</label>
+    {% endfor %}
+    <small>Reports include channel, zone, advertiser and sales data even when those dashboard pages are locked.</small>
+  </fieldset>
+{% endmacro %}
 {% block content %}
 <h1>Admin</h1>
 {% if message %}<p class="notice" role="status">{{ message }}</p>{% endif %}
@@ -23,12 +32,14 @@
       </div>
     </form>
   </section>
-  <section class="card">
+  <section class="card viewer-manager">
     <h2>Manage access</h2>
+    <p>Choose sections when creating a viewer. To update an existing viewer, use Edit access in Accounts below.</p>
     <form method="post" class="stack">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <label>Email <input type="email" name="email" required maxlength="254"></label>
       <label>Password for create or reset <input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="256"></label>
+      {{ section_picker(["overview"]) }}
       <div class="actions">
         <button name="operation" value="add">Create viewer</button>
         <button class="secondary" name="operation" value="reset">Reset password</button>
@@ -40,7 +51,25 @@
 </div>
 <section class="card">
   <h2>Accounts</h2>
-  <div class="table-scroll"><table><thead><tr><th>Email</th><th>Role</th><th>Status</th></tr></thead>
-  <tbody>{% for account in accounts %}<tr><td>{{ account.username }}</td><td>{{ account.role }}</td><td>{{ 'Disabled' if account.disabled else 'Active' }}</td></tr>{% endfor %}</tbody></table></div>
+  <div class="table-scroll"><table><thead><tr><th>Email</th><th>Role</th><th>Status</th><th>Section access</th></tr></thead>
+  <tbody>{% for account in accounts %}
+    <tr>
+      <td>{{ account.username }}</td><td>{{ account.role }}</td><td>{{ 'Disabled' if account.disabled else 'Active' }}</td>
+      <td>{% if account.role == "viewer" %}
+        {% set selected = viewer_sections(account) %}
+        <details class="section-access">
+          <summary><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0110 0v3M12 15v3"/></svg>
+          Edit access ({{ selected|length }}/{{ sections|length }})</summary>
+          <form method="post" class="stack">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="email" value="{{ account.username }}">
+            {{ section_picker(selected) }}
+            <small>Saving signs this viewer out of Adex.</small>
+            <button name="operation" value="sections">Save access</button>
+          </form>
+        </details>
+      {% else %}All sections{% endif %}</td>
+    </tr>
+  {% endfor %}</tbody></table></div>
 </section>
 {% endblock %}

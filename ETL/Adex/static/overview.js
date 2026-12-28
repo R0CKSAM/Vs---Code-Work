@@ -7,9 +7,19 @@ const filterRules = new Map(fieldButtons.map(button => [button.dataset.field, {
   aliases: button.dataset.valueAliases ? JSON.parse(button.dataset.valueAliases) : null,
   ignoreCase: button.hasAttribute("data-ignore-case"),
 }]));
-const number = new Intl.NumberFormat("en-IN");
-const fct = new Intl.NumberFormat("en-IN", {maximumFractionDigits: 2});
-const share = new Intl.NumberFormat("en-IN", {style: "percent", maximumFractionDigits: 2});
+const number = new Intl.NumberFormat("en-IN", {maximumFractionDigits: 0});
+// Round only at display time. Keep small movements distinct from an actual zero.
+function wholeMetric(value, unit = "", signed = false) {
+  if (value == null || !Number.isFinite(value)) return "\u2014";
+  if (value !== 0 && Math.abs(value) < 0.5) {
+    const direction = value < 0 ? "\u2193 " : signed ? "\u2191 " : "";
+    return direction + "<1" + unit;
+  }
+  return (signed && value > 0 ? "+" : "") + number.format(value || 0) + unit;
+}
+const fct = {format: value => wholeMetric(value)};
+const share = {format: value => wholeMetric(value == null ? null : 100 * value, "%")};
+const signedShare = value => wholeMetric(value == null ? null : 100 * value, "%", true);
 const displayMetric = (value, formatter = fct) => value == null ? "—" : value === 0 ? "-" : formatter.format(value);
 function channelHue(name) {
   let hash = 0;
@@ -71,12 +81,22 @@ const tableGroups = [
 ];
 const tableRoutes = new Map();
 // Detail reports keep their own period, filters and export but belong to a main section.
-tableRoutes.set("overlap",{parent:"activity",label:"Advertiser overlap",report:"sales-growth"});
+tableRoutes.set("overlap",{parent:"activity",label:"Compare advertisers",report:"sales-growth"});
 tableRoutes.set("shortlist",{parent:"opportunities",label:"Agency & zone details",report:"shortlist"});
 for (const [group,items] of tableGroups) {
   for (const [key,label,report=key] of items) tableRoutes.set(key,{group,label,report});
 }
+const sectionGrants = document.body.hasAttribute("data-sections")
+  ? new Set(document.body.dataset.sections.split(" ")) : null;
+const canView = id => !sectionGrants || sectionGrants.has(id);
+function allowedView(id, key = "") {
+  if (key) return canView(tableRoutes.get(key)?.parent || "reports");
+  return canView(["data-tables","v4"].includes(id) ? "reports" : id);
+}
 const viewButtons = [...document.querySelectorAll("[data-view]")];
+for (const button of viewButtons) {
+  if (!allowedView(button.dataset.view)) button.hidden = true;
+}
 const basisButtons = [...document.querySelectorAll("[data-basis]")];
 const csvExports = new Map();
 const reportDownload = el("reportDownload");
@@ -425,9 +445,9 @@ function renderTable() {
 function overviewRow(item, year) {
   const advertiser = basis === "advertiser";
   const row = node("tr", "");
-  const heading = node("th", advertiser ? "" : item.channel);
+  const heading = node("th", advertiser ? "" : item.channel, advertiser ? "" : "channel-name");
   heading.scope = "row";
-  const last = node("td", advertiser ? item.top_channel : "", advertiser ? "" : "number");
+  const last = node("td", advertiser ? item.top_channel : "", advertiser ? "channel-name" : "number");
   if (advertiser) {
     const button = node("button", item.advertiser, "drill-link");
     button.onclick = () => openDrill(item.advertiser, "client", item.key, {year});
@@ -533,7 +553,8 @@ function refreshView() {
 function downloadCsv(filename, headings, rows) {
   const escape = value => {
     let text = String(value ?? "");
-    if (typeof value === "string" && /^[\s]*[=+@-]/.test(text)) text = "'" + text;
+    // Keep signed numeric percentages usable in spreadsheets. Escape formula-like text.
+    if (typeof value === "string" && /^\s*[=+@-]/.test(text) && !/^[+-]\d+(?:\.\d+)?%$/.test(text)) text = "'" + text;
     return '"' + text.replaceAll('"', '""') + '"';
   };
   const lines = ["\ufeff", headings.map(escape).join(",")];
@@ -779,6 +800,7 @@ function renderActivity(keepPosition = false) {
   head.append(advertiser);
   activityColumns.forEach((channel, index) => {
     const cell = node("th", "", "number");
+    cell.classList.add("channel-name");
     cell.dataset.columnTone = activityColumnTones.get(channel);
     const button = activitySortButton(cell, channel);
     if (activityColumns.length > 1) {
@@ -950,7 +972,7 @@ async function openDrill(title, field, value, {year, channel} = {}) {
     const entries = forZone ? data.advertisers : data.channels;
     el("drillRows").replaceChildren(...entries.map(item => {
       const row = node("tr", "");
-      row.append(node("td", item.name), node("td", displayMetric(item.seconds), "number"),
+      row.append(node("td", item.name, forZone ? "" : "channel-name"), node("td", displayMetric(item.seconds), "number"),
         node("td", displayMetric(item.share, share), "number"));
       if (forZone) row.append(node("td", displayMetric(item.channels, number), "number"));
       return row;
@@ -1235,6 +1257,7 @@ for (const button of sortButtons) button.onclick = () => {
 };
 el("overviewTableDownload").onclick = () => reportDownload.click();
 function openTable(key,recordHistory=true) {
+  if (!allowedView(null,key)) return;
   const {report,label}=tableRoutes.get(key);
   if(key===tableKey)return;
   if(report==="sales-analysis")setAnalysisMode(key);
@@ -1243,7 +1266,7 @@ function openTable(key,recordHistory=true) {
 }
 
 function selectReportView(button, recordHistory = true, key = "") {
-  if (view === button.dataset.view && key === tableKey) return;
+  if (!allowedView(button.dataset.view,key) || (view === button.dataset.view && key === tableKey)) return;
   tableKey=key;
   const mode=key || button.dataset.view==="data-tables" ? "old":"";
   reportMode = mode;
@@ -1272,14 +1295,20 @@ function selectReportView(button, recordHistory = true, key = "") {
 
 function restoreReport(initial=false) {
   const hash=location.hash.slice(1);
-  if(["tables","tables/tables","old-tables"].includes(hash))return selectReportView(viewButtons.find(b=>b.dataset.view==="sales-growth"),false);
-  if(hash==="activity/overlap" || hash==="opportunities/shortlist")return openTable(hash.split("/")[1],false);
+  if(["tables","tables/tables","old-tables"].includes(hash) && canView("sales-growth"))return selectReportView(viewButtons.find(b=>b.dataset.view==="sales-growth"),false);
+  if((hash==="activity/overlap" || hash==="opportunities/shortlist") && canView(hash.split("/")[0]))return openTable(hash.split("/")[1],false);
   const legacy=hash.startsWith("old-")?hash.slice(4):"";
   const key=hash.startsWith("tables/")?hash.slice(7):
     legacy==="sales-analysis"?"scorecard":legacy==="sales-growth"?"category":
     legacy || (["tables","yearly","shortlist"].includes(hash)?hash:"");
-  if(tableRoutes.has(key))return openTable(key,false);
-  const button=viewButtons.find(tab=>tab.dataset.view===hash && !tab.hidden) ?? viewButtons[0];
+  if(tableRoutes.has(key) && allowedView(null,key))return openTable(key,false);
+  const requested=viewButtons.find(tab=>tab.dataset.view===hash && !tab.hidden);
+  const button=requested ?? viewButtons.find(tab=>!tab.hidden);
+  if (!requested && (hash || button.dataset.view!=="overview")) {
+    const url=new URL(location.href);
+    url.hash=button.dataset.view==="overview"?"":button.dataset.view;
+    history.replaceState(null,"",url);
+  }
   if(initial && button.dataset.view===view)refreshView();
   else selectReportView(button,false);
 }

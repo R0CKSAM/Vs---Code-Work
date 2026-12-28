@@ -6,8 +6,7 @@ const growthScroll = bindReportScroll(el("growthScrollTools"), el("growthView"),
 const growthRows = progressiveRows(el("growthRows"), el("growthLoaded"));
 const growthDrillRows = progressiveRows(el("drillRows"), el("growthDrillLoaded"));
 const monthlyBuyingChart = el("monthlyBuyingChart");
-const points = new Intl.NumberFormat("en-IN", {maximumFractionDigits: 2, signDisplay: "exceptZero"});
-const signedFct = new Intl.NumberFormat("en-IN", {maximumFractionDigits: 2, signDisplay: "exceptZero"});
+const signedFct = {format: value => wholeMetric(value, "", true)};
 const growthSearch = el("growthSearch");
 const growthFilter = el("growthFilter");
 const growthFocusButton = el("growthFocus");
@@ -34,24 +33,35 @@ function growthColumn(key, label, format, get = row => row[key], description) {
   return {key, label, format, get, description};
 }
 
+function overlapLabels(focus) {
+  return {
+    total: "Advertisers on this channel",
+    both: "On both channels",
+    peerOnly: `On this channel but not on ${focus}`,
+    focusOnly: `On ${focus} but not on this channel`,
+    exclusive: "Only on this channel",
+    percent: `% also on ${focus}`,
+    percentHint: `Percentage of this channel’s advertisers who also ran ads on ${focus}.`,
+    note: "“Only on this channel” excludes advertisers who ran ads on any other selected channel."
+  };
+}
+
 function growthColumns() {
   const descriptors = {
     category: ["Category", "Zone"],
     brand: ["Advertiser", "Brand"],
     agency: ["Master agency", "Sister agency", "Zone"],
     movement: ["Advertiser"],
-    overlap: ["Peer channel"],
+    overlap: ["Channel"],
     monthly: ["Advertiser"],
   }[growthSection].map((label, index) => growthColumn(`label${index}`, label, null, row => row.labels[index]));
   if (growthSection === "overlap") {
-    return [...descriptors, growthColumn("focus_clients", "Focus advertisers", number),
-      growthColumn("peer_clients", "Peer advertisers", number), growthColumn("shared", "Shared", number),
-      growthColumn("peer_only", "Peer only vs focus", number, undefined,
-        "Advertisers active on this peer and absent from the focus channel."),
-      growthColumn("focus_only", "Focus only vs peer", number),
-      growthColumn("exclusive", "Exclusive to peer", number, undefined,
-        "Advertisers active only on this peer across all selected channels."),
-      growthColumn("shared_share", "Shared % of peer", share, undefined, "Shared advertisers divided by peer advertisers.")];
+    const labels = overlapLabels(growthData.focus);
+    return [...descriptors, growthColumn("focus_clients", "Advertisers on " + growthData.focus, number),
+      growthColumn("peer_clients", labels.total, number), growthColumn("shared", labels.both, number),
+      growthColumn("peer_only", labels.peerOnly, number), growthColumn("focus_only", labels.focusOnly, number),
+      growthColumn("exclusive", labels.exclusive, number, undefined, labels.note),
+      growthColumn("shared_share", labels.percent, share, undefined, labels.percentHint)];
   }
   if (growthSection === "monthly") {
     const included = new Set(growthData.included_months);
@@ -67,7 +77,7 @@ function growthColumns() {
   if (growthSection === "movement") {
     return [...descriptors, growthColumn("trend", "Movement"),
       growthColumn("prior", "Prior focus FCT", fct), growthColumn("current", "Current focus FCT", fct),
-      growthColumn("change", "Focus FCT change", signedFct), growthColumn("share_change", "Focus share change (pp)", points,
+      growthColumn("change", "Focus FCT change", signedFct), growthColumn("share_change", "Focus share change (pp)", signedFct,
         row => row.share_change == null ? null : row.share_change * 100,
         "Current focus share minus prior focus share, in percentage points."),
       growthColumn("gainer", "Biggest peer gain"), growthColumn("gain", "Peer gain (sec.)", signedFct),
@@ -104,9 +114,9 @@ function renderGrowthScope() {
     subtitle.removeAttribute("title");
     return;
   }
-  subtitle.append(" · ", node("span", `Focus ${growthData.focus}`, "scope-focus"), " · ",
-    growthData.auto_channels ? "Matching channels · " : "", channelScope,
-    growthSection === "overlap" ? " · Distinct advertisers with positive FCT" : " · FCT seconds");
+  subtitle.append(" · ", node("span", growthSection === "overlap" ? `Compared with ${growthData.focus}` : `Focus ${growthData.focus}`, "scope-focus"), " · ",
+    growthData.auto_channels ? "Matching channels · " : "", node("b",channelScope,"channel-name"),
+    growthSection === "overlap" ? " · " + overlapLabels(growthData.focus).note : " · FCT seconds");
   const shortfalls = Object.entries(growthData.periods).flatMap(([period, months]) =>
     growthData.channels.filter(channel => growthData.coverage[period][channel] < months.length)
       .map(channel => `${channel} ${period} ${growthData.coverage[period][channel]}/${months.length} months`));
@@ -118,8 +128,9 @@ function renderGrowthScope() {
 
 function bindGrowthControls() {
   growthFocusButton.hidden = growthData.channels.length < 2;
-  growthFocusButton.textContent = growthData.focus ? `Focus · ${growthData.focus}` : "";
-  bindSinglePicker(growthFocusButton, "Focus channel", () => growthData.channels.map(channel => [channel, channel]),
+  const comparing = growthSection === "overlap";
+  growthFocusButton.textContent = growthData.focus ? `${comparing ? "Compare with" : "Focus"} · ${growthData.focus}` : "";
+  bindSinglePicker(growthFocusButton, comparing ? "Compare with" : "Focus channel", () => growthData.channels.map(channel => [channel, channel]),
     growthData.focus, channel => {
       growthFocus = channel;
       loadGrowthReport();
@@ -209,6 +220,7 @@ function renderGrowthReport(restoreSort = false) {
       const cell = node(index ? "td" : "th", "", item.format ? "number" : "");
       if (!index) {
         cell.scope = "row";
+        if (growthSection === "overlap") cell.classList.add("channel-name");
         if (row.can_drill === false) {
           cell.textContent = text;
           cell.title = "This channel or the focus channel has incomplete month coverage.";
@@ -256,11 +268,17 @@ async function loadGrowthReport() {
   }
 }
 
-function growthDetailColumns(section, data) {
+function growthDetailColumns(section, data, channel) {
   if (section === "overlap") {
-    return [growthColumn("advertiser", "Advertiser"), growthColumn("status", "Overlap status"),
-      growthColumn("focus_fct", "Focus FCT", fct), growthColumn("peer_fct", "Peer FCT", fct),
-      growthColumn("exclusive", "Exclusive to peer", null, row => row.exclusive == null ? "—" : row.exclusive ? "Yes" : "No")];
+    const status = {
+      "Shared": "Both channels",
+      "Peer only vs focus": channel+" but not "+data.focus,
+      "Focus only vs peer": data.focus+" but not "+channel
+    };
+    return [growthColumn("advertiser", "Advertiser"),
+      growthColumn("status", "Where ads ran", null, row => status[row.status] ?? row.status),
+      growthColumn("focus_fct", data.focus+" FCT (sec)", fct), growthColumn("peer_fct", channel+" FCT (sec)", fct),
+      growthColumn("exclusive", "Only on "+channel+" among selected channels", null, row => row.exclusive == null ? "—" : row.exclusive ? "Yes" : "No")];
   }
   if (section === "monthly") {
     return [growthColumn("month", "Month", null, row => monthLabel(row.month)), growthColumn("focus_fct", "Focus FCT", fct),
@@ -322,7 +340,7 @@ async function openGrowthDrill(row) {
   const scopeHeaders = ["Current period", "Prior period", "Focus channel"];
   if (section === "overlap") {
     periodLabels.push(row.labels[0]);
-    scopeHeaders.push("Peer channel");
+    scopeHeaders.push("Comparison channel");
   }
   const params = new URLSearchParams(growthQuery);
   for (const key of row.key) params.append("key", key);
@@ -342,7 +360,7 @@ async function openGrowthDrill(row) {
   try {
     const data = await get(`/api/sales-growth/${section}?${params}`, current.signal);
     if (drillRequest !== current || !dialog.open) return;
-    const columns = growthDetailColumns(section, data);
+    const columns = growthDetailColumns(section, data, row.labels[0]);
     table.style.setProperty("--growth-detail-columns", columns.length);
     const head = node("tr", "");
     for (const item of columns) {
@@ -358,11 +376,12 @@ async function openGrowthDrill(row) {
         const value = item.get(entry);
         const text = item.format ? (section === "monthly" && value === 0 ? item.format.format(0)
           : displayMetric(value, item.format)) : value;
-        line.append(node("td", text, item.format ? "number" : ""));
+        line.append(node("td", text, item.key === "channel" ? "channel-name" : item.format ? "number" : ""));
       }
       return line;
     }, columns.length, "No matching activity.");
-    el("drillStatus").textContent = [periodLabels[0], periodLabels[1], `Focus · ${data.focus}`].filter(Boolean).join(" · ");
+    el("drillStatus").textContent = section === "overlap" ? `${periodLabels[0]} · Compared with ${data.focus}`
+      : [periodLabels[0], periodLabels[1], `Focus · ${data.focus}`].filter(Boolean).join(" · ");
     drillExport = {name: `Adex ${reportTitle} Details.csv`,
       headings: [...columns.map(item => item.label), ...scopeHeaders],
       rows: data.rows.map(entry => [...columns.map(item => item.get(entry)), ...periodLabels])};

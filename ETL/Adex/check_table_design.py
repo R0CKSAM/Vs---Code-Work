@@ -3,7 +3,7 @@ os.chdir(os.path.dirname(os.path.abspath(__file__)))
 import app,tempfile,threading,logging,secrets
 from pathlib import Path
 from werkzeug.serving import make_server
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright,expect
 logging.getLogger('werkzeug').disabled=True
 with tempfile.TemporaryDirectory() as d,sync_playwright() as pw:
  a=app.create_app(directory=d)
@@ -25,13 +25,13 @@ with tempfile.TemporaryDirectory() as d,sync_playwright() as pw:
  p.press('[name=password]','Enter')
  p.wait_for_selector('.zone-tiles button')
  p.wait_for_selector('.buyer-flow')
- import base64
+ assert p.evaluate("[signedShare(.001), signedShare(-.001), signedShare(0), signedShare(-.211), share.format(.1591), wholeMetric(2.5)]")==['\u2191 <1%','\u2193 <1%','0%','-21%','16%','3']
  initial=p.evaluate("active.toString()")
  for w in [1540,390]:
   p.set_viewport_size({'width':w,'height':900})
   for k in p.evaluate("tableGroups.flatMap(g=>g[1].map(i=>i[0]))"):
    p.click('[data-view=data-tables]')
-   if k=='overview':p.wait_for_function("!document.querySelector('.library-window strong').textContent.includes('Loading')")
+   if k=='overview':expect(p.locator('.library-window strong').first).not_to_contain_text('Loading',timeout=10000)
    if k=='overview' and w==1540:p.screenshot(path='instance/library-check.png')
    if k=='overview':
     p.click('#reportLibrary [data-table-key=yearly]')
@@ -63,6 +63,10 @@ with tempfile.TemporaryDirectory() as d,sync_playwright() as pw:
    if k=='scorecard':assert not p.locator('.score-summary').is_visible()
    p.click('.layout-choice button:text-is("V2")')
    assert p.locator('body.library-report').count()==1
+   if k in ['zones','activity']:
+    labels=p.locator('th.channel-name:visible')
+    assert labels.count()>0
+    assert labels.evaluate_all("cells=>cells.every(c=>getComputedStyle(c).color==='rgb(255, 255, 255)' && ['rgb(21, 63, 97)','rgb(0, 101, 92)'].includes(getComputedStyle(c).backgroundColor))")
    print(w,k,p.evaluate('document.documentElement.scrollWidth'),errors,flush=True)
    if k in ['zones','scorecard'] and w==1540:p.screenshot(path='instance/'+k+'-check.png')
    if k=='zones':
@@ -81,7 +85,7 @@ with tempfile.TemporaryDirectory() as d,sync_playwright() as pw:
   p.click('.library-back:visible')
   p.wait_for_selector('#reportLibrary')
   p.go_back()
-  p.wait_for_function("tableKey==='brand'")
+  p.locator('.table-children [data-table-key=brand][aria-pressed=true]').wait_for(state='attached')
   p.reload()
   p.wait_for_selector('#reportDownload:enabled')
   p.click('[data-view=overview]')

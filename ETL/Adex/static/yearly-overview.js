@@ -27,6 +27,7 @@ async function loadYearlyOverview() {
     for (const period of result.years) {
       const section = el("yearlyTableTemplate").content.firstElementChild.cloneNode(true);
       const heading = section.querySelector("h2");
+      if (period !== result.years.at(-1)) heading.classList.add("period-prior");
       heading.id = "yearlyHeading" + period.year;
       heading.textContent = period.year;
       section.setAttribute("aria-labelledby", heading.id);
@@ -90,7 +91,7 @@ function renderYearlyTable(table) {
       cell.title = "No comparable prior-year airtime";
     } else {
       const direction = growth > 0 ? " up" : growth < 0 ? " down" : "";
-      cell.append(node("span", (growth > 0 ? "+" : "") + share.format(growth), "delta yearly-growth" + direction));
+      cell.append(node("span", signedShare(growth), "delta yearly-growth" + direction));
     }
     row.append(cell);
     return row;

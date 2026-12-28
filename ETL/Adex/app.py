@@ -207,12 +207,58 @@ def months_in_window(begin, length):
             for index in range(start, start + length)]
 
 
+SECTIONS = {
+    "overview": "Overview", "zones": "Zones", "activity": "Advertisers",
+    "opportunities": "Opportunities", "sales-analysis": "Sales Analysis",
+    "sales-growth": "Sales Growth", "reports": "All reports and Data tables V1-V4",
+}
+ALL_SECTIONS = frozenset(SECTIONS)
+
+
+def viewer_sections(row):
+    # Accounts created before section controls retain their existing access.
+    if row["role"] == "admin" or row["sections"] is None:
+        return ALL_SECTIONS
+    return ALL_SECTIONS.intersection(row["sections"].split())
+
+
+def check_section_access():
+    endpoint = request.endpoint
+    if endpoint in {"revision", "months", "options"}:
+        return
+    if endpoint == "briefing":
+        section = request.args.get("_section")
+        if section is None and g.sections == ALL_SECTIONS:
+            return
+        if section not in g.sections or (request.args.get("impact") == "1" and section != "overview"):
+            abort(403, "This section is not available for your account.")
+        return
+    if endpoint == "zone_channels" and request.args.get("years") != "1" and "zones" in g.sections:
+        return
+    if endpoint == "channel_clients" and g.sections.intersection({"activity", "opportunities", "sales-analysis"}):
+        return
+    if endpoint == "sales_growth" and request.view_args["section"] == "overlap" and "activity" in g.sections:
+        return
+    if endpoint == "sales_opportunities" and "opportunities" in g.sections:
+        return
+    if "reports" in g.sections and endpoint in {
+        "report", "advertisers", "yearly_overview", "channel_clients", "sales_opportunities",
+        "sales_analysis", "sales_growth", "advertiser_channels", "zones", "zone_advertisers", "zone_channels",
+    }:
+        return
+    abort(403, "This report is not available for your account.")
+
+
 def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbook=WORKBOOK):
     directory = Path(directory)
     snapshot = Path(snapshot)
     database, secret = auth.initialize(directory)
     with closing(auth.connect(database)) as db, db:
         db.execute(RATE_SCHEMA)
+        db.execute("""CREATE TABLE IF NOT EXISTS adex_viewer_access (
+            username TEXT PRIMARY KEY REFERENCES users(username) ON DELETE CASCADE,
+            sections TEXT NOT NULL
+        )""")
     if seed is not None:
         bootstrap_admin(database, seed)
     app = Flask(__name__)
@@ -232,9 +278,14 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
         g.db = auth.connect(database)
         token = session.get("token")
         g.user = g.db.execute(
-            "SELECT u.username,u.role " + auth.ACTIVE_SESSION,
+            "SELECT u.username,u.role,(SELECT sections FROM adex_viewer_access WHERE username=u.username) AS sections "
+            + auth.ACTIVE_SESSION,
             (auth.digest(token), time(), 0),
         ).fetchone() if token else None
+        if g.user:
+            g.sections = viewer_sections(g.user)
+            if request.path.startswith("/api/") and request.endpoint:
+                check_section_access()
         if request.method == "POST":
             supplied = request.form.get("csrf", "").encode()
             expected = session.get("csrf", "").encode()
@@ -322,6 +373,7 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
     @auth.require_login
     def overview():
         return render_template("overview.html", dimensions=DIMENSIONS,
+                               allowed_sections=sorted(g.sections), restricted=g.sections != ALL_SECTIONS,
                                filter_aliases=FILTER_ALIASES, case_insensitive_filters=CASE_INSENSITIVE_FILTERS,
                                default_channels=DECK_CHANNELS,
                                csrf=session["csrf"])
@@ -365,6 +417,7 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
         if not snapshot.is_file():
             return jsonify(error="Waiting for the first workbook import."), 503
         version = str(snapshot.stat().st_mtime_ns)
+        section = request.args.get("_section")
         with duckdb.connect(config={"threads": 2}) as db:
             filter_scope(request.args)  # Validate dates before parsing the comparison window.
             available = {r[0] for r in db.execute(
@@ -421,7 +474,7 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
             focus_dates = set(coverage.get(focus, []))
             # Multi-year windows can overlap. Keep each calendar month only once.
             monthly = {}
-            if focus == DEFAULT_CHANNEL:
+            if focus == DEFAULT_CHANNEL and section in (None, "overview", "reports"):
                 sums = dict(db.execute("""
                     SELECT month_key, max(seconds) FROM (
                         SELECT month_key, yr, sum(sec) AS seconds
@@ -429,13 +482,13 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
                     ) GROUP BY month_key
                 """, [focus]).fetchall())
                 monthly = {m.strftime("%Y-%m"): sums.get(m, 0) for m in focus_dates}
-            zones = db.execute("""
+            zones = [] if section not in (None, "overview", "reports") else db.execute("""
                 SELECT area, sum(sec) FILTER(WHERE yr=? AND station=?),
                        sum(sec) FILTER(WHERE yr=? AND station=?),
                        sum(sec) FILTER(WHERE yr=? AND station<>?)
                 FROM facts GROUP BY area ORDER BY 2 DESC NULLS LAST, area
             """, [year, focus, year - 1, focus, year, focus]).fetchall()
-            clients = db.execute("""
+            clients = [] if section in ("zones", "sales-growth") else db.execute("""
                 SELECT min(label), sum(sec) FILTER(WHERE yr=? AND station=?),
                        sum(sec) FILTER(WHERE yr=? AND station=?),
                        sum(sec) FILTER(WHERE yr=? AND station<>?)
@@ -445,6 +498,24 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
                 [year, focus, year - 1, focus, year, focus]).fetchall()
             impact = {}
             if include_impact and focus == DEFAULT_CHANNEL:
+                # An advertiser can be retained on one channel but lapsed on another.
+                # Aggregate across all months and zones before assigning its cohort.
+                impact["peers"] = db.execute("""
+                    WITH buyers AS (
+                        SELECT station, buyer,
+                               greatest(0, sum(sec) FILTER (WHERE yr=?)) AS prev,
+                               greatest(0, sum(sec) FILTER (WHERE yr=?)) AS curr
+                        FROM facts WHERE station<>? AND buyer IS NOT NULL
+                        GROUP BY station, buyer
+                    ), cohorts AS (
+                        SELECT station, prev, curr,
+                               CASE WHEN prev=0 THEN 'Added' WHEN curr=0 THEN 'Lapsed'
+                                    ELSE 'Retained' END AS cohort
+                        FROM buyers WHERE prev>0 OR curr>0
+                    )
+                    SELECT station, cohort, count(*), sum(prev), sum(curr), sum(curr-prev)
+                    FROM cohorts GROUP BY station, cohort
+                """, [year - 1, year, focus]).fetchall()
                 for field in ("category", "brand"):
                     impact[field] = db.execute(f"""
                         WITH named AS (
@@ -1409,14 +1480,29 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
                             """, rates)
                             auth.audit(g.db, g.user["username"], "adex_upload_fct_rates")
                         message = f"Approved rates saved for {len(rates)} channel, month and group combinations."
-            elif auth.valid_email(email) and op in {"add", "reset", "disable", "enable"}:
+            elif auth.valid_email(email) and op in {"add", "reset", "disable", "enable", "sections"}:
                 reset_self = False
                 with g.db:
                     g.db.execute("BEGIN IMMEDIATE")
                     account = g.db.execute("SELECT role FROM users WHERE username=?", (email,)).fetchone()
-                    if op == "add" and account is None and 8 <= len(password) <= auth.MAX_PASSWORD_LENGTH:
-                        g.db.execute("INSERT INTO users VALUES (?, ?, 'viewer')", (email, generate_password_hash(password)))
-                        message = "Viewer created."
+                    selected = set(request.form.getlist("section"))
+                    if op in {"add", "sections"}:
+                        if not selected or not selected <= ALL_SECTIONS:
+                            message = "Select at least one valid section. To block all access, disable the viewer."
+                        elif op == "add" and (account or not 8 <= len(password) <= auth.MAX_PASSWORD_LENGTH):
+                            message = "Use a new viewer email and a password of 8 to 256 characters."
+                        elif op == "sections" and (not account or account["role"] != "viewer"):
+                            message = "Section access can only be set for viewers."
+                        else:
+                            if op == "add":
+                                g.db.execute("INSERT INTO users VALUES (?, ?, 'viewer')", (email, generate_password_hash(password)))
+                            grants = " ".join(sorted(selected))
+                            g.db.execute("""INSERT INTO adex_viewer_access(username,sections) VALUES (?,?)
+                                            ON CONFLICT(username) DO UPDATE SET sections=excluded.sections""", (email, grants))
+                            if op == "sections":
+                                g.db.execute("DELETE FROM sessions WHERE username=?", (email,))
+                            message = "Viewer created." if op == "add" else "Access saved for " + email + ". They must sign in again."
+                            auth.audit(g.db, g.user["username"], f"adex_{op} {email} {grants}")
                     elif op == "reset" and account and (account["role"] == "viewer" or email == g.user["username"]) and 8 <= len(password) <= auth.MAX_PASSWORD_LENGTH:
                         g.db.execute("UPDATE users SET password=? WHERE username=?", (generate_password_hash(password), email))
                         g.db.execute("DELETE FROM sessions WHERE username=?", (email,))
@@ -1431,7 +1517,8 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
                         message = "Viewer access updated."
                     else:
                         message = "Check the email, account role, and password length."
-                    auth.audit(g.db, g.user["username"], f"adex_{op}")
+                    if op not in {"add", "sections"}:
+                        auth.audit(g.db, g.user["username"], f"adex_{op}")
                 if reset_self:
                     session.clear()
                     return redirect(url_for("login"), code=303)
@@ -1441,14 +1528,15 @@ def create_app(directory=ROOT / "instance", snapshot=SNAPSHOT, seed=None, workbo
             return redirect(url_for("admin"), code=303)
         message = session.pop("admin_feedback", "")
         accounts = g.db.execute("""
-            SELECT username,role,username IN (SELECT username FROM disabled_viewers) AS disabled
-            FROM users ORDER BY role,username
+            SELECT username,role,sections,username IN (SELECT username FROM disabled_viewers) AS disabled
+            FROM users LEFT JOIN adex_viewer_access USING(username) ORDER BY role,username
         """).fetchall()
         imported = snapshot.stat().st_mtime if snapshot.is_file() else None
         timestamp = datetime.fromtimestamp(imported, timezone(timedelta(hours=5, minutes=30))).strftime("%d %b %Y, %H:%M IST") if imported else ""
         import_status = import_process.poll() if import_process is not None else None
         rate_count = g.db.execute("SELECT count(*) FROM government_fct_rates").fetchone()[0]
         return render_template("admin.html", csrf=session["csrf"], accounts=accounts, message=message, rate_count=rate_count,
+                               sections=SECTIONS, viewer_sections=viewer_sections,
                                timestamp=timestamp, import_status=import_status,
                                refreshing=import_process is not None and import_status is None)
 

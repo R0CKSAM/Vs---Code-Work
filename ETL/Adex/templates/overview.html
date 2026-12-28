@@ -26,7 +26,7 @@
     {% endif %}
   </tr></thead>
 {% endmacro %}
-{% block body_attributes %} class="adex-workspace edition-two"{% endblock %}
+{% block body_attributes %} class="adex-workspace edition-two"{% if restricted %} data-sections="{{ allowed_sections|join(' ') }}"{% endif %}{% endblock %}
 {% block header_account %}{% endblock %}
 {% block header_brand %}{% endblock %}
 {% block header_filters %}
@@ -281,12 +281,12 @@
     <strong id="reportLoadingLabel"></strong>
   </div>
 </div>
-<script src="{{ url_for('static',filename='overview.js',v='hybrid-1') }}" defer></script>
-<script src="{{ url_for('static',filename='zone-channels.js',v='hybrid-1') }}" defer></script>
-<script src="{{ url_for('static',filename='yearly-overview.js',v='hybrid-1') }}" defer></script>
+<script src="{{ url_for('static',filename='overview.js',v='labels-4') }}" defer></script>
+<script src="{{ url_for('static',filename='zone-channels.js',v='labels-2') }}" defer></script>
+<script src="{{ url_for('static',filename='yearly-overview.js',v='labels-2') }}" defer></script>
 <script src="{{ url_for('static',filename='opportunities.js',v='grouped-1') }}" defer></script>
-<script src="{{ url_for('static',filename='sales-analysis.js',v='hybrid-1') }}" defer></script>
-<script src="{{ url_for('static',filename='sales-growth.js',v='grouped-1') }}" defer></script>
-<script src="{{ url_for('static',filename='v4.js',v='four-2') }}" defer></script>
-<script src="{{ url_for('static',filename='briefing.js',v='overview-16') }}" defer></script>
+<script src="{{ url_for('static',filename='sales-analysis.js',v='labels-1') }}" defer></script>
+<script src="{{ url_for('static',filename='sales-growth.js',v='labels-3') }}" defer></script>
+<script src="{{ url_for('static',filename='v4.js',v='labels-2') }}" defer></script>
+<script src="{{ url_for('static',filename='briefing.js',v='cards-19') }}" defer></script>
 {% endblock %}

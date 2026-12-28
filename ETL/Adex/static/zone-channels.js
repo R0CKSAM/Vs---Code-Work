@@ -32,6 +32,7 @@ function renderZoneTable(table, restoreSort = false) {
   const addHeader = (label, column) => {
     const cell = node("th", "", column ? "number" : "");
     if (column === zoneTotalColumn) cell.classList.add("zone-total");
+    else if (column) cell.classList.add("channel-name");
     const button = node("button", label);
     button.type = "button";
     const selected = column === table.sort.column;
@@ -82,7 +83,7 @@ function renderZoneTable(table, restoreSort = false) {
       if (secondsOnly && data.growth != null) {
         const change = data.growth;
         const tone = change > 0 ? " up" : change < 0 ? " down" : "";
-        const delta = node("span", (change > 0 ? "+" : "") + share.format(change), "delta" + tone);
+        const delta = node("span", signedShare(change), "delta" + tone);
         delta.title = "Growth versus the same months last year";
         values.append(delta);
       }
@@ -139,7 +140,8 @@ function zoneSummary(periods, reports, metrics) {
   const title=node("div","","zone-caption");
   const all=metrics.length>1;
   const caption=all?dateLabel(periods[0].from,periods[0].to):zoneMeasures[metrics[0]].label+" by year";
-  title.append(node("h3",caption));
+  const latestYear=Math.max(...reports.keys());
+  title.append(node("h3",caption,all&&periods[0].year!==latestYear?"period-prior":""));
   const details=node("div","","zone-breakdown");
   details.hidden=all;
   const toggle=node("button","","library-back");
@@ -160,7 +162,7 @@ function zoneSummary(periods, reports, metrics) {
   matrix.style.setProperty("--column-count",zoneChannels.length);
   const head=matrix.createTHead().insertRow();
   for(const name of [all?"All zones":"All zones / period",...zoneChannels]){
-    const th=node("th",name);th.scope="col";head.append(th);
+    const th=node("th",name,head.cells.length?"channel-name":"");th.scope="col";head.append(th);
   }
   const body=matrix.createTBody();
   for(const period of periods){
@@ -171,6 +173,7 @@ function zoneSummary(periods, reports, metrics) {
       const row=body.insertRow();
       const name=node("th",all?zoneMeasures[metric].label:dateLabel(period.from,period.to));
       name.scope="row";
+      if(!all)name.className=period.year===latestYear?"period-current":"period-prior";
       row.append(name);
       if(!all && period===periods.at(-1))row.className="latest-zone";
       const values=zoneChannels.map(channel=>{
@@ -229,6 +232,7 @@ async function zonesReport() {
       for(const metric of metrics){
       const section = el("zoneYearTemplate").content.firstElementChild.cloneNode(true);
       const heading = section.querySelector("h3");
+      if(period!==result.years.at(-1))heading.classList.add("period-prior");
       heading.id = "zone-" + metric + "-" + period.year;
       heading.textContent = period.year + " · " + zoneMeasures[metric].label;
       section.setAttribute("aria-labelledby", heading.id);

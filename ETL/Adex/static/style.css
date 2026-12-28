@@ -16,6 +16,22 @@ main{max-width:1920px;margin:auto;padding:clamp(10px,2vw,30px)}
 .page-head{justify-content:space-between}h1,h2,p{margin:0}h1{font-size:clamp(1.6rem,4vw,2.35rem);letter-spacing:-.035em}h2{font-size:1.16rem}
 p{color:var(--muted);margin:8px 0 14px}.notice{padding:12px;background:#d9eeeb;border-radius:8px}[role=alert]{color:#922825}
 .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0;margin-bottom:14px}
+.viewer-manager{grid-column:1/-1}
+@media(min-width:900px){
+  .viewer-manager .stack{grid-template-columns:1fr 1fr;align-content:start}
+  .viewer-manager .section-picker{grid-column:2;grid-row:1/4;grid-template-columns:1fr 1fr}
+  .viewer-manager .section-picker :is(label:last-of-type,small){grid-column:1/-1;max-width:none}
+  .viewer-manager .stack>label{align-content:start}
+  .viewer-manager .actions{align-self:start}
+}
+.section-access{min-width:190px;text-align:left;white-space:normal}
+.section-access summary{cursor:pointer;color:#005947;font-weight:750}
+.section-access summary svg{vertical-align:middle}
+.section-picker{display:grid;gap:9px;border:1px solid var(--line);border-radius:10px;min-width:0;text-align:left;padding:12px}
+.section-picker legend{font-weight:750}
+.section-picker label{display:flex;align-items:center;gap:8px;cursor:pointer}
+.section-picker input[type=checkbox]{width:17px;height:17px;min-height:0;flex:none;margin:0;accent-color:#00634f}
+.section-picker small{color:#405865;max-width:380px;line-height:1.5}
 .stack{display:grid;gap:13px;margin-top:14px}.stack button{justify-self:start}
 button,input,select{border:1px solid var(--line);border-radius:7px;padding:8px 11px}
 button{cursor:pointer;background:var(--accent);color:white;font-weight:650;border-color:var(--accent)}button.secondary{background:white;color:#15242c;border-color:var(--line)}
@@ -234,7 +250,7 @@ thead th,thead th.number{text-align:center;text-transform:uppercase;letter-spaci
   border-color:var(--workspace-control);
   font-weight:800;
 }
-.adex-workspace .filter-toolbar .filter-button:hover{background:#dceaf6}
+.adex-workspace .filter-toolbar .filter-button:hover{background:var(--ui-hover)}
 .adex-workspace .filter-toolbar .filter-button.has-selection,
 .adex-workspace .filter-toolbar .filter-button[aria-expanded=true]{
   color:#fff;
@@ -382,15 +398,21 @@ thead th,thead th.number{text-align:center;text-transform:uppercase;letter-spaci
 .adex-workspace .yearly-section-header{margin-block-end:5px;border-bottom:0;border-radius:10px}
 .adex-workspace .channel-board thead th{background:#164554;color:#fff}
 .adex-workspace :is(#overviewView,#yearlyView,#zonesView) thead th:nth-child(2),
-.adex-workspace .channel-board thead th:is([data-column-tone="0"],[data-sales-column=current],[data-sales-column=new],[data-sales-column=new_on_channel]){background:#075268}
+.adex-workspace .channel-board thead th[data-column-tone="0"]{background:#075268}
 .adex-workspace :is(#overviewView,#yearlyView,#zonesView) thead th:nth-child(3),
-.adex-workspace .channel-board thead th:is([data-column-tone="1"],[data-sales-column=prior],[data-sales-column=lapsed],[data-sales-column=winback]){background:#334c78}
+.adex-workspace .channel-board thead th[data-column-tone="1"]{background:#334c78}
 .adex-workspace :is(#overviewView,#yearlyView,#zonesView) thead th:nth-child(4),
-.adex-workspace .channel-board thead th:is([data-column-tone="2"],[data-sales-column=share],[data-sales-column=growing]){background:#126148}
+.adex-workspace .channel-board thead th:is([data-column-tone="2"],[data-sales-column=share]){background:#126148}
 .adex-workspace :is(#overviewView,#yearlyView,#zonesView) thead th:nth-child(5),
-.adex-workspace .channel-board thead th:is([data-column-tone="3"],[data-sales-column=gap],[data-sales-column=declining],[data-sales-column=protect]){background:#684705}
+.adex-workspace .channel-board thead th:is([data-column-tone="3"],[data-sales-column=gap]){background:#684705}
 .adex-workspace :is(#yearlyView,#zonesView) thead th:nth-child(6),
-.adex-workspace .channel-board thead th:is([data-column-tone="4"],[data-sales-column=fct_change],[data-sales-column=share_change_pp],[data-sales-column=peer_fct]){background:#255168}
+.adex-workspace .channel-board thead th:is([data-column-tone="4"],[data-sales-column=peer_fct]){background:#255168}
+.adex-workspace .channel-board thead th[data-sales-column=prior]{background:var(--prior-strong)}
+.adex-workspace .channel-board thead th[data-sales-column=current]{background:var(--current-strong)}
+.adex-workspace .channel-board thead th:is([data-sales-column=change],[data-sales-column=fct_change],[data-sales-column=share_change_pp]){background:var(--change-ink)}
+.adex-workspace .channel-board thead th:is([data-sales-column=new],[data-sales-column=new_on_channel]){background:var(--new-ink)}
+.adex-workspace .channel-board thead th:is([data-sales-column=lapsed],[data-sales-column=winback],[data-sales-column=declining],[data-sales-column=protect]){background:var(--loss-ink)}
+.adex-workspace .channel-board thead th[data-sales-column=growing]{background:var(--gain-ink)}
 .adex-workspace .channel-board thead th[aria-sort]{box-shadow:inset 0 -3px #f3df8e}
 .adex-workspace .channel-board thead button,
 .adex-workspace .channel-board thead th[aria-sort] button::after{color:inherit}
@@ -510,8 +532,8 @@ thead th,thead th.number{text-align:center;text-transform:uppercase;letter-spaci
 .growth-heading{flex-basis:100%}
 .growth-matrix th[data-sales-column=change]{color:#125446;background:#dceee7}
 .growth-matrix :is(.growth-positive,.growth-negative){font-weight:750}
-.growth-matrix td.growth-positive{color:#175b3e}
-.growth-matrix td.growth-negative{color:#805018}
+.growth-matrix td.growth-positive{color:var(--gain-ink)}
+.growth-matrix td.growth-negative{color:var(--loss-ink)}
 .growth-drill-table{width:max(100%,calc(160px + 110px * var(--growth-detail-columns,1)))}
 .growth-drill-table :is(th,td){overflow-wrap:anywhere}
 #advertiserDrill.growth-drill{width:min(1120px,calc(100vw - 22px))}
@@ -539,10 +561,10 @@ thead th,thead th.number{text-align:center;text-transform:uppercase;letter-spaci
 .opportunity-matrix .drill-link{font-weight:750}
 .opportunity-matrix td.number .drill-link{padding:0 3px}
 .opportunity-badge{display:inline-block;padding:3px 6px;border-radius:6px;font-size:.78rem;font-weight:750}
-.opportunity-badge:is([data-opportunity-type=winback],[data-opportunity-type=lapsed]){background:#e3eaf4;color:#344c7c}
-.opportunity-badge:is([data-opportunity-type=new],[data-opportunity-type=new_on_channel]){background:#deeffb;color:#154c76}
-.opportunity-badge:is([data-opportunity-type=protect],[data-opportunity-type=declining]){background:#faead8;color:#78380f}
-.opportunity-badge[data-opportunity-type=growing]{background:#def1e7;color:#155846}
+.opportunity-badge:is([data-opportunity-type=winback],[data-opportunity-type=lapsed]){background:var(--loss-fill);color:var(--loss-ink)}
+.opportunity-badge:is([data-opportunity-type=new],[data-opportunity-type=new_on_channel]){background:var(--new-fill);color:var(--new-ink)}
+.opportunity-badge:is([data-opportunity-type=protect],[data-opportunity-type=declining]){background:var(--loss-fill);color:var(--loss-ink)}
+.opportunity-badge[data-opportunity-type=growing]{background:var(--gain-fill);color:var(--gain-ink)}
 .adex-workspace .channel-board .report-matrix :is(th,td){border-bottom-color:#d7e5de}
 .adex-workspace .channel-board .report-matrix tbody td{border-inline-start-color:#e0ebe6}
 
@@ -594,22 +616,20 @@ thead th,thead th.number{text-align:center;text-transform:uppercase;letter-spaci
 }
 .adex-workspace input::placeholder{color:#536675;opacity:1}
 .adex-workspace :is(.month,.date-preset)[aria-pressed=true]{background:var(--workspace-selected);color:#fff}
-.adex-workspace .month.in-range:not(:disabled){background:#d4e8f8;border-color:#396887}
-.adex-workspace .options label:has(:checked){background:#d3ebdc;color:#173e30}
-.adex-workspace .options label:has(:checked){box-shadow:inset 4px 0 var(--workspace-selected)}
+.adex-workspace .month.in-range:not(:disabled,[aria-pressed=true]){background:var(--ui-tint);color:var(--current-ink);border-color:var(--accent)}
+.adex-workspace .options label:has(:checked),
 .adex-workspace .activity-picker-option[aria-pressed=true]{
-  color:#173e30;background:#d3ebdc;border-color:#397154;
+  color:var(--current-ink);background:var(--ui-tint);box-shadow:inset 4px 0 var(--workspace-selected)
 }
 .adex-workspace .delta{color:#344c60;font-size:.8rem}
-.adex-workspace .delta.up{color:#075940}
-.adex-workspace .delta.down{color:#8d2c20}
+.adex-workspace .delta.up{color:var(--gain-ink)}
+.adex-workspace .delta.down{color:var(--loss-ink)}
 .adex-workspace .table-note{font-size:.84rem}
 .adex-workspace #applyFilters.pending{background:var(--workspace-selected);border-color:var(--workspace-selected)}
-.adex-workspace #resetFilters{color:#fff;background:#334155;border-color:#334155}
+.adex-workspace #resetFilters{color:#fff;background:var(--ui-reset);border-color:var(--ui-reset)}
 .adex-workspace :is(button,input,select,summary,a):focus-visible{outline:3px solid var(--workspace-focus);outline-offset:2px}
 .adex-workspace #findValue:focus-visible{outline-width:2px;outline-offset:1px}
-.adex-workspace .filter-toolbar button:focus-visible{outline-color:#fff}
-.adex-workspace .workspace-rail :is(.workspace-nav button,summary,.csv-download-icon):focus-visible{outline-color:#e4fa9b}
+.adex-workspace .filter-toolbar button:focus-visible{outline-offset:1px}
 .adex-workspace :is(#overviewView,#yearlyView) thead button:focus-visible{outline-color:#fff;outline-offset:-4px}
 @media(forced-colors:active){
   .adex-workspace .workspace-identity span{-webkit-text-fill-color:CanvasText}
@@ -643,8 +663,7 @@ thead th,thead th.number{text-align:center;text-transform:uppercase;letter-spaci
 @media(prefers-reduced-motion:no-preference){
   @keyframes adex-appear{from{opacity:.88}to{opacity:1}}
   .workspace-nav button[aria-pressed=false] .workspace-icon{transition:background-color 120ms ease-out}
-  .adex-workspace main>div[id]:not([hidden]),
-  .adex-workspace .filter-header>.filter-panel:not([hidden]){
+  .adex-workspace main>div[id]:not([hidden]){
     animation:adex-appear 130ms ease-out;
   }
 }

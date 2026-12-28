@@ -33,12 +33,13 @@ function renderV4(root,data,tab,switchTab,publish){
   const period=p=>dateLabel(p.from,p.to);
   const multi=now.from.slice(0,4)!==now.to.slice(0,4);
   const previousLabel=multi?period(prior):year-1,currentLabel=multi?period(now):year;
-  const context=focus+" / "+period(now)+" vs "+period(prior)+" / "+channels.length+" channels";
-  add(host,"div",context,"v-context");
+  const context=add(host,"div","","v-context");
+  context.append(node("b",focus,"focus-name")," / ",node("b",period(now),"period-current"),
+    " vs ",node("b",period(prior),"period-prior")," / "+channels.length+" channels");
   const zones=tab==="zones",sales=tab==="shortlist",months=tab==="months",movement=tab==="movement";
   const fmt=n=>n==null?"—":number.format(n);
   const signed=n=>(n>0?"+":"")+fmt(n);
-  const pct=(n,unit="%")=>n==null?"—":(n>0?"+":"")+n.toFixed(2)+unit;
+  const pct=(n,unit="%")=>wholeMetric(n,unit,true);
   const tone=n=>n>0?"v-up":n<0?"v-down":"";
   const sum=(rows,key)=>rows.reduce((s,r)=>s+r[key],0);
   const peers=(name,i)=>data.peers?.[i]?.buyers.get(name.trim().toLowerCase())||[];
@@ -100,7 +101,7 @@ function renderV4(root,data,tab,switchTab,publish){
   }else if(zones){
     const insights=[];
     const fact=(topic,title,detail)=>insights.push({topic,title,detail});
-    const percent=(a,b)=>(100*a/b).toFixed(1)+"%";
+    const percent=(a,b)=>share.format(a/b);
     const lead=largest(rows,"current");
     const before=largest(rows,"old");
     const summaryLine=r=>fmt(r.old)+" prior → "+fmt(r.current)+" current FCT seconds.";
@@ -115,7 +116,7 @@ function renderV4(root,data,tab,switchTab,publish){
       if(total.old>0){
         const shift=rows.map(r=>({name:r.name,a:r.old/total.old,b:r.current/total.current}))
           .sort((x,y)=>Math.abs(y.b-y.a)-Math.abs(x.b-x.a))[0];
-        if(Math.abs(shift.b-shift.a)>=0.0001)fact("Mix shift",shift.name+" share of "+focus+" FCT "+(shift.b>shift.a?"rose":"fell")+" by "+(100*Math.abs(shift.b-shift.a)).toFixed(2)+" pp",
+        if(Math.abs(shift.b-shift.a)>=0.0001)fact("Mix shift",shift.name+" share of "+focus+" FCT "+(shift.b>shift.a?"rose":"fell")+" by "+wholeMetric(100*Math.abs(shift.b-shift.a)," pp"),
           "Its share moved from "+percent(shift.a,1)+" to "+percent(shift.b,1)+" across the selected zones.");
         if(before.name!==lead.name&&before.old>lead.old&&lead.current>before.current)
           fact("Leadership",lead.name+" overtook "+before.name+" in FCT","It trailed by "+fmt(before.old-lead.old)+" seconds and now leads by "+fmt(lead.current-before.current)+".");
@@ -202,7 +203,7 @@ function renderV4(root,data,tab,switchTab,publish){
       const report=data.zoneReports[0],zone=report.zones.find(z=>z.name===r.name);
       add(detail,"h3","FCT by channel · "+currentLabel+" (sec)");
       const ranking=report.channels.map((name,i)=>[name,zone?.cells[i]?.seconds??0]).sort((a,b)=>b[1]-a[1]);
-      ranking.forEach(([name,n],i)=>line((i+1)+"  "+name,fmt(n),focus===name?"v-focus":""));
+      ranking.forEach(([name,n],i)=>line((i+1)+"  "+name,fmt(n),focus===name?"v-focus":"v-channel"));
     }else if(months){
       add(detail,"h3","Monthly FCT · seconds");
       const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
@@ -210,7 +211,7 @@ function renderV4(root,data,tab,switchTab,publish){
       const max=Math.max(1,...rows.flatMap(x=>[x.current,x.old]));
       for(const key of ["old","current"]){
         const points=rows.map(x=>[10+300*x.index/Math.max(rows.length-1,1),137-125*x[key]/max]);
-        const color=key==="old"?"#7890a4":"#00775e";
+        const color=key==="old"?"var(--prior-strong)":"var(--current-strong)";
         const path=document.createElementNS(svg.namespaceURI,"polyline");
         path.setAttribute("points",points.join(" "));path.setAttribute("stroke",color);
         path.setAttribute("stroke-width","2");path.setAttribute("fill","none");svg.append(path);
@@ -224,15 +225,15 @@ function renderV4(root,data,tab,switchTab,publish){
       }
       detail.append(svg);
       line(rows[0].name,rows.at(-1).name);
-      line("● Prior · "+(multi?"same month last year":r.name+" "+(year-1)),fmt(r.old));
-      line("● Current · "+(multi?r.name:r.name+" "+year),fmt(r.current),"v-focus");
+      line("● Prior · "+(multi?"same month last year":r.name+" "+(year-1)),fmt(r.old),"v-prior");
+      line("● Current · "+(multi?r.name:r.name+" "+year),fmt(r.current),"v-current");
     }else if(sales){
-      line("Group",r.group);line(focus+" · "+previousLabel,fmt(r.old)+" sec");line(focus+" · "+currentLabel,"No FCT");
-      for(const [channel,n] of peers(r.name,0))line(channel,fmt(n)+" sec");
+      line("Group",r.group);line(focus+" · "+previousLabel,fmt(r.old)+" sec","v-prior");line(focus+" · "+currentLabel,"No FCT","v-current");
+      for(const [channel,n] of peers(r.name,0))line(channel,fmt(n)+" sec","v-channel");
     }else{
       add(detail,"h3",focus+" share of advertiser FCT");
       for(const i of [1,0]){
-        line(String(i?previousLabel:currentLabel),r.shares[i]==null?"—":r.shares[i].toFixed(2)+"%");
+        line(String(i?previousLabel:currentLabel),wholeMetric(r.shares[i],"%"),i?"v-prior":"v-current");
         const meter=add(detail,"progress");meter.max=100;meter.value=r.shares[i]??0;
         meter.setAttribute("aria-label","FCT share "+(i?previousLabel:currentLabel));
         line("Selected channels · "+(i?previousLabel:currentLabel),fmt(r.totals[i])+" sec");
@@ -256,7 +257,7 @@ function renderV4(root,data,tab,switchTab,publish){
     const head=table.createTHead().insertRow(),body=table.createTBody();
     for(const [key,label] of Object.entries(columns)){
       const k=months&&key==="name"?"index":key;
-      const th=add(head,"th");
+      const th=add(head,"th","",key==="old"?"period-prior":key==="current"?"period-current":"");
       if(k===sort)th.setAttribute("aria-sort",dir===1?"ascending":"descending");
       button(th,label+(k===sort?(dir===1?" ↑":" ↓"):movement&&key==="change"&&sort==="size"?" ↕":""),()=>{
         dir=k===sort?-dir:k==="name"||k==="index"?1:-1;
@@ -270,6 +271,7 @@ function renderV4(root,data,tab,switchTab,publish){
       for(const k of Object.keys(columns)){
         const n=r[k],td=tr.insertCell();
         td.textContent=k==="growth"?pct(n):k==="share"?pct(n," pp"):k==="change"?signed(n):typeof n==="string"?n:fmt(n);
+        if(k==="top"&&n)td.className="channel-name";
         if(["share","growth","change"].includes(k))td.className=tone(n);
       }
       if(isTotal){tr.className="v-total";return}

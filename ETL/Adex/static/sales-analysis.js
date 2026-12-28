@@ -15,7 +15,7 @@ const governmentGroups = new Map([
   ["state", "State Govt. (deck)"], ["review", "GOVT tag to review"],
 ]);
 const governmentButton = el("salesAnalysisGovernment");
-const crore = new Intl.NumberFormat("en-IN", {style: "currency", currency: "INR", maximumFractionDigits: 3});
+const crore = {format: value => "\u20b9" + wholeMetric(value)};
 let analysisMode = "scorecard";
 let analysisReport;
 let analysisFocus;
@@ -95,8 +95,9 @@ function renderAnalysisScope() {
   scope.replaceChildren(node("span", analysisPeriodLabel("current"), "scope-current"), " vs ",
     node("span", analysisPeriodLabel("prior"), "scope-prior"));
   const channels = report.channels.length <= 5 ? report.channels.join(", ") : `${report.channels.length} selected channels`;
-  scope.append(" · ", report.channels.length ? `${report.auto_channels ? "Matching channels · " : ""}${channels} · FCT seconds`
-    : "No channels match these filters");
+  if (report.channels.length) {
+    scope.append(report.auto_channels ? " · Matching channels · " : " · ", node("b",channels,"channel-name"), " · FCT seconds");
+  } else scope.append(" · No channels match these filters");
   if (report.government_scope !== "all") scope.append(" · ", governmentGroups.get(report.government_scope));
   if (report.price_scope) {
     const coverage = report.scorecard.filter(row => row.is_total).map(row => row.pricing?.coverage);
@@ -203,6 +204,8 @@ function renderSalesAnalysis(restoreSort = false) {
         : item.format ? displayMetric(result, item.format) : result ?? "—";
       const cell = node(index ? "td" : "th", "", item.format ? "number" : "");
       if (!index) cell.scope = "row";
+      if (item.key === "channel" && !row.is_total) cell.className = "channel-name";
+      if (item.key === "period") cell.className = "period-" + row.period;
       const cohort = item.key === "clients" ? "active" : item.key;
       if (!row.is_total && row.period === "current" && ["active", "exclusive", "missed", "top20"].includes(cohort) && result > 0) {
         const link = node("button", text, "drill-link");
@@ -253,12 +256,14 @@ function buildScorecard(report){
   };
   const periods=analysisPeriods.map(analysisPeriodLabel);
   const plot=after.length<=20;
-  chart.append(node("p",periods.join("  /  "),"score-dates"));
+  const dates=node("p","","score-dates");
+  dates.append(node("b",periods[0],"period-prior")," / ",node("b",periods[1],"period-current"));
+  chart.append(dates);
   const ranks=matrix(chart,["Prior","Seconds","Rank","Current","Seconds","YoY"]);
   const shares=matrix(block("Share and change in FCT"),["Channel","Prior share","Current share","Change (pp)","FCT change (sec)","Current sec per hour"]);
   function delta(row,value,fmt){
     const cell=row.insertCell();
-    cell.textContent=value==null?"\u2014":(value>0?"+":"")+fmt.format(value);
+    cell.textContent=fmt===share?signedShare(value):wholeMetric(value,"",true);
     cell.className=value>0?"gain":value<0?"loss":"";
   }
   for(const [i,r] of after.entries()){
