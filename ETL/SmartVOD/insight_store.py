@@ -53,12 +53,12 @@ def build(root=ROOT):
         return _build(root)
     finally:lock.close()
 def _build(root):
-    import duckdb,pyarrow as pa
     folder=root/'data';metadata=json.loads((folder/'manifest.json').read_text());source=folder/metadata['database'];signature=fingerprint(source)
     manifest=folder/'insight_store.json'
     if manifest.exists():
         old=json.loads(manifest.read_text())
         if old.get('schema')==SCHEMA and old.get('source')==signature and (folder/old['database']).is_file():print('Analysis store is current.',flush=True);return old
+    import duckdb,pyarrow as pa
     stamp=datetime.now().strftime('%Y%m%d_%H%M%S_%f');output=folder/f'insights_{stamp}.duckdb'
     original=sqlite3.connect(f'file:{source.as_posix()}?mode=ro',uri=True)
     con=duckdb.connect(str(output),config={'threads':2,'memory_limit':'1GB'});count=0;complete=False
