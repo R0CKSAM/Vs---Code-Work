@@ -727,6 +727,51 @@ class AdminChecks(TestCase):
         with closing(self.control.connect()) as db:
             self.assertIsNone(db.execute("SELECT 1 FROM disabled_viewers WHERE username=?", (linked,)).fetchone())
 
+    def test_chunked_workbook_transfer(self):
+        from io import BytesIO
+        from unittest.mock import patch
+        from workbook_admin import LIMIT, PART_SIZE
+
+        self.create("admin")
+        route = "admin/workbooks"
+        start = dict(operation="upload_begin", name="data.xlsx", size=6)
+        self.assertEqual(self.admin.post("/Adex/" + route, data=start).status_code, 403)
+        for fields in ({"size": 0}, {"size": LIMIT + 1}, {"name": "data.xls"}):
+            self.assertEqual(self.post(self.user, route, **(start | fields)).status_code, 400)
+        result = self.post(self.user, route, **start).json
+        self.assertEqual(result["partSize"], PART_SIZE)
+        key = result["transfer"]
+
+        def send(action, **fields):
+            return self.post(self.user, route, transfer=key, operation="upload_" + action, **fields)
+
+        def part(offset, data):
+            return send("part", offset=offset, part=(BytesIO(data), "blob"))
+
+        self.assertEqual(self.post(self.admin, route, operation="upload_cancel", transfer=key).status_code, 400)
+        self.assertEqual(part(1, b"b").status_code, 400)
+        self.assertEqual(part(0, b"").status_code, 400)
+        for _ in range(2):
+            self.assertEqual(part(0, b"abc").json, {"received": 3})
+        self.assertEqual(part(0, b"xyz").status_code, 400)
+        self.assertEqual(part(3, b"defg").status_code, 400)
+        self.assertEqual(send("finish").status_code, 400)
+        self.assertEqual(part(3, b"def").json, {"received": 6})
+        captured = []
+        def capture(file, actor):
+            captured.append((file.filename, file.read(), actor))
+        with patch.object(self.control.uploads, "start", side_effect=capture):
+            self.assertEqual(send("finish").json["review"], "/Adex/admin")
+            self.assertEqual(send("finish").status_code, 400)
+        self.assertEqual(captured, [("data.xlsx", b"abcdef", self.reader)])
+        key = self.post(self.user, route, **(start | {"size": LIMIT})).json["transfer"]
+        oversized = part(0, b"x" * (PART_SIZE + 1))
+        # Werkzeug backs large test requests with a temporary file.
+        oversized.request.input_stream.close()
+        self.assertEqual(oversized.status_code, 400)
+        self.assertTrue(send("cancel").json["cancelled"])
+        self.assertEqual(part(0, b"abc").status_code, 400)
+
     def test_workbook_handover_and_role_changes(self):
         from check_workbook_admin import workbook
         from workbook_admin import totals
@@ -777,7 +822,8 @@ class AdminChecks(TestCase):
         current = queue.current["id"]
         for action in ("file","changes"):
             self.assertEqual(self.user.get(f"/Adex/admin/workbooks/{second}/{action}").status_code,403)
-        for op in ("upload","discard","publish","replace","restore","archive","unarchive","unpublish","delete_file"):
+        for op in ("upload","upload_begin","upload_part","upload_finish","upload_cancel",
+                   "discard","publish","replace","restore","archive","unarchive","unpublish","delete_file"):
             self.assertEqual(decide(current,op,complete="yes",version=version).status_code,403)
         self.assertEqual(queue.current["id"],current)
 

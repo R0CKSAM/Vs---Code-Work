@@ -7,17 +7,20 @@ import shutil
 import re
 from datetime import datetime
 from pathlib import Path
-from threading import Lock, Thread
+from tempfile import TemporaryFile
+from threading import Lock, Thread, Timer
 from uuid import uuid4
 
 import duckdb
 from flask import abort, g, jsonify, redirect, render_template, request, send_file, session, url_for
+from werkzeug.datastructures import FileStorage
 
 from daily_workbook import validate
 from smart_upload import plan, fingerprint, change_book
 from report_dates import build_calendar
 
 LIMIT = 100 * 1024 * 1024
+PART_SIZE = 768 * 1024
 DB_CONFIG = {"threads": 2, "memory_limit": "1GB"}
 
 
@@ -449,8 +452,82 @@ class Uploads:
                                    message=session.pop("admin_feedback", ""))
 
 
+class WorkbookTransfers:
+    """Bounded, session-owned temporary files for the single Adex worker."""
+
+    def __init__(self, uploads):
+        self.uploads = uploads
+        self.lock = Lock()
+        self.pending = {}
+
+    def discard(self, key):
+        with self.lock:
+            item = self.pending.pop(key, None)
+            if item:
+                item["timer"].cancel()
+                item["stream"].close()
+
+    def begin(self, owner, name, size):
+        if not name.lower().endswith(".xlsx") or len(name) > 255 or not 0 < size <= LIMIT:
+            raise ValueError("Choose one nonempty .xlsx workbook up to 100 MB.")
+        with self.uploads.lock:
+            job = self.uploads.current
+            if job and job["state"] in {"checking", "review", "publishing"}:
+                raise ValueError("Finish the current review before starting another upload.")
+        with self.lock:
+            if len(self.pending) >= 4:
+                raise ValueError("Too many uploads are in progress. Try again shortly.")
+            key = uuid4().hex
+            timer = Timer(30 * 60, self.discard, args=(key,))
+            timer.daemon = True
+            self.pending[key] = dict(owner=owner, name=name, size=size, received=0, timer=timer,
+                                     stream=TemporaryFile(dir=self.uploads.root))
+            timer.start()
+        return dict(transfer=key, partSize=PART_SIZE)
+
+    def transfer(self, op, actor):
+        owner = (actor, session["csrf"])
+        if op == "upload_begin":
+            return self.begin(owner, request.form.get("name", ""), request.form.get("size", 0, type=int))
+        key = request.form.get("transfer", "")
+        with self.lock:
+            item = self.pending.get(key)
+            if not item or item["owner"] != owner:
+                raise ValueError("Upload expired or unavailable. Select the workbook again.")
+            stream, received = item["stream"], item["received"]
+            if op == "upload_part":
+                part = request.files.get("part")
+                data = part.stream.read(PART_SIZE + 1) if part else b""
+                offset = request.form.get("offset", -1, type=int)
+                if not 0 < len(data) <= PART_SIZE or offset < 0 or offset + len(data) > item["size"]:
+                    raise ValueError("Invalid workbook part. Please restart the upload.")
+                # A reply may be lost after the write. Accept an identical retry only.
+                if offset != received:
+                    if offset + len(data) == received:
+                        stream.seek(offset)
+                        if stream.read(len(data)) == data:
+                            return dict(received=received)
+                    raise ValueError("Workbook parts arrived out of order. Please restart the upload.")
+                stream.seek(received)
+                if stream.write(data) != len(data):
+                    raise OSError("Short workbook write")
+                item["received"] += len(data)
+                return dict(received=item["received"])
+            if op == "upload_finish" and received != item["size"]:
+                raise ValueError("The workbook is incomplete. Please retry the upload.")
+            self.pending.pop(key)
+            item["timer"].cancel()
+        with stream:
+            if op == "upload_cancel":
+                return dict(cancelled=True)
+            stream.seek(0)
+            self.uploads.start(FileStorage(stream, filename=item["name"]), actor)
+        return dict(review=url_for("admin"))
+
+
 def register(app, uploads, auth):
     app.config["WORKBOOK_ADMIN"] = uploads
+    transfers = WorkbookTransfers(uploads)
 
     def require_workbook_access():
         if g.user["role"] != "admin":
@@ -491,8 +568,11 @@ def register(app, uploads, auth):
     @auth.require_login
     def workbook_action():
         require_workbook_access()
+        op = request.form.get("operation")
+        transfer = op in {"upload_begin", "upload_part", "upload_finish", "upload_cancel"}
         try:
-            op = request.form.get("operation")
+            if transfer:
+                return jsonify(transfers.transfer(op, g.user["username"]))
             if op == "restore":
                 uploads.restore(request.form.get("version",""),g.user["username"],request.form.get("id"))
             elif op == "upload":
@@ -508,6 +588,8 @@ def register(app, uploads, auth):
         except (ValueError,OSError) as exc:
             message = str(exc) if isinstance(exc,ValueError) else "Storage unavailable. Check disk space and retry."
             uploads.on_event(g.user["username"],"workbook_action",op or "unknown","rejected",message)
+            if transfer:
+                return jsonify(error=message), 400 if isinstance(exc, ValueError) else 507
             session["admin_feedback"] = message
         return redirect(url_for("admin"), code=303)
 
