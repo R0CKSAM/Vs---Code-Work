@@ -265,3 +265,19 @@ input[aria-invalid="true"] + .field-icon { color: #ad4b00; }
   .signin-brand .adex-wordmark { padding-left: 10px; }
   .signin-panel { padding-inline: 16px; }
 }
+
+/* Keep the version clear of the form when the keyboard reduces the viewport. */
+body {
+  position: relative;
+  padding-bottom: max(42px, 4svh, calc(38px + env(safe-area-inset-bottom)));
+}
+body > .adex-version {
+  position: absolute;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(9px, env(safe-area-inset-bottom));
+  padding: 4px 10px;
+  border: 1px solid #ffffff40;
+  border-radius: 999px;
+  color: #fff;
+  background: #021938cc;
+}

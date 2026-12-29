@@ -124,7 +124,7 @@
     </dl>
     {% if excluded_rows %}<small>{{ excluded_rows|indian }} archived rows excluded</small>{% endif %}
     {% if published.rows %}<a href="{{ url_for('overview') }}">Open dashboard <span aria-hidden="true">↗</span></a>
-    {% elif not published.rows and not excluded_rows %}<small>Only files confirmed in this preview appear here.</small>{% endif %}
+    {% elif not published.rows and not excluded_rows %}<small>Only files confirmed in Adex appear here.</small>{% endif %}
   </section>
 </div>
 <section class="paper history">
@@ -179,5 +179,5 @@
 <span>{{ (backup.start|day ~ ' – ' ~ backup.end|day) if backup.start else 'Empty dataset' }} · {{ backup.rows|indian }} rows · {{ backup.seconds|indian }} seconds</span>
 <button name="operation" value="restore" data-confirm="Replace published data with the snapshot from {{ backup.created }}?" {% if current.state in ('checking','review','publishing') %}disabled{% endif %}>Restore</button></form>
 {% else %}<small>No earlier snapshots yet.</small>{% endfor %}</details>
-<script src="{{ url_for('static',filename='uploads.js',v='smart-2') }}" defer></script>
+<script src="{{ url_for('static',filename='uploads.js',v=ui_build) }}" defer></script>
 {% endblock %}

@@ -4,6 +4,12 @@ The original dashboard on port 8842 uses the top-level `app.py`, `import_data.py
 
 Run `..\..\venv\Scripts\python.exe -B local_preview.py --local-revenue` from ETL/Adex for the local RevenueLive directory. Omit the flag for standalone mode. The preview binds to loopback and mounts at `/Adex`. Its session cookie, permissions, uploads, versions and activity are local to the preview. Keep the instance directory private and out of version control.
 
+## Comparing UI versions
+
+Check the lower right of the login page or open the account menu. Hover, tap or focus the short version label to see the build code. The release number comes from `preview_8850/ui_version.py`. The eight-character code changes with the Adex templates and static assets. It excludes the separately served ECharts library, server code, accounts and report data. Local pages recheck the files on render. The production app calculates the code on startup.
+
+Develop and test on 8850 first. Pushing PC3 alone leaves the live dashboard unchanged. Promote the tested UI files to the Adex package in `vetorptdashboard`, keeping its production authentication and database integration. After deployment and restart, compare both UI codes and test the affected flows.
+
 ## Access
 
 - The single Owner manages Super Admins, Viewers, RevenueLive links, channel and date settings, source gaps, rates, activity and system logs. The Owner cannot be assigned or changed in User access.

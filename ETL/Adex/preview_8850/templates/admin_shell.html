@@ -18,9 +18,9 @@
 {% endmacro %}
 {% block title %}{{ pages[tab][0] }} · Adex{% endblock %}
 {% block page_styles %}
-<link rel="stylesheet" href="{{ url_for('static', filename='uploads.css', v='smart-3') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='control.css', v='palette-2') }}">
-<script defer src="{{ url_for('static', filename='control.js', v='activity-1') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='uploads.css', v=ui_build) }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='control.css', v=ui_build) }}">
+<script defer src="{{ url_for('static', filename='control.js', v=ui_build) }}"></script>
 {% endblock %}
 {% block body_attributes %} class="admin-workspace"{% endblock %}
 {% block header_brand %}
@@ -30,7 +30,7 @@
 {% endblock %}
 {% block header_filters %}
 <h1>{{ {'dates':'Reporting dates', 'activity':'Activity log'}.get(tab, pages[tab][0]) }}</h1>
-<span class="local-tag">Local preview</span>
+{% if ui_environment == 'Local' %}<span class="local-tag">Local preview</span>{% endif %}
 {% endblock %}
 {% block side_navigation %}
 <aside id="workspaceNav" aria-label="Adex navigation">

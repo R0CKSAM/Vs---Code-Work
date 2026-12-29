@@ -17,6 +17,7 @@ from werkzeug.datastructures import MultiDict
 from werkzeug.exceptions import HTTPException
 
 from government_fct import CENTRAL_ADVERTISERS, GOVERNMENT_SCOPES, RATE_FIELDS, RATE_SCHEMA, STATE_ADVERTISERS, parse_rate_card
+from .ui_version import register_ui
 from .import_data import FIELDS, LABELS, LOOKUP_DIMENSIONS, ROOT
 from .sections import ALL_SECTIONS, GROUPS, MATRICES, SECTIONS
 from overview_summary import summarize_overview
@@ -283,6 +284,8 @@ def create_app(directory, snapshot, seed=None):
         MAX_CONTENT_LENGTH=32 * 1024,
         TEMPLATES_AUTO_RELOAD=True,
     )
+
+    register_ui(app, "Local")
 
     @app.before_request
     def session_context():

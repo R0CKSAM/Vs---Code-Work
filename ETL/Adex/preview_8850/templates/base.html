@@ -40,6 +40,7 @@
           <button type="submit">Sign out</button>
         </form>
       </nav>
+      {% include 'ui_version.html' %}
     </div>
   </details>
 {% endif %}
@@ -52,23 +53,23 @@
   <title>{% block title %}Adex Dashboard{% endblock %}</title>
   <link rel="icon" href="{{ url_for('india_tv_logo') }}" type="image/png">
   {% if g.user and config.get('WORKBOOK_ADMIN') %}
-  <script src="{{ url_for('static',filename='theme.js',v='palette-5') }}" data-user="{{ g.user.username }}"></script>
+  <script src="{{ url_for('static',filename='theme.js',v=ui_build) }}" data-user="{{ g.user.username }}"></script>
   {% endif %}
-  <link rel="stylesheet" href="{{ url_for('static',filename='style.css',v='comparison-1') }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='style.css',v=ui_build) }}">
   {% if allowed_sections %}
-  <link rel="stylesheet" href="{{ url_for('static',filename='editions.css',v='stories-2') }}">
-  <link rel="stylesheet" href="{{ url_for('static',filename='v4.css',v='four-7') }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='editions.css',v=ui_build) }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='v4.css',v=ui_build) }}">
   {% if config.get('WORKBOOK_ADMIN') %}
-  <link rel="stylesheet" href="{{ url_for('static',filename='report-dates.css',v='calendar-1') }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='report-dates.css',v=ui_build) }}">
   {% endif %}
   {% endif %}
   {% block page_styles %}{% endblock %}
   {% if config.get('WORKBOOK_ADMIN') %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='adex-brand.css', v='india-pair-2') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='workspace.css', v='stories-2') }}">
-  <script defer src="{{ url_for('static', filename='workspace.js', v='rail-6') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='adex-brand.css', v=ui_build) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='workspace.css', v=ui_build) }}">
+  <script defer src="{{ url_for('static', filename='workspace.js', v=ui_build) }}"></script>
   {% endif %}
-{% if g.user %}<script src="{{ url_for('static',filename='account.js',v='access-1') }}" data-view-id="{{ g.view_id }}" defer></script>{% endif %}
+{% if g.user %}<script src="{{ url_for('static',filename='account.js',v=ui_build) }}" data-view-id="{{ g.view_id }}" defer></script>{% endif %}
 </head>
 <body data-app-root="{{ request.script_root }}"{% block body_attributes %}{% endblock %}>
 <header class="site-header">

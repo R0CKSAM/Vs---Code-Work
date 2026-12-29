@@ -86,7 +86,7 @@
 <button class="secondary">Search</button>{% if query %}<a class="quiet" href="?tab=access">Clear</a>{% endif %}
 <a class="primary" href="?tab=access&new=1">+ Add account</a></form></div>
 {% if not g.owner %}<p class="review-notes">You can manage local viewers whose sections and channels are within your own access.</p>{% endif %}
-{% if not g.sections %}<p class="review-notes">Dashboard sections are paused in this preview. Saved permissions take effect when sections are enabled.</p>{% endif %}
+{% if not g.sections %}<p class="review-notes">Dashboard sections are paused in Adex. Saved permissions take effect when sections are enabled.</p>{% endif %}
 <div class="table-scroll"><table><thead><tr><th>Account</th><th>Role</th><th>Status</th><th>Access</th><th>Sessions</th><th>Manage</th></tr></thead><tbody>
 {% for a in accounts %}
 <tr><td><strong>{{a.username}}</strong><small>{{a.company or ''}} {{'· RevenueLive' if a.revenue_id else ''}}</small></td>

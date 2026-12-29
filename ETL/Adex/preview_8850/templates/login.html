@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Sign In · India TV Adex</title>
   <link rel="icon" href="{{ url_for('india_tv_logo') }}" type="image/png">
-  <link rel="stylesheet" href="{{ url_for('static', filename='login.css', v='adex-palette-2') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='login.css', v=ui_build) }}">
   {% set adex_login = config.get('WORKBOOK_ADMIN') %}
   {% if adex_login %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='adex-brand.css', v='india-pair-2') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='login/broadcast.css', v='10') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='adex-brand.css', v=ui_build) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='login/broadcast.css', v=ui_build) }}">
   {% endif %}
-  <script src="{{ url_for('static', filename='login.js', v='4') }}" defer></script>
+  <script src="{{ url_for('static', filename='login.js', v=ui_build) }}" defer></script>
 </head>
 <body>
 <main class="signin">
@@ -60,5 +60,6 @@
     {% endif %}
   </section>
 </main>
+{% include 'ui_version.html' %}
 </body>
 </html>

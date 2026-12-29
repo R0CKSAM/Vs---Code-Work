@@ -34,3 +34,36 @@
 @media (max-height: 480px) {
   .signin .signin-brand { --logo-height: 32px; }
 }
+
+.adex-version {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: help;
+  width: fit-content;
+  font: 600 11px/1.4 Manrope, "Segoe UI", sans-serif;
+  letter-spacing: .02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.adex-version::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent, #65d7ff);
+}
+.adex-version[data-env="Local"]::before { background: #ffab35; }
+.adex-version:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.adex-version code { display: none; font: 11px/1.4 Consolas, monospace; }
+.adex-version:focus code { display: inline; }
+@media (hover: hover) {
+  .adex-version:hover code { display: inline; }
+}
+.account-panel .adex-version {
+  width: 100%;
+  padding: 8px 10px;
+  border-top: 1px solid var(--line, #d9e4ec);
+  color: var(--muted, #48637b);
+}

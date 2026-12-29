@@ -407,6 +407,18 @@ class AdminChecks(TestCase):
         self.assertIn(b'<label for="password">Password</label>', login.data)
         self.assertNotIn(b'placeholder=', login.data)
 
+    def test_ui_build_matches_login_menu_and_assets(self):
+        from preview_8850.ui_version import ui_build
+        build = ui_build()
+        for client, path in [(self.user, "login"), (self.admin, "admin"),
+                             (self.admin, "account"), (self.admin, "")]:
+            with self.subTest(path=path):
+                page = client.get("/Adex/" + path)
+                self.assertEqual(page.status_code, 200)
+                self.assertIn('class="adex-version" data-env="Local"', page.text)
+                self.assertEqual(page.text.count(f"<code>{build}</code>"), 1)
+                self.assertIn(f"adex-brand.css?v={build}", page.text)
+
     def test_login_head_does_not_consume_feedback_or_count_as_attempt(self):
         self.signin(self.user, self.email, self.temp)
         for _ in range(auth.MAX_PASSWORD_ATTEMPTS):
