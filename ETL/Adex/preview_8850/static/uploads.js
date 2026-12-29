@@ -58,15 +58,25 @@ if (checking) {
   poll();
 }
 if (dialog) {
-  const decision = find("decision");
-  decision.addEventListener("submit", event => {
-    if (event.submitter?.value !== "publish" || dialog.returnValue === "yes") return;
-    event.preventDefault();
-    dialog.returnValue = "";
-    dialog.showModal();
-  });
+  let pending, approved;
+  for (const form of [find("decision"), find("replaceDecision")]) {
+    form?.addEventListener("submit", event => {
+      const button = event.submitter;
+      if (!button || button.value === "discard" || button === approved) return;
+      event.preventDefault();
+      pending = button;
+      find("replaceText").hidden = button.value !== "replace";
+      find("publishText").hidden = button.value === "replace";
+      dialog.returnValue = "";
+      dialog.showModal();
+    });
+  }
   dialog.addEventListener("close", () => {
-    if (dialog.returnValue === "yes") decision.requestSubmit(decision.querySelector('[value="publish"]'));
+    if (dialog.returnValue === "yes" && pending) {
+      approved = pending;
+      pending.form.requestSubmit(pending);
+      approved = undefined;
+    }
+    pending = undefined;
   });
 }
-window.addEventListener("pageshow", event => { if (event.persisted) location.reload(); });

@@ -7,16 +7,13 @@
 </svg>
 {% endmacro %}
 {% macro hidden_fields() %}<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ current.id }}">{% endmacro %}
+{% macro delta(n) %}{{ '+' if n>0 else '−' if n<0 else '' }}{{n|abs|indian}}{% endmacro %}
 {% block content %}
 {{ super() }}
 {% if message %}<p role="alert" class="feedback">{{ message }}</p>{% endif %}
 <div class="upload-layout">
   <section class="paper upload-panel">
-  {% if current and current.retagged and current.state in ('review','duplicate','published') %}
-    <p class="review-notes" role="status"><strong>Inhouse changes detected</strong> · {{ current.retagged|indian }} matched rows ({{ current.retagged_seconds|indian }} FCT seconds) skipped. Existing tags stay unchanged. Review corrections separately.</p>
-  {% endif %}
-  {% if busy and not current %}<p class="review-notes">Another upload is in progress. Check again when its review is complete.</p>
-  {% elif current and current.state == "checking" %}
+  {% if current and current.state == "checking" %}
     <div id="checking" data-url="{{ url_for('workbook_status') }}" role="status">
       <span class="spinner"></span><h2>Checking workbook</h2>
       <p>{{ current.name }}</p>
@@ -24,50 +21,80 @@
       <p>You can leave this page while checks run.</p>
     </div>
   {% elif current and current.state == "review" %}
-    <div class="review-head"><h2>Review upload</h2><span>{{ current.channels }} channels</span></div>
+    <div class="review-head"><h2>Review changes</h2><span>{{ current.channels }} channel{{'s' if current.channels!=1}}</span></div>
     <p class="file-line">{{ workbook_icon() }}{{ current.name }}</p>
-    <p>{{ current.start|day }} – {{ current.end|day }} · {{ current.days }} days</p>
-    <dl class="review-metrics">
-      <div><dt>File rows</dt><dd>{{ current.rows|indian }}</dd></div>
-      <div><dt>Rows skipped</dt><dd>{{ current.skipped|indian }}</dd></div>
-      <div><dt>New rows</dt><dd>{{ current.added|indian }}</dd></div>
-      <div><dt>New FCT (sec)</dt><dd>{{ current.added_seconds|indian }}</dd></div>
+    <p>{{ current.start|day }} – {{ current.end|day }} · {{ current.rows|indian }} rows<br>
+      <small>Uploaded by {{ current.actor }}</small></p>
+    {% if current.smart %}
+    <dl class="review-metrics smart-grid">
+      {% for label,n in [('Unchanged',current.skipped),('New',current.added),('Corrections',current.updated),('Missing',current.missing)] %}
+        <div><dt>{{label}}</dt><dd>{{n|indian}}</dd></div>
+      {% endfor %}
     </dl>
-    {% if current.partial or current.gaps or current.overlap or current.conflicts %}
-    <ul class="review-notes">
-      {% if current.partial %}<li>Partial months in file · {{ current.partial|join(', ') }}</li>{% endif %}
-      {% if current.gaps %}<li>{{ current.gaps }} dates missing within the range</li>{% endif %}
-      {% if current.overlap %}<li>{{ current.overlap|indian }} new rows share a channel and date with published data. Check for corrections before appending.</li>{% endif %}
-      {% if current.conflicts %}<li>{{ current.conflicts }} ambiguous lookup values left unresolved in the reference files.</li>{% endif %}
-    </ul>
-    {% endif %}
-    {% if summary %}<details class="upload-preview"><summary>Review new rows by channel · {{summary|length}}</summary>
-    <div class="table-scroll"><table><thead><tr><th>Channel</th><th>Days</th><th>Added rows</th><th>FCT seconds</th></tr></thead>
-    <tbody>{% for channel,days,rows,seconds in summary %}<tr><td>{{channel}}</td><td>{{days}}</td><td>{{rows|indian}}</td><td>{{seconds|indian}}</td></tr>{% endfor %}</tbody></table></div>
+    <div class="smart-impact">
+      <h3>{% if current.added or current.updated %}{{ 'Review corrections' if current.updated else 'Add new rows' }}{% else %}Keep the published rows{% endif %}</h3>
+      {% if current.updated %}<p>Matched by date, channel, advertiser, brand and description. Check the proposed corrections before publishing.</p>{% endif %}
+      {% if tags %}<p><strong>Proposed Inhouse changes · {{current.retagged|indian}}</strong></p>
+      {% for channel,old,new,n,seconds,first,last in tags %}
+        <p><b>{{channel}}</b> · {{old or 'Blank'}} → {{new or 'Blank'}} · {{seconds|indian}} sec<br>
+          <small>{{first|day}}{% if first!=last %} – {{last|day}}{% endif %} · {{n|indian}} row{{'s' if n!=1}}</small></p>
+      {% endfor %}{% endif %}
+      <div><span>Total FCT change</span><strong>{{delta(current.net_seconds)}} sec</strong></div>
+      <div><span>Inhouse #N/A change</span><strong>{{delta(current.selected_delta)}} sec</strong></div>
+      <small>Across the file’s channels, before viewer filters.{% if current.missing %} Missing rows stay published.{% endif %}</small>
+    </div>
+    {% if current.missing %}<p class="review-notes">Published rows missing from matching channel-days · {{current.missing|indian}}. Incoming rows held back to avoid double counting · {{current.ambiguous|indian}}.</p>{% endif %}
+    {% if current.untouched %}<p class="review-notes">{{current.untouched|indian}} channel-days were entirely absent within this range and will stay unchanged.</p>{% endif %}
+    {% if summary %}<details class="upload-preview" {% if summary|length <= 3 %}open{% endif %}><summary>Changes by channel · {{summary|length}}</summary>
+      <div class="table-scroll"><table><thead><tr><th>Channel</th><th>Days</th><th>New</th><th>Updates</th><th>Missing</th><th>Held</th><th>FCT Δ</th></tr></thead>
+      <tbody>{% for channel,days,added,updated,missing,held,sec in summary %}<tr><td>{{channel}}</td><td>{{days}}</td><td>{{added|indian}}</td><td>{{updated|indian}}</td><td>{{missing|indian}}</td><td>{{held|indian}}</td><td>{{delta(sec or 0)}}</td></tr>{% endfor %}</tbody></table></div>
     </details>{% endif %}
+    <a class="quiet smart-download" href="{{url_for('workbook_changes',job_id=current.id)}}">Download changes · Excel ↓</a>
+    <details class="smart-checks"><summary>Validation details</summary>
+      <p>{{current.overlap|indian}} new rows on existing channel-days · {{current.gaps}} missing dates in the file</p>
+      {% if current.partial %}<p>Partial months · {{current.partial|join(', ')}}</p>{% endif %}
+      {% if current.conflicts %}<p>{{ current.conflicts }} unresolved values in the reference lists.</p>{% endif %}
+    </details>
+    {% else %}<p class="review-notes">Please discard this older review and upload again for Smart Upload checks.</p>{% endif %}
     <form method="post" action="{{ url_for('workbook_action') }}" class="actions" id="decision">
       {{ hidden_fields() }}
-      <button name="operation" value="publish">Append {{ current.added|indian }} rows</button>
+      {% if current.smart and (current.added or current.updated) %}
+      <button name="operation" value="publish">Publish changes</button>
+      {% endif %}
       <button name="operation" value="discard" class="secondary">Discard</button>
     </form>
-    <dialog id="confirm">
-      <h2>Append rows to the local dashboard?</h2>
-      <p>{{ current.added|indian }} rows will be added. {{ current.skipped|indian }} rows will be skipped. Existing rows will stay unchanged.</p>
+    {% if current.missing %}
+    <details class="smart-replace"><summary>Replace covered channel-days</summary>
+      <p>This also removes {{current.missing|indian}} missing rows and includes {{current.ambiguous|indian}} held rows. Other channel-days stay unchanged.</p>
+      <p>Total FCT change <strong>{{delta(current.replace_seconds)}} sec</strong> · Inhouse #N/A <strong>{{delta(current.replace_selected_delta)}} sec</strong></p>
+      <form id="replaceDecision" method="post" action="{{url_for('workbook_action')}}">{{hidden_fields()}}
+        <label><input type="checkbox" name="complete" value="yes" required> This file is complete for each included channel and date.</label>
+        <button name="operation" value="replace" class="secondary">Replace covered rows</button>
+      </form>
+    </details>
+    {% endif %}
+    <dialog id="confirm" aria-labelledby="confirmationTitle">
+      <h2 id="confirmationTitle">Confirm publication</h2>
+      <p id="publishText">Add {{current.added|indian}} rows and correct {{(current.updated or 0)|indian}}. No missing rows will be deleted.{% if current.ambiguous %} The {{current.ambiguous|indian}} held rows will stay out of this publication.{% endif %}</p>
+      <p id="replaceText" hidden>Replace the covered channel-days and remove {{(current.missing or 0)|indian}} rows absent from the file?</p>
+      <p>The dashboard will save a backup first.</p>
       <form method="dialog" class="actions">
-        <button value="cancel" class="secondary" autofocus>Cancel</button><button value="yes">Confirm append</button>
+        <button value="cancel" class="secondary" autofocus>Cancel</button><button value="yes">Confirm &amp; publish</button>
       </form>
     </dialog>
   {% else %}
-    <h2>Upload workbook</h2>
-    <p>Review new rows and duplicates before adding data.</p>
+    <h2>Smart Upload</h2>
+    <p>Upload a new or corrected Excel file. We’ll compare the data before you publish.</p>
     {% if current and current.state in ('failed','duplicate') %}
-    <p class="feedback" role="alert">{{ current.error }}</p>
+    {% if current.state == 'duplicate' %}<div class="smart-impact" role="status"><h3>No changes needed</h3><p>{{current.name}} · {{current.skipped|indian}} matching rows</p><small>{{current.error}}</small></div>
+    {% if current.untouched %}<p class="review-notes">{{current.untouched|indian}} channel-days absent within this range were left untouched.</p>{% endif %}
+    {% else %}<p class="feedback" role="alert">{{ current.error }}</p>{% endif %}
     {% elif current and current.state == 'published' and current.removed_batch %}
     <p role="status" class="success">Publication withdrawn. Restore history contains the previous dataset.</p>
     {% elif current and current.state == 'published' and current.source_version %}
     <p class="success" role="status">Snapshot restored. The previous dataset is available under Restore history.</p>
     {% elif current and current.state == 'published' and not current.archived %}
-    <p class="success" role="status">{{ current.added|indian }} rows added · {{ current.skipped|indian }} rows skipped</p>
+    <p class="success" role="status">{{ current.added|indian }} added · {{(current.updated or 0)|indian}} corrected · {{(current.removed or 0)|indian}} removed · {{ current.skipped|indian }} unchanged</p>
     {% endif %}
     <form method="post" enctype="multipart/form-data" action="{{ url_for('workbook_action') }}" id="upload">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="operation" value="upload">
@@ -78,8 +105,8 @@
         <small id="filehelp">.xlsx only · Up to 100 MB</small>
       </label>
       <div class="upload-bottom"><details><summary>Workbook format</summary>
-        <p>Use the Dashboard Data export with one 24-column data sheet and an optional Info tab. Dates come from the Date column. FCT uses Length (sec).</p>
-        <p>Matching rows in earlier uploads are skipped. Repeated spots within a file count separately.</p>
+        <p>Use the Dashboard Data export with one data sheet and an optional Info tab. Keep the original column headings, including Date and Length (sec). Column order can change.</p>
+        <p>We compare mapped rows, regardless of filename or order. Repeated spots count separately. Replace missing rows only when the file is complete for every included channel and date.</p>
       </details><button id="review" disabled>Review upload <span aria-hidden="true">→</span></button></div>
       <p id="upload-error" role="alert" hidden></p>
     </form>
@@ -96,7 +123,7 @@
       {% endfor %}
     </dl>
     {% if excluded_rows %}<small>{{ excluded_rows|indian }} archived rows excluded</small>{% endif %}
-    {% if published.rows and not g.uploader %}<a href="{{ url_for('overview') }}">Open dashboard <span aria-hidden="true">↗</span></a>
+    {% if published.rows %}<a href="{{ url_for('overview') }}">Open dashboard <span aria-hidden="true">↗</span></a>
     {% elif not published.rows and not excluded_rows %}<small>Only files confirmed in this preview appear here.</small>{% endif %}
   </section>
 </div>
@@ -104,27 +131,32 @@
   <div class="review-head"><h2>{{'Archived uploads' if archived else 'Upload history'}} · {{total}}</h2><a class="quiet" href="?archive={{0 if archived else 1}}">{{'Back to history' if archived else 'View archive'}}</a></div>
   {% if jobs %}
   <div class="history-scroll"><table>
-    <thead><tr><th>Workbook</th><th>Uploaded</th><th>Period in file</th><th>Rows</th><th>Skipped</th><th>Added</th><th>Status</th><th>Actions</th></tr></thead>
+    <thead><tr><th>Workbook</th><th>Uploaded</th><th>Period in file</th><th>Rows</th><th>Unchanged</th><th>Added</th><th>Corrected</th><th>Removed</th><th>Status</th><th>Actions</th></tr></thead>
     <tbody>{% for job in jobs %}
       <tr><td><div class="file-line">{{ workbook_icon() }}<span>{{ job.name }}<small>{{ job.actor }}</small></span></div></td>
         <td>{{ job.created }}</td><td>{{ (job.start|day ~ ' – ' ~ job.end|day) if job.start else '—' }}</td>
         <td>{{ job.rows|indian if job.rows is defined else '—' }}</td>
         <td>{{ job.skipped|indian if job.skipped is defined else '—' }}</td>
         <td>{{ job.added|indian if job.state == 'published' and job.added is defined else '—' }}</td>
-        {% set withdrawn=job.tracked and job.state=='published' and job.id not in live %}
+        <td>{{ job.updated|indian if job.state=='published' and job.updated else '—' }}</td>
+        <td>{{ job.removed|indian if job.state=='published' and job.removed else '—' }}</td>
+        {% set withdrawn=job.tracked and job.added and job.state=='published' and job.id not in live %}
         <td><span class="badge {{ 'review' if withdrawn or archived else job.state }}">{{ 'Not live' if withdrawn else 'Archived' if archived and job.id in live else {'review':'In review','failed':'Failed'}.get(job.state,job.state|capitalize) }}</span>
           {% if job.decided_by %}<small>{{ job.decided_by }} · {{ job.published_at or job.decided_at }}</small>{% endif %}
+          {% if job.state=='published' and (job.updated or job.removed) %}<small>Use Restore history to undo corrections.</small>{% endif %}
+          {% if job.state=='published' and job.missing and not job.removed %}<small>{{job.missing|indian}} preserved · {{job.ambiguous|indian}} held</small>{% endif %}
           {% if job.error %}<details><summary>Details</summary><div class="detail">{{ job.error }}</div></details>{% endif %}
         </td>
         <td>
           {% if job.retained_file %}<a class="quiet" href="{{url_for('workbook_file',job_id=job.id)}}">Download Excel</a>{% endif %}
-          {% if not g.uploader and not busy %}
+          {% if job.has_changes %}<a class="quiet smart-download" href="{{url_for('workbook_changes',job_id=job.id)}}">Changes · Excel</a>{% endif %}
+          {% if not busy %}
           <details><summary>Manage</summary><form class="file-controls" method="post" action="{{url_for('workbook_action')}}">
           <input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="latest" value="{{latest}}"><input type="hidden" name="id" value="{{job.id}}">
           <button name="operation" value="{{'unarchive' if archived else 'archive'}}" class="secondary" {% if job.id in live %}data-confirm="{{'Show' if archived else 'Hide'}} this upload’s {{job.added|indian}} rows in reports?"{% endif %}>{{'Unarchive' if archived else 'Archive'}}</button>
-          {% if g.owner and job.state=='published' and job.tracked and not withdrawn %}
+          {% if job.state=='published' and job.tracked and not withdrawn and not job.updated and not job.removed %}
           <button name="operation" value="unpublish" class="secondary" data-confirm="Withdraw only the {{job.added}} rows added by {{job.name}}? The current dataset will be backed up.">Unpublish</button>{% endif %}
-          {% if g.owner and job.retained_file and archived and job.id not in live %}
+          {% if job.retained_file and archived and job.id not in live %}
           <button name="operation" value="delete_file" class="secondary" data-confirm="Permanently delete the original file {{job.name}}? Published rows will remain.">Delete source</button>{% endif %}
           </form></details>{% endif %}
         </td>
@@ -139,13 +171,13 @@
   {% endif %}
 </section>
 {% if total > 30 %}<nav class="actions">{% if page>1 %}<a href="?archive={{archived|int}}&page={{ page-1 }}">Newer</a>{% endif %} Page {{ page }} {% if total>page*30 %}<a href="?archive={{archived|int}}&page={{ page+1 }}">Older</a>{% endif %}</nav>{% endif %}
-{% if g.owner %}<details class="paper restore"><summary>Restore history</summary>
+<details class="paper restore"><summary>Restore history</summary>
 <p>Restoring saves a backup of the current dataset. Archived uploads stay hidden until you unarchive them.</p>
 {% for backup in backups %}
 <form class="actions" method="post" action="{{ url_for('workbook_action') }}">{{ hidden_fields() }}
 <input type="hidden" name="version" value="{{ backup.id }}"><strong>{{ backup.created }}</strong>
 <span>{{ (backup.start|day ~ ' – ' ~ backup.end|day) if backup.start else 'Empty dataset' }} · {{ backup.rows|indian }} rows · {{ backup.seconds|indian }} seconds</span>
 <button name="operation" value="restore" data-confirm="Replace published data with the snapshot from {{ backup.created }}?" {% if current.state in ('checking','review','publishing') %}disabled{% endif %}>Restore</button></form>
-{% else %}<small>No earlier snapshots yet.</small>{% endfor %}</details>{% endif %}
-<script src="{{ url_for('static',filename='uploads.js',v=2) }}" defer></script>
+{% else %}<small>No earlier snapshots yet.</small>{% endfor %}</details>
+<script src="{{ url_for('static',filename='uploads.js',v='smart-2') }}" defer></script>
 {% endblock %}

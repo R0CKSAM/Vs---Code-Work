@@ -13,7 +13,7 @@
 #datePanel .date-quick h3{color:var(--muted)}
 #datePanel .date-presets{padding-inline-end:3px}
 #datePanel .month.in-range{background:var(--tint);color:var(--accent-dark);border-color:var(--brand-edge)}
-#datePanel :is(.month,.date-preset):not([aria-pressed=true]):not(:disabled):hover{background:#fff3dc;border-color:var(--amber);color:var(--navy)}
+#datePanel :is(.month,.date-preset):not([aria-pressed=true]):not(:disabled):hover{background:var(--hover-wash);border-color:var(--highlight);color:var(--navy)}
 #datePanel :is(.month,.date-preset)[aria-pressed=true]{background:var(--accent);color:white;border-color:var(--accent)}
 #datePanel #dateSummary{margin:12px 0 6px;color:var(--ink);font-size:14px;font-weight:650}
 #dateComparison{background:#edf3fc;color:#1f496e;border-radius:7px;padding:7px 10px;font-size:13px;display:flex;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap}

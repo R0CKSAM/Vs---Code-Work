@@ -2,26 +2,23 @@
 
 import importlib.util
 from contextlib import closing
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from gzip import compress
 from io import BytesIO
 from pathlib import Path
 import re
 import secrets
-import subprocess
 import sys
-from threading import Lock
 from time import time
 
 import duckdb
 from flask import Flask, abort, g, jsonify, redirect, render_template, request, send_file, session, url_for
 from werkzeug.datastructures import MultiDict
 from werkzeug.exceptions import HTTPException
-from werkzeug.security import check_password_hash, generate_password_hash
 
 from government_fct import CENTRAL_ADVERTISERS, GOVERNMENT_SCOPES, RATE_FIELDS, RATE_SCHEMA, STATE_ADVERTISERS, parse_rate_card
-from .import_data import FIELDS, LABELS, LOOKUP_DIMENSIONS, ROOT, WORKBOOK
-from .sections import ALL_SECTIONS, GROUPS, MATRICES, SECTIONS, viewer_sections
+from .import_data import FIELDS, LABELS, LOOKUP_DIMENSIONS, ROOT
+from .sections import ALL_SECTIONS, GROUPS, MATRICES, SECTIONS
 from overview_summary import summarize_overview
 from report_dates import report_calendar, report_db, select_window
 from sales_analysis import sales_analysis as aggregate_sales_analysis
@@ -267,7 +264,7 @@ def check_section_access():
     abort(403, "This report is not available for your account.")
 
 
-def create_app(directory, snapshot, seed=None, workbook=WORKBOOK):
+def create_app(directory, snapshot, seed=None):
     directory = Path(directory)
     snapshot = Path(snapshot)
     database, secret = auth.initialize(directory)
@@ -286,8 +283,6 @@ def create_app(directory, snapshot, seed=None, workbook=WORKBOOK):
         MAX_CONTENT_LENGTH=32 * 1024,
         TEMPLATES_AUTO_RELOAD=True,
     )
-    import_lock = Lock()
-    import_process = None
 
     @app.before_request
     def session_context():
@@ -296,28 +291,24 @@ def create_app(directory, snapshot, seed=None, workbook=WORKBOOK):
         g.db = auth.connect(database)
         token = session.get("token")
         g.user = g.db.execute(
-            "SELECT u.username,u.role,(SELECT sections FROM adex_viewer_access WHERE username=u.username) AS sections "
+            "SELECT u.username,u.role "
             + auth.ACTIVE_SESSION,
             (auth.digest(token), time(), 0),
         ).fetchone() if token else None
-        control = app.extensions.get("adex_control")
-        if g.user:
-            g.sections = viewer_sections(g.user)
-        if control:
-            response = control.context(app)
-            if response is not None:
-                return response
-        if g.user:
-            if request.path.startswith("/api/") and request.endpoint:
-                check_section_access()
-                if app.config.get("WORKBOOK_ADMIN") and snapshot.is_file():
-                    select_window(snapshot)
+        control = app.extensions["adex_control"]
+        response = control.context(app)
+        if response is not None:
+            return response
+        if g.user and request.path.startswith("/api/") and request.endpoint:
+            check_section_access()
+            if snapshot.is_file():
+                select_window(snapshot)
         if request.endpoint == "workbook_action":
-            if not g.user or (g.user["role"] != "admin" and not g.get("uploader")):
+            if not g.user or g.user["role"] != "admin":
                 abort(403)
             from workbook_admin import LIMIT
             request.max_content_length = LIMIT + 1024 * 1024
-        elif control and request.endpoint == "admin" and g.user and g.user["role"] == "admin":
+        elif request.endpoint == "admin" and g.user and g.user["role"] == "admin":
             request.max_content_length = (3 * 1024 * 1024 if request.args.get("tab")=="channels" else 512 * 1024)
         if request.method == "POST":
             supplied = request.form.get("csrf", "").encode()
@@ -332,6 +323,8 @@ def create_app(directory, snapshot, seed=None, workbook=WORKBOOK):
 
     @app.after_request
     def security_headers(response):
+        if g.get("view_id") and (request.endpoint == "account" or request.path.startswith("/api/")):
+            response.headers["X-Adex-View"] = g.view_id
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; script-src 'self'; style-src 'self'; "
             "frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
@@ -360,45 +353,7 @@ def create_app(directory, snapshot, seed=None, workbook=WORKBOOK):
 
     @app.route("/login", methods=["GET", "POST"])
     def login():
-        if control := app.extensions.get("adex_control"):
-            return control.login()
-        destination = url_for("overview")
-        if g.user:
-            return redirect(destination, code=303)
-        if request.method == "POST":
-            email = auth.normalize_email(request.form.get("email", ""))
-            password = request.form.get("password", "")
-            now = time()
-            client = request.remote_addr or "local"
-            with g.db:
-                g.db.execute("DELETE FROM login_failures WHERE time<?", (now - auth.LOGIN_WINDOW,))
-                attempts = g.db.execute("SELECT count(*) FROM login_failures WHERE client=?", (client,)).fetchone()[0]
-                if attempts >= auth.MAX_PASSWORD_ATTEMPTS:
-                    error, status = "Too many attempts. Try again in 15 minutes.", 429
-                else:
-                    row = g.db.execute("""
-                        SELECT * FROM users u WHERE username=? AND NOT EXISTS (
-                            SELECT 1 FROM disabled_viewers d WHERE d.username=u.username)
-                    """, (email,)).fetchone()
-                    if row and len(password) <= auth.MAX_PASSWORD_LENGTH and check_password_hash(row["password"], password):
-                        if app.config.get("WORKBOOK_ADMIN") and row["role"] == "admin":
-                            destination = url_for("admin")
-                        token = secrets.token_urlsafe(32)
-                        g.db.execute("DELETE FROM sessions WHERE expires<=?", (now,))
-                        g.db.execute("DELETE FROM login_failures WHERE client=?", (client,))
-                        g.db.execute("INSERT INTO sessions VALUES (?, ?, ?)",
-                                     (auth.digest(token), email, now + auth.SESSION_SECONDS))
-                        auth.audit(g.db, email, "sign_in")
-                        session.clear()
-                        session.update(token=token, csrf=secrets.token_urlsafe(32))
-                        return redirect(destination, code=303)
-                    g.db.execute("INSERT INTO login_failures VALUES (?, ?)", (client, now))
-                    error, status = "Check your email and password.", 401
-            session["login_feedback"] = (error, status, email[:254])
-            return redirect(url_for("login"), code=303)
-        error, status, email = session.pop("login_feedback", ("", 200, ""))
-        return render_template("login.html", error=error, email=email,
-                               csrf=session.setdefault("csrf", secrets.token_urlsafe(32))), status
+        return app.extensions["adex_control"].login()
 
     @app.get("/assets/india-tv-logo.png")
     def india_tv_logo():
@@ -413,8 +368,7 @@ def create_app(directory, snapshot, seed=None, workbook=WORKBOOK):
     def logout():
         with g.db:
             g.db.execute("DELETE FROM sessions WHERE token=?", (auth.digest(session["token"]),))
-            if control := app.extensions.get("adex_control"):
-                control.journal.write(g.db, g.user["username"], "sign_out")
+            app.extensions["adex_control"].journal.write(g.db, g.user["username"], "sign_out")
         session.clear()
         return redirect(url_for("login"), code=303)
 
@@ -422,21 +376,21 @@ def create_app(directory, snapshot, seed=None, workbook=WORKBOOK):
     @auth.require_login
     def overview():
         if not g.sections:
-            if app.config.get("WORKBOOK_ADMIN"):
-                return render_template("awaiting_data.html", paused=True, csrf=session["csrf"])
-            return render_template("base.html", csrf=session["csrf"])
-        defaults = DECK_CHANNELS
-        if app.config.get("WORKBOOK_ADMIN"):
-            if not snapshot.is_file():
-                return render_template("awaiting_data.html", csrf=session["csrf"])
-            app.extensions["adex_control"].catalog.scope()
+            return render_template("awaiting_data.html", paused=True, csrf=session["csrf"])
+        if not snapshot.is_file():
+            return render_template("awaiting_data.html", csrf=session["csrf"])
+        control = app.extensions["adex_control"]
+        control.catalog.scope()
+        if g.get("channel_scope") is None and not any(g.get(k) for k in
+                ("hidden_batches", "cutoff", "hidden_days", "channel_names")):
+            available = set(control.channels())
+        else:
             with report_db() as db:
                 available = {r[0] for r in db.execute(
                     "SELECT DISTINCT trim(channel) FROM report_rows(?)", [str(snapshot)]).fetchall()}
-            if not available:
-                return render_template("awaiting_data.html", empty_scope=True, csrf=session["csrf"])
-            # An empty default selection means all permitted channels, including non-deck viewers.
-            defaults = [name for name in DECK_CHANNELS if name in available]
+        if not available:
+            return render_template("awaiting_data.html", empty_scope=True, csrf=session["csrf"])
+        defaults = [name for name in DECK_CHANNELS if name in available]
         return render_template("overview.html", dimensions=DIMENSIONS,
                                allowed_sections=sorted(g.sections), restricted=g.sections != ALL_SECTIONS,
                                filter_aliases=FILTER_ALIASES, case_insensitive_filters=CASE_INSENSITIVE_FILTERS,
@@ -1622,6 +1576,8 @@ def create_app(directory, snapshot, seed=None, workbook=WORKBOOK):
     @app.get("/admin/fct-rate-template")
     @auth.require_admin
     def fct_rate_template():
+        if not g.owner:
+            abort(403)
         content = (",".join(RATE_FIELDS) + "\r\n").encode("utf-8")
         return send_file(BytesIO(content), mimetype="text/csv", as_attachment=True,
                          download_name="adex-government-fct-rate-card.csv")
@@ -1629,138 +1585,52 @@ def create_app(directory, snapshot, seed=None, workbook=WORKBOOK):
     @app.route("/admin", methods=["GET", "POST"])
     @auth.require_login
     def admin():
-        nonlocal import_process
-        manager = app.config.get("WORKBOOK_ADMIN")
         tab = request.args.get("tab", "uploads")
-        control = app.extensions.get("adex_control")
-        if g.user["role"] != "admin" and not (manager and g.get("uploader") and tab=="uploads" and request.method=="GET"):
+        control = app.extensions["adex_control"]
+        if g.user["role"] != "admin" or (not g.owner and tab not in {"uploads", "access"}):
             abort(403)
-        if control:
-            if tab == "access":
-                return control.manage()
-            if tab in {"channels","dates"}:
-                return control.catalog.page(tab)
-            if tab == "gaps" and request.method == "GET":
-                return control.catalog.gaps()
-            if tab == "activity" and request.method == "GET":
-                return control.journal.page(g.db, g.user["username"])
-            if tab == "system" and request.method == "GET":
-                return control.system()
-            if request.method == "POST" and (tab != "rates" or request.form.get("operation") != "upload_fct_rates"):
-                abort(400)
-            if tab not in {"rates","uploads"}:
-                abort(404)
-        if manager and request.method == "GET" and tab not in {"access", "rates"}:
-            return manager.page()
-        if request.method == "POST":
-            op = request.form.get("operation")
-            email = auth.normalize_email(request.form.get("email", ""))
-            password = request.form.get("password", "")
-            if op == "refresh":
-                if manager:
+        if tab == "access":
+            return control.manage()
+        if tab in {"channels", "dates"}:
+            return control.catalog.page(tab)
+        if tab == "rates":
+            if request.method == "POST":
+                if request.form.get("operation") != "upload_fct_rates":
                     abort(400)
-                with import_lock:
-                    if import_process is not None and import_process.poll() is None:
-                        message = "A refresh is already running."
-                    else:
-                        with (directory / "import.log").open("a", encoding="utf-8") as log:
-                            import_process = subprocess.Popen(
-                                [sys.executable, "-u", "-m", "preview_8850.import_data",
-                                 "--source", str(workbook), "--output", str(snapshot)],
-                                stdout=log, stderr=subprocess.STDOUT, cwd=ROOT,
-                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-                            )
-                        message = "Refresh started. The dashboard will use the new snapshot after validation."
-            elif op == "upload_fct_rates":
-                upload = request.files.get("rate_card")
-                saved = False
-                if not snapshot.is_file() or not upload or not upload.filename:
-                    message = "Select a rate-card CSV after the first workbook import."
-                else:
-                    with duckdb.connect(config={"threads": 1}) as db:
-                        channels = [channel for (channel,) in db.execute("""
-                            SELECT DISTINCT trim(channel) FROM read_parquet(?) WHERE nullif(trim(channel), '') IS NOT NULL
-                        """, [str(snapshot)]).fetchall()]
-                    try:
-                        rates = parse_rate_card(upload.read(), channels)
-                    except ValueError as error:
-                        message = str(error)
-                    else:
-                        with g.db:
-                            if control:
-                                control.log_rates(g.db, g.user["username"], upload.filename, rates)
-                            g.db.executemany("""
-                                INSERT INTO government_fct_rates VALUES (?, ?, ?, ?, ?)
-                                ON CONFLICT(month, channel, government_scope) DO UPDATE SET
-                                    rate_paise = excluded.rate_paise, source_reference = excluded.source_reference
-                            """, rates)
-                            if not control:
-                                auth.audit(g.db, g.user["username"], "adex_upload_fct_rates")
-                        saved = True
-                        message = f"Approved rates saved for {len(rates)} channel, month and group combinations."
-                if control and not saved:
-                    control.journal.event(g.user["username"], "rate_upload", upload.filename if upload else "",
-                                          "rejected", message)
-            elif auth.valid_email(email) and op in {"add", "reset", "disable", "enable", "sections"}:
-                reset_self = False
-                with g.db:
-                    g.db.execute("BEGIN IMMEDIATE")
-                    account = g.db.execute("SELECT role FROM users WHERE username=?", (email,)).fetchone()
-                    selected = set(request.form.getlist("section"))
-                    if op in {"add", "sections"}:
-                        if not selected or not selected <= ALL_SECTIONS:
-                            message = "Select at least one valid section. To block all access, disable the viewer."
-                        elif op == "add" and (account or not 8 <= len(password) <= auth.MAX_PASSWORD_LENGTH):
-                            message = "Use a new viewer email and a password of 8 to 256 characters."
-                        elif op == "sections" and (not account or account["role"] != "viewer"):
-                            message = "Section access can only be set for viewers."
-                        else:
-                            if op == "add":
-                                g.db.execute("INSERT INTO users VALUES (?, ?, 'viewer')", (email, generate_password_hash(password)))
-                            grants = " ".join(sorted(selected))
-                            g.db.execute("""INSERT INTO adex_viewer_access(username,sections) VALUES (?,?)
-                                            ON CONFLICT(username) DO UPDATE SET sections=excluded.sections""", (email, grants))
-                            if op == "sections":
-                                g.db.execute("DELETE FROM sessions WHERE username=?", (email,))
-                            message = "Viewer created." if op == "add" else "Access saved for " + email + ". They must sign in again."
-                            auth.audit(g.db, g.user["username"], f"adex_{op} {email} {grants}")
-                    elif op == "reset" and account and (account["role"] == "viewer" or email == g.user["username"]) and 8 <= len(password) <= auth.MAX_PASSWORD_LENGTH:
-                        g.db.execute("UPDATE users SET password=? WHERE username=?", (generate_password_hash(password), email))
-                        g.db.execute("DELETE FROM sessions WHERE username=?", (email,))
-                        message = "Password updated. Previous sessions were signed out."
-                        reset_self = email == g.user["username"]
-                    elif op in {"disable", "enable"} and account and account["role"] == "viewer":
-                        if op == "disable":
-                            g.db.execute("INSERT OR IGNORE INTO disabled_viewers VALUES (?)", (email,))
-                            g.db.execute("DELETE FROM sessions WHERE username=?", (email,))
-                        else:
-                            g.db.execute("DELETE FROM disabled_viewers WHERE username=?", (email,))
-                        message = "Viewer access updated."
-                    else:
-                        message = "Check the email, account role, and password length."
-                    if op not in {"add", "sections"}:
-                        auth.audit(g.db, g.user["username"], f"adex_{op} {email} {message}")
-                if reset_self:
-                    session.clear()
-                    return redirect(url_for("login"), code=303)
-            else:
-                message = "Check the account email and requested action."
-            session["admin_feedback"] = message
-            if manager:
-                return redirect(url_for("admin", tab="rates" if op == "upload_fct_rates" else "access"), code=303)
-            return redirect(url_for("admin"), code=303)
-        message = session.pop("admin_feedback", "")
-        accounts = g.db.execute("""
-            SELECT username,role,sections,username IN (SELECT username FROM disabled_viewers) AS disabled
-            FROM users LEFT JOIN adex_viewer_access USING(username) ORDER BY role,username
-        """).fetchall()
-        imported = snapshot.stat().st_mtime if snapshot.is_file() else None
-        timestamp = datetime.fromtimestamp(imported, timezone(timedelta(hours=5, minutes=30))).strftime("%d %b %Y, %H:%M IST") if imported else ""
-        import_status = import_process.poll() if import_process is not None else None
-        rate_count = g.db.execute("SELECT count(*) FROM government_fct_rates").fetchone()[0]
-        return render_template("admin.html", tab=tab if manager else None, csrf=session["csrf"], accounts=accounts, message=message, rate_count=rate_count,
-                               sections=SECTIONS, viewer_sections=viewer_sections,
-                               timestamp=timestamp, import_status=import_status,
-                               refreshing=import_process is not None and import_status is None)
+                return upload_rates(control)
+            rate_count = g.db.execute("SELECT count(*) FROM government_fct_rates").fetchone()[0]
+            return render_template("admin.html", tab=tab, csrf=session["csrf"], rate_count=rate_count,
+                                   message=session.pop("admin_feedback", ""))
+        if request.method == "POST":
+            abort(400)
+        if tab == "uploads":
+            return control.uploads.page()
+        if tab == "gaps":
+            return control.catalog.gaps()
+        if tab == "activity":
+            return control.journal.page(g.db, g.user["username"])
+        abort(404)
+
+    def upload_rates(control):
+        upload = request.files.get("rate_card")
+        actor = g.user["username"]
+        try:
+            if not snapshot.is_file() or not upload or not upload.filename:
+                raise ValueError("Select a rate-card CSV after the first workbook import.")
+            rates = parse_rate_card(upload.read(), control.channels())
+        except ValueError as error:
+            message = str(error)
+            control.journal.event(actor, "rate_upload", upload.filename if upload else "", "rejected", message)
+        else:
+            with g.db:
+                control.log_rates(g.db, actor, upload.filename, rates)
+                g.db.executemany("""
+                    INSERT INTO government_fct_rates VALUES (?, ?, ?, ?, ?)
+                    ON CONFLICT(month, channel, government_scope) DO UPDATE SET
+                        rate_paise = excluded.rate_paise, source_reference = excluded.source_reference
+                """, rates)
+            message = f"Approved rates saved for {len(rates)} channel, month and group combinations."
+        session["admin_feedback"] = message
+        return redirect(url_for("admin", tab="rates"), code=303)
 
     return app

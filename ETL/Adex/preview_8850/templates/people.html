@@ -1,6 +1,9 @@
 {% extends "admin_shell.html" %}
 {% block title %}User access · Adex{% endblock %}
-{% macro token() %}<input type="hidden" name="csrf" value="{{ csrf }}">{% endmacro %}
+{% macro token() %}
+<input type="hidden" name="csrf" value="{{ csrf }}">
+{% if access_version %}<input type="hidden" name="access_version" value="{{ access_version }}">{% endif %}
+{% endmacro %}
 {% block content %}
 {{ super() }}
 {% if message %}<p class="notice" role="status">{{ message }}</p>{% endif %}
@@ -14,7 +17,7 @@
 <div class="fields">
 <label>Email<input type="email" name="email" autocomplete="off" required maxlength="254" {% if not create %}value="{{selected.username}}" readonly{% endif %}></label>
 <label>Company<input name="company" maxlength="100" value="{{ (selected.company or '') if not create else '' }}"></label>
-<label>Role<select name="role">{% for role in roles if g.owner or role=='viewer' %}<option value="{{role}}" {% if not create and selected.role==role %}selected{% endif %}>{{role|title}}</option>{% endfor %}</select></label>
+<label>Role<select name="role">{% for role in roles %}<option value="{{role}}" {% if not create and selected.role==role %}selected{% endif %}>{{'Super Admin' if role=='admin' else 'Viewer'}}</option>{% endfor %}</select></label>
 {% if create %}<label id="temporary">Temporary password<input type="password" name="password" required minlength="15" maxlength="256" autocomplete="new-password" placeholder="At least 15 characters"></label>{% endif %}
 </div>
 {% if create and shared %}
@@ -23,19 +26,19 @@
 <label><input type="checkbox" name="shared" value="1"> Use a RevenueLive password</label>
 <div id="external" hidden><label>Linked RevenueLive account<select name="revenue_id" disabled required>
 <option value="">Choose an account</option>
-{% for person in directory %}<option value="{{person.id}}" data-role="{{person.role}}" data-company="{{person.company_name or ''}}" {% if person.must_change %}disabled{% endif %}>{{person.username}} · {{person.role|title}}{{' · Change password in RevenueLive first' if person.must_change else ''}}</option>{% endfor %}
+{% for person in directory %}<option value="{{person.id}}" data-role="{{person.role}}" data-company="{{person.company_name or ''}}" {% if person.must_change %}disabled{% endif %}>{{person.username}} · {{'Super Admin' if person.role=='admin' else 'Viewer'}}{{' · Change password in RevenueLive first' if person.must_change else ''}}</option>{% endfor %}
 </select></label><p>Use the Adex email above and the selected account’s RevenueLive password. Adex access is assigned here.</p></div>
 {% endif %}{% endif %}
 {% if create and config.ADEX_MAIL %}<label id="inviteLabel"><input type="checkbox" name="invite" value="1"> Email a one-time setup code</label>{% endif %}
 <p id="roleHelp"></p>
 <div id="permissions">
-{% set grants = viewer_sections(selected) if not create and selected.role=='viewer' else ['overview'] %}
-<fieldset id="sectionGrants"><legend>Viewer sections</legend>
+{% set grants = viewer_sections(selected) if not create else ['overview'] %}
+<fieldset id="sectionGrants"><legend>Dashboard sections</legend>
 <div class="grant-summary">
   <label><input type="checkbox" id="allSections"> All sections</label>
   <strong id="grantCount" aria-live="polite"></strong>
 </div>
-{% for group, items in section_groups.items() %}
+{% for group, items in section_groups.items() if items %}
 <div class="grant-row">
   <label><input type="checkbox" aria-label="All {{ group }} sections" class="grant-group"> {{group}}</label>
   <div class="picks">
@@ -46,12 +49,12 @@
   </div>
 </div>
 {% endfor %}
-<small>Data tables V1–V3 show only the selected report groups. V4 includes zones, client movement, shortlist and monthly data. Channel limits apply throughout.</small>
+<small>Data tables V1–V3 show only the selected report groups. V4 includes zones, client movement, shortlist and monthly data.</small>
 </fieldset>
 {% set chosen=decode(selected.channels) if not create and selected.channels else [] %}
-<fieldset><legend>Channel access</legend>
-<label><input type="radio" name="scope" value="all" {% if not chosen %}checked{% endif %}> All current and future channels</label>
-<label><input type="radio" name="scope" value="selected" {% if chosen %}checked{% endif %}> Only selected channels</label>
+<fieldset><legend>Dashboard channels</legend>
+{% if not limited %}<label><input type="radio" name="scope" value="all" {% if not chosen %}checked{% endif %}> All current and future channels</label>{% endif %}
+<label><input type="radio" name="scope" value="selected" {% if chosen or limited %}checked{% endif %}> Only selected channels</label>
 <div id="channels"><input type="search" placeholder="Find a channel" aria-label="Find a channel"><div class="picks">
 {% for channel in channels %}<label><input type="checkbox" name="channel" value="{{channel}}" {% if channel in chosen %}checked{% endif %}> {{channel}}</label>
 {% else %}<p>Publish an Excel file to select individual channels.</p>{% endfor %}
@@ -82,13 +85,14 @@
 <input aria-label="Find an account" type="search" name="q" value="{{query}}" placeholder="Email or company">
 <button class="secondary">Search</button>{% if query %}<a class="quiet" href="?tab=access">Clear</a>{% endif %}
 <a class="primary" href="?tab=access&new=1">+ Add account</a></form></div>
+{% if not g.owner %}<p class="review-notes">You can manage local viewers whose sections and channels are within your own access.</p>{% endif %}
 {% if not g.sections %}<p class="review-notes">Dashboard sections are paused in this preview. Saved permissions take effect when sections are enabled.</p>{% endif %}
 <div class="table-scroll"><table><thead><tr><th>Account</th><th>Role</th><th>Status</th><th>Access</th><th>Sessions</th><th>Manage</th></tr></thead><tbody>
 {% for a in accounts %}
 <tr><td><strong>{{a.username}}</strong><small>{{a.company or ''}} {{'· RevenueLive' if a.revenue_id else ''}}</small></td>
-<td>{{'Owner' if a.owner else a.role|title}}</td>
+<td>{{'Owner' if a.owner else 'Super Admin' if a.role=='admin' else 'Viewer'}}</td>
 <td><span class="badge {{'failed' if a.disabled else 'review' if a.must_change else 'published'}}">{{'Disabled' if a.disabled else 'Password due' if a.must_change else 'Active'}}</span></td>
-<td>{% if a.role=='viewer' %}{% set count=viewer_sections(a)|length %}{{count}} {{'section' if count==1 else 'sections'}} · {{(decode(a.channels)|length|string+' channels') if a.channels else 'All channels'}}{% elif a.role=='admin' %}All sections{% else %}Excel uploads{% endif %}</td>
+<td>{% if a.owner %}All sections · All channels{% else %}{% set count=viewer_sections(a)|length %}{{count}} {{'section' if count==1 else 'sections'}} · {% if a.channels %}{% set n=decode(a.channels)|length %}{{n}} {{'channel' if n==1 else 'channels'}}{% else %}All channels{% endif %}{% endif %}</td>
 <td>{{a.sessions}}</td><td>{% if a.username==g.user.username %}<a class="quiet" href="{{url_for('account')}}">My account</a>{% elif not a.owner and (g.owner or (a.role=='viewer' and a.revenue_id is none)) %}<a class="quiet" href="{{url_for('admin',tab='access',edit=a.username)}}">Edit access</a>{% else %}Protected{% endif %}</td></tr>
 {% else %}<tr><td colspan="6">No matching accounts.</td></tr>{% endfor %}
 </tbody></table></div></section>

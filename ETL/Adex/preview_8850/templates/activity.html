@@ -1,21 +1,71 @@
 {% extends 'admin_shell.html' %}
-{% block title %}Activity · Adex{% endblock %}
+{% block title %}Activity log · Adex{% endblock %}
 {% block content %}
 {{ super() }}
-<section class="paper directory">
-<form method="get" class="actions filter-grid"><input type="hidden" name="tab" value="activity">
-<label>Search<input name="q" type="search" placeholder="Account, file or detail" value="{{ filters.q }}"></label>
-<label>Event<select name="action"><option value="">All events</option>{% for action in actions %}<option value="{{action}}" {% if action==filters.action %}selected{% endif %}>{{action|replace('_',' ')|capitalize}}</option>{% endfor %}</select></label>
-<label>Outcome<select name="outcome"><option value="">All</option>{% for value in ['success','denied','rejected','failed','legacy'] %}<option value="{{value}}" {% if value==filters.outcome %}selected{% endif %}>{{value|title}}</option>{% endfor %}</select></label>
-<label>From<input type="date" name="start" value="{{filters.start}}"></label>
-<label>Through<input type="date" name="end" value="{{filters.end}}"></label>
-<button>Filter</button><a class="quiet" href="?tab=activity">Clear</a>
-<button name="verify" value="1" class="secondary">Verify log</button><button name="export" value="csv" class="secondary">Export CSV</button></form>
-{% if valid is sameas true %}<p role="status" class="success">All recorded entries passed verification. Legacy records are verified from import onward.</p>{% elif valid is sameas false %}<p role="alert" class="feedback">Verification failed. Export is blocked. Check the activity database and signing key.</p>{% endif %}
-<div class="table-scroll"><table><thead><tr><th>Time · IST</th><th>Account</th><th>Event</th><th>Target</th><th>Outcome</th><th>Details</th></tr></thead><tbody>
-{% for r in entries %}<tr><td>{{stamp(r.created)}}</td><td>{{r.actor}}</td><td>{{r.action|replace('_',' ')|capitalize}}</td>
-<td>{{r.target or '—'}}</td><td><span class="badge {{'published' if r.outcome=='success' else 'failed' if r.outcome!='legacy' else ''}}">{{r.outcome|title}}</span></td>
-<td>{% if r.detail %}<details><summary>Details</summary><div class="detail">{{r.detail}}</div></details>{% else %}—{% endif %}</td></tr>
-{% else %}<tr><td colspan="6">No matching activity.</td></tr>{% endfor %}</tbody></table></div>
-<nav class="actions">{% if page>1 %}<a class="quiet" href="{{url_for('admin',tab='activity',page=page-1,**filters)}}">Newer</a>{% endif %} Page {{page}} {% if more %}<a class="quiet" href="{{url_for('admin',tab='activity',page=page+1,**filters)}}">Older</a>{% endif %}</nav></section>
+<section class="paper directory activity-sheet">
+  <form method="get" class="activity-filters" aria-label="Filter activity">
+    <input type="hidden" name="tab" value="activity">
+    <label>Search<input name="q" type="search" placeholder="Find activity" title="Search by account, file or detail" value="{{ filters.q }}"></label>
+    <label>Event
+      <select name="action">
+        <option value="">All events</option>
+        {% for action in actions %}<option value="{{action}}" {% if action==filters.action %}selected{% endif %}>{{action|replace('_',' ')|capitalize}}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Outcome
+      <select name="outcome">
+        <option value="">All</option>
+        {% for value in ['success','denied','rejected','failed','legacy'] %}<option value="{{value}}" {% if value==filters.outcome %}selected{% endif %}>{{value|title}}</option>{% endfor %}
+      </select>
+    </label>
+    <label>From<input type="date" name="start" value="{{filters.start}}"></label>
+    <label>Through<input type="date" name="end" value="{{filters.end}}"></label>
+    <div class="activity-actions">
+      <button>Filter</button>
+      <a class="quiet" href="?tab=activity">Clear</a>
+      <button name="verify" value="1" class="secondary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2 3 6v6c0 5 5 8 9 10 4-2 9-5 9-10V6Z M8 12l3 3 5-6"/></svg>
+        Verify log
+      </button>
+      <button name="export" value="csv" class="secondary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5"/></svg>
+        Export CSV
+      </button>
+    </div>
+  </form>
+  {% if valid is sameas true %}
+  <p role="status" class="success">All recorded entries passed verification. Legacy records are verified from import onward.</p>
+  {% elif valid is sameas false %}
+  <p role="alert" class="feedback">Verification failed. Export is blocked. Check the activity database and signing key.</p>
+  {% endif %}
+  <div class="table-scroll" role="region" aria-label="Activity records" tabindex="0">
+    <table>
+      <thead><tr><th>Time · IST</th><th>Account</th><th>Event</th><th>Target</th><th>Outcome</th><th>Details</th></tr></thead>
+      <tbody>
+        {% for r in entries %}
+        <tr>
+          <td>{{stamp(r.created)}}</td>
+          <td>{{r.actor}}</td>
+          <td>{{r.action|replace('_',' ')|capitalize}}</td>
+          <td>{{r.target or '—'}}</td>
+          <td><span class="badge {{'published' if r.outcome=='success' else 'failed' if r.outcome!='legacy' else ''}}">{{r.outcome|title}}</span></td>
+          <td>{% if r.detail %}<details><summary aria-haspopup="dialog">Details</summary><div class="detail">{{r.detail}}</div></details>{% else %}—{% endif %}</td>
+        </tr>
+        {% else %}<tr><td colspan="6">No matching activity.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page>1 or more %}
+  <nav class="activity-pages" aria-label="Activity pages">
+    {% if page>1 %}<a class="quiet" href="{{url_for('admin',tab='activity',page=page-1,**filters)}}">← Newer</a>{% endif %}
+    <span>Page {{page}}</span>
+    {% if more %}<a class="quiet" href="{{url_for('admin',tab='activity',page=page+1,**filters)}}">Older →</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+<dialog id="eventDetails" aria-labelledby="eventTitle">
+  <div class="review-head"><h2 id="eventTitle"></h2><form method="dialog"><button class="secondary">Close</button></form></div>
+  <p></p>
+  <div class="detail"></div>
+</dialog>
 {% endblock %}

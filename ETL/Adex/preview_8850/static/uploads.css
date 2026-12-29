@@ -1,6 +1,6 @@
 @font-face{font-family:Manrope;src:url(manrope-latin.woff2) format("woff2");font-weight:200 800;font-display:swap}
 .admin-workspace{background:linear-gradient(150deg,var(--page-glow),transparent 52%),var(--surface);color:var(--ink);min-height:100vh;font:14px/1.5 Manrope,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
-.admin-workspace :is(.paper,.card,dialog){background:#fff;box-shadow:0 4px 14px #0b2e600a}
+.admin-workspace :is(.paper,dialog){background:#fff;box-shadow:0 4px 14px #0b2e600a}
 .review-head,.upload-bottom,.file-line,.dataset dl,.review-metrics{display:flex;align-items:center;gap:12px}
 .dataset a span{font-size:17px}
 .review-head,.upload-bottom{justify-content:space-between}
@@ -9,7 +9,7 @@
 .local-tag,.badge{display:inline-flex;gap:7px;align-items:center;border-radius:99px;padding:5px 11px;background:#eaf0f5;color:#39536a}
 .local-tag:before,.badge:before{content:"";background:currentColor;width:6px;height:6px;border-radius:50%}
 .upload-layout{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px}
-.paper,.dataset,.admin-workspace .card,.admin-workspace dialog{border-radius:18px;border:1px solid var(--line);min-width:0;padding:clamp(16px,2vw,26px)}
+.paper,.dataset,.admin-workspace dialog{border-radius:18px;border:1px solid var(--line);min-width:0;padding:clamp(16px,2vw,26px)}
 .upload-panel>p{margin:4px 0 17px}
 .drop,#checking,.empty{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;text-align:center}
 .drop{position:relative;cursor:pointer;border:1.5px dashed var(--control);border-radius:13px;background:var(--surface);min-height:166px;padding:17px;transition:background .15s}
@@ -43,9 +43,7 @@
 .empty svg{width:35px;color:var(--icon-ink);margin-bottom:6px}
 .history-scroll{overflow:auto;max-height:420px}
 .history table{font-size:13px;white-space:nowrap}
-.history :is(td,th){padding:13px 18px}
 .history th{background:var(--surface);color:var(--muted);font-size:12px}
-.history :is(td,th):nth-child(n+4):nth-child(-n+6){text-align:right;font-weight:750}
 .history tr:last-child td{border-bottom:0}
 .file-line{white-space:normal;font-weight:750;color:var(--ink);text-align:left}
 .history .file-line{min-width:190px;max-width:340px}
@@ -60,6 +58,24 @@
 .review-metrics{flex-wrap:wrap;gap:18px;justify-content:space-between;background:var(--surface);padding:15px;border-radius:12px}
 .review-metrics dt{font-size:12px;color:var(--muted)}
 .review-metrics dd{color:var(--accent);font-size:18px}
+.review-metrics.smart-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.smart-grid dd{font-variant-numeric:tabular-nums}
+.upload-panel .review-head>span{background:var(--tint);color:var(--accent-dark);border-radius:20px;padding:4px 10px;font-weight:750}
+.smart-grid>div:nth-child(3) dd{color:#975000}
+.smart-impact,.smart-replace{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:14px;margin:12px 0;overflow-wrap:anywhere}
+.smart-impact{background:linear-gradient(110deg,var(--tint),var(--surface));font-size:14px}
+.smart-impact h3{margin:0 0 6px;color:var(--accent-dark);font-size:16px}
+.smart-impact p,.smart-replace p{margin:6px 0}
+.smart-impact>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;padding:4px 0}
+.smart-impact small,.smart-checks{color:var(--muted);font-size:13px}
+.smart-impact small,.smart-download{display:block;margin:8px 0}
+.smart-replace label{display:block;margin:12px 0}
+.smart-replace input[type=checkbox]{width:16px;height:16px;vertical-align:middle}
+.upload-preview .table-scroll{overflow:auto;max-height:230px}
+.upload-preview table{width:100%;font-size:13px;text-align:right}
+.upload-preview :is(th,td){white-space:nowrap;padding:6px}
+.upload-preview :is(th,td):first-child{text-align:left}
+@media(max-width:620px){.review-metrics.smart-grid{grid-template-columns:1fr 1fr}.upload-bottom button{width:100%}}
 .admin-workspace dialog{width:min(420px,94vw);color:var(--ink)}
 .admin-workspace dialog::backdrop{background:#0b2e6080}
 .admin-workspace dialog .actions{justify-content:flex-end}
@@ -67,7 +83,5 @@
 .spinner{border:4px solid var(--line);border-top-color:var(--accent);border-radius:50%;width:35px;height:35px;animation:turn .85s linear infinite;margin-bottom:12px}
 @keyframes turn{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spinner{animation:none}}
-.admin-workspace .grid{grid-template-columns:1fr}
-.admin-workspace .card input:not([type=checkbox]){min-height:42px}
 @media(max-width:1100px){.upload-layout{grid-template-columns:1fr}.dataset h2{margin:0}.dataset p{margin-top:12px}}
-@media(max-width:760px){.upload-bottom{flex-wrap:wrap}.admin-workspace .grid,.admin-workspace .viewer-manager .stack{display:block}.viewer-manager :is(.section-picker,label){margin-block:10px}.history .review-head{padding:15px}.history .review-head>span{font-size:11px}}
+@media(max-width:760px){.upload-bottom{flex-wrap:wrap}.history .review-head{padding:15px}.history .review-head>span{font-size:11px}}

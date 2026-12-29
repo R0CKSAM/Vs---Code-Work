@@ -45,6 +45,7 @@ def resolve(keys):
 
 
 def viewer_sections(row):
-    if row["role"] == "admin" or row["sections"] is None:
+    # Older admin profiles stored an empty string for unrestricted access.
+    if row["sections"] is None or (row["role"] == "admin" and row["sections"] == ""):
         return ALL_SECTIONS
     return resolve(row["sections"].split())

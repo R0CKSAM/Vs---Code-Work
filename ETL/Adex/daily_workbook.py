@@ -98,7 +98,10 @@ def validate(path: Path, target: Path, progress):
     # Never write intermediates beside a shared source file.
     with TemporaryDirectory(dir=target.parent, prefix="adex-validation-") as folder:
         staged = Path(folder) / "rows.csv"
-        expected = read_daily(path, staged, progress)
+        # An early validation error can leave a streaming worksheet iterator
+        # alive in the traceback. Close the underlying Windows handle here.
+        with path.open("rb") as stream:
+            expected = read_daily(stream, staged, progress)
         progress(expected[0])
         with duckdb.connect(config={"threads": 2, "memory_limit": "1GB"}) as db:
             conflicts = enrich_snapshot(db, staged, target, daily=True)

@@ -6,22 +6,34 @@
   <details class="account-menu" id="accountMenu">
     <summary aria-label="Account menu" title="Account menu">{{ g.user.username[0] | upper }}</summary>
     <div class="account-panel">
-      <div class="account-details"><strong>{{ g.user.username }}</strong><span>{{ 'Owner' if g.owner else 'Uploader' if g.uploader else 'Administrator' if g.user.role == 'admin' else 'Viewer' }}</span></div>
+      <div class="account-details"><strong>{{ g.user.username }}</strong><span>{{ 'Owner' if g.owner else 'Super Admin' if g.user.role == 'admin' else 'Viewer' }}</span></div>
       {% if config.get('WORKBOOK_ADMIN') %}
       <fieldset class="theme-picker" id="themePicker" hidden>
         <legend>Dashboard theme</legend>
-        <label><input type="radio" name="workspace-theme" value="cyan">Cyan</label>
-        <label><input type="radio" name="workspace-theme" value="blue">Blue</label>
-        <div class="theme-custom">
-          <label><input type="radio" name="workspace-theme" value="custom">Custom</label>
-          <input type="color" id="themeColor" value="#7745cc" aria-label="Choose a custom color" title="Choose a custom color">
-          <input type="text" id="themeHex" aria-label="Custom hex color" title="Enter a hex color, e.g. #7745CC" spellcheck="false" autocomplete="off" maxlength="7" pattern="#?[0-9a-fA-F]{6}">
+        <div class="theme-presets">
+          {% for name, accent in [('Blue','orange'), ('Cyan','orange'), ('Purple','mint')] %}
+          <label title="{{ name }} and {{ accent }}">
+            <input type="radio" name="workspace-theme" value="{{ name|lower }}" aria-label="{{ name }} and {{ accent }}">
+            <span aria-hidden="true"></span>{{ name }}
+          </label>
+          {% endfor %}
         </div>
+        <button type="button" class="theme-random">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-3m4-6c2-2 3-3 5-3h2m-3-3 3 3-3 3"/></svg>
+          Randomise
+        </button>
+        {% for name in ['Primary','Secondary'] %}
+        <div class="theme-color">
+          <label for="theme{{name}}">{{name}}</label>
+          <input id="theme{{name}}" type="color" title="Choose {{name|lower}} colour">
+          <input type="text" aria-label="{{name}} hex colour" title="Enter a hex colour, e.g. #7745CC" spellcheck="false" autocomplete="off" maxlength="7" pattern="#?[0-9a-fA-F]{6}">
+        </div>
+        {% endfor %}
       </fieldset>
       {% endif %}
       <nav aria-label="Account navigation">
-        {% if not g.uploader and not (g.profile and g.profile.must_change) %}<a href="{{ url_for('overview') }}" {% if request.endpoint == 'overview' %}aria-current="page"{% endif %}>{{ 'Overview' if 'overview' in g.sections else 'Dashboard' }}</a>{% endif %}
-        {% if config.get('WORKBOOK_ADMIN') %}<a href="{{ url_for('account') }}">My account</a>{% if g.uploader and not g.profile.must_change %}<a href="{{ url_for('admin') }}">Excel uploads</a>{% endif %}{% endif %}
+        {% if not (g.profile and g.profile.must_change) %}<a href="{{ url_for('overview') }}" {% if request.endpoint == 'overview' %}aria-current="page"{% endif %}>Dashboard</a>{% endif %}
+        {% if config.get('WORKBOOK_ADMIN') %}<a href="{{ url_for('account') }}">My account</a>{% endif %}
         {% if g.user.role == 'admin' and not (g.profile and g.profile.must_change) %}<a href="{{ url_for('admin') }}" {% if request.endpoint == 'admin' %}aria-current="page"{% endif %}>Admin</a>{% endif %}
         <form method="post" action="{{ url_for('logout') }}">
           <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -40,22 +52,23 @@
   <title>{% block title %}Adex Dashboard{% endblock %}</title>
   <link rel="icon" href="{{ url_for('india_tv_logo') }}" type="image/png">
   {% if g.user and config.get('WORKBOOK_ADMIN') %}
-  <script src="{{ url_for('static',filename='theme.js',v='custom-1') }}" data-user="{{ g.user.username }}"></script>
+  <script src="{{ url_for('static',filename='theme.js',v='palette-3') }}" data-user="{{ g.user.username }}"></script>
   {% endif %}
-  <link rel="stylesheet" href="{{ url_for('static',filename='style.css',v='palette-1') }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='style.css',v='palette-2') }}">
   {% if allowed_sections %}
-  <link rel="stylesheet" href="{{ url_for('static',filename='editions.css',v='insight-color-1') }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='editions.css',v='heat-2') }}">
   <link rel="stylesheet" href="{{ url_for('static',filename='v4.css',v='four-7') }}">
   {% if config.get('WORKBOOK_ADMIN') %}
-  <link rel="stylesheet" href="{{ url_for('static',filename='report-dates.css',v='palette-1') }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='report-dates.css',v='palette-2') }}">
   {% endif %}
   {% endif %}
   {% block page_styles %}{% endblock %}
   {% if config.get('WORKBOOK_ADMIN') %}
   <link rel="stylesheet" href="{{ url_for('static', filename='adex-brand.css', v='india-pair-2') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='workspace.css', v='custom-1') }}">
-  <script defer src="{{ url_for('static', filename='workspace.js', v='rail-5') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='workspace.css', v='hover-2') }}">
+  <script defer src="{{ url_for('static', filename='workspace.js', v='rail-6') }}"></script>
   {% endif %}
+{% if g.user %}<script src="{{ url_for('static',filename='account.js',v='access-1') }}" data-view-id="{{ g.view_id }}" defer></script>{% endif %}
 </head>
 <body data-app-root="{{ request.script_root }}"{% block body_attributes %}{% endblock %}>
 <header class="site-header">
@@ -76,6 +89,5 @@
 {% block side_navigation %}{% endblock %}
 <main>{% block content %}{% endblock %}</main>
 {% block report_overlay %}{% endblock %}
-{% if g.user %}<script src="{{ url_for('static',filename='account.js') }}" defer></script>{% endif %}
 </body>
 </html>

@@ -40,7 +40,7 @@
 {% set dates=tab=='dates' %}
 {% if dates and g.owner %}<section class="paper directory">
 <form method="post" class="review-head">{{fields('')}}
-<div><h2>Viewer cutoff</h2><p>{{'Through yesterday (IST)' if delay else 'Through the latest published date'}} · Admins can see all published dates except hidden ones.</p></div>
+<div><h2>Viewer cutoff</h2><p>{{'Through yesterday (IST)' if delay else 'Through the latest published date'}} · The Owner and Super Admins can see all published dates except hidden ones.</p></div>
 <button name="operation" value="{{'immediate' if delay else 'delay'}}" data-confirm="Change the reporting cutoff for all viewers?">{{'Include today' if delay else 'Limit to yesterday'}}</button>
 </form></section>{% endif %}
 <section class="paper directory">
@@ -52,7 +52,10 @@
 <details><summary>+ Add channel</summary><form method="post" class="actions">{{fields('')}}<input name="source" required maxlength="120" placeholder="Exact workbook name" aria-label="New channel"><button name="operation" value="add">Add channel</button></form></details>
 {% endif %}
 <p>Storage totals include archived uploads, archived channels and hidden dates. Reports exclude them.</p>
-<div class="table-scroll"><table><thead><tr><th>{{'Date' if dates else 'Channel'}}</th><th>{{'Channels' if dates else 'Days'}}</th><th>Rows</th><th>FCT seconds</th><th>Reporting</th><th>Manage</th></tr></thead>
+{% for action in (['hide','show'] if dates else ['archive','restore']) %}
+<form id="catalog-{{action}}" method="post" hidden>{{fields('')}}<input type="hidden" name="operation" value="{{action}}"></form>
+{% endfor %}
+<div class="table-scroll"><table class="catalog-list"><thead><tr><th>{{'Date' if dates else 'Channel'}}</th><th>{{'Channels' if dates else 'Days'}}</th><th>Rows</th><th>FCT seconds</th><th>Reporting</th><th>Manage</th></tr></thead>
 <tbody>{% for name in names %}
 {% set item=entries.get(name) %}{% set off=name in hidden if dates else item.archived %}
 {% set stats=data.get(name,(0,0,0)) %}
@@ -61,10 +64,10 @@
 {% if item and item.label!=name %}<small>{{name}}</small>{% endif %}</td>
 <td>{{stats[2]|indian}}</td><td>{{stats[0]|indian}}</td><td>{{stats[1]|indian}}</td>
 <td><span class="badge {{'review' if off else 'published'}}">{{('Hidden' if dates else 'Archived') if off else ('Grouped with '+entries[item.target].label if item and item.target else 'Visible')}}</span></td>
-<td><form method="post" class="row-actions">{{fields(name)}}
+<td><div class="row-actions">
 {% if item %}<a class="quiet" href="{{url_for('admin',tab=tab,edit=name)}}">Manage</a>{% endif %}
 {% set action=('show' if off else 'hide') if dates else ('restore' if off else 'archive') %}
-<button name="operation" value="{{action}}" data-confirm="{{action|title}} {{name}} in reports?">{{action|title}}</button></form></td></tr>
+<button type="submit" form="catalog-{{action}}" name="source" value="{{name}}" data-confirm="{{action|title}} {{name}} in reports?">{{action|title}}</button></div></td></tr>
 {% else %}<tr><td colspan="6">No matching records.</td></tr>{% endfor %}
 </tbody></table></div></section>
 {% endif %}

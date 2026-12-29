@@ -15,7 +15,7 @@
       account.querySelector("summary").focus({ preventScroll: true });
     }
   }, true);
-  const compact = matchMedia(admin ? "(max-width: 800px)" : "(max-width: 850px)");
+  const compact = matchMedia(admin ? "(max-width: 960px)" : "(max-width: 850px)");
   const motion = matchMedia("(prefers-reduced-motion: no-preference)");
   const key = "adex.sidebar.collapsed";
   let collapsed = false;

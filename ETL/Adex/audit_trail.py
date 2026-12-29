@@ -4,10 +4,8 @@ import hashlib
 import hmac
 import io
 import json
-import logging
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
-from logging.handlers import RotatingFileHandler
 from time import time
 
 from flask import Response, abort, render_template, request, session, stream_with_context
@@ -24,26 +22,10 @@ def csv_cell(value):
     return "'" + text if text.lstrip().startswith(("=", "+", "-", "@")) or text.startswith(("\r", "\n", "\t")) else text
 
 
-class RequestLog(RotatingFileHandler):
-    """Release the Windows file lock between requests, including test app disposal."""
-    def emit(self, record):
-        try:
-            super().emit(record)
-        finally:
-            if self.stream:
-                self.stream.close()
-                self.stream = None
-
-
 class Journal:
-    def __init__(self, folder, connect, secret):
+    def __init__(self, connect, secret):
         self.connect = connect
         self.key = hmac.digest(secret.encode(), b"adex/activity/v1", "sha256")
-        self.log = logging.Logger("adex.admin")
-        handler = RequestLog(folder / "admin.log", maxBytes=5*1024**2, backupCount=5,
-                                      encoding="utf-8", delay=True)
-        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
-        self.log.addHandler(handler)
         with closing(connect()) as db, db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS activity(

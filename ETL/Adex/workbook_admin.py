@@ -1,4 +1,4 @@
-"""Single-process, append-only Excel review queue for the local Adex preview."""
+"""Single-process Excel review queue for the local Adex preview."""
 import hashlib
 import json
 import logging
@@ -14,6 +14,7 @@ import duckdb
 from flask import abort, g, jsonify, redirect, render_template, request, send_file, session, url_for
 
 from daily_workbook import validate
+from smart_upload import plan, fingerprint, change_book
 from report_dates import build_calendar
 
 LIMIT = 100 * 1024 * 1024
@@ -31,80 +32,27 @@ def totals(db, path, *, exclude=()):
     return dict(zip(("rows", "seconds", "channels", "start", "end"), row))
 
 
-def skip_inhouse_retags(db):
-    """Pair unmatched copies once, only when the mapped fields differ solely by Inhouse."""
-    # An old copy also present in the upload cannot cancel another legitimate spot.
-    db.execute("""
-        CREATE TEMP TABLE unmatched AS
-        WITH copies AS (SELECT source_key, count(*) AS n FROM incoming GROUP BY 1)
-        SELECT e.* FROM existing e
-        SEMI JOIN additions USING (channel, air_date, airtime)
-        LEFT JOIN copies c USING (source_key)
-        QUALIFY row_number() OVER (PARTITION BY e.source_key) > coalesce(c.n, 0)
-    """)
-    # Compare complete row values, including nullable dimensions. Only the import
-    # identifiers and the tag itself are outside the comparison.
-    fields = ", ".join('"' + name.replace('"', '""') + '"' for name in db.table("additions").columns
-                       if name not in {"source_key", "adex_batch", "inhouse"})
-    db.execute(f"""
-        CREATE TEMP TABLE retags AS
-        WITH fresh AS (
-            SELECT rowid AS id, airtime, inhouse, row({fields}) AS spot,
-                   row_number() OVER (PARTITION BY {fields} ORDER BY source_key) AS seq
-            FROM additions SEMI JOIN unmatched USING (channel, air_date, airtime)
-        ), previous AS (
-            SELECT inhouse, row({fields}) AS spot,
-                   row_number() OVER (PARTITION BY {fields} ORDER BY source_key) AS seq
-            FROM unmatched
-        )
-        SELECT f.id, f.airtime FROM fresh f JOIN previous p USING (spot, seq)
-        WHERE f.inhouse IS DISTINCT FROM p.inhouse
-    """)
-    db.execute("DELETE FROM additions WHERE rowid IN (SELECT id FROM retags)")
-    return db.execute("SELECT count(*), coalesce(sum(airtime),0)::BIGINT FROM retags").fetchone()
-
-
-def prepare(source, snapshot, candidate, batch_id):
-    """Keep the excess copies of each source row above the published multiplicity."""
+def prepare(source, snapshot, candidate, batch_id, *, legacy=None, hidden=(), changes=None):
+    changes = changes or candidate.with_name("changes.parquet")
     with duckdb.connect(config=DB_CONFIG) as db:
-        db.execute("SET VARIABLE batch = ?",[batch_id])
-        db.read_parquet(str(source)).project("*,getvariable('batch') AS adex_batch").create_view("incoming")
-        if not snapshot.is_file():
-            source_data = totals(db, source)
-            verify_weeks(db, source)
-            db.sql("SELECT * FROM incoming").write_parquet(str(candidate),compression="zstd")
-            return dict(added=source_data["rows"], added_seconds=source_data["seconds"], overlap=0)
         before = totals(db, snapshot)
-        db.read_parquet(str(snapshot)).create_view("existing")
-        db.execute("""
-            CREATE TEMP TABLE additions AS
-            WITH counted AS (
-                SELECT source_key, count(*) AS copies FROM existing GROUP BY 1
-            )
-            SELECT i.* FROM incoming i LEFT JOIN counted c USING (source_key)
-            QUALIFY row_number() OVER (PARTITION BY i.source_key) > coalesce(c.copies, 0)
-        """)
-        added, seconds, overlap = db.execute("""
-            SELECT count(*), coalesce(sum(airtime),0)::BIGINT, count(*) FILTER (WHERE seen IS NOT NULL)
-            FROM additions LEFT JOIN (
-                SELECT DISTINCT channel, air_date, true AS seen FROM existing
-            ) USING (channel, air_date)
-        """).fetchone()
-        retagged = retagged_seconds = 0
-        if overlap:
-            retagged, retagged_seconds = skip_inhouse_retags(db)
-            added -= retagged
-            seconds -= retagged_seconds
-            overlap -= retagged
-        if added:
-            db.sql("SELECT * FROM existing UNION ALL BY NAME SELECT * FROM additions").write_parquet(
-                str(candidate), compression="zstd")
-            after = totals(db, candidate)
-            verify_weeks(db, candidate)
-            if (after["rows"], after["seconds"]) != (before["rows"]+added, before["seconds"]+seconds):
+        signature = fingerprint(snapshot)
+        stats = plan(db, source, snapshot, candidate, batch_id, legacy, hidden, changes)
+        stats["baseline"] = signature
+        for replace in (False, True):
+            if not (stats["missing"] if replace else stats["added"] or stats["updated"]):
+                continue
+            path = candidate.with_name("replacement.parquet") if replace else candidate
+            count = before["rows"] + stats["added"]
+            if replace:
+                count += stats["ambiguous"] - stats["missing"]
+            seconds = before["seconds"] + stats["replace_seconds" if replace else "net_seconds"]
+            verify_weeks(db, path)
+            after = totals(db, path)
+            if (after["rows"], after["seconds"]) != (count, seconds):
                 raise ValueError("Totals did not reconcile. The published dataset is unchanged.")
-        return dict(added=added, added_seconds=seconds, overlap=overlap,
-                    retagged=retagged, retagged_seconds=retagged_seconds)
+            stats["replace_hash" if replace else "review_hash"] = fingerprint(path)
+        return stats
 
 
 def verify_weeks(db, path):
@@ -124,6 +72,7 @@ class Uploads:
         self.snapshot = self.root / "adex.parquet"
         self.history = self.root / "history.json"
         self.candidate = self.root / "review.parquet"
+        self.replacement = self.root / "replacement.parquet"
         self.versions = self.root / "versions"
         self.versions.mkdir(exist_ok=True)
         self.sources = self.root / "sources"
@@ -136,7 +85,8 @@ class Uploads:
         with duckdb.connect(config=DB_CONFIG) as db:
             self.published = totals(db, self.snapshot)
         if self.current and self.current["state"] in {"checking", "publishing"}:
-            published = self.current["state"] == "publishing" and not self.candidate.exists()
+            pending = self.replacement if self.current.get("removed") else self.candidate
+            published = self.current["state"] == "publishing" and not pending.exists()
             if published:
                 self.update(state="published")
             else:
@@ -148,7 +98,7 @@ class Uploads:
         return self.jobs[0] if self.jobs else None
 
     def clean(self):
-        for name in ("upload.xlsx", "upload.csv", "incoming.parquet", "review.parquet"):
+        for name in ("upload.xlsx", "upload.csv", "incoming.parquet", "review.parquet", "replacement.parquet"):
             (self.root / name).unlink(missing_ok=True)
 
     def persist(self):
@@ -164,7 +114,7 @@ class Uploads:
             state = fields["state"]
             self.on_event(job.get("decided_by",job["actor"]), "workbook_"+state, job["name"],
                           "failed" if state=="failed" else "success",
-                          json.dumps({k:job[k] for k in ("id","digest","rows","added","skipped","error","source_version") if k in job}))
+                          json.dumps({k:job[k] for k in ("id","digest","rows","added","skipped","updated","removed","ambiguous","net_seconds","error","source_version") if k in job}))
 
     def backup(self):
         if not self.snapshot.exists():
@@ -225,7 +175,7 @@ class Uploads:
                 digest = hashlib.file_digest(stream, "sha256").hexdigest()
             previous = None
             for j in self.jobs:
-                if j["state"]=="published" and ("source_version" in j or "removed_batch" in j):
+                if j["state"]=="published" and ("source_version" in j or "removed_batch" in j or j.get("updated") or j.get("missing") or j.get("removed")):
                     break
                 if j.get("digest")==digest and j["state"]=="published":
                     previous = j
@@ -245,17 +195,23 @@ class Uploads:
             with self.lock:
                 self.current["processed"] = count
         incoming = self.root / "incoming.parquet"
+        job_id = self.current["id"]
+        changes = self.sources / (job_id + ".parquet")
         try:
             stats = validate(source, incoming, progress)
-            stats.update(prepare(incoming, self.snapshot, self.candidate,self.current["id"]))
-            source.replace(self.sources / (self.current["id"]+".xlsx"))
-            stats["retained_file"] = True
-            stats["tracked"] = True
-            stats["skipped"] = stats["rows"] - stats["added"]
-            if not stats["added"]:
-                stats["error"] = ("No new rows. Published Inhouse tags were kept." if stats.get("retagged")
-                                  else "Every row already exists. Nothing was appended.")
-            state = "review" if stats["added"] else "duplicate"
+            legacy = next((k for k,v in self.batch_map().items() if v == ""), None)
+            hidden = tuple(legacy if v == "" and legacy else v for v in self.hidden_batches())
+            stats.update(prepare(incoming, self.snapshot, self.candidate, job_id,
+                                 legacy=legacy, hidden=hidden, changes=changes))
+            stats["skipped"] = stats["rows"] - stats["added"] - stats["updated"] - stats["ambiguous"]
+            if stats["added"] or stats["updated"] or stats["missing"]:
+                source.replace(self.sources / (job_id+".xlsx"))
+                stats.update(retained_file=True, tracked=True, has_changes=True)
+                state = "review"
+            else:
+                changes.unlink(missing_ok=True)
+                stats["error"] = "All rows match after dashboard mapping. Nothing changed."
+                state = "duplicate"
         except Exception as exc:
             if not isinstance(exc, ValueError):
                 logging.exception("Workbook validation failed")
@@ -263,37 +219,62 @@ class Uploads:
                          else "Cannot read this workbook. Check the Excel format and lookup files.")
             state = "failed"
         finally:
-            source.unlink(missing_ok=True)
-            incoming.unlink(missing_ok=True)
+            try:
+                if state == "failed":
+                    changes.unlink(missing_ok=True)
+                    self.clean()
+                else:
+                    source.unlink(missing_ok=True)
+                    incoming.unlink(missing_ok=True)
+            except OSError:
+                logging.exception("Cannot clean workbook scratch files for %s", job_id)
         with self.lock:
             self.update(state=state, **stats)
 
-    def finish(self, job_id, action, actor, *, own_only=False):
+    def finish(self, job_id, action, actor, *, confirmed=False):
         with self.lock:
             job = self.current
-            if own_only and (not job or job["actor"] != actor):
-                abort(403)
             if not job or job["id"] != job_id or job["state"] != "review":
                 raise ValueError("This review has expired. Check the latest upload.")
             if action == "discard":
                 self.update(state="discarded", decided_by=actor, decided_at=local_time())
                 self.clean()
                 return
-            if action != "publish":
+            if action not in {"publish","replace"}:
                 abort(400)
+            replace = action == "replace"
+            if not job.get("smart"):
+                raise ValueError("This review predates Smart Upload. Discard it and check the file again.")
+            if replace and (not confirmed or not job["missing"]):
+                raise ValueError("Confirm the file is complete for every listed channel and date.")
+            path = self.replacement if replace else self.candidate
+            expected = job.get("replace_hash" if replace else "review_hash")
+            if not expected or fingerprint(path) != expected or fingerprint(self.snapshot) != job["baseline"]:
+                raise ValueError("The publication or review changed. Discard this review and upload again.")
             with duckdb.connect(config=DB_CONFIG) as db:
-                new_totals = totals(db, self.candidate)
-            if (new_totals["rows"] != self.published["rows"] + job["added"] or
-                    new_totals["seconds"] != self.published["seconds"] + job["added_seconds"]):
-                raise ValueError("The preview changed. Discard it and upload the file again.")
+                new_totals = totals(db, path)
             self.backup()
-            self.publish(actor,new_totals)
+            original = dict(job)
+            if replace:
+                # Keep both reviewed options until the atomic file swap succeeds.
+                job.update(removed=job["missing"], added=job["added"]+job["ambiguous"],
+                           added_seconds=job["added_seconds"]+job["ambiguous_seconds"],
+                           net_seconds=job["replace_seconds"], selected_delta=job["replace_selected_delta"])
+            try:
+                self.publish(actor, new_totals, path)
+            except ValueError:
+                # A busy file must never apply the replacement counters twice on retry.
+                self.jobs[0] = original
+                self.persist()
+                raise
+            self.clean()
 
-    def publish(self, actor, new_totals):
+    def publish(self, actor, new_totals, path=None):
+        path = path or self.candidate
         self.update(state="publishing", decided_by=actor, published_at=local_time())
         try:
-            os.utime(self.candidate)
-            self.candidate.replace(self.snapshot)
+            os.utime(path)
+            path.replace(self.snapshot)
         except OSError:
             if "source_version" in self.current or "removed_batch" in self.current:
                 self.update(state="failed", error="The dataset was busy. Retry the operation.")
@@ -372,9 +353,24 @@ class Uploads:
         if not current or current["state"]!="review" or not current.get("tracked"):
             return []
         with duckdb.connect(config=DB_CONFIG) as db:
-            return db.execute("""SELECT trim(channel),count(distinct air_date),count(*),
-                      sum(airtime)::BIGINT FROM read_parquet(?) WHERE adex_batch=?
-                      GROUP BY 1 ORDER BY 4 DESC,1""",[str(self.candidate),current["id"]]).fetchall()
+            if not current.get("has_changes"):
+                return []
+            return db.execute("""SELECT channel, count(DISTINCT air_date),
+                        count(*) FILTER (WHERE action='Add'), count(*) FILTER (WHERE action='Update'),
+                        count(*) FILTER (WHERE action='Missing'),count(*) FILTER (WHERE action='Unmatched incoming'),
+                        sum(coalesce(new_sec,0)-coalesce(old_sec,0)) FILTER (WHERE action IN ('Add','Update'))
+                    FROM read_parquet(?) GROUP BY 1 ORDER BY 1""",
+                    [str(self.sources / (current["id"]+".parquet"))]).fetchall()
+
+    def tag_changes(self, job):
+        if not job or job.get("state") != "review" or not job.get("retagged"):
+            return []
+        with duckdb.connect(config=DB_CONFIG) as db:
+            return db.execute("""SELECT channel, before_inhouse, after_inhouse, count(*),
+                                    sum(new_sec)::BIGINT, min(air_date), max(air_date)
+                FROM read_parquet(?) WHERE action='Update' AND before_inhouse IS DISTINCT FROM after_inhouse
+                GROUP BY 1,2,3 ORDER BY 4 DESC,1 LIMIT 5""",
+                [str(self.sources / (job["id"]+".parquet"))]).fetchall()
 
     def source_file(self, job):
         path = self.sources / (job["id"]+".xlsx")
@@ -391,6 +387,8 @@ class Uploads:
             if self.current["id"]!=expected or self.current["state"] in {"checking","review","publishing"}:
                 raise ValueError("Finish the active review or refresh this page first.")
             if action=="unpublish":
+                if job.get("updated") or job.get("removed"):
+                    raise ValueError("Use Restore history to reverse a correction.")
                 if not job.get("tracked") or job["state"]!="published" or job_id not in self.live_batches():
                     raise ValueError("Only tracked publications can be withdrawn individually.")
                 with duckdb.connect(config=DB_CONFIG) as db:
@@ -424,6 +422,8 @@ class Uploads:
                 if not job.get("archived") or job_id in self.live_batches():
                     raise ValueError("Withdraw and archive the upload before deleting its source file.")
                 self.source_file(job).unlink()
+                (self.sources / (job_id+".parquet")).unlink(missing_ok=True)
+                job["has_changes"] = False
                 job["retained_file"] = False
                 self.persist()
             else:
@@ -434,19 +434,17 @@ class Uploads:
     def page(self):
         with self.lock:
             archived = request.args.get("archive")=="1"
-            actor = g.user["username"]
-            own = bool(g.get("uploader"))
-            history = [job for job in self.jobs if bool(job.get("archived"))==archived and
-                       (not own or job["actor"]==actor)]
-            busy = self.current and self.current["state"] in {"review","checking","publishing"}
-            current = self.current if not own or (self.current and self.current["actor"]==actor) else None
+            history = [job for job in self.jobs if bool(job.get("archived")) == archived]
+            current = self.current
+            busy = current and current["state"] in {"review","checking","publishing"}
             page = max(1,min(request.args.get("page",1,type=int),max(1,(len(history)+29)//30)))
             visible = self.visible_totals()
             return render_template("uploads.html", csrf=session["csrf"], current=current,
                                    jobs=history[(page-1)*30:page*30],page=page,total=len(history),
                                    busy=busy,archived=archived,latest=self.current["id"] if self.current else "",
                                    live=self.live_batches(),summary=self.review_rows(current),
-                                   backups=self.backups() if g.get("owner") else (),
+                                   tags=self.tag_changes(current),
+                                   backups=self.backups(),
                                    published=visible, excluded_rows=self.published["rows"]-visible["rows"], tab="uploads",
                                    message=session.pop("admin_feedback", ""))
 
@@ -454,42 +452,59 @@ class Uploads:
 def register(app, uploads, auth):
     app.config["WORKBOOK_ADMIN"] = uploads
 
+    def require_workbook_access():
+        if g.user["role"] != "admin":
+            abort(403)
+
     @app.get("/admin/workbooks/<job_id>/file")
     @auth.require_login
     def workbook_file(job_id):
+        require_workbook_access()
         with uploads.lock:
             try:
                 job = uploads.find_job(job_id)
-                if g.user["role"]!="admin" and not (g.get("uploader") and job["actor"]==g.user["username"]):
-                    abort(403)
                 path = uploads.source_file(job)
             except ValueError:
                 abort(404)
             uploads.on_event(g.user["username"],"workbook_download",job["name"],detail=job_id)
             return send_file(path,as_attachment=True,download_name=job["name"])
 
+    @app.get("/admin/workbooks/<job_id>/changes")
+    @auth.require_login
+    def workbook_changes(job_id):
+        require_workbook_access()
+        with uploads.lock:
+            try:
+                job = uploads.find_job(job_id)
+            except ValueError:
+                abort(404)
+            path = uploads.sources / (job_id+".parquet")
+            if not job.get("has_changes") or not path.exists():
+                abort(404)
+        with duckdb.connect(config=DB_CONFIG) as db:
+            stream = change_book(db, path)
+        uploads.on_event(g.user["username"], "workbook_changes", job["name"], detail=job_id)
+        return send_file(stream, as_attachment=True, download_name="Adex-changes-"+job_id[:8]+".xlsx",
+                         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
     @app.post("/admin/workbooks")
     @auth.require_login
     def workbook_action():
-        if g.user["role"]!="admin" and not g.get("uploader"):
-            abort(403)
+        require_workbook_access()
         try:
             op = request.form.get("operation")
             if op == "restore":
-                if not g.get("owner"):
-                    abort(403)
                 uploads.restore(request.form.get("version",""),g.user["username"],request.form.get("id"))
             elif op == "upload":
                 uploads.start(request.files.get("workbook"), g.user["username"])
             elif op in {"archive","unarchive","unpublish","delete_file"}:
-                if g.get("uploader") or (op in {"unpublish","delete_file"} and not g.get("owner")):
-                    abort(403)
                 uploads.manage_file(request.form.get("id"),op,g.user["username"],request.form.get("latest"))
                 session["admin_feedback"] = {"archive":"Moved to archive.","unarchive":"Returned to upload history.",
                     "unpublish":"Publication withdrawn. Other uploads are unchanged.",
                     "delete_file":"Original workbook deleted. Published data is unchanged."}[op]
             else:
-                uploads.finish(request.form.get("id"), op, g.user["username"], own_only=g.get("uploader"))
+                uploads.finish(request.form.get("id"), op, g.user["username"],
+                               confirmed=request.form.get("complete")=="yes")
         except (ValueError,OSError) as exc:
             message = str(exc) if isinstance(exc,ValueError) else "Storage unavailable. Check disk space and retry."
             uploads.on_event(g.user["username"],"workbook_action",op or "unknown","rejected",message)
@@ -499,10 +514,7 @@ def register(app, uploads, auth):
     @app.get("/admin/workbooks/status")
     @auth.require_login
     def workbook_status():
-        if g.user["role"]!="admin" and not g.get("uploader"):
-            abort(403)
+        require_workbook_access()
         with uploads.lock:
             job = uploads.current or {}
-            if g.get("uploader") and job and job["actor"]!=g.user["username"]:
-                abort(403)
             return jsonify(state=job.get("state"), processed=job.get("processed", 0))

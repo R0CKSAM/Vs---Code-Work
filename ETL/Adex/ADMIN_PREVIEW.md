@@ -6,13 +6,23 @@ Run `..\..\venv\Scripts\python.exe -B local_preview.py --local-revenue` from ETL
 
 ## Access
 
-- The existing local administrator is the protected owner. The owner manages administrators and uploaders, can restore snapshots and can inspect recent requests.
-- Administrators manage viewers, Excel, activity and rate cards. Administrators have access to all enabled reports and all channels.
-- Uploaders can review, append, download and discard their own workbooks across all channels. Only one upload can be reviewed at a time. Uploaders cannot see the dashboard, other uploaders' files, user management, activity, system logs or rate cards.
-- In User access, select individual viewer sections, an entire group or all 16 sections. New viewers start with Overview. Master Agency, Sister Agency, Brand and Extra each have their own permission. Overview still includes its summary metrics and insights. Page access does not remove every reference to a subject from other pages.
+- The single Owner manages Super Admins, Viewers, RevenueLive links, channel and date settings, source gaps, rates, activity and system logs. The Owner cannot be assigned or changed in User access.
+- Super Admins create local Viewers, edit access, enable or disable accounts, end sessions and reset passwords. They can only manage Viewers whose entire dashboard access is within their own sections and channels. The Owner handles broader access. Editing a Super Admin does not rewrite existing Viewer accounts.
+- The Owner and Super Admins share the full Excel queue across all channels, even when their dashboard channels are limited. Both can review another person's file, download originals and change reports, publish corrections, replace covered rows, discard reviews, archive and unarchive files, withdraw eligible publications, delete eligible archived sources and restore snapshots. History records the submitter and the decision maker. Only one review can be active at a time.
+- Viewers can read assigned reports and manage their own password. They cannot manage accounts or workbooks.
+- In User access, select individual dashboard sections, an entire group or all 16 sections for a Super Admin or Viewer. New accounts start with Overview selected. Master Agency, Sister Agency, Brand and Extra each have their own permission. Overview still includes its summary metrics and insights. Page access does not remove every reference to a subject from other pages.
 - V1–V3 are layouts for the same five report groups. Only granted groups appear in those layouts. V4 is a separate combined report. Advertiser includes Compare advertisers, and Opportunities includes Agency & zone details. The previous full-access selection is recognized without a database migration.
-- Viewers can use the intersection of their assigned sections and `preview_sections.json`. An empty list pauses report access. Channel access defaults to all current and future channels. Select individual published channels to restrict the underlying report queries and exports.
+- Dashboard access follows the intersection of assigned sections and `preview_sections.json`. An empty list pauses report access. Channel access defaults to all current and future channels when the person managing access has unrestricted channels. Select individual published channels to restrict report queries and exports.
 - Local temporary passwords require a change at first sign-in. Changing a password, saving permissions or disabling an account ends existing sessions. Generate a single-use recovery code under My account while signed in, store it privately, and use the recovery checkbox on the sign-in form if needed. Password changes invalidate recovery codes. Recovery email delivery is not configured.
+
+## Smart Upload
+
+Open Excel uploads, choose one Dashboard Data workbook and select Review upload. The filename does not determine which records change. The preview compares the mapped values and the number of copies of each row. A matching workbook needs no action.
+
+- New rows are additions. For a proposed correction, the unmatched old and new rows must pair one to one on date, channel, advertiser, brand and description. The workbook has no unique spot identifier, so check the proposed matches. Download the Excel comparison to see both sets of values.
+- Publish changes applies additions and proposed corrections. It keeps unmatched published rows and holds back unmatched incoming rows on channel-days with unresolved differences.
+- Use Replace covered channel-days when the file is complete for each included channel and date. Confirming this removes the missing rows on those channel-days and includes the held rows. An entirely absent channel-day always stays untouched. If an archived batch overlaps the upload, resolve its visibility before uploading.
+- Each publication over existing data saves a snapshot. Restore history rolls back the entire dataset, including later edits. Archiving a correction file does not undo it. Corrections retain the original batch assignment. New rows belong to the incoming batch. For revised batches use Restore history if individual withdrawal is unavailable.
 
 ## Activity and recovery
 
@@ -26,9 +36,9 @@ Use Channels to add workbook names, set reporting labels, normalize logos, archi
 
 Use Dates to hide or restore dates for all reports. The owner can limit viewers to yesterday in India time. The default remains the latest published date. Admin directory totals are raw published totals.
 
-New validated workbooks are retained locally under `instance/preview/sources`. Archive hides an upload from reports and the published totals. Unarchive shows its rows again if still published. The stored snapshot still includes archived rows for duplicate checking. The owner can unpublish just the rows a tracked upload added. To recover, restore the pre-withdrawal snapshot or submit the original file for a fresh duplicate review. Only archived files with no live rows can be permanently removed.
+New validated workbooks are retained locally under `instance/preview/sources`. Archive hides an upload from reports and the published totals. Unarchive shows its rows again if still published. The stored snapshot still includes archived rows for duplicate checking. Unpublish withdraws the rows a tracked upload added. To recover, restore the pre-withdrawal snapshot or submit the original file for a fresh duplicate review. Only archived files with no live rows can be permanently removed.
 
-The historical workbook predating batch tracking cannot be withdrawn individually or downloaded. It can be archived and unarchived when it is the only historical upload and its row count, seconds, channel count and dates match the untagged rows. No rows are rewritten. Snapshot restore keeps the archive settings. Keep sufficient disk space for both snapshots and sources.
+The historical workbook predating batch tracking cannot be withdrawn individually or downloaded. When a single historical upload matches the untagged rows by row count, seconds, channel count and dates, the next Smart Upload publication carries its original ID forward. Snapshot restore keeps the archive settings. Keep sufficient disk space for snapshots, change reports and sources.
 
 ## Integration boundary
 

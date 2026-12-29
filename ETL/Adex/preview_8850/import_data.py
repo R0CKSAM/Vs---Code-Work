@@ -82,11 +82,13 @@ def register_lookup(db, name, columns, rows):
     conflicts = sum(len(field) > 1 for fields in values.values() for field in fields)
     definition = ", ".join(f"{column} VARCHAR" for column in columns)
     db.execute(f"CREATE TEMP TABLE {name} (lookup_key VARCHAR PRIMARY KEY, {definition})")
-    placeholders = ", ".join("?" for _ in range(len(columns) + 1))
-    db.executemany(f"INSERT INTO {name} VALUES ({placeholders})", [
-        (key, *(next(iter(field.values())) if len(field) == 1 else None for field in fields))
-        for key, fields in values.items()
-    ])
+    # Bind one vector per column instead of issuing thousands of tiny inserts.
+    vectors = [list(values)]
+    for i in range(len(columns)):
+        vectors.append([next(iter(fields[i].values())) if len(fields[i]) == 1 else None
+                        for fields in values.values()])
+    placeholders = ", ".join("unnest(?::VARCHAR[])" for _ in vectors)
+    db.execute(f"INSERT INTO {name} SELECT {placeholders}", vectors)
     print(f"{name}: {len(values):,} keys, {conflicts:,} conflicting values left unresolved", flush=True)
     return conflicts
 

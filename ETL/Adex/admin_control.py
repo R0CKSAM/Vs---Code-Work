@@ -1,15 +1,14 @@
 """Permissions and identity for the isolated /Adex workspace."""
-from collections import deque
 from contextlib import closing
 from functools import partial
 import hmac
 import json
 from math import ceil
 import secrets
-from time import time, monotonic
+from time import time
 
 import duckdb
-from flask import abort, g, redirect, render_template, request, session, url_for
+from flask import abort, current_app, g, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from audit_trail import Journal
@@ -17,12 +16,12 @@ from adex_mail import issue
 from report_catalog import Catalog
 from preview_8850.sections import GROUPS, resolve, viewer_sections
 
-ROLES = ("viewer", "uploader", "admin")
+ROLES = ("viewer", "admin")
 CREDENTIAL_MIN = 15
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS account_settings(
  username TEXT PRIMARY KEY REFERENCES users(username), company TEXT NOT NULL DEFAULT '',
- uploader INTEGER NOT NULL DEFAULT 0, must_change INTEGER NOT NULL DEFAULT 0,
+ must_change INTEGER NOT NULL DEFAULT 0,
  channels TEXT, recovery_hash TEXT, revenue_id INTEGER UNIQUE);
 CREATE TABLE IF NOT EXISTS owner(singleton INTEGER PRIMARY KEY CHECK(singleton=1),
  username TEXT UNIQUE NOT NULL REFERENCES users(username));
@@ -30,15 +29,14 @@ CREATE INDEX IF NOT EXISTS user_sessions ON sessions(username);
 CREATE TABLE IF NOT EXISTS session_links(
  token TEXT PRIMARY KEY REFERENCES sessions(token) ON DELETE CASCADE, version TEXT NOT NULL);
 """
-ACCOUNT_ROLE = "CASE WHEN u.role='admin' THEN 'admin' WHEN a.uploader THEN 'uploader' ELSE 'viewer' END"
 # Keep credentials out of the profiles passed to templates. Sign-in needs no session counts or grants.
-LOGIN_ACCOUNT = f"""
-SELECT {ACCOUNT_ROLE} AS role, a.revenue_id, a.must_change, u.password, a.recovery_hash
+LOGIN_ACCOUNT = """
+SELECT u.role, a.revenue_id, a.must_change, u.password, a.recovery_hash
 FROM users u LEFT JOIN account_settings a USING(username)
 WHERE u.username=? AND NOT EXISTS (SELECT 1 FROM disabled_viewers d WHERE d.username=u.username)
 """
-ACCOUNTS = f"""
-SELECT u.username, {ACCOUNT_ROLE} AS role, a.company,a.channels,a.must_change,a.revenue_id,v.sections,
+ACCOUNTS = """
+SELECT u.username, u.role, a.company,a.channels,a.must_change,a.revenue_id,v.sections,
  d.username IS NOT NULL AS disabled, o.username IS NOT NULL AS owner,
  (SELECT count(*) FROM sessions s WHERE s.username=u.username AND expires>?) AS sessions
 FROM users u LEFT JOIN account_settings a USING(username)
@@ -57,11 +55,11 @@ def valid_password(value):
 
 
 class Control:
-    def __init__(self, folder, db_path, secret, auth, sections, uploads, revenue_connect):
+    def __init__(self, db_path, secret, auth, sections, uploads, revenue_connect):
         self.auth, self.sections, self.uploads = auth, sections, uploads
         self.connect = partial(auth.connect, db_path)
         self.revenue_connect = revenue_connect
-        self.journal = Journal(folder, self.connect, secret)
+        self.journal = Journal(self.connect, secret)
         self.dummy = generate_password_hash(secrets.token_urlsafe(24))
         self.channel_cache = None
         with closing(self.connect()) as db, db:
@@ -100,7 +98,7 @@ class Control:
                         JOIN email_accounts e ON e.user_id=u.id WHERE lower(e.email)=?
                         AND e.verified=1 AND u.active=1 AND u.must_change=0""", (email,)).fetchall()
         except Exception:
-            self.journal.log.error("RevenueLive identity service unavailable")
+            current_app.logger.error("RevenueLive identity service unavailable")
             abort(503, "Account service unavailable.")
         if len(rows) != 1 or rows[0]["role"] != role or (uid is not None and rows[0]["id"] != uid):
             return None
@@ -114,13 +112,13 @@ class Control:
             with closing(self.revenue_connect()) as source:
                 return [dict(r) for r in source.execute("""SELECT u.id,u.username,u.role,u.must_change,
                         p.company_name FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id
-                        WHERE u.active=1 ORDER BY u.username""").fetchall() if r["id"] not in linked]
+                        WHERE u.active=1 ORDER BY u.username""").fetchall()
+                        if r["id"] not in linked and r["role"] in ROLES]
         except Exception:
-            self.journal.log.error("RevenueLive directory unavailable")
+            current_app.logger.error("RevenueLive directory unavailable")
             return None
 
     def context(self, app):
-        g.start = monotonic()
         if not g.user:
             return
         email = g.user["username"]
@@ -129,7 +127,6 @@ class Control:
             abort(403)
         g.profile = profile
         g.owner = bool(profile["owner"])
-        g.uploader = profile["role"] == "uploader"
         if profile["revenue_id"] is not None:
             linked = self.revenue(email, profile["role"], profile["revenue_id"])
             token = self.auth.digest(session["token"])
@@ -142,18 +139,19 @@ class Control:
                 if request.method in {"GET", "HEAD"} and request.endpoint in {"overview", "admin", "account"}:
                     return redirect(url_for("login"), code=303)
                 abort(401)
-        if profile["role"] == "viewer":
-            if profile["channels"] is not None:
-                g.channel_scope = tuple(json.loads(profile["channels"]))
-            g.sections = g.sections.intersection(viewer_sections(profile))
+        g.grants = frozenset(self.sections) if g.owner else viewer_sections(profile)
+        if not g.owner and profile["channels"] is not None:
+            g.channel_scope = tuple(json.loads(profile["channels"]))
         try:
             visible = json.loads(app.config["PREVIEW_SECTIONS"].read_text("utf-8-sig"))
             if not isinstance(visible, list) or not all(isinstance(s,str) for s in visible):
                 raise ValueError()
         except (OSError, ValueError):
             visible = []
-            self.journal.log.error("Invalid section configuration")
-        g.sections = g.sections.intersection(resolve(visible)) if not g.uploader else frozenset()
+            current_app.logger.error("Invalid section configuration")
+        g.sections = g.grants.intersection(resolve(visible))
+        # Opaque per-login marker for pages open during sign-out or a change of account.
+        g.view_id = self.auth.digest(json.dumps([session["csrf"], sorted(g.sections)]))
         if profile["must_change"] and request.endpoint not in {"account", "logout"}:
             if request.method == "GET" and not request.path.startswith("/api/"):
                 return redirect(url_for("account"), code=303)
@@ -162,10 +160,6 @@ class Control:
             abort(403)
         if request.path.startswith("/api/"):
             self.catalog.scope()
-        if g.uploader and request.endpoint not in {"admin","logout","account","workbook_action","workbook_status","workbook_file"}:
-            if request.endpoint in {"overview","login"}:
-                return redirect(url_for("admin"), code=303)
-            abort(403)
 
     @staticmethod
     def login_page(error="", status=200, email="", *, credentials=False, mail_notice=""):
@@ -264,8 +258,10 @@ class Control:
             if request.method in {"GET", "HEAD"}:
                 return redirect(url_for("login"), code=303)
             abort(401)
+        if request.method == "HEAD":
+            return "", 200
         email, db = g.user["username"], g.db
-        if request.method in {"GET", "HEAD"}:
+        if request.method == "GET":
             return render_template("account.html",csrf=session["csrf"],message=session.pop("account_notice",""))
         if g.profile["revenue_id"] is not None:
             abort(403)
@@ -323,19 +319,23 @@ class Control:
         self.journal.write(db,actor,"rate_upload",filename,
                            detail=json.dumps(dict(rows=len(rates),changes=changes),ensure_ascii=False))
 
-    def system(self):
-        if not g.owner:
-            abort(403)
-        path = self.uploads.root / "admin.log"
-        lines = []
-        if path.exists():
-            with path.open(encoding="utf-8",errors="replace") as stream:
-                lines = list(reversed(deque(stream, maxlen=150)))
-        with self.uploads.lock:
-            published = self.uploads.visible_totals()
-        return render_template("system.html",tab="system",csrf=session["csrf"],lines=lines,
-                               linked=bool(self.revenue_connect),published=published,
-                               active=g.db.execute("SELECT count(*) FROM sessions WHERE expires>?",(time(),)).fetchone()[0])
+    @staticmethod
+    def can_manage(row):
+        if row["owner"] or row["username"] == g.user["username"]:
+            return False
+        if g.owner:
+            return True
+        if g.profile["role"] != "admin" or row["role"] != "viewer" or row["revenue_id"] is not None:
+            return False
+        if not viewer_sections(row) <= g.grants:
+            return False
+        scope = g.get("channel_scope")
+        return scope is None or (row["channels"] is not None and
+                                 set(json.loads(row["channels"])).issubset(scope))
+
+    def access_version(self, row):
+        # A new sign-in alone must not invalidate an edit in progress.
+        return self.auth.digest(json.dumps({k: row[k] for k in row.keys() if k != "sessions"}, sort_keys=True))
 
     def manage(self):
         db, actor = g.db,g.user["username"]
@@ -343,15 +343,26 @@ class Control:
             query = request.args.get("q","").strip()[:100]
             accounts = db.execute(ACCOUNTS+""" WHERE instr(lower(u.username||' '||coalesce(a.company,'')),lower(?))
                                       ORDER BY owner DESC, u.username""",(time(),query)).fetchall()
+            version = None
             if request.args.get("edit"):
                 target = next((a for a in accounts if a["username"] == request.args["edit"]), None)
                 if not target:
                     abort(404)
-                if target["owner"] or target["username"]==actor or (not g.owner and (target["role"]!="viewer" or target["revenue_id"] is not None)):
+                if not self.can_manage(target):
                     abort(403)
+                version = self.access_version(target)
+            if not g.owner:
+                accounts = [a for a in accounts if self.can_manage(a)]
+            groups = {name: {key: label for key, label in items.items() if key in g.grants}
+                      for name, items in GROUPS.items()}
+            scope = g.get("channel_scope")
+            channels = ()
+            if request.args.get("edit") or request.args.get("new"):
+                channels = [c for c in self.channels() if scope is None or c in scope]
             return render_template("people.html",tab="access",csrf=session["csrf"],accounts=accounts,
-                                   query=query,section_groups=GROUPS,viewer_sections=viewer_sections,roles=ROLES,
-                                   channels=self.channels() if request.args.get("edit") or request.args.get("new") else (),
+                                   query=query,section_groups=groups,viewer_sections=viewer_sections,access_version=version,
+                                   roles=ROLES if g.owner else ("viewer",),
+                                   channels=channels,limited=scope is not None,
                                    shared=bool(self.revenue_connect and g.owner),directory=self.directory(),decode=json.loads,
                                    message=session.pop("admin_feedback",""))
         form = request.form
@@ -368,8 +379,14 @@ class Control:
                               (self.auth.digest(session["token"]),actor,time())).fetchone():
                 abort(401)
             row = db.execute(ACCOUNTS+" WHERE u.username=?", (time(),email)).fetchone()
+            if op != "add" and ("edit" in request.args or "access_version" in form):
+                if not row or not self.can_manage(row):
+                    abort(403)
+                if form.get("access_version") != self.access_version(row):
+                    self.journal.write(db,actor,op,email,"rejected","Outdated account form")
+                    return feedback("Access changed while this page was open. Reopen the account to review its current settings.")
             if op=="invite":
-                if not row or row["owner"] or row["revenue_id"] or (not g.owner and row["role"]!="viewer"):
+                if not row or not self.can_manage(row) or row["revenue_id"] is not None:
                     abort(403)
                 db.commit()
                 delivered = issue(self,email,actor)
@@ -394,13 +411,11 @@ class Control:
     def update_account(self, db, row, email, op, form):
         if (op=="add") != (row is None):
             raise ValueError("Check the account email. The requested action was not applied.")
-        role = form.get("role","viewer") if op in {"add","edit"} else row["role"]
-        if role not in ROLES or email==g.user["username"] or (row and row["owner"]):
-            raise ValueError("This account is protected. Use My account for your own password.")
-        if not g.owner and row and row["revenue_id"] is not None:
-            raise ValueError("Only the owner can manage linked RevenueLive accounts.")
-        if not g.owner and (role!="viewer" or (row and row["role"]!="viewer")):
-            raise ValueError("Only the owner can manage administrators and uploaders.")
+        role = row["role"] if row else "viewer"
+        if op in {"add","edit"}:
+            role = form.get("role", role)
+        if role not in ROLES or (not g.owner and role != "viewer") or (row and not self.can_manage(row)):
+            raise ValueError("You cannot manage this account or assign this role.")
         if op in {"enable","disable"}:
             if bool(row["disabled"]) == (op=="disable"):
                 raise ValueError("The account is already in that state.")
@@ -438,23 +453,31 @@ class Control:
             if db.execute("SELECT 1 FROM account_settings WHERE revenue_id=? AND username<>?",
                           (linked["id"],email)).fetchone():
                 raise ValueError("This account is already linked.")
-        sections = sorted(set(form.getlist("section"))) if role=="viewer" else []
-        restricted = role=="viewer" and form.get("scope")=="selected"
-        channels = sorted(set(form.getlist("channel"))) if restricted else None
-        if role=="viewer" and (not sections or not set(sections)<=self.sections.keys()):
-            raise ValueError("Choose at least one viewer section.")
+        sections = sorted(set(form.getlist("section")))
+        if not sections or not set(sections) <= g.grants:
+            raise ValueError("Choose at least one dashboard section within your own access.")
+        # A partial edit must never expand a restricted account to every channel.
+        keep_channels = op == "edit" and "scope" not in form and row["channels"] is not None
+        scope = form.get("scope", "selected" if keep_channels else "all")
+        if scope not in {"all", "selected"} or (scope=="all" and g.get("channel_scope") is not None):
+            raise ValueError("Select channels within your own access.")
+        restricted = scope=="selected"
+        channels = None
+        if restricted:
+            channels = json.loads(row["channels"]) if keep_channels else sorted(set(form.getlist("channel")))
+        if restricted and g.get("channel_scope") is not None and not set(channels).issubset(g.channel_scope):
+            raise ValueError("Select channels within your own access.")
         if restricted and (not channels or not set(channels)<=set(self.channels())):
             raise ValueError("Choose at least one valid published channel.")
         company = form.get("company","").strip()[:100]
-        storage_role = "admin" if role=="admin" else "viewer"
         if op=="add":
-            db.execute("INSERT INTO users VALUES(?,?,?)",(email,self.dummy if shared else hashed,storage_role))
+            db.execute("INSERT INTO users VALUES(?,?,?)",(email,self.dummy if shared else hashed,role))
             db.execute("INSERT INTO account_settings(username,must_change,revenue_id) VALUES(?,?,?)",
                        (email,int(not shared),linked["id"] if shared else None))
         else:
-            db.execute("UPDATE users SET role=? WHERE username=?",(storage_role,email))
-        db.execute("UPDATE account_settings SET company=?,uploader=?,channels=? WHERE username=?",
-                   (company,int(role=="uploader"),json.dumps(channels) if restricted else None,email))
+            db.execute("UPDATE users SET role=? WHERE username=?",(role,email))
+        db.execute("UPDATE account_settings SET company=?,channels=? WHERE username=?",
+                   (company,json.dumps(channels) if restricted else None,email))
         db.execute("""INSERT INTO adex_viewer_access VALUES(?,?) ON CONFLICT(username)
                       DO UPDATE SET sections=excluded.sections""",(email," ".join(sections)))
         return json.dumps({"before":dict(row) if row else None,"role":role,"sections":sections,

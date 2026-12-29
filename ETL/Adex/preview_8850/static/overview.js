@@ -134,10 +134,7 @@ function node(tag, text, className) {
 async function get(url, signal) {
   const appRoot = document.body.dataset.appRoot || "";
   const response = await fetch(appRoot + url, {signal});
-  if (response.status === 401) {
-    location.assign(appRoot + "/login");
-    throw new Error("Session expired.");
-  }
+  if (!adexSession.valid(response)) throw new Error("Session changed.");
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
     throw new Error(data.error || "The request could not be completed.");
@@ -1210,7 +1207,7 @@ function revealSelectedWeeks() {
   const end = last.getBoundingClientRect().bottom + 3;
   const delta = end - start > viewport.height || start < viewport.top
     ? start - viewport.top : Math.max(0, end - viewport.bottom);
-  if (delta) grid.scrollBy({top: delta});
+  if (delta) grid.scrollBy({top: delta, behavior: "instant"});
 }
 function paintDates() {
   const keys = dateKeys(), pages = calendarPages(keys), page = pages.indexOf(calendarYear);
@@ -1627,9 +1624,10 @@ document.addEventListener("DOMContentLoaded", () => {
   restoreReport(true);
 }, {once: true});
 setInterval(async () => {
-  if (document.hidden || el("advertiserDrill").open || el("resetFiltersDialog").open ||
+  if (document.hidden) return;
+  if (el("advertiserDrill").open || el("resetFiltersDialog").open ||
       el("csvDownloadDialog").open ||
-      !el("filterValues").hidden || !el("datePanel").hidden) return;
+      !el("filterValues").hidden || !el("datePanel").hidden) return adexSession.check();
   try {
     const result = await get("/api/revision");
     if (el("csvDownloadDialog").open) return;

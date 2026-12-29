@@ -5,9 +5,51 @@ document.addEventListener("submit", event => {
   if (message && !window.confirm(message)) event.preventDefault();
 });
 const profile = document.querySelector(".profile");
+// Keep the real table headers for assistive technology. On small screens,
+// pair each value with its heading so actions stay in view without sideways scrolling.
+const compactRecords = matchMedia("(max-width: 760px)");
+function prepareRecords() {
+  if (!compactRecords.matches) return;
+  for (const table of document.querySelectorAll(".directory .table-scroll table, .history-scroll table")) {
+    const headers = [...table.querySelectorAll("thead th")].map(th => th.textContent.trim());
+    if (!headers.length) continue;
+    for (const row of table.tBodies[0].rows) {
+      if (row.cells.length !== headers.length) continue;
+      headers.forEach((label, index) => { row.cells[index].dataset.label = label; });
+    }
+    table.classList.add("records");
+  }
+  compactRecords.removeEventListener("change", prepareRecords);
+}
+compactRecords.addEventListener("change", prepareRecords);
+prepareRecords();
+const eventDetails = document.getElementById("eventDetails");
+if (eventDetails) {
+  const sheet = document.querySelector(".activity-sheet");
+  sheet.addEventListener("click", event => {
+    const summary = event.target.closest("summary");
+    if (!summary) return;
+    event.preventDefault();
+    const cells = summary.closest("tr").cells;
+    eventDetails.querySelector("h2").textContent = cells[2].textContent;
+    eventDetails.querySelector("p").textContent = cells[0].textContent + " IST · " + cells[1].textContent;
+    const value = summary.nextElementSibling.textContent;
+    let text = value;
+    if (value.startsWith("{")) {
+      try { text = JSON.stringify(JSON.parse(value), null, 2); } catch { /* Keep legacy entries intact. */ }
+    }
+    eventDetails.querySelector(".detail").textContent = text;
+    eventDetails.showModal();
+  });
+  const {start, end} = sheet.querySelector("form").elements;
+  const syncDates = () => { end.min = start.value; };
+  start.addEventListener("input", syncDates);
+  syncDates();
+}
 if (profile) {
   const fields = profile.elements;
   const channelBox = document.getElementById("channels");
+  const channelSearch = channelBox.querySelector("input[type=search]");
   const grants = document.getElementById("sectionGrants");
   const choices = [...grants.querySelectorAll('[name="section"]')];
   const groups = [...grants.querySelectorAll(".grant-group")].map(box =>
@@ -32,10 +74,8 @@ if (profile) {
     const role = fields.role.value;
     document.getElementById("roleHelp").textContent = {
       viewer: "View assigned sections and channels.",
-      uploader: "Review, publish and discard your own Excel uploads. No report or user management access.",
-      admin: "Manage viewers, rates, workbooks and activity across all channels."
+      admin: "Manage viewers and reset their passwords within the dashboard access below. Excel access covers all channels, including file downloads, replacements, deletions and restores."
     }[role];
-    document.getElementById("permissions").hidden = role !== "viewer";
     for (const [box, items] of groups) {
       const count = items.filter(item => item.checked).length;
       box.checked = count === items.length;
@@ -43,8 +83,10 @@ if (profile) {
     }
     const selected = choices.filter(item => item.checked).length;
     document.getElementById("grantCount").textContent = selected + " of " + choices.length + " selected";
-    choices[0].setCustomValidity(role === "viewer" && !selected ? "Select at least one section." : "");
+    choices[0]?.setCustomValidity(!selected ? "Select at least one section." : "");
     channelBox.hidden = fields.scope.value !== "selected";
+    const missingChannel = !channelBox.hidden && !channelBox.querySelector('[name="channel"]:checked');
+    channelSearch.setCustomValidity(missingChannel ? "Select at least one dashboard channel." : "");
     if (fields.invite) {
       fields.invite.disabled = Boolean(fields.shared?.checked);
       document.getElementById("inviteLabel").hidden = fields.invite.disabled;
@@ -55,7 +97,7 @@ if (profile) {
     }
   };
   profile.addEventListener("change", update);
-  channelBox.querySelector("input[type=search]").addEventListener("input", event => {
+  channelSearch.addEventListener("input", event => {
     const query = event.target.value.toLowerCase().trim();
     for (const label of channelBox.querySelectorAll("label")) {
       label.hidden = !label.textContent.toLowerCase().includes(query);

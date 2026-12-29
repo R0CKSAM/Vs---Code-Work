@@ -610,7 +610,7 @@ thead th,thead th.number{text-align:center;text-transform:uppercase;letter-spaci
   width:50%;
   margin:auto;
   border-radius:inherit;
-  background:linear-gradient(90deg,var(--brand-light),var(--accent) 65%,#ff950f);
+  background:linear-gradient(90deg,var(--brand-light),var(--accent) 65%,var(--highlight));
 }
 .loading-inline::before{
   content:"";

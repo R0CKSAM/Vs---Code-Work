@@ -72,12 +72,51 @@ class WorkbookTests(TestCase):
         first = self.submit([(1, 10)])
         self.queue.finish(first["id"], "publish", "admin")
         revised = self.submit([(1, 10)], inhouse="Yes")
-        self.assertEqual(revised["state"], "duplicate", revised)
-        self.assertEqual((revised["retagged"], revised["retagged_seconds"]), (1, 10))
+        self.assertEqual(revised["state"], "review", revised)
+        self.assertEqual((revised["updated"], revised["retagged"], revised["selected_delta"]), (1, 1, -10))
+        self.assertEqual((revised["added"], revised["net_seconds"]), (0, 0))
+        self.queue.finish(revised["id"], "publish", "admin")
         mixed = self.submit([(1, 10), (1, 10), (1, 20), (2, 30)], inhouse="Yes")
         self.assertEqual((mixed["added"], mixed["added_seconds"], mixed["skipped"]), (3, 60, 1))
         self.queue.finish(mixed["id"], "publish", "admin")
         self.assertEqual(self.queue.published["seconds"], 70)
+
+    def test_correction_preserves_other_days_and_can_roll_back(self):
+        first = self.submit([(1, 10), (2, 20), (3, 30)])
+        self.queue.finish(first["id"], "publish", "admin")
+        job = self.submit([(1, 15), (3, 30)])
+        self.assertEqual((job["updated"], job["untouched"], job["added"], job["net_seconds"]), (1, 1, 0, 5))
+        self.queue.finish(job["id"], "publish", "second-admin")
+        self.assertEqual(job["decided_by"], "second-admin")
+        self.assertEqual((self.queue.published["rows"], self.queue.published["seconds"]), (3, 65))
+        self.queue.restore(next(self.queue.backups())["id"], "admin", job["id"])
+        self.assertEqual(self.queue.published["seconds"], 60)
+
+    def test_missing_and_ambiguous_rows_are_protected(self):
+        first = self.submit([(1, 10), (1, 20), (2, 30)])
+        self.queue.finish(first["id"], "publish", "admin")
+        job = self.submit([(1, 15), (3, 50)])
+        self.assertEqual((job["missing"], job["ambiguous"], job["added"], job["updated"]), (2, 1, 1, 0))
+        with self.assertRaises(ValueError):
+            self.queue.finish(job["id"], "replace", "admin")
+        self.queue.finish(job["id"], "publish", "admin")
+        self.assertEqual((self.queue.published["rows"], self.queue.published["seconds"]), (4, 110))
+        next_job = self.submit([(1, 15), (3, 50)])
+        self.assertEqual(next_job["missing"], 2)
+        self.queue.finish(next_job["id"], "replace", "admin", confirmed=True)
+        self.assertEqual((self.queue.published["rows"], self.queue.published["seconds"]), (3, 95))
+        self.assertEqual(next_job["removed"], 2)
+        self.assertEqual(next_job["net_seconds"], -15)
+
+    def test_only_missing_needs_confirmation(self):
+        first = self.submit([(1, 10), (1, 20)])
+        self.queue.finish(first["id"], "publish", "admin")
+        job = self.submit([(1, 10)])
+        self.assertEqual((job["missing"], job["skipped"]), (1, 1))
+        with self.assertRaises(ValueError):
+            self.queue.finish(job["id"], "publish", "admin")
+        self.queue.finish(job["id"], "discard", "admin")
+        self.assertEqual(self.queue.published["seconds"], 30)
 
     def test_append(self):
         first = self.submit([(1, 10), (1, 10), (1, 30)])

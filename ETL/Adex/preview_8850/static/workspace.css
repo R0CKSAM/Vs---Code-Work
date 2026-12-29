@@ -51,7 +51,7 @@
   --scroll-color: #7188a6;
   --drop-glow: #1962b8;
 }
-:root[data-theme="custom"] {
+:root:is([data-theme="custom"], [data-theme="purple"]) {
   --accent: var(--custom-tone);
   --accent-dark: color-mix(in srgb, var(--accent) 76%, #091324);
   --navy: color-mix(in srgb, var(--accent) 48%, #091324);
@@ -78,9 +78,14 @@
   --drop-glow: var(--accent);
 }
 :root {
-  --amber: #ffac3e;
-  --hover-wash: #fff2d9;
-  --hover-ring: inset 0 0 0 1px #efa338, 0 2px 5px #9a510912;
+  --secondary: #ffac3e;
+  --highlight: var(--secondary);
+  --secondary-ink: #ab5000;
+  --highlight-light: color-mix(in srgb, var(--highlight) 75%, white);
+  --highlight-edge: color-mix(in srgb, var(--highlight) 65%, white);
+  --highlight-ring: color-mix(in srgb, var(--highlight) 32%, transparent);
+  --hover-wash: color-mix(in srgb, var(--secondary) 14%, white);
+  --hover-ring: inset 0 0 0 1px var(--highlight), 0 2px 5px var(--highlight-ring);
   --panel-radius: clamp(15px, 1.4vw, 20px);
   --control-radius: 12px;
   --banner: linear-gradient(105deg, var(--navy) 5%, var(--banner-mid) 58%, var(--accent));
@@ -165,8 +170,8 @@
 }
 #briefCards[data-page="overview"] .comparison-card button.peer-picker:hover {
   color: var(--navy);
-  background: #fff2d9;
-  border-color: #f6ad44;
+  background: var(--hover-wash);
+  border-color: var(--highlight);
 }
 #briefCards[data-page="overview"] .comparison-card button.peer-picker[aria-expanded=true] {
   background: var(--accent-dark);
@@ -174,7 +179,7 @@
   color: white;
 }
 .peer-picker[aria-expanded=true]::after {
-  color: #ffc460;
+  color: var(--highlight-light);
   transform: translateY(.08em) rotate(225deg);
 }
 #activityPicker.peer-menu:popover-open {
@@ -250,9 +255,9 @@
   transform: translate(-3px,-2px) rotate(45deg);
 }
 #activityPicker.peer-menu button:is(:hover,:focus-visible) {
-  background: #fff2dc;
+  background: var(--hover-wash);
   color: var(--ink);
-  box-shadow: inset 3px 0 #ff9b1c;
+  box-shadow: inset 3px 0 var(--highlight);
   outline: none;
 }
 @media (pointer:coarse) {
@@ -268,9 +273,8 @@
 #briefCards .zone-tiles .zone-head { border-radius: 12px 12px 0 0; }
 #briefCards .zone-tiles .zone-total { border-radius: 0 0 12px 12px; }
 #briefCards .year-channels button.year-sort { border-radius: 10px; }
-#briefCards .year-channels button.year-sort:is(:hover,:focus-visible) {
-  outline-color: var(--workspace-focus);
-}
+#briefCards .year-channels button.year-sort:is(:hover,:focus-visible) .year-arrows { color: var(--secondary-ink); }
+.edition-two .filter-panel .back-button { color: var(--accent-dark); border-radius: 7px; }
 #briefCards :is(.brief-table, .impact-scroll, .ym-scroll, .score-scroll),
 .edition-two.old-report main .channel-board .table-scroll,
 .admin-workspace :is(.table-scroll, .history-scroll) {
@@ -313,80 +317,98 @@
   box-shadow: 0 12px 35px #0b2e6026;
 }
 .account-details { border-color: var(--line); }
-.account-panel { max-height: calc(100dvh - 76px); overflow-y: auto; }
+.account-panel {
+  width: min(294px, calc(100vw - 32px));
+  max-height: calc(100dvh - 76px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-color) transparent;
+}
 .theme-picker:not([hidden]) {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   margin: 0;
-  padding: 6px 12px 12px;
+  padding: 8px 12px 12px;
   border: 0;
   border-bottom: 1px solid var(--line);
 }
 .theme-picker legend {
   padding: 10px 0 0;
   text-align: left;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 700;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 800;
 }
-.theme-picker label {
+.theme-presets {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 6px;
+}
+.theme-presets label, .account-panel .theme-random {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-height: 36px;
-  font-size: 14px;
-  font-weight: 750;
+  gap: 6px;
   color: var(--ink);
-  background: white;
+  font: inherit;
+  font-weight: 750;
+  font-size: 13px;
   border: 1px solid var(--line);
   border-radius: 10px;
   cursor: pointer;
 }
-.theme-picker label:has(:checked) {
+.theme-presets label { position: relative; flex-direction: column; padding: 9px 3px 6px; }
+.theme-presets input { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+.theme-presets span {
+  width: 75%;
+  height: 14px;
+  border-radius: 6px;
+  background: linear-gradient(112deg, var(--sample-primary) 59%, var(--sample-secondary) 60%);
+}
+.theme-presets label:has(:checked) {
   color: var(--accent-dark);
   border-color: var(--accent);
   background: var(--tint);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
-.theme-picker label:hover { border-color: var(--accent); }
-.theme-picker label:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
-.theme-picker input[type="radio"] {
-  margin: 0;
-  width: 16px;
-  height: 16px;
-  min-height: 0;
-  padding: 0;
-  accent-color: #007489;
-  cursor: pointer;
+.theme-presets label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.account-panel .theme-random {
+  min-height: 36px;
+  width: 100%;
+  background: var(--hover);
+  color: var(--accent-dark);
+  margin-bottom: 2px;
 }
-.theme-picker input[value="blue"] { accent-color: #105bb8; }
-.theme-custom {
-  grid-column: 1 / -1;
+.theme-presets label:hover, .account-panel .theme-random:hover {
+  background: var(--hover-wash);
+  border-color: var(--secondary-ink);
+  color: var(--navy);
+}
+.theme-color {
   display: grid;
-  grid-template-columns: 1fr 36px 76px;
+  grid-template-columns: 1fr 40px 86px;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
-.theme-custom input[type="radio"] { accent-color: var(--accent); }
-.theme-custom label { gap: 4px; }
-#themeColor, #themeHex {
+.theme-color label { cursor: pointer; color: var(--ink); font-weight: 700; font-size: 13px; }
+.theme-color input {
+  width: 100%;
+  min-width: 0;
   height: 36px;
   padding: 3px;
-  border: 1px solid var(--control);
-  border-radius: 10px;
-  background: white;
   color: var(--ink);
+  background: white;
+  border: 1px solid var(--control);
+  border-radius: 9px;
 }
-#themeColor { cursor: pointer; }
-#themeColor::-webkit-color-swatch-wrapper { padding: 0; }
-#themeColor::-webkit-color-swatch { border: none; border-radius: 6px; }
-#themeColor::-moz-color-swatch { border: none; border-radius: 6px; }
-#themeHex { font: 600 14px ui-monospace, monospace; text-align: center; }
-#themeHex:invalid { border-color: #b9420a; background: #fff2df; }
-#themeColor:hover, #themeHex:hover { border-color: var(--accent); }
+.theme-color input[type=color] { cursor: pointer; }
+.theme-color input::-webkit-color-swatch-wrapper { padding: 0; }
+.theme-color input::-webkit-color-swatch { border: none; border-radius: 6px; }
+.theme-color input::-moz-color-swatch { border: none; border-radius: 6px; }
+.theme-color input[type=text] { font: 600 14px ui-monospace, monospace; text-align: center; }
+.theme-color input:invalid { border-color: #b9420a; background: #fff2df; }
+.theme-color input:hover { border-color: var(--accent); }
 .account-panel nav :is(a, button) { color: var(--ink); }
 .account-panel nav :is(a, button):is(:hover, [aria-current=page]), .notice {
   background: var(--hover);
@@ -412,7 +434,7 @@ body.edition-two {
   --workspace-control: var(--icon-ink);
   --workspace-ink: var(--ink);
   --workspace-focus: var(--focus);
-  --workspace-row-hover: var(--hover);
+  --workspace-row-hover: var(--hover-wash);
   --workspace-stripe: var(--surface);
   --panel-line: var(--line);
   --dashboard-wash: var(--surface);
@@ -433,8 +455,8 @@ body.edition-two {
   --scroll-track: transparent;
   --scroll-inset: 5px;
   &:where(main, .workspace-nav, .admin-tabs, .table-children, #datePanel, #datePresets, #monthGrid) {
-    --scroll-ink: #d5700b;
-    --scroll-thumb: linear-gradient(155deg, #ffb346, #e48220);
+    --scroll-ink: color-mix(in srgb, var(--secondary-ink) 68%, var(--highlight));
+    --scroll-thumb: linear-gradient(155deg, var(--highlight), var(--scroll-ink));
     --scroll-track: #153c7510;
     --scroll-inset: 8px;
   }
@@ -465,8 +487,8 @@ body.edition-two {
         border-radius: 10px;
         background: var(--scroll-thumb) padding-box;
       }
-      &::-webkit-scrollbar-thumb:hover { background: #db730d; }
-      &::-webkit-scrollbar-thumb:active { background: #b95100; }
+      &::-webkit-scrollbar-thumb:hover { background: var(--secondary-ink); }
+      &::-webkit-scrollbar-thumb:active { background: var(--secondary-ink); }
       &::-webkit-scrollbar-corner { background: transparent; }
     }
   }
@@ -501,9 +523,9 @@ body:is(.admin-workspace,.edition-two) .site-header {
   cursor: pointer;
 }
 .site-header .rail-switch:is(:hover,:focus-visible) {
-  border-color: var(--amber);
-  color: #ffcf80;
-  outline-color: var(--amber);
+  border-color: var(--highlight);
+  color: var(--highlight-light);
+  outline-color: var(--highlight);
   background: #ffffff20;
 }
 #workspaceNav .workspace-account:has(.rail-switch) {
@@ -536,8 +558,8 @@ body:is(.admin-workspace,.edition-two) .site-header {
 }
 #workspaceNav .rail-switch:is(:hover,:focus-visible) {
   color: var(--navy);
-  background: #fff3dc;
-  border-color: var(--amber);
+  background: var(--hover-wash);
+  border-color: var(--highlight);
 }
 .edition-two.library-home .workspace-download { display: none; }
 .edition-two .workspace-download :is(#briefDownload,#reportDownload) {
@@ -563,15 +585,15 @@ body:is(.admin-workspace,.edition-two) .site-header {
 .edition-two .account-panel #briefDownload:not([hidden]) { display: flex; align-items: center; }
 .edition-two .workspace-download :is(#briefDownload,#reportDownload):enabled:is(:hover,:focus-visible) {
   color: var(--navy);
-  background: #fff3dc;
-  border-color: var(--amber);
-  box-shadow: 0 0 0 3px #ffbf5c40;
+  background: var(--hover-wash);
+  border-color: var(--highlight);
+  box-shadow: 0 0 0 3px var(--highlight-ring);
 }
 .rail-switch[aria-expanded="true"] .rail-hamburger,
 .rail-switch[aria-expanded="false"] .rail-collapse { display: none; }
 body.rail-closed { grid-template-columns: 0px minmax(0,1fr); }
 body.rail-closed:not(.rail-moving) #workspaceNav { visibility: hidden; }
-@media (min-width:801px) {
+@media (min-width:961px) {
   .admin-workspace #workspaceNav { width: var(--rail-width); justify-self: end; }
 }
 @media (prefers-reduced-motion:no-preference) {
@@ -664,12 +686,25 @@ aside#workspaceNav {
 #briefCards .advertiser-results button.report-figure { display: block; }
 #briefCards .ym-side.selected button.report-drill { color: inherit; }
 #briefCards button.report-figure.zone-comparison { display: grid; }
-#briefCards button:is(.report-drill,.report-figure):is(:hover,:focus-visible),
-#briefScope button:is(.report-back,.report-chip):is(:hover,:focus-visible) {
-  background: #fff0d6;
+#briefCards button.report-drill:is(:hover,:focus-visible) {
   color: var(--navy);
-  box-shadow: 0 0 0 2px #ffb548;
-  text-decoration-color: #e18707;
+  text-decoration-color: var(--secondary-ink);
+  text-decoration-thickness: 2px;
+}
+#briefCards button.report-drill:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+#briefCards .ym-side:has(button.report-drill:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+#briefCards .ym-side button.report-drill:focus-visible { outline: none; }
+#briefCards button.report-figure:is(:hover,:focus-visible),
+#briefScope button:is(.report-back,.report-chip):is(:hover,:focus-visible) {
+  background: var(--hover-wash);
+  color: var(--navy);
+  box-shadow: var(--hover-ring);
 }
 #briefCards .zone-key .drill-hint { margin-left: auto; color: var(--muted); font-weight: 600; }
 .edition-two .workspace-nav .table-children:not([hidden]) { border-color: var(--line); }
@@ -704,7 +739,7 @@ aside#workspaceNav {
   height: 50%;
   top: 25%;
   border-radius: 3px;
-  background: var(--amber);
+  background: var(--highlight);
   transform: scaleY(.25);
   opacity: 0;
 }
@@ -716,12 +751,12 @@ aside#workspaceNav {
 .admin-tabs a:is(:hover,:focus-visible) svg,
 .workspace-nav > button:is(:hover,:focus-visible,[aria-expanded=true]) .workspace-icon::before,
 .workspace-nav button:is(:hover,:focus-visible,[aria-expanded=true]) .workspace-icon svg {
-  color: #b64c00;
+  color: var(--secondary-ink);
 }
 .admin-tabs a[aria-current] svg,
 .workspace-nav > :is(button[aria-pressed=true],.current-category[aria-expanded=false]) .workspace-icon::before,
 .workspace-nav button[aria-pressed=true] .workspace-icon svg {
-  color: #ffbf58;
+  color: var(--highlight);
 }
 @media (prefers-reduced-motion:no-preference) {
   :is(.edition-two,.admin-workspace) :is(button,.admin-tabs a,.account-menu summary,.account-panel nav a) {
@@ -816,7 +851,7 @@ aside#workspaceNav {
 .edition-two .filter-header > #resetFilters {
   width: var(--tool-size);
   padding: 0;
-  color: #ffd398;
+  color: var(--highlight-light);
   background: color-mix(in srgb, var(--navy) 35%, transparent);
 }
 .edition-two .filter-header > :is(#openDates, .header-action, .detail-button)[aria-expanded=true] {
@@ -827,18 +862,30 @@ aside#workspaceNav {
 }
 .edition-two .filter-header > #openDates[aria-expanded=true]::after { transform: rotate(225deg) translate(-1px,-1px); }
 .edition-two .filter-header > #applyFilters.pending {
-  background: #ffcb7e;
+  background: var(--highlight-light);
   color: var(--ink);
-  border-color: #ffe1ad;
+  border-color: var(--highlight-edge);
 }
-.edition-two .filter-header > button:focus-visible { outline: 2px solid #ffcc79; outline-offset: 2px; }
+.edition-two .filter-header > button:focus-visible { outline: 2px solid var(--highlight-light); outline-offset: 2px; }
 /* Highlight available actions without shifting the layout or obscuring selections. */
 @media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  /* Apply the wash to the data row, leaving linked text and status badges readable. */
+  #briefCards :is(.brief-table,.impact-scroll) tbody tr:not([aria-hidden]):hover > :is(th,td),
+  .admin-workspace :is(.table-scroll,.history-scroll) tbody tr:hover > :is(th,td) {
+    background-color: var(--hover-wash);
+  }
+  #briefCards #v4 tbody tr:hover:not([aria-selected=true],.v-total) { --row-bg: var(--hover-wash); }
+  .edition-two .options label:hover,
+  .edition-two .activity-picker-option:enabled:hover,
+  #briefCards .matrix-filter button:enabled:hover {
+    background: var(--hover-wash);
+    color: var(--navy);
+  }
   .edition-two .filter-header > :is(#openDates,.header-action,.detail-button):enabled:hover {
-    background: #ffbf5c;
+    background: var(--highlight-light);
     color: var(--ink);
-    border-color: #ffe0a6;
-    box-shadow: inset 0 1px #ffffff75, 0 0 0 3px #ffbf5c26, 0 3px 9px #001f4838;
+    border-color: var(--highlight-edge);
+    box-shadow: inset 0 1px #ffffff75, 0 0 0 3px var(--highlight-ring), 0 3px 9px #001f4838;
   }
   #workspaceNav :is(.workspace-nav button:enabled,.admin-tabs a):hover:not(
       [aria-current],[aria-pressed=true],.current-category[aria-expanded=false]) {
@@ -852,10 +899,10 @@ aside#workspaceNav {
   #workspaceNav :is(.workspace-nav button[aria-pressed=true],.admin-tabs a[aria-current],
       .current-category[aria-expanded=false]):hover {
     background: var(--navy);
-    box-shadow: inset 0 0 0 1px #ffbf58;
+    box-shadow: inset 0 0 0 1px var(--highlight);
   }
-  .account-menu summary:hover { box-shadow: 0 0 0 3px #ffbb58a6; }
-  .edition-two :is(.filter-controls .filter-button:not(.has-selection),.filter-panel .secondary,
+  .account-menu summary:hover { box-shadow: 0 0 0 3px var(--highlight-ring); }
+  .edition-two :is(.filter-controls .filter-button:not(.has-selection),.filter-panel :is(.secondary,.back-button,#valueSort),
       dialog .secondary,#dateModes button,.library-tabs button,.library-card button,
       .library-back,.account-panel nav button):enabled:hover:not([aria-pressed=true],[aria-expanded=true]),
   #briefCards :is(.brief-link,.zone-units button,.advertiser-counts button,.zone-reset,
@@ -864,19 +911,19 @@ aside#workspaceNav {
   .account-panel nav a:not([aria-current]):hover {
     background: var(--hover-wash);
     color: var(--navy);
-    border-color: var(--amber);
+    border-color: var(--highlight);
     box-shadow: var(--hover-ring);
   }
   .edition-two :is(.filter-controls .filter-button.has-selection,#datePanel button[aria-pressed=true],
       #doneDates,#closeFilters,.brief-close,dialog button:not(.secondary)):enabled:hover,
   #briefCards :is(.zone-units,#v4 .v-tabs,#v4 .v-head) button[aria-pressed=true]:enabled:hover,
   .admin-workspace main button:enabled:not(.secondary):hover {
-    box-shadow: inset 0 0 0 2px var(--amber);
+    box-shadow: inset 0 0 0 2px var(--highlight);
   }
   #briefCards .zone-tiles > button.zone-line:enabled:hover,
   #briefCards .year-channels button.year-sort:enabled:hover {
     background: var(--hover-wash);
-    outline-color: #dd810f;
+    outline-color: var(--secondary-ink);
   }
   #briefCards .buyer-flow button:enabled:hover { box-shadow: var(--hover-ring); }
 }
@@ -1132,13 +1179,13 @@ aside#workspaceNav {
 }
 #briefCards .agency-matrix .year-arrows { color: var(--tint); opacity: .8; right: 5px; gap: 2px; }
 #briefCards .agency-matrix th[aria-sort] .year-arrows { opacity: 1; }
-#briefCards .agency-matrix th[aria-sort] .year-arrows { color: #ffc266; }
-#briefCards .agency-matrix th[aria-sort] { box-shadow: inset 0 -3px #ffb135; }
+#briefCards .agency-matrix th[aria-sort] .year-arrows { color: var(--highlight-light); }
+#briefCards .agency-matrix th[aria-sort] { box-shadow: inset 0 -3px var(--highlight); }
 #briefCards .agency-matrix .agency-sort:is(:hover,:focus-visible) {
-  background: #fff1d9;
+  background: var(--hover-wash);
   color: var(--ink);
 }
-#briefCards .agency-matrix .agency-sort:is(:hover,:focus-visible) .year-arrows { color: #9a4800; }
+#briefCards .agency-matrix .agency-sort:is(:hover,:focus-visible) .year-arrows { color: var(--secondary-ink); }
 #briefCards .agency-matrix td b { font-size: clamp(16px, 1.35cqi, 19px); }
 #briefCards .agency-matrix .zone-comparison { min-width: 132px; }
 #briefCards .agency-matrix .zone-comparison small { font-size: clamp(14px, 1.15cqi, 16px); }

@@ -1,6 +1,5 @@
 """Start the isolated Adex development site on http://127.0.0.1:8850/Adex/admin."""
 from datetime import date
-from time import monotonic
 
 from flask import g, request
 from waitress import serve
@@ -28,7 +27,7 @@ def preview_app(directory, seed=None, *, revenue_connect=None, mail_sender=None)
     app = create_app(directory, snapshot=uploads.snapshot, seed=seed)
     app.config.update(SESSION_COOKIE_NAME="adex_local_preview", SESSION_COOKIE_PATH="/Adex")
     app.jinja_env.filters.update(indian=indian, day=lambda v: date.fromisoformat(v).strftime("%d %b %Y"))
-    control = Control(directory, directory/"accounts.sqlite3", app.secret_key, auth, SECTIONS, uploads, revenue_connect)
+    control = Control(directory/"accounts.sqlite3", app.secret_key, auth, SECTIONS, uploads, revenue_connect)
     app.extensions["adex_control"] = control
     control.catalog.mount(app)
     adex_mail.install(app, control, mail_sender)
@@ -40,15 +39,12 @@ def preview_app(directory, seed=None, *, revenue_connect=None, mail_sender=None)
     app.config["PREVIEW_SECTIONS"] = ROOT / "preview_sections.json"
 
     @app.after_request
-    def record_response(response):
-        if hasattr(g,"start"):
-            code = response.status_code
-            control.journal.log.info("%s %s %s %.0fms",request.method,request.endpoint,code,
-                                     (monotonic()-g.start)*1000)
-            if code in (403,413) or code>=500:
-                actor = g.user["username"] if g.get("user") else "anonymous"
-                control.journal.event(actor, "request", request.endpoint or "unknown",
-                                      "denied" if code==403 else "failed", f"HTTP {code}")
+    def audit_request_failure(response):
+        code = response.status_code
+        if g.get("db") is not None and (code in (403, 413) or code >= 500):
+            actor = g.user["username"] if g.get("user") else "anonymous"
+            control.journal.event(actor, "request", request.endpoint or "unknown",
+                                  "denied" if code == 403 else "failed", f"HTTP {code}")
         return response
 
     return app

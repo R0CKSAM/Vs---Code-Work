@@ -53,6 +53,7 @@ class Catalog:
     def __init__(self, control):
         self.control = control
         self.path = control.uploads.snapshot
+        self._totals = {}
         with closing(control.connect()) as db, db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS catalog (
@@ -68,6 +69,8 @@ class Catalog:
         @app.get("/admin/logo/<int:logo_id>")
         @self.control.auth.require_admin
         def logo(logo_id):
+            if not g.owner:
+                abort(403)
             row = g.db.execute("SELECT logo FROM catalog WHERE rowid=?", (logo_id,)).fetchone()
             if not row or not row[0]:
                 abort(404)
@@ -116,13 +119,19 @@ class Catalog:
     def data(self, by_day=False):
         if not self.path.exists():
             return {}
+        revision = self.path.stat().st_mtime_ns
+        cached = self._totals.get(by_day)
+        if cached and cached[0] == revision:
+            return cached[1]
         column = "air_date" if by_day else "trim(channel)"
         with duckdb.connect(config={"threads":2}) as db:
             rows = db.execute(f"""SELECT {column},count(*),sum(airtime)::BIGINT,
                                      count(DISTINCT {'channel' if by_day else 'air_date'})
                                      FROM read_parquet(?) GROUP BY 1 ORDER BY 1 DESC""",
                               [str(self.path)]).fetchall()
-        return {r[0]:r[1:] for r in rows}
+        totals = {r[0]:r[1:] for r in rows}
+        self._totals[by_day] = revision, totals
+        return totals
 
     def entries(self):
         items = {name:dict(source=name,label=name,archived=False,target=None)
@@ -181,7 +190,7 @@ class Catalog:
                     message = str(exc)
                     self.control.journal.write(db,actor,tab+"_"+op,subject,"rejected",message)
             session["admin_feedback"] = message
-            return redirect(url_for("admin",tab=tab),code=303)
+            return redirect(url_for("admin",tab=tab,q=request.args.get("q") or None),code=303)
 
         query = request.args.get("q","").strip().casefold()[:120]
         selected = entries.get(request.args.get("edit"))
