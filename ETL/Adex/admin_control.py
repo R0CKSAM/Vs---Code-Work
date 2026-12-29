@@ -31,8 +31,10 @@ CREATE TABLE IF NOT EXISTS session_links(
 """
 # Keep credentials out of the profiles passed to templates. Sign-in needs no session counts or grants.
 LOGIN_ACCOUNT = """
-SELECT u.role, a.revenue_id, a.must_change, u.password, a.recovery_hash
+SELECT u.role, a.revenue_id, a.must_change, u.password, a.recovery_hash,
+       o.username IS NOT NULL AS owner
 FROM users u LEFT JOIN account_settings a USING(username)
+LEFT JOIN owner o USING(username)
 WHERE u.username=? AND NOT EXISTS (SELECT 1 FROM disabled_viewers d WHERE d.username=u.username)
 """
 ACCOUNTS = """
@@ -245,7 +247,7 @@ class Control:
                 if recovery:
                     session["recovering"] = True
                 destination = "account" if recovery or row["must_change"] else (
-                    "overview" if row["role"]=="viewer" else "admin")
+                    "admin" if row["owner"] else "overview")
                 return redirect(url_for(destination),code=303)
             db.execute("INSERT INTO login_failures VALUES(?,?)",(client,time()))
             self.journal.write(db,"anonymous","recovery_failed" if recovery else "sign_in",email,"denied")

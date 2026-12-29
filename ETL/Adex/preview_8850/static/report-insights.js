@@ -5,7 +5,6 @@ const reportInsights=(()=>{
   const selections=new Map();
   const n=number.format;
   const channels=names=>names.length===1?names[0]:n(names.length)+" selected channels";
-  const next=(index,length)=>length<2?0:(index+1+Math.floor(Math.random()*(length-1)))%length;
 
   const span=(style,text="")=>node("span",text,style);
   const sec=x=>n(x)+" sec";
@@ -86,53 +85,105 @@ const reportInsights=(()=>{
     return chart;
   }
 
+  const designs=["classic","executive","midnight","editorial","breakdown","compact"];
+  // Draw without replacement. Only the two last positions survive a page reload.
+  function draw(deck,length,last,avoid){
+    if(!deck.length){
+      for(let i=0;i<length;i++)deck.push(i);
+    }
+    let choices=deck.filter(i=>i!==last&&i!==avoid);
+    if(!choices.length)choices=deck.filter(i=>i!==last);
+    if(!choices.length)choices=deck;
+    const index=choices[Math.floor(Math.random()*choices.length)];
+    deck.splice(deck.indexOf(index),1);
+    return index;
+  }
+
+  function selection(key,length,refresh=false){
+    const storageKey="adex:story:"+key;
+    let state=selections.get(key);
+    if(!state){
+      let saved=[];
+      try{ saved=(sessionStorage.getItem(storageKey)||"").split(",").map(Number); }catch{}
+      state={facts:[],styles:[],index:saved.length===2?saved[0]:null,style:saved[1]};
+      selections.set(key,state);
+    }else if(state.length===length&&!refresh)return state;
+    if(state.length!==length){
+      state.facts=[];
+      state.styles=[];
+    }
+    state.length=length;
+    state.index=draw(state.facts,length,state.index);
+    const neighbour=key==="overview"?"heatmap":key==="heatmap"?"overview":null;
+    state.style=draw(state.styles,designs.length,state.style,selections.get(neighbour)?.style);
+    try{sessionStorage.setItem(storageKey,[state.index,state.style].join(","));}catch{}
+    return state;
+  }
+
+  function changeBadge({kind,rows}){
+    if(rows.length!==2||kind==="margin")return null;
+    const [a,b]=rows.map(row=>row.value);
+    if(kind==="rank"){
+      const count=Math.abs(a-b);
+      return [(a>b?"↑ ":"↓ ")+count,count===1?"Rank place":"Rank places"];
+    }
+    if(kind==="rings")return [wholeMetric((b-a)*100," pp",true),"Share change"];
+    // Keep the full headline if there is no baseline or the rate needs more space.
+    if(!a)return null;
+    const rate=pct(Math.abs(b-a)/a);
+    if(rate.length>6)return null;
+    const sign=b===a?"":/^[<>]/.test(rate)?(b>a?"↑ ":"↓ "):(b>a?"+":"−");
+    return [sign+rate,"Year over year"];
+  }
+
   function banner(host,key,scope,items){
     host.querySelector(":scope > .report-story")?.remove();
     host.classList.toggle("has-story",items.length>0);
     if(!items.length)return;
-    const shuffle=items.length>1;
-    const box=node(shuffle?"button":"section","","report-story");
-    const copy=node("span","","story-copy");
-    const title=node("span","","story-title");
-    const detail=node("span","","story-detail");
-    copy.append(title,detail);
-    box.setAttribute("aria-live","polite");
-    box.setAttribute("aria-atomic","true");
-    const topic=node("span","","story-scope");
-    const counter=node("span","","story-position");
-    const controls=span("story-controls");
-    copy.prepend(topic);
-    box.append(copy,controls);
-    box.title="Calculated from filtered dashboard data.";
-    const storageKey="adex:story:"+key;
-    let index=selections.get(key);
-    if(index==null){
-      // Store only the position. Reload can offer a different fact without saving report data.
-      let last=null;
-      try{ last=sessionStorage.getItem(storageKey); }catch{}
-      index=last==null?(key==="overview"?0:Math.floor(Math.random()*items.length)):next(Number(last)||0,items.length);
-    }
-    function show(i){
-      index=i>=0&&i<items.length&&Number.isInteger(i)?i:0;
-      const {title:text,value,detail:description,scope:subject=scope,chart,direction}=items[index];
+    const box=node("section","","report-story");
+    const body=span("story-body");
+    body.setAttribute("aria-live","polite");
+    body.setAttribute("aria-atomic","true");
+    const refresh=node("button","","story-action");
+    refresh.type="button";
+    refresh.title=items.length>1?"Refresh insight":"Refresh insight design";
+    refresh.setAttribute("aria-label",refresh.title+" · "+scope);
+    refresh.innerHTML='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 10a8.3 8.3 0 1 0-.9 6M20 4.8V10h-5.2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path fill="currentColor" d="M11.6 7.2c.8 3.3 1.4 4 4.7 4.8-3.3.8-3.9 1.5-4.7 4.8C10.8 13.5 10.1 12.8 7 12c3.1-.8 3.8-1.5 4.6-4.8Z"/></svg>';
+    box.append(body,refresh);
+    function show(shuffle){
+      const {index,style}=selection(key,items.length,shuffle);
+      const {title,value,detail,scope:subject=scope,chart,direction}=items[index];
+      const design=designs[style];
+      box.dataset.design=design;
       box.dataset.direction=direction;
+      const copy=span("story-copy");
+      const topic=span("story-scope");
+      topic.append(span("story-tag","AI Insight"),span("story-subject",subject));
+      const badge=design==="classic"?null:changeBadge(chart);
+      const headline=span("story-title",title);
+      if(!badge&&value)headline.append(" ",node("em",value));
+      copy.append(topic,headline,span("story-detail",detail));
       const visual=chartView(chart);
-      box.querySelector(".story-visual")?.remove();
-      controls.before(visual);
-      topic.replaceChildren(span("story-tag","AI Insights"),span("story-subject",subject));
-      counter.textContent=(index+1)+" / "+items.length;
-      title.replaceChildren(text,value?" ":"",node("em",value));
-      detail.textContent=description;
-      selections.set(key,index);
-      if(shuffle)try{ sessionStorage.setItem(storageKey,String(index)); }catch{}
+      body.replaceChildren(copy,visual);
+      if(badge){
+        const metric=span("story-metric");
+        const amount=span("story-amount",badge[0]);
+        const label=span("story-caption",badge[1]);
+        metric.append(amount,label);
+        if(design==="midnight")headline.prepend(metric," ");
+        else{
+          if(design==="breakdown")metric.prepend(span("story-current","Current"),span("story-now",chart.rows[1].text));
+          visual.before(metric);
+        }
+      }
     }
-    if(shuffle){
-      box.type="button";
-      box.title="Show next insight · "+box.title;
-      controls.append(counter,node("span","Next","story-action"));
-      box.onclick=()=>show((index+1)%items.length);
-    }
-    show(index);
+    refresh.onclick=()=>{
+      show(true);
+      if(!matchMedia("(prefers-reduced-motion: reduce)").matches){
+        refresh.firstChild.animate([{transform:"rotate(0)"},{transform:"rotate(360deg)"}],{duration:480,easing:"ease-out"});
+      }
+    };
+    show(false);
     host.prepend(box);
   }
 

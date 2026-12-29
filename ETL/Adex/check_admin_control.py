@@ -79,7 +79,7 @@ class AdminChecks(TestCase):
         self.assertEqual(self.user.get("/Adex/api/months").status_code,403)
         self.post(self.user,"account",operation="password",current=self.temp,
                   password=self.password,confirm=self.password)
-        self.signin(self.user,self.reader,self.password)
+        return self.signin(self.user,self.reader,self.password)
 
     def test_local_password_limits_and_email_as_explicit_password(self):
         self.control.revenue_connect = None
@@ -244,6 +244,14 @@ class AdminChecks(TestCase):
         self.assertNotIn('href="/Adex/admin?tab=activity"', self.user.get("/Adex/admin").text)
         self.post(self.user,"admin?tab=access",operation="disable",email=self.email)
         self.assertEqual(self.admin.get("/Adex/admin?tab=activity").status_code,200)
+
+    def test_super_admin_lands_on_overview_and_can_open_uploads(self):
+        response = self.create("admin")
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response.location, "/Adex/")
+        self.assertEqual(self.user.get(response.location).status_code, 200)
+        self.assertEqual(self.user.get("/Adex/admin").status_code, 200)
+        self.assertEqual(self.user.get("/Adex/admin?tab=rates").status_code, 403)
 
     def test_super_admin_delegation_and_reset(self):
         self.create("admin")
