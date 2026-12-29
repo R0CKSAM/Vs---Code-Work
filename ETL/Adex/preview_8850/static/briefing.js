@@ -2,7 +2,6 @@
 (() => {
   const cards = el("briefCards"), scope = el("briefScope");
   const nav = document.querySelector(".workspace-nav");
-  const insightSelections=new WeakMap();
   let v4Tab="zones";
   const titles = {v4:"Data tables V4",
     overview:"Performance overview", "overview/extra":"Extra", zones:"Zone performance",
@@ -1209,7 +1208,8 @@
     table(summary,["Channel",...subsets,"Total advertisers"],channelCounts,false,
       (tr,r)=>countButtons(tr,r,columns[tr.sectionRowIndex]));
     const overviewCounts=columns.length>1?counts(combined):channelCounts[0];
-    reportInsights.advertisers(card,names,overviewCounts,currentLabel,priorLabel);
+    reportInsights.advertisers(card,names,overviewCounts,currentLabel,priorLabel,
+      unreported.has(focus)?null:selected);
     if(columns.length>1){
       const footer=summary.querySelector("table").createTFoot().insertRow();
       footer.append(make("td","Total"));
@@ -1389,15 +1389,16 @@
     scroller.scrollTop=previousTop;
   }
   function coverageNote(){
-    const gaps=Object.entries(data.missingDays||{});
+    const gaps=Object.entries(data.missingDays||{}).filter(([,counts])=>counts.some(Boolean));
     if(!gaps.length)return;
     const note=make("span","","coverage-note");
-    note.title=gaps.map(([name,[now,prior]])=>name+" · Missing days "+now+" current, "+prior+" prior").join("\n");
-    if(gaps.length===1){
-      const [name,[now,prior]]=gaps[0];
-      note.append(name+" missing "+[now&&now+" current",prior&&prior+" prior"].filter(Boolean).join(" and ")+(now+prior===1?" day":" days"));
-    }else note.append(gaps.length+" channels with gaps");
-    note.title="Recorded days only\n"+note.title;
+    const describe=([name,[now,prior]])=>{
+      const days=count=>count+(count===1?" day":" days");
+      return name+" has no data for "+[now&&days(now)+" in this period",prior&&days(prior)+" in the same period last year"].filter(Boolean).join(" and ")+".";
+    };
+    const rule="FCT totals count missing days as zero.";
+    note.title=gaps.map(describe).join("\n")+"\n"+rule;
+    note.append((gaps.length===1?describe(gaps[0]):gaps.length+" channels have missing days.")+" "+rule);
     scope.append(note);
   }
   function renderPage(page){
@@ -2093,198 +2094,6 @@
         tile.append(plot,summary);
       }
     }
-    function overviewInsight(){
-      // A missing group in a covered period is zero. Missing source coverage is unknown.
-      const available=cur!=null;
-      function comparison(subject,before,current,kind="seconds",context=""){
-        const priorValue=ok?before:null;
-        const currentValue=available?current:null;
-        const gap=kind==="gap", share=kind==="share", count=kind==="count";
-        const unit=count?"":" sec";
-        function display(value){
-          if(value==null)return "Unavailable";
-          if(share)return pct(value);
-          if(gap)return value===0?"Level":num(Math.abs(value))+(value>0?" ahead":" behind");
-          return value===0?(count?"–":"No FCT"):num(value)+unit;
-        }
-        let difference=null,change="",percent="";
-        if(priorValue!=null&&currentValue!=null){
-          difference=currentValue-priorValue;
-          if(!difference)change="No change";
-          else if(share)change=wholeMetric(difference*100," pp",true);
-          else{
-            change=wholeMetric(difference,unit,true);
-            if(!gap)percent=priorValue>0?signedShare(difference/priorValue):"New";
-          }
-        }
-        return {subject,context,prior:display(priorValue),current:display(currentValue),change,percent,
-          tone:difference>0?"gain":difference<0?"loss":"neutral"};
-      }
-      function breakdown(rows){
-        let leader,second,gain,loss;
-        for(const [name,current,previous] of rows){
-          if(!name||name==="Unassigned")continue;
-          const c=current??0,p=previous??0;
-          if(c>0){
-            if(!leader||c>leader.c){
-              second=leader;
-              leader={name,c,p};
-            }else if(!second||c>second.c)second={name,c,p};
-          }
-          if(!ok)continue;
-          const delta=c-p;
-          if(delta>(gain?.delta??0))gain={name,c,p,delta};
-          if(delta<(loss?.delta??0))loss={name,c,p,delta};
-        }
-        const options=[];
-        function add(row,context){
-          if(row&&!options.some(item=>item.subject===row.name)){
-            options.push(comparison(row.name,row.p,row.c,"seconds",context));
-          }
-        }
-        add(gain,"Largest gain");
-        add(loss,"Largest drop");
-        add(leader,"Top by FCT");
-        if(second){
-          options.push(comparison(leader.name+" + "+second.name,leader.p+second.p,
-            leader.c+second.c,"seconds","Current top two"));
-        }
-        return options.length?options:[{subject:"No named results for these filters."}];
-      }
-
-      const matchup=[],selected=active.getAll("channel");
-      const pair=["India TV","Aaj Tak"];
-      const rival=channels.find(r=>r[0]==="Aaj Tak");
-      if(selected.length&&pair.some(name=>!selected.includes(name))){
-        matchup.push({subject:"Select both channels in Filters to compare FCT."});
-      }else if(focus!=="India TV"||!rival||!available||pair.some(name=>unreported.has(name))){
-        matchup.push({subject:"Both channels need records for this period."});
-      }else{
-        const comparable=ok&&covered.has("Aaj Tak")&&!priorUnreported.has("Aaj Tak");
-        const other=rival[1]??0,before=rival[2]??0;
-        matchup.push(comparison("India TV’s FCT gap in seconds",comparable?old-before:null,cur-other,"gap"));
-        if(comparable&&cur+other>0&&old+before>0){
-          matchup.push(comparison("India TV’s share of both channels’ FCT",old/(old+before),cur/(cur+other),"share"));
-        }
-      }
-      const buyers=[comparison("Active advertisers",priorN,groups.Active.length,"count")];
-      const bonus=[];
-      if(ok){
-        let oldBuyerFct=0,newBuyerFct=0;
-        for(const [group,n,p,c] of groupTotals(groups)){
-          oldBuyerFct+=p;
-          newBuyerFct+=c;
-          if(n)bonus.push(comparison("FCT from "+num(n)+" "+group.toLowerCase()+
-            (n===1?" advertiser":" advertisers"),p,c));
-        }
-        if(priorN&&groups.Active.length){
-          buyers.push(comparison("Average FCT per active advertiser",Math.round(oldBuyerFct/priorN),
-            Math.round(newBuyerFct/groups.Active.length)));
-        }
-      }
-      if(now.length>1&&(!ok||prior.length>1)){
-        bonus.push(comparison("Total FCT across selected channels",oldTotal,total));
-      }
-      if(data.points?.length>1){
-        const peak=data.points.reduce((best,p)=>p.current>(best?.current??0)?p:best,null);
-        if(peak&&(!ok||peak.prior!=null)){
-          const label=ok?monthLabel(peak.priorId)+" → "+monthLabel(peak.id):monthLabel(peak.id);
-          bonus.push(comparison("Current peak · "+label,peak.prior,peak.current));
-        }
-      }
-      const fctTitle=ok&&prev!=null&&frac!=null?
-        "Share of selected FCT · "+pct(prev)+" → "+pct(frac):"Total FCT seconds";
-      const topics=[
-        [focus+" FCT",[comparison(fctTitle,old,cur)],"screen","insight-fct"],
-        ["Agency",breakdown(data.impact?.master_agency??[]),"agency","insight-agency"],
-        ["Zone",breakdown(zones),"pin","insight-zone"],
-        ["Advertiser",breakdown(clients),"people","insight-advertiser"],
-        ["Brand",breakdown(data.impact?.brand??[]),"tag","insight-brand"],
-        ["India TV vs Aaj Tak",matchup,"rank","insight-matchup"],
-        ["Category",breakdown(data.impact?.category??[]),"layers","insight-category"],
-        ["Advertiser base",buyers,"trend","insight-buyers"]
-      ];
-      if(bonus.length)topics.push(["Also worth noting",bonus,"target","insight-extra"]);
-      const bar=make("section","","overview-insight");
-      bar.setAttribute("aria-label","AI Insights");
-      const head=make("div","","insight-head");
-      const dates=make("div","","insight-range");
-      dates.append(make("strong",focus),make("span",ok?"Prior · "+compactPeriod(range(year-1)):"Prior unavailable"),
-        make("b","→"),make("span","Current · "+compactPeriod(range(year))));
-      if(Object.keys(data.missingDays??{}).length)dates.append(make("small","Recorded days only"));
-      head.append(make("b","AI Insights","insight-title"),dates);
-      bar.title="Calculated from filtered dashboard data using preset rules.";
-      const list=make("ol","","insight-list");
-      list.setAttribute("aria-live","polite");
-      const choices=insightSelections.get(data)??[];
-      function point(title,options,icon,cls){
-        const item=make("li","",cls);
-        // Stack variants in the same grid area so Shuffle leaves the charts in place.
-        for(const {subject,context,prior,current,change,percent,tone} of options){
-          const line=make("div","","insight-finding");
-          const heading=make("div","","insight-heading");
-          const label=make("strong",title,"insight-label");
-          label.prepend(outlineIcon(icon));
-          heading.append(label);
-          if(change){
-            const badge=make("b",change,"insight-value "+tone);
-            if(percent)badge.append(make("span",percent));
-            heading.append(badge);
-          }
-          const name=make("div",subject,"insight-subject");
-          if(context)name.prepend(make("small",context+" · "));
-          line.append(heading,name);
-          if(prior!=null){
-            const values=make("div","","insight-detail");
-            for(const [period,value] of [["Prior",prior],["Current",current]]){
-              const side=make("span",period+" ");
-              side.append(make("strong",value));
-              values.append(side);
-            }
-            line.append(values);
-          }
-          item.append(line);
-        }
-        list.append(item);
-        return index=>{
-          for(const line of item.children)line.setAttribute("aria-hidden",String(line!==item.children[index]));
-        };
-      }
-      const items=topics.map(topic=>point(...topic));
-      function show(shuffle){
-        items.forEach((display,i)=>{
-          const options=topics[i][1];
-          if(shuffle||choices[i]==null){
-            let available=[...options.keys()];
-            // Brands can have the same name and figures as their advertiser.
-            if(topics[i][3]==="insight-brand"){
-              const buyer=topics[3][1][choices[3]];
-              const distinct=available.filter(j=>options[j].change!==buyer.change||
-                options[j].subject.replace(/\s/g,"")!==buyer.subject.replace(/\s/g,""));
-              if(distinct.length)available=distinct;
-            }
-            if(available.length>1)available=available.filter(j=>j!==choices[i]);
-            choices[i]=available[Math.floor(Math.random()*available.length)];
-          }
-          display(choices[i]);
-        });
-        insightSelections.set(data,choices);
-      }
-      show(false);
-      if(topics.some(([,options])=>options.length>1)){
-        const growth=action("Shuffle",()=>{
-          show(true);
-          for(const effect of growth.getAnimations({subtree:true})){
-            if(effect.animationName==="insight-rise")effect.currentTime=0;
-          }
-        },"insight-growth");
-        growth.setAttribute("aria-label","Shuffle insights");
-        growth.title="Shuffle insights for these filters";
-        head.append(growth);
-      }
-      bar.append(head,list);
-      return bar;
-    }
     function leaderGap(){
       const summary=panel(focus+" \u00b7 Gap to leader",6,"yr-chart yr-gap");
       const gapHeader=make("div","","fct-title");
@@ -2361,7 +2170,8 @@
       }
       const rankNow=ranks.get(cur),rankBefore=oldRanks.get(old);
       kpi("screen",focus+" FCT",num(cur)+" sec",num(old),growth,signedShare);
-      kpi("share","FCT share",pct(frac),pct(prev),prev!=null&&frac!=null?(frac-prev)*100:null,x=>wholeMetric(x," pp",true));
+      kpi("share","FCT share",pct(frac),pct(prev),prev!=null&&frac!=null?(frac-prev)*100:null,x=>wholeMetric(x," pts",true));
+      strip.lastElementChild.title="Change in percentage points between the two periods";
       const perHour=share=>share==null?null:Math.round(3600*share);
       const duration=seconds=>seconds==null?"\u2014":Math.floor(seconds/60)+" min "+String(seconds%60).padStart(2,"0")+" sec";
       const currentTime=perHour(frac),priorTime=perHour(prev);
@@ -2372,10 +2182,16 @@
       kpi("people","Active advertisers",num(groups.Active.length),num(priorN),ok?groups.Active.length-priorN:null);
       kpi("rank","Channel rank",rankNow?rankNow+" of "+now.length:"—",rankBefore?"#"+rankBefore:"—",
         rankBefore&&rankNow?rankBefore-rankNow:null,x=>signedChange(x)+(Math.abs(x)===1?" place":" places"));
+      const selected=active.getAll("channel");
+      const compareRival=focus==="India TV"&&!unreported.has("Aaj Tak")&&
+        (!selected.length||selected.includes(focus)&&selected.includes("Aaj Tak"));
       reportInsights.overview(strip,{focus,cur,old,frac,prev,active:groups.Active.length,
         priorActive:ok?priorN:null,count:now.length,rankNow,rankBefore:ok?rankBefore:null,
-        current:range(year),prior:ok?range(year-1):null,gaps:data.missingDays?.[focus]?.some(Boolean)});
-      cards.prepend(strip,overviewInsight());
+        current:range(year),prior:ok?range(year-1):null,total,oldTotal:ok&&prior.length>1?oldTotal:null,
+        groups:ok?groupTotals(groups):[],clients,zones,impact:data.impact,
+        rival:compareRival?channels.find(r=>r[0]==="Aaj Tak"):null,
+        rivalPrior:ok&&covered.has("Aaj Tak")&&!priorUnreported.has("Aaj Tak")});
+      cards.prepend(strip);
     }
     function zoneSummary(){
       const z=panel(focus+" · Zone FCT (sec)",6,"zone-summary");
@@ -2546,7 +2362,8 @@
           });
         }
         if(!reorder||!insightsReady){
-          reportInsights.matrix(z,dimension,names,visible,sums,totalComparable,filtered);
+          reportInsights.matrix(z,dimension,names,visible,sums,totalComparable,filtered,
+            !unreported.has(focus),previous&&covered.has(focus));
           insightsReady=true;
         }
         let footer;

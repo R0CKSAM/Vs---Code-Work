@@ -93,7 +93,7 @@
   background: var(--surface);
 }
 /* Round the perimeter only. Cells keep their shared edges and sticky positioning. */
-#briefCards > :is(article, .yr-strip, .overview-insight),
+#briefCards > :is(article, .yr-strip),
 #briefCards #v4 :is(.v-panel, .v-story),
 .edition-two :is(.library-card, .zone-rollup, .score-block, .filter-controls, dialog, .account-panel),
 .edition-two .filter-header > :is(#datePanel, #filterValues),
@@ -550,11 +550,6 @@ body.edition-two {
 .edition-two .workspace-rail .account-menu:is(:hover,[open]) summary { background: var(--accent-dark); }
 body.edition-two main {
   background: linear-gradient(180deg, var(--page-glow), var(--surface) 355px);
-}
-#briefCards .overview-insight {
-  background: var(--banner);
-  border-color: #94caff80;
-  box-shadow: 0 10px 24px #0b408b26;
 }
 /* The logo belongs to the navigation column, the title to the report. */
 body:is(.admin-workspace,.edition-two) .site-header {
@@ -1419,7 +1414,11 @@ aside#workspaceNav {
   padding: 14px clamp(18px,2cqi,36px);
   border: 0;
   border-radius: calc(var(--panel-radius) - 1px) calc(var(--panel-radius) - 1px) 0 0;
-  background: linear-gradient(112deg,#211b33,#302048 48%,#472556);
+  --story-base: color-mix(in srgb, var(--custom-tone, var(--accent)) 72%, #051426);
+  --story-accent: color-mix(in srgb, var(--highlight) 72%, white);
+  --story-fade: linear-gradient(90deg, transparent 10%, #0002 38%, black 65%);
+  background: linear-gradient(110deg, var(--story-base), var(--custom-tone, var(--accent)) 65%,
+    color-mix(in srgb, var(--secondary-ink) 56%, var(--story-base)));
   color: white;
   font: inherit;
   text-align: left;
@@ -1436,19 +1435,22 @@ aside#workspaceNav {
   z-index: -1;
   inset: 0 0 0 39%;
   border-radius: inherit;
-  background: url("insight-wave.svg?v=2") center / 100% 100% no-repeat;
-  mask-image: linear-gradient(90deg,transparent, #0003 28%, black 52%);
+  background: linear-gradient(105deg, var(--custom-color, var(--accent)), white 40%, var(--highlight) 74%, var(--story-accent));
+  mask-image: url("insight-wave.svg?v=2"), var(--story-fade);
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  mask-composite: intersect;
   transition: filter .2s;
 }
 #briefCards button.report-story:is(:hover,:focus-visible)::before { filter: brightness(1.27); }
-#briefCards button.report-story:focus-visible { outline: 3px solid #ffce99; outline-offset: -4px; }
-.story-scope, .story-copy { display: block; max-width: 58%; }
+#briefCards button.report-story:focus-visible { outline: 3px solid var(--story-accent); outline-offset: -4px; }
+.story-scope, .story-copy { display: block; max-width: 64%; }
 .story-scope {
   font-size: 11px;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: .13em;
-  color: #e5dcff;
+  color: white;
   line-height: 1.4;
 }
 .story-scope::before {
@@ -1458,18 +1460,29 @@ aside#workspaceNav {
   height: 16px;
   margin-right: 9px;
   vertical-align: -3px;
-  background: repeating-linear-gradient(90deg,#d3baff 0 2px,transparent 2px 3px);
+  background: repeating-linear-gradient(90deg,var(--story-accent) 0 2px,transparent 2px 3px);
   clip-path: polygon(0 36%,18% 36%,18% 22%,35% 22%,35% 0,53% 0,53% 24%,70% 24%,70% 12%,88% 12%,88% 35%,100% 35%,100% 65%,88% 65%,88% 88%,70% 88%,70% 76%,53% 76%,53% 100%,35% 100%,35% 78%,18% 78%,18% 64%,0 64%);
 }
 .story-title {
   display: block;
-  font: 400 clamp(26px,3.15cqi,42px)/1.12 Georgia, "Times New Roman", serif;
+  font: 400 clamp(24px,2.8cqi,38px)/1.12 Georgia, "Times New Roman", serif;
   letter-spacing: -.025em;
   margin: 5px 0 6px;
   text-wrap: balance;
 }
-.story-title em { color: #ffc499; }
-.story-detail { display: block; color: #f2edff; font-size: 14px; font-weight: 500; line-height: 1.4; }
+.story-title em { color: var(--story-accent); }
+.story-detail { display: block; color: white; font-size: 14px; font-weight: 500; line-height: 1.4; }
+.story-position {
+  position: absolute;
+  top: 15px;
+  right: 50px;
+  padding: 3px 8px;
+  border-radius: 14px;
+  background: var(--story-base);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+}
 .story-action {
   position: absolute;
   top: 12px;
@@ -1479,7 +1492,7 @@ aside#workspaceNav {
   font-size: 0;
   border-radius: 50%;
   border: 1px solid #ffffff66;
-  background: #211933d9;
+  background: var(--story-base);
   transition: background .2s;
 }
 .story-action::after {
@@ -1501,18 +1514,18 @@ aside#workspaceNav {
   border-right: 2px solid white;
   border-bottom: 2px solid white;
 }
-.report-story:is(:hover,:focus-visible) .story-action { background: #5c3a86; }
+.report-story:is(:hover,:focus-visible) .story-action { background: var(--secondary-ink); }
 @container briefing (max-width: 980px) {
   #briefCards[data-page] > .has-story { --story-inset: 11px; }
   .story-scope, .story-copy { max-width: 72%; }
-  #briefCards .report-story::before { mask-image: linear-gradient(90deg, transparent 10%, black 85%); }
+  #briefCards .report-story::before { --story-fade: linear-gradient(90deg, transparent 10%, black 85%); }
 }
 @container briefing (max-width: 650px) {
   #briefCards[data-page] > .has-story { --story-inset: 8px; }
   #briefCards .has-story > .report-story { padding: 14px; }
   #briefCards .report-story::before { opacity: .28; }
   .story-scope, .story-copy { max-width: none; }
-  .story-scope { font-size: 10px; padding-right: 36px; }
-  .story-title { padding-right: 27px; }
+  .story-scope { font-size: 10px; min-height: 28px; padding-right: 88px; }
+  .story-title { padding-right: 0; }
   .story-detail { font-size: 13px; }
 }
