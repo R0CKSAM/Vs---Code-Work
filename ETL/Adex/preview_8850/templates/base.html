@@ -18,7 +18,7 @@
           </label>
           {% endfor %}
         </div>
-        <button type="button" class="theme-random">
+        <button type="button" class="theme-random" title="Shuffle 36 curated colour pairs">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-3m4-6c2-2 3-3 5-3h2m-3-3 3 3-3 3"/></svg>
           Randomise
         </button>
@@ -26,7 +26,7 @@
         <div class="theme-color">
           <label for="theme{{name}}">{{name}}</label>
           <input id="theme{{name}}" type="color" title="Choose {{name|lower}} colour">
-          <input type="text" aria-label="{{name}} hex colour" title="Enter a hex colour, e.g. #7745CC" spellcheck="false" autocomplete="off" maxlength="7" pattern="#?[0-9a-fA-F]{6}">
+          <input type="text" aria-label="{{name}} hex colour" title="Enter a hex colour such as #7745CC or #74C" spellcheck="false" autocomplete="off" maxlength="7" pattern="#?([0-9a-fA-F]{3}){1,2}">
         </div>
         {% endfor %}
       </fieldset>
@@ -52,20 +52,20 @@
   <title>{% block title %}Adex Dashboard{% endblock %}</title>
   <link rel="icon" href="{{ url_for('india_tv_logo') }}" type="image/png">
   {% if g.user and config.get('WORKBOOK_ADMIN') %}
-  <script src="{{ url_for('static',filename='theme.js',v='palette-3') }}" data-user="{{ g.user.username }}"></script>
+  <script src="{{ url_for('static',filename='theme.js',v='palette-5') }}" data-user="{{ g.user.username }}"></script>
   {% endif %}
-  <link rel="stylesheet" href="{{ url_for('static',filename='style.css',v='palette-2') }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='style.css',v='comparison-1') }}">
   {% if allowed_sections %}
-  <link rel="stylesheet" href="{{ url_for('static',filename='editions.css',v='heat-2') }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='editions.css',v='groups-1') }}">
   <link rel="stylesheet" href="{{ url_for('static',filename='v4.css',v='four-7') }}">
   {% if config.get('WORKBOOK_ADMIN') %}
-  <link rel="stylesheet" href="{{ url_for('static',filename='report-dates.css',v='palette-2') }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='report-dates.css',v='calendar-1') }}">
   {% endif %}
   {% endif %}
   {% block page_styles %}{% endblock %}
   {% if config.get('WORKBOOK_ADMIN') %}
   <link rel="stylesheet" href="{{ url_for('static', filename='adex-brand.css', v='india-pair-2') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='workspace.css', v='hover-2') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='workspace.css', v='banners-1') }}">
   <script defer src="{{ url_for('static', filename='workspace.js', v='rail-6') }}"></script>
   {% endif %}
 {% if g.user %}<script src="{{ url_for('static',filename='account.js',v='access-1') }}" data-view-id="{{ g.view_id }}" defer></script>{% endif %}

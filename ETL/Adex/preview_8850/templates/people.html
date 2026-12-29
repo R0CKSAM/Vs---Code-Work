@@ -18,7 +18,7 @@
 <label>Email<input type="email" name="email" autocomplete="off" required maxlength="254" {% if not create %}value="{{selected.username}}" readonly{% endif %}></label>
 <label>Company<input name="company" maxlength="100" value="{{ (selected.company or '') if not create else '' }}"></label>
 <label>Role<select name="role">{% for role in roles %}<option value="{{role}}" {% if not create and selected.role==role %}selected{% endif %}>{{'Super Admin' if role=='admin' else 'Viewer'}}</option>{% endfor %}</select></label>
-{% if create %}<label id="temporary">Temporary password<input type="password" name="password" required minlength="15" maxlength="256" autocomplete="new-password" placeholder="At least 15 characters"></label>{% endif %}
+{% if create %}<label id="temporary">Temporary password<input type="password" name="password" required minlength="{{ password_min }}" maxlength="256" autocomplete="new-password" placeholder="At least {{ password_min }} characters"></label>{% endif %}
 </div>
 {% if create and shared %}
 {% if directory is none %}<p class="feedback">RevenueLive is offline. Local accounts are still available.</p>
@@ -74,7 +74,7 @@
 </form>
 {% if not selected.revenue_id %}<details><summary>Reset password</summary>
 <form method="post" class="actions">{{ token() }}<input type="hidden" name="email" value="{{selected.username}}">
-<label>Temporary password<input name="password" type="password" autocomplete="new-password" required minlength="15" maxlength="256"></label>
+<label>Temporary password<input name="password" type="password" autocomplete="new-password" required minlength="{{ password_min }}" maxlength="256" placeholder="At least {{ password_min }} characters"></label>
 <button name="operation" value="reset" data-confirm="Reset the password for {{selected.username}} and revoke current sessions?">Reset password</button>
 </form></details>{% endif %}
 </section>{% endif %}

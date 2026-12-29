@@ -207,14 +207,53 @@ body.edition-two{display:grid;grid-template-columns:clamp(178px,14.5vw,222px) mi
 #briefCards .advertiser-list td{background:white;color:var(--ui-muted)}
 #briefCards .advertiser-list td:first-child{z-index:1;font-weight:750;color:var(--channel-ink)}
 #briefCards .advertiser-list tr:nth-child(even) td{background:var(--workspace-stripe)}
-#briefCards .advertiser-counts th:nth-child(3),#briefCards .advertiser-results th.period-current{background:var(--current-strong)}
-#briefCards .advertiser-counts th:nth-child(4){background:#485f6c}
-#briefCards .advertiser-counts th:nth-child(5){background:var(--loss-ink)}
-#briefCards .advertiser-counts th:nth-child(6){background:var(--gain-ink)}
+#briefCards .advertiser-counts th:nth-child(2),#briefCards .advertiser-results th.period-current{background:var(--current-strong)}
+#briefCards .advertiser-counts th:nth-child(3){background:#485f6c}
+#briefCards .advertiser-counts th:nth-child(4){background:var(--loss-ink)}
+#briefCards .advertiser-counts th:nth-child(5){background:var(--gain-ink)}
+#briefCards .advertiser-list :is(.buyer-total,.advertiser-counts tr>:last-child){
+  border-left:2px solid var(--brand-edge);font-weight:800
+}
+#briefCards .advertiser-list tbody tr td:is(.buyer-total,.advertiser-counts td:last-child){
+  background:var(--hover)
+}
+#briefCards .advertiser-list tfoot td{
+  position:sticky;bottom:0;background:var(--current-fill);color:var(--current-ink);
+  border-top:2px solid var(--brand-edge);font-weight:800;z-index:1
+}
+#briefCards .advertiser-list tfoot td:first-child{z-index:2}
+#briefCards .advertiser-list .brief-table{scroll-padding-block:44px 66px}
+@media(min-width:940px){
+  #briefCards .advertiser-list :is(.buyer-total,.advertiser-counts tr>:last-child){position:sticky;right:0}
+}
 #briefCards .advertiser-counts td{padding-block:3px}
 #briefCards .advertiser-counts button{background:transparent;border:0;font-weight:800;font-size:14px;color:var(--channel-ink);min-width:64px;min-height:30px;padding:4px 9px;text-decoration:underline;text-underline-offset:3px}
 #briefCards .advertiser-counts button:hover{background:var(--ui-tint)}
 #briefCards .advertiser-counts button[aria-pressed=true]{background:var(--accent);color:white;text-decoration:none}
+#briefCards .advertiser-groups{
+  display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px;container-type:inline-size
+}
+#briefCards .advertiser-groups h3{margin:0 auto 0 0;padding-right:6px}
+#briefCards .advertiser-groups button{
+  display:flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:4px 9px;
+  border:1px solid var(--panel-line);border-radius:9px;background:white;color:var(--channel-ink);
+  font-size:14px;font-weight:700;white-space:nowrap
+}
+#briefCards .advertiser-groups b{
+  background:var(--current-fill);color:var(--current-ink);border-radius:6px;padding:2px 6px;
+  font-variant-numeric:tabular-nums
+}
+#briefCards .advertiser-groups button:enabled:is(:hover,:focus-visible){border-color:var(--accent);background:var(--hover)}
+#briefCards .advertiser-groups button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:white}
+#briefCards .advertiser-groups button[aria-pressed=true] b{background:#ffffff30;color:inherit}
+@container (max-width:920px){
+  #briefCards .advertiser-groups h3{flex-basis:100%}
+  #briefCards .advertiser-groups button{flex:auto}
+}
+@container (max-width:665px){
+  #briefCards .advertiser-groups button{flex:1 0 45%;gap:4px;padding-inline:4px}
+  #briefCards .advertiser-groups button:first-of-type{flex-basis:100%}
+}
 #briefCards .advertiser-list .wide-buyers{table-layout:fixed;--buyer-name:clamp(132px,20vw,260px)}
 #briefCards .advertiser-list .wide-buyers :is(th,td){width:var(--buyer-width);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #briefCards .advertiser-list .wide-buyers tr>:first-child{width:var(--buyer-name);white-space:nowrap}
@@ -222,6 +261,12 @@ body.edition-two{display:grid;grid-template-columns:clamp(178px,14.5vw,222px) mi
 #briefCards .advertiser-list .wide-buyers tr[aria-hidden] td{position:static;padding:0;border:0}
 #briefCards .advertiser-results td strong{color:var(--current-ink);font-size:16px}
 #briefCards .advertiser-results td small{display:block;color:var(--prior-ink);font-weight:650;font-size:14px}
+@media (max-width:520px){
+  #briefCards .advertiser-results :is(th,td){padding-inline:4px;font-size:14px}
+  #briefCards .advertiser-results td strong{font-size:14px}
+  #briefCards .advertiser-results tr>:first-child{min-width:106px;max-width:106px}
+  #briefCards .advertiser-results th:nth-last-child(-n+2){white-space:normal}
+}
 #briefCards .sales-shortlist thead th:nth-child(3){
  background:var(--current-strong);color:white;font-weight:800
 }

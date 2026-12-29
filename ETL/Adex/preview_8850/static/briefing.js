@@ -48,10 +48,10 @@
     b.onclick=click;
     return b;
   }
-  const heading=make("h1"), csv=el("briefDownload");
+  const heading=el("reportTitle"), csv=el("briefDownload");
   csv.onclick=()=>{
     const label=tableRoutes.get(tableKey)?.label||heading.textContent;
-    confirmCsvDownload(label,()=>downloadCsv(label+".csv",exportRows[0],exportAdvertisers?exportAdvertisers():exportRows.slice(1)));
+    confirmCsvDownload(label,()=>downloadCsv(label+".csv",exportRows[0],generateRows?generateRows():exportRows.slice(1)));
   };
   const filters=action("",()=>toggleFilters(filterControls.hidden));
   const other=make("div","","brief-peers");
@@ -268,17 +268,20 @@
     v4Tab=/month/.test(tableKey)?"months":/shortlist|opportun/.test(tableKey)?"shortlist":/movement|activity|advertiser/.test(tableKey)?"movement":"zones";
     fourth.click();
   }));
-  filterHeader.prepend(heading,el("openDates"),filters,el("resetFilters"),el("applyFilters"));
   filterHeader.append(el("reportControls"));
   const detailButton=action("",()=>{
     const parent=tableRoutes.get(tableKey)?.parent;
+    if(parent && history.state?.owner===filterStorageKey && history.state.detailFrom===parent && history.length>1){
+      history.back();
+      return;
+    }
     if(parent)return selectReportView(viewButtons.find(b=>b.dataset.view===parent));
     if(view==="opportunities")resetSalesShortlist();
     openTable(view==="activity"?"overlap":"shortlist");
   });
   detailButton.hidden=true;
   detailButton.className="detail-button";
-  heading.after(detailButton);
+  heading.parentElement.after(detailButton,el("openDates"),filters,el("resetFilters"),el("applyFilters"));
   window.syncBriefingMode=(mode,tab)=>{
     const old=mode==="old";
     document.body.classList.toggle("old-report",old);
@@ -339,7 +342,7 @@
        !activityPicker.contains(e.target) && !e.target.closest("dialog")) toggleFilters(false);
   });
   el("openDates").addEventListener("click",()=>{filterControls.hidden=true;filters.setAttribute("aria-expanded","false");});
-  let data, key, list="All", target=25, seconds=6000, exportRows=[], exportAdvertisers;
+  let data, key, list="All", target=25, seconds=6000, exportRows=[], generateRows;
   let comparisonChannel="Aaj Tak";
   const overviewViews=new Set(["overview","overview/extra"]);
   const performanceViews=new Set([...overviewViews,"activity","zones",...matrixFields.keys()]);
@@ -366,12 +369,8 @@
       const values=active.getAll(field);
       if(!values.length || (field==="channel" && values.length!==1))continue;
       const label=(labels.get(field)||field)+" · "+values.map(v=>v||"Unassigned").join(", ");
-      const clear=action(label+" ×",()=>{
-        setReportFilters({[field]:[]});
-        updateDraft();
-        refreshView();
-      },"report-chip");
-      clear.title="Remove "+label;
+      const clear=action(label+" ×",()=>clearReportFilter(field),"report-chip");
+      clear.title=drillFilters[field]?"Remove temporary selection · "+label:"Remove "+label;
       clear.setAttribute("aria-label",clear.title);
       scope.append(clear);
     }
@@ -395,21 +394,28 @@
     else viewButtons.find(b=>b.dataset.view===id).click();
   }
   // Build sparse per-channel advertiser sets once per applied filter selection.
-  function peerIndex(report,focus){
-    const buyers=new Map(),byChannel=new Map();
+  function peerIndex(report,focus,section,prior){
+    const byStation=section==="activity"||section==="sales-analysis";
+    const overlap=section==="activity"&&!prior;
+    const rankPeers=!byStation||overlap;
+    const buyers=new Map(),byChannel=new Map(),names=new Map();
     for(const {name,by_channel} of report.clients){
       const id=name.trim().toLowerCase();
-      const peers=[];
+      if(overlap)names.set(id,name);
+      const peers=rankPeers?[]:null;
       for(const [channel,seconds] of Object.entries(by_channel)){
         if(!(seconds>0))continue;
-        if(!byChannel.has(channel))byChannel.set(channel,new Map());
-        byChannel.get(channel).set(id,seconds);
-        if(channel!==focus)peers.push([channel,seconds]);
+        if(byStation){
+          if(!byChannel.has(channel))byChannel.set(channel,new Map());
+          byChannel.get(channel).set(id,seconds);
+        }
+        if(peers && channel!==focus)peers.push([channel,seconds]);
       }
+      if(!peers)continue;
       peers.sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
       buyers.set(id,peers);
     }
-    return {buyers,byChannel};
+    return {buyers,byChannel,names};
   }
   const scroller=el("briefing").parentElement;
   window.adexBriefing=async()=>{
@@ -429,7 +435,7 @@
     const needsMonthly=fourthTab==="months";
     const peerPeriods=view==="sales-analysis"||view==="activity"||fourthTab==="movement"?2:
       fourthTab==="shortlist"||view==="opportunities"?1:0;
-    if(cached && (!needsZones||cached.zoneReports) && (!needsMonthly||cached.v4Months) && (!peerPeriods||cached.peers?.length>=peerPeriods)) {
+    if(cached && (!needsZones||cached.zoneReports) && (!needsMonthly||cached.points||cached.v4Months) && (!peerPeriods||cached.peers?.length>=peerPeriods)) {
       paint(previousTop); return;
     }
     const title=tableRoutes.get(tableKey)?.label||titles[view]||"Dashboard";
@@ -459,14 +465,16 @@
           }
           const report=await get("/api/channel-clients?"+query,current.signal);
           if(report.revision!==response.revision)throw new Error("Data refreshed. Reload to compare channels.");
-          return peerIndex(report,response.focus);
+          return peerIndex(report,response.focus,view,i===1);
         }));
         if(current!==reportRequest)return;
         response.peers=peers;
       }
       if(needsZones && response.channels?.length && !response.zoneReports){
         const year=Math.max(...Object.keys(response.periods).map(Number));
-        const reports=await Promise.all([year,year-1].map(y=>{
+        // V4 uses the current zone breakdown only, with prior FCT from briefing.
+        const years=fourthTab==="zones"?[year]:[year,year-1];
+        const reports=await Promise.all(years.map(y=>{
           const period=response.periods[y];
           if(!period||period.covered!==period.expected)return null;
           const query=new URLSearchParams(params);
@@ -482,8 +490,8 @@
         response.zoneReports=reports;
       }
       if(current!==reportRequest) return;
-      if(needsMonthly && response.channels?.length && !response.v4Months){
-        if(response.points || (response.focus==="India TV" && response.monthly))response.v4Months=response.monthly;
+      if(needsMonthly && response.channels?.length && !response.points && !response.v4Months){
+        if(response.focus==="India TV" && response.monthly)response.v4Months=response.monthly;
         else if(response.comparable){
           const y=Math.max(...Object.keys(response.periods).map(Number));
           const q=new URLSearchParams(params);
@@ -721,7 +729,7 @@
       clear.hidden=!filtered;
       count.textContent=(filtered?num(visible.length)+" of ":"")+num(rows.length)+" "+
         (rows.length===1?(plural==="agencies"?"agency":dimension.toLowerCase()):plural);
-      update(visible,filtered);
+      update(visible,filtered,reorder);
       return visible;
     }
     refresh(true);
@@ -889,7 +897,7 @@
       const id=date.toISOString().slice(0,7);
       date.setUTCFullYear(date.getUTCFullYear()-1);
       const prior=points[date.toISOString().slice(0,7)],current=points[id];
-      return {id,prior,current};
+      return {id,prior,current,priorId:date.toISOString().slice(0,7)};
     });
     const values=months.flatMap(m=>[m.prior,m.current]).filter(v=>v>0);
     const low=Math.min(...values),high=Math.max(...values);
@@ -936,6 +944,7 @@
       if(m.description.length>longest.length)longest=m.description;
     }
     reserve.textContent=longest;
+    reportInsights.heatmap(card,source.focus,source.grain,months,peak);
     const firstYear=Number(period.from.slice(0,4)),lastYear=Number(period.to.slice(0,4));
     const singleYear=firstYear===lastYear;
     const calendarMonths=source.grain==="monthly";
@@ -1053,7 +1062,8 @@
     grid.style.setProperty("--buyer-height",rowHeight+"px");
     grid.style.setProperty("--buyer-width",channelWidth+"px");
     grid.style.width="calc(var(--buyer-name) + "+(header.cells.length-1)*channelWidth+"px)";
-    grid.setAttribute("aria-rowcount",rows.length+1);
+    grid.setAttribute("aria-rowcount",rows.length+2);
+    grid.tFoot.rows[0].setAttribute("aria-rowindex",rows.length+2);
     for(const th of header.cells)th.title=th.textContent;
     function spacer(height){
       const tr=make("tr"),cell=make("td");
@@ -1087,6 +1097,50 @@
     draw();
   }
 
+  function showOverlap({title,period,focus,channel,rows,summary}){
+    const dialog=el("advertiserDrill");
+    const headings=["Advertiser",channel+" FCT (sec)",focus+" FCT (sec)","Other selected channels"];
+    const head=make("tr");
+    for(const label of headings){
+      const th=make("th",label);
+      th.scope="col";
+      head.append(th);
+    }
+    el("drillHead").replaceChildren(head);
+    el("drillTitle").textContent=title;
+    el("drillStatus").classList.remove("loading-inline");
+    const search=make("input","","overlap-search");
+    search.type="search";
+    search.placeholder="Find advertiser";
+    search.setAttribute("aria-label",search.placeholder);
+    const table=el("drillRows").closest(".table-scroll");
+    table.before(search);
+    dialog.classList.add("overlap-drill");
+    const render=progressiveRows(el("drillRows"),el("growthDrillLoaded"));
+    function filter(){
+      const term=search.value.trim().toLowerCase();
+      const matches=term?rows.filter(row=>row[0].toLowerCase().includes(term)):rows;
+      el("drillStatus").textContent=period+" · "+(term?num(matches.length)+" of ":"")+summary;
+      render(matches,([name,peerSeconds,focusSeconds,others])=>{
+        const tr=make("tr");
+        tr.append(make("td",name),make("td",displayMetric(peerSeconds),"number"),
+          make("td",displayMetric(focusSeconds),"number"),make("td",others||"-",others?"also-on":"no-others"));
+        return tr;
+      },headings.length,"No matching advertisers.");
+      el("drillCsv").disabled=!matches.length;
+      drillExport={name:"Adex Advertiser overlap.csv",headings:[...headings,"Period","Group"],
+        rows:matches.map(row=>[...row,period,title])};
+    }
+    search.oninput=filter;
+    dialog.addEventListener("close",()=>{
+      render([]);
+      search.remove();
+      dialog.classList.remove("overlap-drill");
+    },{once:true});
+    filter();
+    dialog.showModal();
+    table.scrollTo(0,0);
+  }
   // Keep the list sparse even when the channel filter is unrestricted.
   function advertiserList({clients,focus,names,peers,covered,unreported,priorUnreported,priorLabel,currentLabel,resetResults}){
     const card=panel("Advertisers by channel",12,"advertiser-list");
@@ -1106,27 +1160,34 @@
         for(const [id,seconds] of channel[field])totals.set(id,(totals.get(id)||0)+seconds);
       }
     }
-    const groups=["All advertisers","Active","Retained","Lapsed","Added"];
+    const subsets=["Active","Retained","Lapsed","Added"];
+    const groups=[...subsets,"All advertisers"];
     const scopes=columns.length>1?[combined,...columns]:columns;
     const selected=columns.find(c=>c.name===focus)||columns[0];
-    const intro=make("p",priorLabel?"Select a count to see advertisers. All advertisers includes both periods.":"Select a count to see advertisers in the current period.");
-    if(columns.length>1)intro.append(" The combined row counts each advertiser once.");
+    const periodScope=priorLabel?"both periods":"the current period";
+    const intro=make("p","Select a count to see advertisers. Totals count each advertiser once across "+
+      (columns.length>1?"selected channels and ":"")+periodScope+".");
     if(!combined.comparable)intro.append(" Movement requires records in both periods.");
     card.append(intro);
     const summary=make("div","","advertiser-counts");
+    const overview=scopes[0],shortcuts=new Map();
+    const bar=make("div","","advertiser-groups");
+    bar.setAttribute("role","group");
+    bar.setAttribute("aria-label",overview.name);
+    bar.append(make("h3",overview.name));
     const title=make("h3"),results=make("div","","advertiser-results");
     title.setAttribute("aria-live","polite");
-    card.append(summary,title,results);
-    const counts=scopes.map(c=>{
+    card.append(summary,bar,title,results);
+    function counts(c){
       let retained=0;
       for(const id of c.now.keys())if(c.before.has(id))retained++;
-      return [c.name,c.now.size+c.before.size-retained,c!==combined&&unreported.has(c.name)?null:c.now.size,
-        c.comparable?retained:null,c.comparable?c.before.size-retained:null,c.comparable?c.now.size-retained:null];
-    });
+      return [c.name,c!==combined&&unreported.has(c.name)?null:c.now.size,
+        c.comparable?retained:null,c.comparable?c.before.size-retained:null,c.comparable?c.now.size-retained:null,
+        c.now.size+c.before.size-retained];
+    }
     const buttons=new Map();
     let chosen;
-    table(summary,["Channel",...groups],counts,false,(tr,r)=>{
-      const channel=scopes[tr.sectionRowIndex];
+    function countButtons(tr,r,channel){
       const actions=new Map();
       buttons.set(channel,actions);
       if(channel===selected)tr.classList.add("focus-channel");
@@ -1143,13 +1204,37 @@
         actions.set(group,button);
         cell.replaceChildren(button);
       });
-    });
+    }
+    const channelCounts=columns.map(counts);
+    table(summary,["Channel",...subsets,"Total advertisers"],channelCounts,false,
+      (tr,r)=>countButtons(tr,r,columns[tr.sectionRowIndex]));
+    const overviewCounts=columns.length>1?counts(combined):channelCounts[0];
+    reportInsights.advertisers(card,names,overviewCounts,currentLabel,priorLabel);
+    if(columns.length>1){
+      const footer=summary.querySelector("table").createTFoot().insertRow();
+      footer.append(make("td","Total"));
+      groups.forEach(()=>footer.insertCell());
+      countButtons(footer,overviewCounts,combined);
+    }
+    // These shortcuts always return to the full selection, even after a channel drill-down.
+    for(const group of ["All advertisers",...subsets]){
+      const count=overviewCounts[groups.indexOf(group)+1];
+      const button=action(group,()=>show(overview,group));
+      button.append(make("b",count?num(count):"-"));
+      button.disabled=!count;
+      if(!count)button.title=count==null?"Incomplete coverage":"No advertisers";
+      shortcuts.set(group,button);
+      bar.append(button);
+    }
     function show(channel,group){
       const next=buttons.get(channel)?.get(group);
       if(chosen && chosen===next)return;
       chosen?.setAttribute("aria-pressed","false");
       next?.setAttribute("aria-pressed","true");
       chosen=next;
+      for(const [name,button] of shortcuts){
+        button.setAttribute("aria-pressed",String(channel===overview && name===group));
+      }
       card.dataset.channel=channel.name;
       card.dataset.group=group;
       const filtered=rows.filter(({id})=>{
@@ -1164,6 +1249,7 @@
       filtered.sort((a,b)=>amount(b.id)-amount(a.id) ||
         (channel.before.get(b.id)||0)-(channel.before.get(a.id)||0) || a.name.localeCompare(b.name));
       title.textContent=channel.name+" · "+group+" · "+(filtered.length?num(filtered.length):"-");
+      title.classList.toggle("sr-only",channel===overview);
       resetResults(results);
       const reference=channel===combined?selected:channel;
       const ordered=channel===combined?columns:[channel,...columns.filter(c=>c!==channel)];
@@ -1182,20 +1268,40 @@
         headers.push(c.name+" · "+currentLabel+" (sec)");
         if(priorLabel)headers.push(c.name+" · "+priorLabel+" (sec)");
       }
-      const extra=["All peers (sec)","Top peer","Top peer (sec)"];
       if(columns.length>1){
-        for(const label of extra)header.append(make("th",label));
-        headers.push(...extra.map(label=>label+" · vs "+reference.name+" · "+currentLabel));
+        header.append(make("th","All peers (sec)"),make("th","Total (sec)","buyer-total"));
+        headers.push("All peers (sec) · vs "+reference.name+" · "+currentLabel,"Total · "+currentLabel+" (sec)");
+        if(priorLabel)headers.push("Total · "+priorLabel+" (sec)");
       }
-      function peerValues(id){
-        const [peer,peerSeconds]=current.buyers.get(id)?.find(([name])=>name!==reference.name)||[];
-        const focusSeconds=reference===selected?0:selected.now.get(id)||0;
-        const total=(combined.now.get(id)||0)-(reference.now.get(id)||0);
-        return focusSeconds>(peerSeconds||0)?[total,focus,focusSeconds]:[total,peer,peerSeconds];
-      }
+      const peerTotal=id=>(combined.now.get(id)||0)-(reference.now.get(id)||0);
       wrap.append(grid);
       results.append(wrap);
       const display=value=>value?num(value):"-";
+      function amounts(target,now,before){
+        target.append(make("strong",display(now)));
+        if(priorLabel)target.append(make("small",display(before)));
+      }
+      function appendTotals(tr,peers,now,before){
+        if(columns.length===1)return;
+        const total=make("td","","buyer-total");
+        amounts(total,now,before);
+        tr.append(make("td",display(peers)),total);
+      }
+      // Sum the selected group from the sparse maps, independent of loaded rows.
+      const included=new Set(filtered.map(row=>row.id));
+      function sum(values){
+        let seconds=0;
+        for(const [id,value] of values)if(included.has(id))seconds+=value;
+        return seconds;
+      }
+      const totals=ordered.map(c=>[unreported.has(c.name)?null:sum(c.now),
+        priorLabel&&!priorUnreported.has(c.name)?sum(c.before):null]);
+      const grand=totals.reduce(([now,before],[a,b])=>[now+(a??0),before+(b??0)],[0,0]);
+      const peersTotal=grand[0]-(totals[ordered.indexOf(reference)][0]??0);
+      const footer=grid.createTFoot().insertRow();
+      footer.append(make("td","Total FCT (sec)"));
+      for(const [now,before] of totals)amounts(footer.insertCell(),now,before);
+      appendTotals(footer,peersTotal,...grand);
       function renderBuyer({id,name},left=0,right=ordered.length){
         const tr=make("tr");
         const label=make("td");
@@ -1214,17 +1320,11 @@
             target.title="Open "+titles[next]+" · "+name+" · "+c.name;
             cell.append(target);
           }
-          target.append(make("strong",display(c.now.get(id))));
-          if(priorLabel)target.append(make("small",display(c.before.get(id))));
+          amounts(target,c.now.get(id),c.before.get(id));
           tr.append(cell);
         }
         if(right<ordered.length)tr.insertCell().colSpan=ordered.length-right;
-        if(columns.length>1){
-          const [total,leader,seconds]=peerValues(id);
-          const top=make("td",leader||"-","channel-name");
-          top.title=top.textContent;
-          tr.append(make("td",display(total)),top,make("td",display(seconds)));
-        }
+        appendTotals(tr,peerTotal(id),combined.now.get(id),combined.before.get(id));
         return tr;
       }
       if(ordered.length>30 && filtered.length){
@@ -1236,16 +1336,30 @@
       }
       // Expand the full numeric matrix only on confirmed CSV download.
       exportRows=[headers];
-      exportAdvertisers=function*(){
+      function csvAmounts(row,now,before){
+        row.push(now);
+        if(priorLabel)row.push(before);
+      }
+      generateRows=function*(){
         for(const {name,id} of filtered){
           const row=[name];
           for(const c of ordered){
-            row.push(unreported.has(c.name)?null:c.now.get(id)||0);
-            if(priorLabel)row.push(priorUnreported.has(c.name)?null:c.before.get(id)||0);
+            csvAmounts(row,unreported.has(c.name)?null:c.now.get(id)||0,
+              priorUnreported.has(c.name)?null:c.before.get(id)||0);
           }
-          if(columns.length>1)row.push(...peerValues(id));
+          if(columns.length>1){
+            row.push(peerTotal(id));
+            csvAmounts(row,combined.now.get(id)||0,combined.before.get(id)||0);
+          }
           yield row;
         }
+        const totalRow=["Total FCT (sec)"];
+        for(const pair of totals)csvAmounts(totalRow,...pair);
+        if(columns.length>1){
+          totalRow.push(peersTotal);
+          csvAmounts(totalRow,...grand);
+        }
+        yield totalRow;
       };
       csv.disabled=!filtered.length;
     }
@@ -1258,7 +1372,8 @@
   }
   function paint(previousTop=0){
     if(!data)return;
-    exportAdvertisers=null;
+    generateRows=null;
+    exportRows=[];
     const state=history.state;
     restoring=state?.owner===filterStorageKey && state.ui?.page===view && state.active===active.toString()?state.ui:null;
     renderPage(view);
@@ -1363,7 +1478,8 @@
       return;
     }
     const groups=advertiserGroups(clients,ok);
-    const wins=groups["Win back"].length, prospects=groups.Prospect.length, leads=wins+prospects;
+    const wins=groups["Win back"].length, prospects=groups.Prospect.length;
+    const leads=page==="sales-growth"?data.impact.shortlistCount:wins+prospects;
     const priorN=groups.Retained.length+groups.Lapsed.length;
     const gap=ok?Math.max(0,-delta):0;
     const selectedZones=active.getAll("zone");
@@ -1535,7 +1651,6 @@
     function markChange(cell,value){
       if(value>0||value<0)cell.classList.add(value>0?"increase":"decline");
     }
-    exportRows=[];
     const canShowPeers=page==="sales-growth"||page==="zones"||(page==="activity"&&data.peers?.[0]);
     function overviewCharts(){
       yearlyChannels();
@@ -1566,7 +1681,7 @@
       const [leader,seconds]=peersFor(name)[0]||[];
       return [name,current,ok?previous:null,peer,leader,seconds];
     }
-    function peerChart(title,headers,values,barIndex,description,box=panel(title,12,"peer-chart")){
+    function peerChart(title,headers,values,barIndex,description,box=panel(title,12,"peer-chart"),decorate=null){
       if(page==="sales-growth")box.classList.add("peer-growth");
       box.replaceChildren(box.firstElementChild);
       box.append(make("p",description));
@@ -1600,20 +1715,22 @@
           for(const index of [3,4])markChange(tr.cells[index],r[index]);
         }else if(page==="sales-analysis"||page==="activity"){
           tr.cells[6].textContent=pct(r[6]);
-          if(page==="activity")r.forEach((v,i)=>{if(i && !v)tr.cells[i].textContent="-";});
         }
+        if(decorate)decorate(tr,r);
       });
     }
     const signedChange=n=>n==null?"—":(n>0?"+":"")+num(n);
     if(page==="activity"||page==="sales-analysis"){
-      const base=data.peers[0].byChannel.get(focus)||new Map();
+      const current=data.peers[0];
+      const base=current.byChannel.get(focus)||new Map();
+      const exclusiveToPeer=id=>!base.has(id)&&current.buyers.get(id)?.length===1;
       const stats=channels.map(([name])=>{
-        const buyers=data.peers[0].byChannel.get(name)||new Map();
+        const buyers=current.byChannel.get(name)||new Map();
         const previous=data.peers[1]?.byChannel.get(name)||new Map();
         let shared=0,retained=0,exclusive=0;
         for(const buyer of buyers.keys()){
           if(base.has(buyer))shared++;
-          else if(page==="activity" && data.peers[0].buyers.get(buyer)?.length===1)exclusive++;
+          else if(page==="activity" && exclusiveToPeer(buyer))exclusive++;
           if(previous.has(buyer))retained++;
         }
         if(page==="activity"){
@@ -1633,9 +1750,44 @@
         const count=base.size?num(base.size)+(base.size===1?" advertiser":" advertisers"):"No advertisers";
         const description=unreported.has(focus)?"Overlap unavailable because "+focus+" has no records.":
           count+" ran ads on "+focus+". "+(unreported.size?"Exclusivity requires records for all selected channels.":labels.note);
+        function overlapLinks(tr,row){
+          const [channel,total,shared]=row;
+          const peer=current.byChannel.get(channel)||new Map();
+          const groups=[
+            ["Advertisers on "+channel,peer,()=>true],
+            ["On both "+channel+" and "+focus,peer,id=>base.has(id)],
+            ["On "+channel+" but not on "+focus,peer,id=>!base.has(id)],
+            ["On "+focus+" but not on "+channel,base,id=>!peer.has(id)],
+            ["Only on "+channel,peer,exclusiveToPeer]
+          ];
+          for(let i=1;i<row.length;i++){
+            const cell=tr.cells[i];
+            if(!row[i]){cell.textContent="-";continue;}
+            // The percentage opens the same intersection as the shared count.
+            const group=i===6?2:i;
+            const [title,source,include]=groups[group-1];
+            const button=action(cell.firstChild.textContent,()=>{
+              const rows=[];
+              for(const id of source.keys()){
+                if(!include(id))continue;
+                const others=current.buyers.get(id).filter(([name])=>name!==channel).map(([name])=>name);
+                rows.push([current.names.get(id),unreported.has(channel)?null:peer.get(id)||0,
+                  unreported.has(focus)?null:base.get(id)||0,others.join(", ")]);
+              }
+              rows.sort((a,b)=>b[1]-a[1]||b[2]-a[2]||a[0].localeCompare(b[0]));
+              const summary=group===2?num(shared)+" of "+num(total)+" advertisers on "+channel+" ("+pct(row[6])+")":
+                num(rows.length)+(rows.length===1?" advertiser":" advertisers");
+              showOverlap({title,period:range(year),focus,channel,rows,summary});
+            },"report-drill");
+            button.title="View advertisers · "+title;
+            button.setAttribute("aria-label",title+" · "+button.textContent);
+            button.setAttribute("aria-haspopup","dialog");
+            cell.firstChild.replaceWith(button);
+          }
+        }
         peerChart(title,["Channel",labels.total,labels.both,labels.peerOnly,labels.focusOnly,labels.exclusive,labels.percent],
           stats.filter(r=>r[0]!==focus).sort((a,b)=>b[2]-a[2]),2,
-          range(year)+" · "+description,box);
+          range(year)+" · "+description,box,overlapLinks);
         const percentHeader=box.querySelector("thead th:last-child");
         if(percentHeader)percentHeader.title=labels.percentHint;
       }else{
@@ -1792,12 +1944,31 @@
       left.append(button,make("span","FCT change by advertiser group (seconds)","peer-title"));
       flow.setAttribute("aria-live","polite");
       let request;
-      function message(text,cls=""){
-        fctBody.replaceChildren(make("p",text,cls));
-        buyerBody.replaceChildren(make("p",text,cls));
+      const bodies=[fctBody,buyerBody];
+      function message(text){
+        for(const body of bodies)body.replaceChildren(make("p",text));
+      }
+      function setLoading(busy){
+        for(const body of bodies){
+          body.parentElement.setAttribute("aria-busy",String(busy));
+          body.querySelector(".comparison-loader")?.remove();
+          // Keep the plots in layout while the new channel loads, including in a subgrid.
+          for(const child of body.children)child.inert=busy;
+          if(!busy)continue;
+          const loader=make("div","","comparison-loader");
+          const bars=make("span","","comparison-bars");
+          bars.setAttribute("aria-hidden","true");
+          for(let i=0;i<5;i++)bars.append(make("i"));
+          loader.append(bars,make("span","Updating chart…"));
+          body.append(loader);
+        }
       }
       async function display(name){
-        request?.abort();
+        if(request){
+          request.abort();
+          request=null;
+          setLoading(false);
+        }
         caption.textContent=name;
         right.textContent="Advertisers on "+name;
         button.setAttribute("aria-label","Change channel for both charts, currently "+name);
@@ -1810,11 +1981,7 @@
         if(outside&&!local.has(name)){
           const pending=new AbortController();
           request=pending;
-          for(const card of [waterfall,flow]){
-            card.style.minHeight=card.offsetHeight+"px";
-            card.setAttribute("aria-busy","true");
-          }
-          message("Loading "+name+"…","loading-inline");
+          setLoading(true);
           query.set("channel",name);
           try{
             const report=await get("/api/briefing?"+query,pending.signal);
@@ -1834,7 +2001,10 @@
             if(!pending.signal.aborted&&waterfall.isConnected)message("Could not load "+name+". "+error.message);
             return;
           }finally{
-            if(request===pending)clearLoading();
+            if(request===pending){
+              request=null;
+              setLoading(false);
+            }
           }
         }
         if(!peer||(!outside&&unreported.has(name))){
@@ -1855,12 +2025,6 @@
         if(outside)notes.push("Outside the channel filter");
         if((peer.gaps??source.missingDays?.[name])?.some(Boolean))notes.push("Recorded days only");
         if(notes.length)buyerBody.append(make("small",notes.join(" · "),"peer-note"));
-      }
-      function clearLoading(){
-        for(const card of [waterfall,flow]){
-          card.style.removeProperty("min-height");
-          card.removeAttribute("aria-busy");
-        }
       }
       display(names.includes(comparisonChannel)?comparisonChannel:
         names.includes("Aaj Tak")?"Aaj Tak":names.find(inReport)??names[0]);
@@ -2208,6 +2372,9 @@
       kpi("people","Active advertisers",num(groups.Active.length),num(priorN),ok?groups.Active.length-priorN:null);
       kpi("rank","Channel rank",rankNow?rankNow+" of "+now.length:"—",rankBefore?"#"+rankBefore:"—",
         rankBefore&&rankNow?rankBefore-rankNow:null,x=>signedChange(x)+(Math.abs(x)===1?" place":" places"));
+      reportInsights.overview(strip,{focus,cur,old,frac,prev,active:groups.Active.length,
+        priorActive:ok?priorN:null,count:now.length,rankNow,rankBefore:ok?rankBefore:null,
+        current:range(year),prior:ok?range(year-1):null,gaps:data.missingDays?.[focus]?.some(Boolean)});
       cards.prepend(strip,overviewInsight());
     }
     function zoneSummary(){
@@ -2217,12 +2384,7 @@
       link(zoneTitle,"Compare zones","zones");
       z.append(zoneTitle);
       if(selectedZones.length){
-        const reset=action("↻",()=>{
-          active.delete("zone");
-          draft.delete("zone");
-          updateDraft();
-          refreshView();
-        },"zone-reset");
+        const reset=action("↻",()=>clearReportFilter("zone"),"zone-reset");
         reset.title="Show all zones";
         reset.setAttribute("aria-label",reset.title);
         zoneTitle.querySelector("h2").append(reset);
@@ -2341,7 +2503,7 @@
           const yoy=comparable?ratio(currentValue-priorValue,priorValue):null;
           const leader=!isTotal&&value>0&&value===max;
           const isNew=breakdown&&comparable&&priorValue===0&&currentValue>0;
-          records.push([area,headers[i+1],currentValue,priorValue,
+          if(exportOnly||footer)records.push([area,headers[i+1],currentValue,priorValue,
             isNew?"New":csvPct(yoy),leader?"Yes":""]);
           if(exportOnly)return;
           const cell=make("td","",leader?"zone-leader":"");
@@ -2372,7 +2534,8 @@
         label,key:(label||"Unassigned").toLowerCase(),cells,currentTotal:cells.reduce((sum,c)=>sum+c[0],0)
       }));
       let restoreCount=restoring?.scrolls[0]?.[2]||0;
-      matrixHeader(head,headers,tools,rows,(visible,filtered)=>{
+      let insightsReady=false;
+      matrixHeader(head,headers,tools,rows,(visible,filtered,reorder)=>{
         const sums=filtered?names.map(()=>[0,0]):totals;
         exportRows=[csvHeader];
         const count=visible.length;
@@ -2382,14 +2545,18 @@
             sums[i][1]+=base;
           });
         }
+        if(!reorder||!insightsReady){
+          reportInsights.matrix(z,dimension,names,visible,sums,totalComparable,filtered);
+          insightsReady=true;
+        }
         let footer;
         wrap.onscroll=null;
-        exportAdvertisers=null;
+        generateRows=null;
         if(count){
           const total=matrixRow("Total",sums,true);
           footer=total.tr;
           if(filtered)footer.cells[0].textContent="Total ("+count+")";
-          exportAdvertisers=function*(){
+          generateRows=function*(){
             for(const row of visible)yield* matrixRow(row.label,row.cells,false,true).records;
             yield* total.records;
           };
@@ -2659,6 +2826,8 @@
         function updatePlan(){
           comparisonTable.replaceChildren(make("h2","How the target changes"));
           if(!input.value||!input.validity.valid){output.replaceChildren(make("p","Enter a positive whole number up to 100,000,000."));return;}
+          comparisonTable.append(make("p",leads?num(leads)+" shortlisted "+(leads===1?"advertiser":"advertisers")+
+            " across selected channels.":"No shortlisted advertisers for these filters."));
           seconds=Number(input.value);
           const gain=need(seconds)*seconds;
           output.replaceChildren(make("h2","Minimum advertisers needed"));

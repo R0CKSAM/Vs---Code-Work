@@ -39,9 +39,11 @@ const filterControls = filterHeader.querySelector(".filter-controls");
 const filterSiteHeader = filterHeader.closest(".site-header");
 const workspaceRail = document.querySelector(".workspace-rail");
 const narrowReport = matchMedia("(max-width:720px)");
-const savedFilters = readSavedFilters();
-let active = savedFilters.active;
-let draft = savedFilters.draft;
+// Only choices made in Filters persist across reports. Row clicks belong to a
+// history entry, and may temporarily narrow several fields at once.
+const manualFilters = readSavedFilters();
+let drillFilters = {};
+let active, draft;
 let reportRequest;
 let reportLoadingTimer;
 let optionRequest;
@@ -249,10 +251,15 @@ async function refreshAvailableDates() {
     const result = await dateCoveragePromise;
     if (request !== dateCoverageRequest) return;
     availableDateMonths = result.months;
+    // The calendar follows access rules even when a table filters the month list.
+    const calendar = Object.keys(result.calendar || {}).sort();
+    const coverage = calendar.length ? calendar : reportMode !== "old" ? result.months : [];
+    el("dataCoverage").hidden = !coverage.length;
+    el("coverageDates").textContent = coverage.length ? compactPeriod(dateLabel(coverage[0], coverage.at(-1))) : "";
     if (reportMode !== "old" && result.months.length) {
       const endMonth = result.months.at(-1);
       const year = endMonth.slice(0,4);
-      publishedDates = Object.keys(result.calendar || {}).sort();
+      publishedDates = calendar;
       const days = publishedDates.filter(day => day.startsWith(year));
       defaultDateLabel = days.length ? dateLabel(days[0],days.at(-1))
         : dateLabel(result.months.find(month => month.startsWith(year)),endMonth);
@@ -260,6 +267,7 @@ async function refreshAvailableDates() {
   } catch {
     if (request !== dateCoverageRequest) return;
     availableDateMonths = null;
+    el("dataCoverage").hidden = true;
     dateCoverageKey = undefined;
   }
   updateDateLabel();
@@ -307,11 +315,51 @@ function readSavedFilters() {
   };
   try {
     const saved = JSON.parse(sessionStorage.getItem(filterStorageKey));
-    if (typeof saved?.active === "string") return {active: parse(saved.active), draft: parse(saved.draft ?? saved.active)};
+    if (typeof saved?.active === "string") return {
+      active: parse(saved.active), draft: parse(saved.draft ?? saved.active), revisions: saved.revisions ?? {}
+    };
   } catch {
     // Browser storage is optional.
   }
-  return {active: defaultFilters(), draft: defaultFilters()};
+  return {active: defaultFilters(), draft: defaultFilters(), revisions: {}};
+}
+
+function replaceFilter(params, field, values) {
+  params.delete(field);
+  for (const value of values) params.append(field, value);
+}
+
+function filterRevision(field) {
+  return manualFilters.revisions[field] ?? manualFilters.revisions.reset ?? 0;
+}
+
+function restoreFilters(state) {
+  active = new URLSearchParams(manualFilters.active);
+  draft = new URLSearchParams(manualFilters.draft);
+  drillFilters = {};
+  if (state?.owner !== filterStorageKey) return;
+  for (const [field, entry] of Object.entries(state.drillFilters ?? {})) {
+    // An explicit edit or reset supersedes an older drill on this field.
+    if (!labels.has(field) || entry.revision !== filterRevision(field)) continue;
+    drillFilters[field] = entry;
+    replaceFilter(active, field, entry.values);
+    replaceFilter(draft, field, entry.draft ?? entry.values);
+  }
+}
+
+function rememberManualField(field, values) {
+  manualFilters.revisions[field] = Date.now();
+  delete drillFilters[field];
+  replaceFilter(manualFilters.active, field, values);
+  replaceFilter(manualFilters.draft, field, values);
+}
+
+function clearReportFilter(field) {
+  if (drillFilters[field]) delete drillFilters[field];
+  else rememberManualField(field, []);
+  restoreFilters(reportState());
+  updateDraft();
+  refreshView();
 }
 
 function hasCustomFilterSelection() {
@@ -325,9 +373,15 @@ function updateFilterReset() {
 }
 
 function updateDraft() {
-  // Forward navigation should reopen the last selection, including later chip removals.
-  if (history.state?.owner===filterStorageKey && history.state.active!==active.toString()) {
-    history.replaceState({...history.state,...reportState(),ui:null},"");
+  const savedDraft = new URLSearchParams(draft);
+  for (const [field, entry] of Object.entries(drillFilters)) {
+    entry.draft = draft.getAll(field);
+    replaceFilter(savedDraft, field, manualFilters.draft.getAll(field));
+  }
+  manualFilters.draft = savedDraft;
+  const state = history.state;
+  if (state?.owner === filterStorageKey) {
+    history.replaceState({...state, ...reportState(), ui:state.active === active.toString() ? state.ui : null}, "");
   }
   drawSelections();
   updateDateLabel();
@@ -335,8 +389,12 @@ function updateDraft() {
   el("applyFilters").classList.toggle("pending", changed);
   updateFilterReset();
   try {
-    if (hasCustomFilterSelection()) {
-      sessionStorage.setItem(filterStorageKey, JSON.stringify({active: active.toString(), draft: draft.toString()}));
+    const saved = manualFilters;
+    const baseline = selectionKey(defaultFilters());
+    if (Object.keys(saved.revisions).length || selectionKey(saved.active) !== baseline || selectionKey(saved.draft) !== baseline) {
+      sessionStorage.setItem(filterStorageKey, JSON.stringify({
+        active: saved.active.toString(), draft: saved.draft.toString(), revisions: saved.revisions
+      }));
     } else {
       sessionStorage.removeItem(filterStorageKey);
     }
@@ -1486,8 +1544,10 @@ el("resetFiltersForm").onsubmit = event => {
   if (event.submitter?.value !== "reset") return;
   event.preventDefault();
   el("resetFiltersDialog").close();
-  active = defaultFilters();
-  draft = defaultFilters();
+  manualFilters.active = defaultFilters();
+  manualFilters.draft = defaultFilters();
+  manualFilters.revisions = {reset: Date.now()};
+  restoreFilters(null);
   activityYear = undefined;
   activityReference = undefined;
   activityColumns = [];
@@ -1499,6 +1559,10 @@ el("resetFiltersForm").onsubmit = event => {
   refreshView();
 };
 el("applyFilters").onclick = () => {
+  for (const field of new Set([...active.keys(), ...draft.keys()])) {
+    const values = draft.getAll(field);
+    if (JSON.stringify(values) !== JSON.stringify(active.getAll(field))) rememberManualField(field, values);
+  }
   active = new URLSearchParams(draft);
   updateDraft();
   closePanels();
@@ -1521,21 +1585,15 @@ function openTable(key,recordHistory=true) {
   selectReportView(viewButtons.find(tab=>tab.dataset.view===report),recordHistory,key);
 }
 
-function setReportFilters(fields) {
-  for (const [field,values] of Object.entries(fields)) {
-    for (const params of [active,draft]) {
-      params.delete(field);
-      for (const value of [values].flat()) params.append(field,value);
-    }
-  }
-}
-
 function reportState() {
-  return {owner:filterStorageKey, active:active.toString(), draft:draft.toString()};
+  return {owner:filterStorageKey, active:active.toString(), drillFilters};
 }
 
 function selectReportView(button, recordHistory = true, key = "", drill = null) {
-  if (!allowedView(button.dataset.view,key) || (view === button.dataset.view && key === tableKey)) return;
+  if (!allowedView(button.dataset.view,key)) return;
+  const samePage = view === button.dataset.view && key === tableKey;
+  if (samePage && recordHistory && !drill && !Object.keys(drillFilters).length) return;
+  const detailFrom = tableRoutes.get(key)?.parent === view ? view : undefined;
   if (recordHistory) {
     history.replaceState({...history.state,...reportState(),ui:window.captureReport?.()},"");
   }
@@ -1548,9 +1606,17 @@ function selectReportView(button, recordHistory = true, key = "", drill = null) 
     const url = new URL(location.href);
     const parent=tableRoutes.get(key)?.parent;
     url.hash = parent ? parent+"/"+key : key ? "tables/"+key : view === "overview" ? "" : view;
-    if (drill) setReportFilters(drill.filters);
-    history.pushState({...reportState(),from:drill?.label}, "", url);
-    if (drill) updateDraft();
+    if (drill) {
+      for (const [field, value] of Object.entries(drill.filters)) {
+        const values = [value].flat();
+        if (JSON.stringify(values) === JSON.stringify(manualFilters.active.getAll(field))) {
+          delete drillFilters[field];
+        } else drillFilters[field] = {values, revision: filterRevision(field)};
+      }
+      restoreFilters(reportState());
+    } else if (!detailFrom) restoreFilters(null);
+    history.pushState({...reportState(),from:drill?.label,detailFrom}, "", url);
+    updateDraft();
   }
   const basisSlot = document.querySelector(`[data-basis-slot="${view}"]`);
   if (basisSlot) basisSlot.append(el("reportBasis"));
@@ -1593,11 +1659,8 @@ window.addEventListener("popstate", event => {
   for (const id of ["advertiserDrill", "resetFiltersDialog", "csvDownloadDialog"]) {
     if (el(id).open) el(id).close();
   }
-  if (event.state?.owner === filterStorageKey) {
-    active = new URLSearchParams(event.state.active);
-    draft = new URLSearchParams(event.state.draft);
-    updateDraft();
-  }
+  restoreFilters(event.state);
+  updateDraft();
   restoreReport();
 });
 for (const button of viewButtons) button.onclick = () => {
@@ -1619,6 +1682,7 @@ for (const button of basisButtons) button.onclick = () => {
 };
 
 
+restoreFilters(history.state);
 updateDraft();
 document.addEventListener("DOMContentLoaded", () => {
   restoreReport(true);

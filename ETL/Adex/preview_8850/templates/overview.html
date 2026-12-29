@@ -32,6 +32,17 @@
 {% block header_filters %}
 <div class="filter-header" data-default-channels='{{ default_channels | tojson }}'
      data-channel-scope='{{ g.get("channel_scope") | tojson }}'>
+  <div class="report-heading">
+    <h1 id="reportTitle"></h1>
+    <span id="dataCoverage" hidden title="First and last published dates available to you. Individual days may have gaps.">
+      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <ellipse cx="12" cy="5" rx="8.5" ry="3.2"/>
+        <path d="M3.5 5v14a8.5 3.2 0 0 0 17 0V5M3.5 12a8.5 3.2 0 0 0 17 0"/>
+      </svg>
+      <span>Data available</span>
+      <strong id="coverageDates"></strong>
+    </span>
+  </div>
   <div class="filter-controls">
     <div class="filter-toolbar">
       <button class="filter-button date-trigger" id="openDates" type="button" aria-expanded="false" aria-controls="datePanel"><span>Date range</span> <strong id="dateLabel">Loading dates…</strong></button>
@@ -329,12 +340,13 @@
     <span class="loading-track" aria-hidden="true"></span>
   </div>
 </div>
-<script src="{{ url_for('static',filename='overview.js',v='scope-5') }}" defer></script>
+<script src="{{ url_for('static',filename='overview.js',v='filters-8') }}" defer></script>
 <script src="{{ url_for('static',filename='zone-channels.js',v='coverage-3') }}" defer></script>
 <script src="{{ url_for('static',filename='yearly-overview.js',v='coverage-3') }}" defer></script>
 <script src="{{ url_for('static',filename='opportunities.js',v='periods-2') }}" defer></script>
 <script src="{{ url_for('static',filename='sales-analysis.js',v='periods-2') }}" defer></script>
 <script src="{{ url_for('static',filename='sales-growth.js',v='periods-4') }}" defer></script>
 <script src="{{ url_for('static',filename='v4.js',v='gaps-1') }}" defer></script>
-<script src="{{ url_for('static',filename='briefing.js',v='heat-2') }}" defer></script>
+<script src="{{ url_for('static',filename='report-insights.js',v='banners-1') }}" defer></script>
+<script src="{{ url_for('static',filename='briefing.js',v='banners-1') }}" defer></script>
 {% endblock %}

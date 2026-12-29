@@ -6,7 +6,7 @@ from waitress import serve
 from werkzeug.middleware.dispatcher import DispatcherMiddleware
 from werkzeug.wrappers import Response
 
-from admin_control import Control
+from admin_control import CREDENTIAL_MIN, Control
 import adex_mail
 from preview_8850.app import ROOT, SECTIONS, auth, create_app
 from workbook_admin import Uploads, register
@@ -27,6 +27,7 @@ def preview_app(directory, seed=None, *, revenue_connect=None, mail_sender=None)
     app = create_app(directory, snapshot=uploads.snapshot, seed=seed)
     app.config.update(SESSION_COOKIE_NAME="adex_local_preview", SESSION_COOKIE_PATH="/Adex")
     app.jinja_env.filters.update(indian=indian, day=lambda v: date.fromisoformat(v).strftime("%d %b %Y"))
+    app.jinja_env.globals["password_min"] = CREDENTIAL_MIN
     control = Control(directory/"accounts.sqlite3", app.secret_key, auth, SECTIONS, uploads, revenue_connect)
     app.extensions["adex_control"] = control
     control.catalog.mount(app)

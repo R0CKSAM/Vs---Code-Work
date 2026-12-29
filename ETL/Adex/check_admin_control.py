@@ -81,6 +81,59 @@ class AdminChecks(TestCase):
                   password=self.password,confirm=self.password)
         self.signin(self.user,self.reader,self.password)
 
+    def test_local_password_limits_and_email_as_explicit_password(self):
+        self.control.revenue_connect = None
+        access = "/Adex/admin?tab=access"
+        self.assertIn('minlength="8"', self.admin.get(access + "&new=1").text)
+        fields = dict(section="overview", role="viewer", scope="selected", channel="India TV")
+        self.manage("add", password="short12", **fields)
+        self.assertIn("8–256", self.admin.get(access).text)
+        self.manage("add", password="eight123", **fields)
+        self.assertIn('minlength="8"', self.admin.get(access + "&edit=" + self.reader).text)
+        self.assertTrue(self.signin(self.user, self.reader, "eight123").location.endswith("/account"))
+        self.assertIn('minlength="8"', self.user.get("/Adex/account").text)
+        for new in ("short12", " " * 8, "a" * 257):
+            self.post(self.user, "account", operation="password", current="eight123", password=new, confirm=new)
+            self.assertIn("8–256", self.user.get("/Adex/account").text)
+        self.post(self.user, "account", operation="password", current="eight123",
+                  password=self.reader, confirm=self.reader)
+        self.signin(self.user, self.reader, self.reader)
+        self.assertEqual(self.user.get("/Adex/api/months").status_code, 200)
+        self.manage("reset", password="short12")
+        self.assertEqual(self.user.get("/Adex/api/months").status_code, 200)
+        self.manage("reset", password="reset123")
+        self.assertTrue(self.signin(self.user, self.reader, "reset123").location.endswith("/account"))
+        self.post(self.user, "account", operation="password", current="reset123",
+                  password="newpass8", confirm="newpass8")
+        self.signin(self.user, self.reader, "newpass8")
+        self.assertEqual(self.user.get("/Adex/api/months").status_code, 200)
+
+    def test_recovery_planner_uses_distinct_filtered_shortlist(self):
+        self.enabled.write_text('["sales-growth","opportunities"]')
+        with duckdb.connect() as db:
+            db.sql("""
+                SELECT *, date_trunc('month',air_date::DATE)::DATE AS report_month,
+                       'North' AS zone, 'Test' AS category, 'Brand' AS brand, 'Direct' AS master_agency
+                FROM (VALUES
+                    ('India TV','2025-01-01','2025W01','Returning lead',80),
+                    ('India TV','2026-01-01','2026W01','Shared',10),
+                    ('Second','2026-01-01','2026W01','Shared',20),
+                    ('Second','2026-01-01','2026W01','Returning lead',40),
+                    ('Third','2026-01-01','2026W01','RETURNING LEAD',60),
+                    ('Third','2026-01-01','2026W01','New lead',30)
+                ) AS t(channel,air_date,year_week,advertiser,airtime)
+            """).write_parquet(str(self.path/"adex.parquet"))
+        for channels, expected in [(["India TV","Second","Third"], 2),
+                                   (["India TV","Second"], 1), (["India TV"], 0)]:
+            params = {"channel": channels, "from": "2026-01-01", "to": "2026-01-01"}
+            def report(section):
+                return self.admin.get("/Adex/api/briefing", query_string={**params, "_section": section}).json
+            growth = report("sales-growth")
+            self.assertEqual(growth["clients"], [])
+            self.assertEqual(growth["impact"]["shortlistCount"], expected)
+            clients = report("opportunities")["clients"]
+            self.assertEqual(sum(1 for _, now, _, peers in clients if not now and peers), expected)
+
     def test_channel_and_section_grants(self):
         self.create()
         comparison="/Adex/api/briefing?_section=overview&impact=1&channel=India+TV"
@@ -462,8 +515,8 @@ class AdminChecks(TestCase):
         self.assertNotIn("tab=system", self.admin.get("/Adex/admin").text)
         self.assertFalse((self.path/"admin.log").exists())
         with closing(self.control.connect()) as db:
-            denied = db.execute("SELECT 1 FROM activity WHERE action='request' AND outcome='denied' AND target='admin'")
-            self.assertIsNotNone(denied.fetchone())
+            with closing(db.execute("SELECT 1 FROM activity WHERE action='request' AND outcome='denied' AND target='admin'")) as denied:
+                self.assertIsNotNone(denied.fetchone())
             self.assertTrue(self.control.journal.verify(db))
 
     def test_owner_rate_card_workflow(self):

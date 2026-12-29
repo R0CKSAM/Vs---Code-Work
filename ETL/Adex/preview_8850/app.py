@@ -612,6 +612,18 @@ def create_app(directory, snapshot, seed=None):
             """,
                 [year, focus, year - 1, focus, year, focus]).fetchall()
             impact = {}
+            if section == "sales-growth":
+                # Win-back and prospect groups together are current peer buyers
+                # without current FCT on the focus channel. Count each buyer once.
+                impact["shortlistCount"] = db.execute("""
+                    SELECT count(*) FROM (
+                        SELECT buyer FROM facts
+                        WHERE yr=? AND buyer IS NOT NULL
+                        GROUP BY buyer
+                        HAVING sum(sec) FILTER (WHERE station<>?) > 0
+                           AND coalesce(sum(sec) FILTER (WHERE station=?), 0) <= 0
+                    ) AS eligible
+                """, [year, focus, focus]).fetchone()[0]
             if include_impact and focus == DEFAULT_CHANNEL and section != "overview/extra":
                 # These names come from the existing permission-scoped coverage scan.
                 # The comparison picker can change channel without changing the report.

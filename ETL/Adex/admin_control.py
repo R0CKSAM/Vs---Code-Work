@@ -17,7 +17,7 @@ from report_catalog import Catalog
 from preview_8850.sections import GROUPS, resolve, viewer_sections
 
 ROLES = ("viewer", "admin")
-CREDENTIAL_MIN = 15
+CREDENTIAL_MIN = 8
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS account_settings(
  username TEXT PRIMARY KEY REFERENCES users(username), company TEXT NOT NULL DEFAULT '',
@@ -294,7 +294,7 @@ class Control:
                 self.journal.write(db,email,"recovery_created")
                 return render_template("account.html",csrf=session["csrf"],code=code)
             elif not valid_password(new) or new != request.form.get("confirm") or check_password_hash(stored,new):
-                message = "Use a different password of 15–256 characters and confirm it."
+                message = f"Use a different password of {CREDENTIAL_MIN}–256 characters and confirm it."
             else:
                 db.execute("UPDATE users SET password=? WHERE username=?", (generate_password_hash(new),email))
                 db.execute("UPDATE account_settings SET must_change=0,recovery_hash=NULL WHERE username=?", (email,))
@@ -434,7 +434,7 @@ class Control:
         if op in {"add","reset"} and not shared:
             password = secrets.token_urlsafe(32) if op=="add" and form.get("invite")=="1" else form.get("password","")
             if not valid_password(password):
-                raise ValueError("Use a temporary password of 15–256 characters.")
+                raise ValueError(f"Use a temporary password of {CREDENTIAL_MIN}–256 characters.")
             hashed = generate_password_hash(password)
             if op=="reset":
                 db.execute("UPDATE users SET password=? WHERE username=?",(hashed,email))

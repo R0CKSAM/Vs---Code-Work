@@ -11,7 +11,7 @@
 {% if g.profile.must_change %}<p class="review-notes">Set a new password before continuing to Adex.</p>{% endif %}
 <form method="post" class="stack"><input type="hidden" name="csrf" value="{{csrf}}">
 {% if not session.get("recovering") %}<label>Current password<input type="password" name="current" autocomplete="current-password" required maxlength="256"></label>{% endif %}
-<label>New password<input type="password" name="password" required minlength="15" maxlength="256" autocomplete="new-password" placeholder="15–256 characters"></label>
+<label>New password<input type="password" name="password" required minlength="{{ password_min }}" maxlength="256" autocomplete="new-password" placeholder="{{ password_min }}–256 characters"></label>
 <label>Confirm new password<input type="password" name="confirm" required maxlength="256" autocomplete="new-password"></label>
 <small>Changing your password signs you out on every device{% if config.ADEX_MAIL %} and retires your recovery code{% endif %}.</small>
 <button name="operation" value="password">Change password and sign out</button></form>
