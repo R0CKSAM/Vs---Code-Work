@@ -57,7 +57,7 @@
   const other=make("div","","brief-peers");
   const logo=workspaceRail.querySelector("img");
   logo.src=(document.body.dataset.appRoot || "")+"/assets/india-tv-logo.png";
-  if(["overview","zones","activity"].some(canView))nav.prepend(make("small","Performance"));
+  if(viewButtons.some(b=>!b.hidden && (b.dataset.view.startsWith("overview") || ["zones","activity"].includes(b.dataset.view))))nav.prepend(make("small","Performance"));
   if(["opportunities","sales-analysis","sales-growth"].some(canView))nav.querySelector('[data-view="opportunities"]').before(make("small","Sales"));
   nav.querySelector('[data-view="shortlist"]').hidden=true;
   nav.querySelector('[data-view="yearly"]').hidden=true;
@@ -102,13 +102,13 @@
     });
     categories.set(group,{menu,toggle});
   }
-  if(canView("overview")){
+  if(canView("overview/agency/master")||canView("overview/agency/sister")){
     const agency=nav.querySelector('[aria-controls="overviewAgency"]');
     agency.hidden=false;
     registerCategory("overview/agency",agency,el("overviewAgency"));
   }
-  if(canView("reports"))nav.append(make("small","Reports"));
-  for(const [group,items] of canView("reports")?tableGroups:[]){
+  if(tableGroups.length||canView("v4"))nav.append(make("small","Reports"));
+  for(const [group,items] of tableGroups){
     const card=make("section","","library-card");
     card.append(make("h2",group));
     const first=items[0][0];
@@ -177,7 +177,8 @@
   });
   const windowCard=make("section","","library-card library-window");
   const periodText=make("strong"), yearsText=make("p");
-  windowCard.append(make("h2","Reporting window"),periodText,yearsText,
+  windowCard.append(make("h2","Reporting window"),periodText,yearsText);
+  if(canView("tables/zones"))windowCard.append(
     make("p","Yearly zone reports compare matching calendar months. Select a value to see its advertisers."));
   library.append(windowCard);
   window.updateLibraryDates=()=>{
@@ -207,7 +208,7 @@
     layout.append(option);
     const shortcut=key==="new"?libraryButton:action("Data tables "+label,()=>{
       switchLayout(key);
-      if(!tableRoutes.get(tableKey)?.group)openTable("overview");
+      if(!tableRoutes.get(tableKey)?.group)library.querySelector("[data-table-key]")?.click();
     });
     if(shortcut!==libraryButton)shortcut.prepend(libraryButton.querySelector(".workspace-icon").cloneNode(true));
     shortcuts.set(key,shortcut);
@@ -260,9 +261,10 @@
     bar.append(tabs,layout,action("Report library \u2192",()=>selectReportView(libraryButton),"library-back"));
   };
   const fourth=nav.querySelector('[data-view="v4"]');
-  if(canView("reports"))nav.append(...shortcuts.values(),fourth);
+  if(tableGroups.length)nav.append(...shortcuts.values());
+  if(canView("v4"))nav.append(fourth);
   nav.append(other);
-  layout.append(action("V4",()=>{
+  if(canView("v4"))layout.append(action("V4",()=>{
     v4Tab=/month/.test(tableKey)?"months":/shortlist|opportun/.test(tableKey)?"shortlist":/movement|activity|advertiser/.test(tableKey)?"movement":"zones";
     fourth.click();
   }));
@@ -417,14 +419,11 @@
     filters.setAttribute("aria-expanded","false");
     const breakdown=matrixFields.get(view);
     const scopeParams=new URLSearchParams(active);
-    if(breakdown){
-      scopeParams.set("_section","overview");
-      scopeParams.set("breakdown",breakdown);
-    }else if(sectionGrants)scopeParams.set("_section",overviewViews.has(view)?"overview":view==="v4"?"reports":view);
+    scopeParams.set("_section",view);
+    if(breakdown)scopeParams.set("breakdown",breakdown);
     const params=scopeParams.toString();
     const overview=overviewViews.has(view);
-    const needsImpact=overview && !data?.impact?.master_agency;
-    const cached=data && !needsImpact && key===params && dateCoverageKey!==undefined && revision===data.revision && availableDateMonths!==undefined?data:null;
+    const cached=data && key===params && dateCoverageKey!==undefined && revision===data.revision && availableDateMonths!==undefined?data:null;
     const fourthTab=view==="v4"?v4Tab:null;
     const needsZones=view==="zones"||fourthTab==="zones";
     const needsMonthly=fourthTab==="months";
@@ -1180,7 +1179,7 @@
       function renderBuyer({id,name},left=0,right=ordered.length){
         const tr=make("tr");
         const label=make("td");
-        const next=canView("overview")?"overview/brand":"zones";
+        const next=canView("overview/brand")?"overview/brand":"zones";
         label.append(drillName(name,next,{advertiser:name}));
         label.title=name;
         tr.append(label);
@@ -1493,7 +1492,8 @@
       }
     }
     if(data.currentCovered===false && !canShowPeers){
-      panel("No current records for "+focus).append(make("p","Choose another period or open Sales Growth for recorded totals."));
+      panel("No current records for "+focus).append(make("p",canView("sales-growth")?
+        "Choose another period or open Sales Growth for recorded totals.":"Choose another period."));
       if(page==="overview"){overviewCharts();csv.disabled=exportRows.length<2;}
       return;
     }

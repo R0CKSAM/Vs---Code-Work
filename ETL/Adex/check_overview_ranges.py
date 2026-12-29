@@ -3,7 +3,7 @@
 Run explicitly with python check_overview_ranges.py. Uses a disposable account
 and snapshot, with independent date selection and aggregation from the raw rows.
 """
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date, timedelta
 from shutil import copyfile
 import json
@@ -15,6 +15,42 @@ from local_preview import ROOT, SECTIONS
 
 
 CHANNELS = ["India TV", "Aaj Tak", "News18 India", "ABP News", "TV9 Bharatvarsh"]
+
+
+def audit_year_tables(client, db, calendar):
+    """Reconcile yearly channel and zone tables against the dates shown on each table."""
+    days = sorted(calendar)
+    weeks = sorted(set(calendar.values()) - {""})
+    ranges = [{}, {"from": days[0][:7], "to": days[-1][:7]},
+              {"from": days[-18:][0], "to": days[-1]}]
+    if weeks:
+        ranges.append({"from": weeks[-2:][0], "to": weeks[-1]})
+    checked = 0
+    for filters in ({}, {"inhouse": "#N/A"}, {"channel": CHANNELS[:3]}):
+        for bounds in ranges:
+            params = {**filters, **bounds}
+            yearly = client.get("/Adex/api/yearly-overview", query_string=params).json["years"]
+            zones = client.get("/Adex/api/zone-channels", query_string={**params, "years": 1}).json
+            assert [y["year"] for y in yearly] == [y["year"] for y in zones["years"]], params
+            for report, zone in zip(yearly, zones["years"]):
+                assert (report["from"], report["to"]) == (zone["from"], zone["to"])
+                conditions = ["air_date BETWEEN ? AND ?", "nullif(trim(channel),'') IS NOT NULL"]
+                values = [report["from"], report["to"]]
+                if "channel" in filters:
+                    conditions.append("trim(channel) IN (SELECT unnest(?::VARCHAR[]))")
+                    values.append(filters["channel"])
+                if "inhouse" in filters:
+                    conditions.append("inhouse=?")
+                    values.append(filters["inhouse"])
+                sql = "SELECT trim(channel), sum(airtime) FROM raw WHERE " + " AND ".join(conditions)
+                raw = Counter(dict(db.execute(sql + " GROUP BY 1", values).fetchall()))
+                channels = Counter({row["channel"]: row["fct_seconds"] for row in report["channels"]})
+                zoned = Counter({name: sum(z["cells"][i]["seconds"] for z in zone["zones"])
+                                 for i, name in enumerate(zones["channels"])})
+                assert raw == channels == zoned, (params, report["year"])
+                checked += len(channels)
+    assert checked, "No yearly data checked"
+    print(checked, "yearly totals matched channel tables, zones and source rows")
 
 
 def audit(client, path):
@@ -121,6 +157,7 @@ def audit(client, path):
                     (k,expected.get((station,k))) for k in ids], (mode,station)
                 count += len(ids)
         print(len(stations),"channels,",count,"individual current points reconciled")
+        audit_year_tables(client, db, calendar)
 
 
 if __name__ == "__main__":

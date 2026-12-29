@@ -69,6 +69,33 @@ class DateTests(TestCase):
             self.assertEqual(self.query(start,end,"zone-channels",side)["zones"][0]["cells"][0]["seconds"],amount)
         return result
 
+    def test_year_tables_and_drilldowns_count_each_date_once(self):
+        for dates, expected in [
+            ({}, [517, 1034]),
+            ({"from": "2025-01", "to": "2026-02"}, [517, 1034]),
+            ({"from": "2026-01", "to": "2026-02"}, [517, 1034]),
+            ({"from": "2026W05", "to": "2026W05"}, [28, 104]),
+            ({"from": "2026-01-31", "to": "2026-02-02"}, [34, 68]),
+        ]:
+            with self.subTest(dates=dates):
+                def report(route, **options):
+                    params = {"channel": "India TV", **dates, **options}
+                    response = self.client.get("/Adex/api/" + route, query_string=params)
+                    self.assertEqual(response.status_code, 200, response.get_data(as_text=True)[:180])
+                    return response.json
+                for basis in ("channel", "advertiser"):
+                    years = report("yearly-overview", by=basis)["years"]
+                    self.assertEqual([row["market_seconds"] for row in years], expected)
+                zones = report("zone-channels", years=1)["years"]
+                self.assertEqual([row["zones"][0]["cells"][0]["seconds"] for row in zones], expected)
+                for year, seconds in zip((2025, 2026), expected):
+                    clients = report("channel-clients", report_year=year)
+                    self.assertEqual(clients["clients"][0]["total"], seconds)
+                    channels = report("advertiser-channels", report_year=year, client="sample")
+                    self.assertEqual(channels["channels"][0]["seconds"], seconds)
+                    region = report("zone-advertisers", report_year=year, region="North")
+                    self.assertEqual(region["advertisers"][0]["seconds"], seconds)
+
     def test_visible_calendar_and_filtered_months(self):
         endpoint = "/Adex/api/months"
         calendar = self.client.get(endpoint).get_json()
@@ -130,6 +157,11 @@ class DateTests(TestCase):
         opportunities = self.client.get("/Adex/api/sales-opportunities")
         self.assertEqual(opportunities.status_code, 200)
         self.assertEqual(opportunities.json["scope"]["date_labels"]["current"], current)
+        movement = self.client.get("/Adex/api/sales-growth/movement")
+        self.assertEqual(movement.status_code, 200)
+        self.assertEqual(movement.json["date_labels"]["current"], current)
+        row = movement.json["rows"][0]
+        self.assertEqual((row["prior"], row["current"]), (517, 1034))
 
     def test_week(self):
         result = self.compare("2026W05",None,104,28)

@@ -21,6 +21,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from government_fct import CENTRAL_ADVERTISERS, GOVERNMENT_SCOPES, RATE_FIELDS, RATE_SCHEMA, STATE_ADVERTISERS, parse_rate_card
 from .import_data import FIELDS, LABELS, LOOKUP_DIMENSIONS, ROOT, WORKBOOK
+from .sections import ALL_SECTIONS, GROUPS, MATRICES, SECTIONS, viewer_sections
 from overview_summary import summarize_overview
 from report_dates import report_calendar, report_db, select_window
 from sales_analysis import sales_analysis as aggregate_sales_analysis
@@ -134,6 +135,12 @@ def filter_scope(params, skip=None):
 
 
 def aligned_year_scope(db, snapshot, params):
+    if "year_periods" in g and not any(params.getlist(k) for k in PERIOD_FILTERS):
+        dimensions = params.copy()
+        dimensions.poplist("from")
+        dimensions.poplist("to")
+        where, args = filter_scope(dimensions)
+        return where, args, g.year_periods
     period_fields = (*PERIOD_FILTERS, "from", "to")
     period_params = MultiDict((field, value) for field in period_fields for value in params.getlist(field))
     period_where, period_args = filter_scope(period_params)
@@ -212,19 +219,20 @@ def months_in_window(begin, length):
             for index in range(start, start + length)]
 
 
-SECTIONS = {
-    "overview": "Overview", "zones": "Zones", "activity": "Advertisers",
-    "opportunities": "Opportunities", "sales-analysis": "Sales Analysis",
-    "sales-growth": "Sales Growth", "reports": "All reports and Data tables V1-V4",
+REPORT_ACCESS = {
+    "report": {"tables/channel"}, "advertisers": {"tables/channel"},
+    "advertiser_channels": {"tables/channel"},
+    "yearly_overview": {"tables/channel", "tables/zones"},
+    "zones": {"tables/zones"}, "zone_advertisers": {"tables/zones"},
+    "zone_channels": {"tables/zones"},
+    "channel_clients": {"activity", "opportunities", "sales-analysis", "tables/advertiser", "v4"},
+    "sales_opportunities": {"opportunities", "tables/agency"},
+    "sales_analysis": {"tables/channel", "tables/agency", "tables/advertiser"},
 }
-ALL_SECTIONS = frozenset(SECTIONS)
-
-
-def viewer_sections(row):
-    # Accounts created before section controls retain their existing access.
-    if row["role"] == "admin" or row["sections"] is None:
-        return ALL_SECTIONS
-    return ALL_SECTIONS.intersection(row["sections"].split())
+GROWTH_ACCESS = {
+    "overlap": "activity", "monthly": "tables/advertiser", "movement": "tables/advertiser",
+    "agency": "tables/agency", "brand": "tables/category", "category": "tables/category",
+}
 
 
 def check_section_access():
@@ -233,23 +241,28 @@ def check_section_access():
         return
     if endpoint == "briefing":
         section = request.args.get("_section")
-        if section is None and g.sections == ALL_SECTIONS:
+        field = request.args.get("breakdown", request.args.get("agency_by"))
+        impact = request.args.get("impact") == "1"
+        if field is not None:
+            if field not in MATRICES:
+                abort(400, "Choose Master Agency, Sister Agency or Brand.")
+            required = MATRICES[field]
+            if section in ("overview", required) and required in g.sections and not impact:
+                return
+        elif section is None and g.sections == ALL_SECTIONS:
             return
-        if section not in g.sections or (request.args.get("impact") == "1" and section != "overview"):
-            abort(403, "This section is not available for your account.")
+        elif section in g.sections and section not in MATRICES.values() and (
+                section not in GROUPS["Reports"] or section == "v4"):
+            if not impact or section in ("overview", "overview/extra"):
+                return
+        abort(403, "This section is not available for your account.")
+    if endpoint == "zone_channels" and request.args.get("years") != "1" and g.sections & {"zones","v4"}:
         return
-    if endpoint == "zone_channels" and request.args.get("years") != "1" and "zones" in g.sections:
+    if endpoint == "yearly_overview" and request.args.get("by") == "advertiser" and "tables/channel" not in g.sections:
+        abort(403)
+    if endpoint == "sales_growth" and GROWTH_ACCESS.get(request.view_args["section"]) in g.sections:
         return
-    if endpoint == "channel_clients" and g.sections.intersection({"activity", "opportunities", "sales-analysis"}):
-        return
-    if endpoint == "sales_growth" and request.view_args["section"] == "overlap" and "activity" in g.sections:
-        return
-    if endpoint == "sales_opportunities" and "opportunities" in g.sections:
-        return
-    if "reports" in g.sections and endpoint in {
-        "report", "advertisers", "yearly_overview", "channel_clients", "sales_opportunities",
-        "sales_analysis", "sales_growth", "advertiser_channels", "zones", "zone_advertisers", "zone_channels",
-    }:
+    if g.sections.intersection(REPORT_ACCESS.get(endpoint, ())):
         return
     abort(403, "This report is not available for your account.")
 
@@ -485,11 +498,6 @@ def create_app(directory, snapshot, seed=None, workbook=WORKBOOK):
         version = report_revision()
         section = request.args.get("_section")
         breakdown = request.args.get("breakdown", request.args.get("agency_by"))
-        if breakdown is not None:
-            if section != "overview":
-                abort(403, "Channel comparisons require Overview access.")
-            if breakdown not in ("master_agency", "sister_agency", "brand"):
-                abort(400, "Choose Master Agency, Sister Agency or Brand.")
         with report_db() as db:
             window = g.get("window")
             if window:
@@ -527,7 +535,7 @@ def create_app(directory, snapshot, seed=None, workbook=WORKBOOK):
             where += (" AND " if where else " WHERE ") + "nullif(trim(channel), '') IS NOT NULL"
             chosen = request.args.getlist("channel")
             focus = DEFAULT_CHANNEL if not chosen or DEFAULT_CHANNEL in chosen else chosen[0]
-            include_impact = section in (None, "overview") and request.args.get("impact") == "1"
+            include_impact = request.args.get("impact") == "1"
             if breakdown:
                 # Match the filter's spelling and blank handling, including unassigned spots.
                 expression = DIMENSION_SQL[breakdown]
@@ -611,7 +619,7 @@ def create_app(directory, snapshot, seed=None, workbook=WORKBOOK):
                 focus_dates = set(coverage.get(focus, []))
                 current_covered = focus_dates.issuperset(current)
                 # Multi-year windows can overlap. Keep each calendar month only once.
-                if focus == DEFAULT_CHANNEL and section in (None, "overview", "reports"):
+                if focus == DEFAULT_CHANNEL and section in (None, "overview", "v4"):
                     sums = dict(db.execute("""
                         SELECT month_key, max(seconds) FROM (
                             SELECT month_key, yr, sum(sec) AS seconds
@@ -635,7 +643,7 @@ def create_app(directory, snapshot, seed=None, workbook=WORKBOOK):
                 return compressed_json(periods=periods, focus=focus, channels=channels,
                                        **{result_key: rows}, coveredChannels=comparable, missingDays=gaps,
                                        currentCovered=current_covered, revision=version)
-            zones = [] if section not in (None, "overview", "reports") else db.execute("""
+            zones = [] if section not in (None, "overview", "overview/extra", "v4") else db.execute("""
                 SELECT area, sum(sec) FILTER(WHERE yr=? AND station=?),
                        sum(sec) FILTER(WHERE yr=? AND station=?),
                        sum(sec) FILTER(WHERE yr=? AND station<>?)
@@ -650,7 +658,7 @@ def create_app(directory, snapshot, seed=None, workbook=WORKBOOK):
             """,
                 [year, focus, year - 1, focus, year, focus]).fetchall()
             impact = {}
-            if include_impact and focus == DEFAULT_CHANNEL:
+            if include_impact and focus == DEFAULT_CHANNEL and section != "overview/extra":
                 # These names come from the existing permission-scoped coverage scan.
                 # The comparison picker can change channel without changing the report.
                 available_peers = days_by_channel if window else coverage
@@ -676,7 +684,8 @@ def create_app(directory, snapshot, seed=None, workbook=WORKBOOK):
                     FROM cohorts GROUP BY station, cohort
                 """, [year - 1, year, focus]).fetchall()
             if include_impact:
-                for field in ("category", "brand", "master_agency"):
+                fields = ("category", "brand") if section == "overview/extra" else ("category", "brand", "master_agency")
+                for field in fields:
                     impact[field] = db.execute(f"""
                         WITH named AS (
                             SELECT {known(DIMENSION_SQL.get(field, field))} AS item, yr, sec FROM facts WHERE station=?
@@ -779,7 +788,8 @@ def create_app(directory, snapshot, seed=None, workbook=WORKBOOK):
                 period = periods[year]
                 previous_period = periods.get(year - 1)
                 prior_seconds = {}
-                if (previous_period and period["covered"] == period["expected"]
+                if (previous_period and period.get("aligned", True) and previous_period.get("aligned", True)
+                        and period["covered"] == period["expected"]
                         and previous_period["covered"] == previous_period["expected"]):
                     prior_seconds = {row[row_key]: row["fct_seconds"]
                                      for row in reports.get(year - 1, {}).get(entity, [])}
@@ -1140,7 +1150,9 @@ def create_app(directory, snapshot, seed=None, workbook=WORKBOOK):
                 FROM by_channel
             """, [*(month_args if tagged_period else []), path, *args, reporting_channels, all_months, current, previous]).fetchall()
         summary, opportunities = build_opportunities(rows, focus, compare_peers, trend_available, (len(current), len(previous)))
-        return compressed_json(scope=scope, summary=summary, opportunities=opportunities, revision=revision_id)
+        return compressed_json(scope=scope, summary=summary if "tables/agency" in g.sections else [],
+                               opportunities=opportunities if "opportunities" in g.sections else [],
+                               revision=revision_id)
 
     @app.get("/api/sales-analysis")
     @auth.require_login
@@ -1286,8 +1298,11 @@ def create_app(directory, snapshot, seed=None, workbook=WORKBOOK):
         scorecard, advertisers, agencies = (aggregate_sales_analysis(rows, channels, coverage, focus, benchmark, price_scope)
                                            if rows else ([], [], []))
         return compressed_json(channels=channels, focus=focus, benchmark=benchmark, auto_channels=auto_channels,
-                               clean=clean, exclusions=exclusions, periods=coverage, scorecard=scorecard, advertisers=advertisers,
-                               agencies=agencies, government_scope=government, price_scope=price_scope,
+                               clean=clean, exclusions=exclusions, periods=coverage,
+                               scorecard=scorecard if "tables/channel" in g.sections else [],
+                               advertisers=advertisers if "tables/advertiser" in g.sections else [],
+                               agencies=agencies if "tables/agency" in g.sections else [],
+                               government_scope=government, price_scope=price_scope,
                                revision=report_revision())
 
     @app.get("/api/sales-growth/<section>")
@@ -1374,6 +1389,8 @@ def create_app(directory, snapshot, seed=None, workbook=WORKBOOK):
             }
             complete = {"current": all(value == len(current) for value in coverage["current"].values()),
                         "prior": all(value == len(prior) for value in coverage["prior"].values())}
+            if section == "movement" and g.get("window"):
+                complete["prior"] = complete["prior"] and g.window.prior_available
             facts = db.execute(f"""
                 WITH periods AS (
                     SELECT unnest(?::VARCHAR[]) AS period, unnest(?::DATE[]) AS month
@@ -1545,7 +1562,8 @@ def create_app(directory, snapshot, seed=None, workbook=WORKBOOK):
         reports = {}
         for year, zones in by_year.items():
             comparable = yearly and year - 1 in periods and all(
-                periods[y]["covered"] == periods[y]["expected"] for y in (year, year - 1)
+                periods[y].get("aligned", True) and periods[y]["covered"] == periods[y]["expected"]
+                for y in (year, year - 1)
             )
             previous = by_year.get(year - 1, {}) if comparable else {}
             results = []

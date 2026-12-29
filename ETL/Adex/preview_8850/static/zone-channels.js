@@ -241,6 +241,8 @@ async function zonesReport() {
       range.textContent = dateLabel(period.from, period.to);
       if (period.covered < period.expected) {
         range.append(" · ", node("strong", period.covered + "/" + period.expected + " months available", "coverage-tag"));
+      } else if (period.aligned === false) {
+        range.append(" · ", node("strong", "Partial coverage", "coverage-tag"));
       }
       details.append(section);
       addZoneTable(section, period, metric);

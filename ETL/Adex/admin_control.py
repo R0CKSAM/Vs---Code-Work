@@ -15,6 +15,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from audit_trail import Journal
 from adex_mail import issue
 from report_catalog import Catalog
+from preview_8850.sections import GROUPS, resolve, viewer_sections
 
 ROLES = ("viewer", "uploader", "admin")
 CREDENTIAL_MIN = 15
@@ -144,8 +145,7 @@ class Control:
         if profile["role"] == "viewer":
             if profile["channels"] is not None:
                 g.channel_scope = tuple(json.loads(profile["channels"]))
-            if profile["sections"] is not None:
-                g.sections = g.sections.intersection(profile["sections"].split())
+            g.sections = g.sections.intersection(viewer_sections(profile))
         try:
             visible = json.loads(app.config["PREVIEW_SECTIONS"].read_text("utf-8-sig"))
             if not isinstance(visible, list) or not all(isinstance(s,str) for s in visible):
@@ -153,7 +153,7 @@ class Control:
         except (OSError, ValueError):
             visible = []
             self.journal.log.error("Invalid section configuration")
-        g.sections = g.sections.intersection(visible) if not g.uploader else frozenset()
+        g.sections = g.sections.intersection(resolve(visible)) if not g.uploader else frozenset()
         if profile["must_change"] and request.endpoint not in {"account", "logout"}:
             if request.method == "GET" and not request.path.startswith("/api/"):
                 return redirect(url_for("account"), code=303)
@@ -350,7 +350,7 @@ class Control:
                 if target["owner"] or target["username"]==actor or (not g.owner and (target["role"]!="viewer" or target["revenue_id"] is not None)):
                     abort(403)
             return render_template("people.html",tab="access",csrf=session["csrf"],accounts=accounts,
-                                   query=query,sections=self.sections,roles=ROLES,
+                                   query=query,section_groups=GROUPS,viewer_sections=viewer_sections,roles=ROLES,
                                    channels=self.channels() if request.args.get("edit") or request.args.get("new") else (),
                                    shared=bool(self.revenue_connect and g.owner),directory=self.directory(),decode=json.loads,
                                    message=session.pop("admin_feedback",""))

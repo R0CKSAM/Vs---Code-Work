@@ -1,0 +1,50 @@
+"""Page permissions shared by the dashboard and User access."""
+
+GROUPS = {
+    "Performance": {
+        "overview": "Overview",
+        "overview/agency/master": "Master Agency",
+        "overview/agency/sister": "Sister Agency",
+        "zones": "Zone",
+        "activity": "Advertiser",
+        "overview/brand": "Brand",
+        "overview/extra": "Extra",
+    },
+    "Sales": {
+        "opportunities": "Opportunities",
+        "sales-analysis": "Sales Analysis",
+        "sales-growth": "Sales Growth",
+    },
+    "Reports": {
+        "tables/channel": "Channel Performance",
+        "tables/zones": "Yearly Zone Performance",
+        "tables/advertiser": "Advertiser Intelligence",
+        "tables/agency": "Agency Intelligence",
+        "tables/category": "Category & Brand Intelligence",
+        "v4": "Data tables V4",
+    },
+}
+SECTIONS = {key: label for items in GROUPS.values() for key, label in items.items()}
+ALL_SECTIONS = frozenset(SECTIONS)
+MATRICES = {"master_agency": "overview/agency/master", "sister_agency": "overview/agency/sister",
+            "brand": "overview/brand"}
+
+
+def resolve(keys):
+    """Read the former bundled reports grant without rewriting stored accounts."""
+    if keys is None:
+        return ALL_SECTIONS
+    keys = set(keys)
+    if "reports" in keys:
+        # Only the previous permission model used this key.
+        keys.update(GROUPS["Reports"])
+        if "overview" in keys:
+            keys.update(MATRICES.values())
+            keys.add("overview/extra")
+    return ALL_SECTIONS.intersection(keys)
+
+
+def viewer_sections(row):
+    if row["role"] == "admin" or row["sections"] is None:
+        return ALL_SECTIONS
+    return resolve(row["sections"].split())

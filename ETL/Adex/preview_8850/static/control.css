@@ -130,6 +130,19 @@ body.admin-workspace .site-header {
 .admin-workspace .profile .picks label:has(input:checked){color:var(--accent-dark);background:var(--tint);box-shadow:inset 0 0 0 1px var(--brand-edge)}
 .admin-workspace .paper input:is([type=checkbox],[type=radio]){width:16px;height:16px;flex:none;margin:0;padding:0;accent-color:var(--accent)}
 .admin-workspace .profile .picks label[hidden]{display:none!important}
+#sectionGrants { min-width:0; }
+#sectionGrants .grant-summary { display:flex;align-items:center;gap:12px;margin-bottom:6px }
+#grantCount { font-size:12px;color:var(--accent-dark);background:var(--tint);padding:4px 10px;border-radius:14px }
+#sectionGrants .grant-row { display:grid;grid-template-columns:142px minmax(0,1fr);align-items:start;gap:8px;border-top:1px solid var(--line);padding-block:8px }
+#sectionGrants .grant-row>label { min-height:36px;color:var(--ink);font-weight:800 }
+#sectionGrants .picks { margin:0;gap:6px;max-height:none;overflow:visible;grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr)) }
+#sectionGrants .picks label { min-height:36px }
+#sectionGrants .picks label:hover { box-shadow:inset 0 0 0 1px var(--accent) }
+#sectionGrants small { color:var(--muted);font-size:12px }
+@media (max-width:760px) {
+  #sectionGrants .grant-row { grid-template-columns:1fr;gap:2px }
+  #sectionGrants .picks { grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr)) }
+}
 .admin-workspace .paper :is(.actions,.fields,.review-head){margin-block:12px;flex-wrap:wrap}
 .admin-workspace .paper .filter-grid{align-items:end}
 .admin-workspace .paper :is(.primary,button){display:inline-flex;align-items:center;justify-content:center;background:var(--accent);color:white;min-height:40px;padding:8px 14px;border-radius:9px;font-weight:750;text-decoration:none;border:1px solid var(--accent)}

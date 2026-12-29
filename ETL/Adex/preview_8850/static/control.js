@@ -8,6 +8,16 @@ const profile = document.querySelector(".profile");
 if (profile) {
   const fields = profile.elements;
   const channelBox = document.getElementById("channels");
+  const grants = document.getElementById("sectionGrants");
+  const choices = [...grants.querySelectorAll('[name="section"]')];
+  const groups = [...grants.querySelectorAll(".grant-group")].map(box =>
+    [box, [...box.closest(".grant-row").querySelectorAll('[name="section"]')]]);
+  groups.push([document.getElementById("allSections"), choices]);
+  for (const [box, items] of groups) {
+    box.addEventListener("change", () => {
+      for (const item of items) item.checked = box.checked;
+    });
+  }
   const update = () => {
     if (fields.shared) {
       const enabled = fields.shared.checked;
@@ -26,6 +36,14 @@ if (profile) {
       admin: "Manage viewers, rates, workbooks and activity across all channels."
     }[role];
     document.getElementById("permissions").hidden = role !== "viewer";
+    for (const [box, items] of groups) {
+      const count = items.filter(item => item.checked).length;
+      box.checked = count === items.length;
+      box.indeterminate = count > 0 && !box.checked;
+    }
+    const selected = choices.filter(item => item.checked).length;
+    document.getElementById("grantCount").textContent = selected + " of " + choices.length + " selected";
+    choices[0].setCustomValidity(role === "viewer" && !selected ? "Select at least one section." : "");
     channelBox.hidden = fields.scope.value !== "selected";
     if (fields.invite) {
       fields.invite.disabled = Boolean(fields.shared?.checked);

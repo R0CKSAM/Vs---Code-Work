@@ -1,4 +1,5 @@
 """Isolated admin, account recovery, report scope and activity regressions."""
+import json
 import re
 import secrets
 import sqlite3
@@ -11,7 +12,7 @@ from unittest import TestCase, main
 import duckdb
 from werkzeug.security import generate_password_hash
 
-from local_preview import ROOT, auth, mounted, preview_app
+from local_preview import ROOT, SECTIONS, auth, mounted, preview_app
 
 
 class AdminChecks(TestCase):
@@ -27,6 +28,7 @@ class AdminChecks(TestCase):
         with duckdb.connect() as db:
             db.sql("""SELECT *, date_trunc('month',air_date::DATE)::DATE AS report_month, 'North' AS zone,
                      'Test' AS advertiser, 'Test' AS category, 'Sample' AS brand, 'Direct' AS master_agency,
+                     'Sister' AS sister_agency,
                      CASE WHEN channel='Second' THEN repeat('a',32) END AS adex_batch
                      FROM (VALUES ('India TV','2026-01-01','2026W01',145),('Second','2026-02-01','2026W05',16))
                      AS t(channel,air_date,year_week,airtime)""").write_parquet(str(self.path/"adex.parquet"))
@@ -104,6 +106,66 @@ class AdminChecks(TestCase):
         self.assertEqual(self.user.get("/Adex/api/months").status_code,401)
         self.manage("enable")
         self.assertEqual(self.user.get("/Adex/api/months").status_code,401)
+
+    def test_viewer_section_editor_and_legacy_access(self):
+        self.enabled.write_text(json.dumps(list(SECTIONS)))
+        self.create()
+        edit = "/Adex/admin?tab=access&edit=" + self.reader
+        fields = self.admin.get(edit).text
+        self.assertEqual(set(re.findall(r'name="section" value="([^"]+)"', fields)), set(SECTIONS))
+        # Saving new grants must end a live viewer session.
+        self.manage("edit",role="viewer",section=["overview/brand","overview/extra"])
+        self.assertEqual(self.user.get("/Adex/api/months").status_code,401)
+        self.signin(self.user,self.reader,self.password)
+        self.assertIn('data-sections="overview/brand overview/extra"',self.user.get("/Adex/").text)
+        self.assertEqual(self.user.get("/Adex/api/briefing?_section=overview").status_code,403)
+        self.assertEqual(self.user.get("/Adex/api/briefing?_section=overview/brand&breakdown=brand").status_code,200)
+        self.assertEqual(self.user.get("/Adex/api/briefing?_section=overview/extra&impact=1").status_code,200)
+        self.enabled.write_text('["overview/extra"]')
+        self.assertEqual(self.user.get("/Adex/api/briefing?_section=overview/brand&breakdown=brand").status_code,403)
+        self.enabled.write_text(json.dumps(list(SECTIONS)))
+        with closing(auth.connect(self.path/"accounts.sqlite3")) as db, db:
+            db.execute("UPDATE adex_viewer_access SET sections=? WHERE username=?",
+                       ("activity opportunities overview reports sales-analysis sales-growth zones",self.reader))
+        self.assertEqual(self.admin.get(edit).text.count('name="section" value='),len(SECTIONS))
+        self.assertNotIn(' data-sections=', self.user.get("/Adex/").text)
+
+    def test_agency_grants_and_restricted_routes(self):
+        self.enabled.write_text(json.dumps(list(SECTIONS)))
+        self.create()
+        api = "/Adex/api/"
+        self.assertEqual(self.user.get(api+"briefing?_section=overview&breakdown=master_agency").status_code,403)
+        self.manage("edit",role="viewer",section="overview/agency/sister",scope="selected",channel="India TV")
+        self.signin(self.user,self.reader,self.password)
+        result = self.user.get(api+"briefing?_section=overview/agency/sister&breakdown=sister_agency")
+        self.assertEqual(result.status_code,200)
+        self.assertEqual(result.json["breakdownRows"],[["Sister","India TV",145,None]])
+        for route in ("briefing", "briefing?_section=overview/agency/sister",
+                      "briefing?_section=overview/agency/sister&breakdown=master_agency",
+                      "briefing?_section=overview/agency/sister&breakdown=sister_agency&impact=1",
+                      "briefing?_section=overview/extra&impact=1", "briefing?_section=v4",
+                      "sales-analysis", "sales-opportunities", "sales-growth/brand",
+                      "channel-clients", "zone-channels", "yearly-overview"):
+            with self.subTest(route=route):
+                self.assertEqual(self.user.get(api+route).status_code,403)
+
+    def test_report_grants_are_independent(self):
+        self.enabled.write_text(json.dumps(list(SECTIONS)))
+        self.create()
+        api = "/Adex/api/"
+        for grant, blocked in {
+            "tables/channel": ("sales-growth/brand","sales-growth/monthly","channel-clients","zone-channels"),
+            "tables/zones": ("report","yearly-overview?by=advertiser","sales-analysis"),
+            "tables/advertiser": ("report","zone-channels","sales-growth/agency","sales-opportunities"),
+            "tables/agency": ("report","channel-clients","sales-growth/brand","sales-growth/monthly"),
+            "tables/category": ("report","sales-analysis","sales-growth/agency","sales-growth/movement"),
+            "v4": ("report","yearly-overview","zone-channels?years=1","sales-growth/brand"),
+        }.items():
+            self.manage("edit",role="viewer",section=grant)
+            self.signin(self.user,self.reader,self.password)
+            for route in (*blocked,"briefing?_section=overview","briefing?_section=reports"):
+                with self.subTest(grant=grant, route=route):
+                    self.assertEqual(self.user.get(api+route).status_code,403)
 
     def test_role_boundaries(self):
         self.create("uploader")

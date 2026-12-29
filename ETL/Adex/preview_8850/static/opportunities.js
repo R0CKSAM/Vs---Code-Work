@@ -165,7 +165,8 @@ function renderOpportunities(focusSort) {
       const text = formatter ? displayMetric(value, formatter) : value ?? "—";
       const cell = node(index === 0 ? "th" : "td", "", formatter ? "number" : "");
       if (index === 0) cell.scope = "row";
-      if (summary && ((key === "agency" && statuses.some(status => item[status] > 0)) || (opportunityDescriptions[key] && value > 0))) {
+      if (summary && allowedView(null,"shortlist") &&
+          ((key === "agency" && statuses.some(status => item[status] > 0)) || (opportunityDescriptions[key] && value > 0))) {
         const link = node("button", text, "drill-link");
         link.type = "button";
         link.setAttribute("aria-label", key === "agency" ? `Review ${item.agency}, ${item.zone}`
@@ -259,6 +260,7 @@ async function loadOpportunities() {
       salesReport = result;
       salesFilterKey = filterKey;
     }
+    applyReportDates(salesReport.scope.date_labels, salesReport.scope.trend_available);
     renderOpportunities();
     if (restoreFocus && document.activeElement === document.body && !focusButton.hidden) focusButton.focus({preventScroll: true});
   } catch (error) {

@@ -29,11 +29,24 @@
 {% if create and config.ADEX_MAIL %}<label id="inviteLabel"><input type="checkbox" name="invite" value="1"> Email a one-time setup code</label>{% endif %}
 <p id="roleHelp"></p>
 <div id="permissions">
-<fieldset><legend>Viewer sections</legend>
-<div class="picks">{% for key,label in sections.items() %}
-<label><input type="checkbox" name="section" value="{{key}}" {% if (create and key=='overview') or (not create and (selected.sections is none or key in selected.sections.split())) %}checked{% endif %}> {{label}}</label>
-{% endfor %}</div>
-<small>Data tables include reports across sections. Only enabled dashboard pages are available.</small>
+{% set grants = viewer_sections(selected) if not create and selected.role=='viewer' else ['overview'] %}
+<fieldset id="sectionGrants"><legend>Viewer sections</legend>
+<div class="grant-summary">
+  <label><input type="checkbox" id="allSections"> All sections</label>
+  <strong id="grantCount" aria-live="polite"></strong>
+</div>
+{% for group, items in section_groups.items() %}
+<div class="grant-row">
+  <label><input type="checkbox" aria-label="All {{ group }} sections" class="grant-group"> {{group}}</label>
+  <div class="picks">
+    {% for key,label in items.items() %}
+    <label><input type="checkbox" name="section" value="{{key}}" {% if key in grants %}checked{% endif %}>
+      {{label}}{% if key not in g.sections %} <small>Paused</small>{% endif %}</label>
+    {% endfor %}
+  </div>
+</div>
+{% endfor %}
+<small>Data tables V1–V3 show only the selected report groups. V4 includes zones, client movement, shortlist and monthly data. Channel limits apply throughout.</small>
 </fieldset>
 {% set chosen=decode(selected.channels) if not create and selected.channels else [] %}
 <fieldset><legend>Channel access</legend>
@@ -75,7 +88,7 @@
 <tr><td><strong>{{a.username}}</strong><small>{{a.company or ''}} {{'· RevenueLive' if a.revenue_id else ''}}</small></td>
 <td>{{'Owner' if a.owner else a.role|title}}</td>
 <td><span class="badge {{'failed' if a.disabled else 'review' if a.must_change else 'published'}}">{{'Disabled' if a.disabled else 'Password due' if a.must_change else 'Active'}}</span></td>
-<td>{% if a.role=='viewer' %}{{a.sections.split()|length if a.sections is not none else sections|length}} sections · {{(decode(a.channels)|length|string+' channels') if a.channels else 'All channels'}}{% elif a.role=='admin' %}All sections{% else %}Excel uploads{% endif %}</td>
+<td>{% if a.role=='viewer' %}{% set count=viewer_sections(a)|length %}{{count}} {{'section' if count==1 else 'sections'}} · {{(decode(a.channels)|length|string+' channels') if a.channels else 'All channels'}}{% elif a.role=='admin' %}All sections{% else %}Excel uploads{% endif %}</td>
 <td>{{a.sessions}}</td><td>{% if a.username==g.user.username %}<a class="quiet" href="{{url_for('account')}}">My account</a>{% elif not a.owner and (g.owner or (a.role=='viewer' and a.revenue_id is none)) %}<a class="quiet" href="{{url_for('admin',tab='access',edit=a.username)}}">Edit access</a>{% else %}Protected{% endif %}</td></tr>
 {% else %}<tr><td colspan="6">No matching accounts.</td></tr>{% endfor %}
 </tbody></table></div></section>

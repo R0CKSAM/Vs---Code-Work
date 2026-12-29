@@ -9,7 +9,9 @@ Run `..\..\venv\Scripts\python.exe -B local_preview.py --local-revenue` from ETL
 - The existing local administrator is the protected owner. The owner manages administrators and uploaders, can restore snapshots and can inspect recent requests.
 - Administrators manage viewers, Excel, activity and rate cards. Administrators have access to all enabled reports and all channels.
 - Uploaders can review, append, download and discard their own workbooks across all channels. Only one upload can be reviewed at a time. Uploaders cannot see the dashboard, other uploaders' files, user management, activity, system logs or rate cards.
-- Viewers can use the intersection of their assigned sections and `preview_sections.json`. An empty list pauses report access. The Reports grant covers the cross-section data tables. Channel access defaults to all current and future channels. Select individual published channels to restrict the underlying report queries.
+- In User access, select individual viewer sections, an entire group or all 16 sections. New viewers start with Overview. Master Agency, Sister Agency, Brand and Extra each have their own permission. Overview still includes its summary metrics and insights. Page access does not remove every reference to a subject from other pages.
+- V1–V3 are layouts for the same five report groups. Only granted groups appear in those layouts. V4 is a separate combined report. Advertiser includes Compare advertisers, and Opportunities includes Agency & zone details. The previous full-access selection is recognized without a database migration.
+- Viewers can use the intersection of their assigned sections and `preview_sections.json`. An empty list pauses report access. Channel access defaults to all current and future channels. Select individual published channels to restrict the underlying report queries and exports.
 - Local temporary passwords require a change at first sign-in. Changing a password, saving permissions or disabling an account ends existing sessions. Generate a single-use recovery code under My account while signed in, store it privately, and use the recovery checkbox on the sign-in form if needed. Password changes invalidate recovery codes. Recovery email delivery is not configured.
 
 ## Activity and recovery
@@ -38,9 +40,11 @@ The directory was checked with local MariaDB. Sign-in and revocation tests used 
 
 ## Regression tests
 
+The yearly channel and zone tables use the dates from the last selected reporting year, projected once onto each year. For example, if the latest upload stops on 18 December, the monthly year-to-date comparisons also stop on 18 December in earlier years. Weekly comparisons match reporting weeks and weekdays. The Overview total still includes the entire selection. The reconciliation script checks yearly tables against the raw publication as well as checking Overview.
+
 From ETL/Adex run
 
 ```powershell
-..\..\venv\Scripts\python.exe -B check_viewer_access.py
 ..\..\venv\Scripts\python.exe -B -m unittest -v check_admin_control check_workbook_admin check_report_dates
+..\..\venv\Scripts\python.exe -B check_overview_ranges.py
 ```

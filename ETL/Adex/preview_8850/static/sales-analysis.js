@@ -209,7 +209,8 @@ function renderSalesAnalysis(restoreSort = false) {
       if (item.key === "channel" && !row.is_total) cell.className = "channel-name";
       if (item.key === "period") cell.className = "period-" + row.period;
       const cohort = item.key === "clients" ? "active" : item.key;
-      if (!row.is_total && row.period === "current" && ["active", "exclusive", "missed", "top20"].includes(cohort) && result > 0) {
+      if (allowedView(null,"advertisers") && !row.is_total && row.period === "current" &&
+          ["active", "exclusive", "missed", "top20"].includes(cohort) && result > 0) {
         const link = node("button", text, "drill-link");
         link.type = "button";
         link.setAttribute("aria-label", `View ${analysisCohorts.get(cohort)} for ${row.channel}`);
@@ -315,6 +316,7 @@ async function loadSalesAnalysis() {
     if (current !== reportRequest) return;
     revision = result.revision;
     analysisReport = result;
+    applyReportDates(result.date_labels, result.periods.prior.complete);
     buildScorecard(result);
     analysisFocus = result.focus;
     analysisBenchmark = result.benchmark ?? undefined;

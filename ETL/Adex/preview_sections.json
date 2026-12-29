@@ -1,1 +1,6 @@
-["overview", "zones", "activity", "opportunities", "sales-analysis", "sales-growth", "reports"]
+[
+  "overview", "overview/agency/master", "overview/agency/sister",
+  "zones", "activity", "overview/brand", "overview/extra",
+  "opportunities", "sales-analysis", "sales-growth",
+  "tables/channel", "tables/zones", "tables/advertiser", "tables/agency", "tables/category", "v4"
+]

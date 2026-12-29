@@ -30,8 +30,10 @@ function channelHue(name) {
 }
 const blank = value => value === "" ? "(Blank)" : value;
 const accountName = document.querySelector(".account-details strong")?.textContent;
-const filterStorageKey = "adex.filters:" + accountName;
 const filterHeader = document.querySelector(".filter-header");
+// A new channel assignment must not restore a previously selected, unavailable channel.
+const channelScope = JSON.parse(filterHeader.dataset.channelScope);
+const filterStorageKey = "adex.filters:" + accountName + (channelScope ? ":" + JSON.stringify(channelScope.sort()) : "");
 const defaultChannels = JSON.parse(filterHeader.dataset.defaultChannels);
 const filterControls = filterHeader.querySelector(".filter-controls");
 const filterSiteHeader = filterHeader.closest(".site-header");
@@ -53,32 +55,34 @@ let channels = [];
 let order = "fct_seconds";
 let direction = -1;
 const sortButtons = [...document.querySelectorAll("[data-sort]")];
-// A running server may still render the pre-merge V2 sidebar.
 let reportMode = "";
 let tableKey = "";
+const sectionGrants = document.body.hasAttribute("data-sections")
+  ? new Set(document.body.dataset.sections.split(" ")) : null;
+const canView = id => !sectionGrants || sectionGrants.has(id);
 // Each table retains its own query, period rules, drill-downs and CSV export.
 const tableGroups = [
   ["Channel Performance", [
     ["overview","Overview"], ["yearly","Yearly"],
     ["scorecard","Channel scorecard","sales-analysis"]
-  ]],
+  ],"tables/channel"],
   ["Yearly Zone Performance", [
     ["zones","All metrics"], ["zone-seconds","FCT seconds","zones"],
     ["zone-share","FCT share %","zones"], ["zone-clients","Advertiser count","zones"]
-  ]],
+  ],"tables/zones"],
   ["Advertiser Intelligence", [
     ["activity","Channel activity"], ["advertisers","Advertiser comparison","sales-analysis"],
     ["movement","Client movement","sales-growth"],
     ["monthly","Monthly buying patterns","sales-growth"]
-  ]],
+  ],"tables/advertiser"],
   ["Agency Intelligence", [
     ["opportunities","Opportunities by zone"],
     ["agencies","Agency ranking","sales-analysis"], ["agency","Agency portfolio","sales-growth"]
-  ]],
+  ],"tables/agency"],
   ["Category & Brand Intelligence", [
     ["category","Category opportunities","sales-growth"], ["brand","Brand gaps","sales-growth"]
-  ]]
-];
+  ],"tables/category"]
+].filter(([, , grant]) => canView(grant));
 const tableRoutes = new Map();
 // Detail reports keep their own period, filters and export but belong to a main section.
 tableRoutes.set("overlap",{parent:"activity",label:"Compare advertisers",report:"sales-growth"});
@@ -86,13 +90,12 @@ tableRoutes.set("shortlist",{parent:"opportunities",label:"Agency & zone details
 for (const [group,items] of tableGroups) {
   for (const [key,label,report=key] of items) tableRoutes.set(key,{group,label,report});
 }
-const sectionGrants = document.body.hasAttribute("data-sections")
-  ? new Set(document.body.dataset.sections.split(" ")) : null;
-const canView = id => !sectionGrants || sectionGrants.has(id);
 function allowedView(id, key = "") {
-  if (key) return canView(tableRoutes.get(key)?.parent || "reports");
-  if (id?.startsWith("overview/")) return canView("overview");
-  return canView(["data-tables","v4"].includes(id) ? "reports" : id);
+  if (key) {
+    const route = tableRoutes.get(key);
+    return !!route && (!route.parent || canView(route.parent));
+  }
+  return id === "data-tables" ? tableGroups.length > 0 : canView(id);
 }
 const viewButtons = [...document.querySelectorAll("[data-view]")];
 for (const button of viewButtons) {
@@ -191,6 +194,13 @@ function compactPeriod(label) {
   const day = first.match(/^(\d+) (.+)$/);
   if (day && last.endsWith(" " + day[2])) return day[1] + "–" + last;
   return first.slice(0, -5) + " – " + last;
+}
+
+// Comparison reports can default to a shorter period than the full library.
+function applyReportDates(labels, compare) {
+  if (!labels?.current) return;
+  reportDates = {current: labels.current, prior: compare ? labels.prior : null};
+  updateDateLabel();
 }
 
 function updateDateLabel() {
@@ -679,7 +689,7 @@ function overviewCsvRow(row) {
 function clientCount(item, status, year) {
   const missed = status === "missed";
   const count = missed ? item.missed : item.clients;
-  if (!count) return node("span", displayMetric(count, number));
+  if (!count || !allowedView(null,"activity")) return node("span", displayMetric(count, number));
   const label = missed ? "Missed clients" : "Active clients";
   const button = node("button", number.format(count), "drill-link");
   button.type = "button";
@@ -1569,7 +1579,7 @@ function restoreReport(initial=false) {
     legacy==="sales-analysis"?"scorecard":legacy==="sales-growth"?"category":
     legacy || (["tables","yearly","shortlist"].includes(hash)?hash:"");
   if(tableRoutes.has(key) && allowedView(null,key))return openTable(key,false);
-  const target=hash==="overview/agency"?"overview/agency/master":
+  const target=hash==="overview/agency"?(canView("overview/agency/master")?"overview/agency/master":"overview/agency/sister"):
     hash==="overview/zone"?"zones":hash==="overview/advertiser"?"activity":hash;
   const requested=viewButtons.find(tab=>tab.dataset.view===target && !tab.hidden);
   const button=requested ?? viewButtons.find(tab=>!tab.hidden);

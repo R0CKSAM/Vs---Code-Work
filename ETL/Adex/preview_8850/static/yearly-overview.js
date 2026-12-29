@@ -36,6 +36,8 @@ async function loadYearlyOverview() {
       range.textContent = dateLabel(period.from, period.to);
       if (period.covered < period.expected) {
         range.append(" · ", node("strong", `${period.covered}/${period.expected} months available`, "coverage-tag"));
+      } else if (period.aligned === false) {
+        range.append(" · ", node("strong", "Partial coverage", "coverage-tag"));
       }
       if (availableYears.has(period.year - 1)) {
         section.querySelector('[data-sort="fct_growth"]').append(

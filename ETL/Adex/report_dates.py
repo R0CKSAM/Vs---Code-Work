@@ -168,6 +168,10 @@ class Window:
     def install(self, db, both):
         side = int(request.args.get("comparison_side") == "prior")
         rows = [r for r in self.rows if both or r[1] == side]
+        self.install_rows(db, rows)
+
+    @staticmethod
+    def install_rows(db, rows):
         db.execute("""CREATE TEMP TABLE selected_dates AS SELECT unnest(?::VARCHAR[]) AS air_date,
                    unnest(?::INTEGER[]) AS period_side, unnest(?::INTEGER[]) AS point_index,
                    unnest(?::DATE[]) AS bucket""", [[r[0].isoformat() for r in rows],
@@ -176,6 +180,54 @@ class Window:
                    SELECT raw.* REPLACE (selected_dates.bucket AS report_month), raw.report_month AS actual_month,
                           period_side, point_index
                    FROM permitted_rows(src) raw JOIN selected_dates USING(air_date)""")
+
+
+def yearly_dates(window, days, weeks):
+    """Project the last selected year's dates once onto each reporting year.
+
+    Ordinary YoY windows can contain the same spot on both sides. Yearly
+    tables and their drill-downs instead need one row per source date.
+    """
+    anchor = [unit for unit in window.units if int(unit["key"][:4]) == window.year]
+    first_year = int(window.units[0]["key"][:4]) - 1
+    first, last = window.rows_current[0], window.rows_current[-1]
+    rows, periods = [], {}
+    for year in range(first_year, window.year + 1):
+        dates = {}
+        matched = True
+        for i, unit in enumerate(anchor):
+            key = str(year) + unit["key"][4:]
+            if window.mode == "weekly":
+                weekdays = {day.weekday() for day in weeks[unit["key"]]}
+                selected = [day for day in weeks.get(key, ()) if day.weekday() in weekdays]
+                matched &= len(selected) == len(weekdays)
+                # Weeks are assigned to their ending month in the reporting year.
+                bucket = unit["month"].replace(year=year)
+                dates.update((day, bucket) for day in selected)
+            elif window.mode == "daily":
+                if key.endswith("-02-29") and monthrange(year, 2)[1] != 29:
+                    matched = False
+                    continue
+                day = date.fromisoformat(key)
+                dates[day] = day.replace(day=1)
+            else:
+                month = unit["month"].replace(year=year)
+                length = monthrange(year, month.month)[1]
+                start = first.day if i == 0 and first.year == window.year else 1
+                stop = length
+                if i == len(anchor)-1 and last.day != monthrange(last.year, last.month)[1]:
+                    stop = min(length, last.day)
+                for n in range(start, stop + 1):
+                    dates[month.replace(day=n)] = month
+        actual = [day for day in dates if day in days]
+        if not actual:
+            continue
+        periods[year] = {"from": min(dates).isoformat(), "to": max(dates).isoformat(),
+                         "expected": len({unit["month"] for unit in anchor}),
+                         "covered": len({dates[day] for day in actual}),
+                         "aligned": matched and len(actual) == len(dates)}
+        rows.extend((day, 0, 0, dates[day]) for day in actual)
+    return rows, periods
 
 
 def report_calendar(snapshot):
@@ -187,26 +239,33 @@ def select_window(snapshot):
     start, end = request.args.get("from", ""), request.args.get("to", "")
     if request.endpoint in {"months", "revision"}:
         return
+    yearly = (request.endpoint == "yearly_overview"
+              or (request.endpoint == "zone_channels" and request.args.get("years") == "1")
+              or (request.endpoint in {"channel_clients", "advertiser_channels", "zone_advertisers"}
+                  and request.args.get("report_year")))
     # In the daily preview, sales tables follow the same published window as the briefing.
     # An explicit deck/custom comparison still owns its own month boundaries.
-    default_window = request.endpoint in {"briefing", "sales_analysis", "sales_opportunities"}
+    default_window = (request.endpoint in {"briefing", "sales_analysis", "sales_opportunities"}
+                      or (request.endpoint == "sales_growth" and request.view_args.get("section") == "movement"))
     if request.endpoint == "sales_opportunities" and (
             request.args.get("sales_from") or request.args.get("sales_mode") == "deck"
             or request.args.get("sales_reference") in {"previous","custom"}):
         default_window = False
-    if not start and not end and not default_window and not request.args.get("comparison_side"):
+    if not start and not end and not yearly and not default_window and not request.args.get("comparison_side"):
         return
     try:
         days, weeks = report_calendar(snapshot)
         if not days:
             abort(403, "No data for your assigned channels.")
         if not start and not end:
-            start = max(min(days), max(days).replace(month=1, day=1)).isoformat()[:7]
+            start = (min(days) if yearly else max(min(days), max(days).replace(month=1, day=1))).isoformat()[:7]
             end = max(days).isoformat()[:7]
         elif not start or not end:
             start = start or min(days).isoformat()[:7]
             end = end or max(days).isoformat()[:7]
         window = Window(start, end, days, weeks)
+        if yearly:
+            g.year_rows, g.year_periods = yearly_dates(window, days, weeks)
     except ValueError as error:
         abort(400, str(error))
     g.window = window
@@ -245,10 +304,10 @@ def report_db():
     if not g.get("window"):
         db.execute("""CREATE TEMP MACRO report_rows(src) AS TABLE
                       SELECT *, report_month AS actual_month, NULL::INT AS period_side FROM permitted_rows(src)""")
+    elif "year_rows" in g:
+        Window.install_rows(db, g.year_rows)
     else:
-        both = (request.endpoint in {"briefing", "yearly_overview", "sales_opportunities",
-                                     "sales_analysis"} or (request.view_args or {}).get("section") == "movement"
-                or request.args.get("years") == "1"
-                or bool(request.args.get("report_year")))
+        both = (request.endpoint in {"briefing", "sales_opportunities", "sales_analysis"}
+                or (request.view_args or {}).get("section") == "movement")
         g.window.install(db, both)
     return db

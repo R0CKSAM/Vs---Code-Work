@@ -259,6 +259,7 @@ async function loadGrowthReport() {
     if (current !== reportRequest) return;
     growthQuery = query;
     growthData = response;
+    applyReportDates(response.date_labels, section === "movement" && response.complete.prior);
     growthFocus = response.focus;
     revision = response.revision;
     renderGrowthReport();
