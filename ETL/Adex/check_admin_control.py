@@ -163,6 +163,8 @@ class AdminChecks(TestCase):
     def test_viewer_section_editor_and_legacy_access(self):
         self.enabled.write_text(json.dumps(list(SECTIONS)))
         self.create()
+        extra_clients = "/Adex/api/channel-clients?_section=overview/extra"
+        self.assertEqual(self.user.get(extra_clients).status_code,403)
         edit = "/Adex/admin?tab=access&edit=" + self.reader
         fields = self.admin.get(edit).text
         self.assertEqual(set(re.findall(r'name="section" value="([^"]+)"', fields)), set(SECTIONS))
@@ -175,6 +177,8 @@ class AdminChecks(TestCase):
         self.assertEqual(self.user.get("/Adex/api/briefing?_section=overview/brand&breakdown=brand").status_code,200)
         self.assertEqual(self.user.get("/Adex/api/briefing?_section=overview/extra&impact=1").status_code,200)
         self.enabled.write_text('["overview/extra"]')
+        self.assertEqual(self.user.get(extra_clients).get_json()["channels"],["India TV"])
+        self.assertEqual(self.user.get("/Adex/api/briefing?_section=activity").status_code,403)
         self.assertEqual(self.user.get("/Adex/api/briefing?_section=overview/brand&breakdown=brand").status_code,403)
         self.enabled.write_text(json.dumps(list(SECTIONS)))
         with closing(auth.connect(self.path/"accounts.sqlite3")) as db, db:
@@ -408,7 +412,7 @@ class AdminChecks(TestCase):
         self.assertNotIn(b'placeholder=', login.data)
 
     def test_ui_build_matches_login_menu_and_assets(self):
-        from preview_8850.ui_version import ui_build
+        from preview_8850.ui_version import ui_build, ui_release
         build = ui_build()
         for client, path in [(self.user, "login"), (self.admin, "admin"),
                              (self.admin, "account"), (self.admin, "")]:
@@ -416,7 +420,8 @@ class AdminChecks(TestCase):
                 page = client.get("/Adex/" + path)
                 self.assertEqual(page.status_code, 200)
                 self.assertIn('class="adex-version" data-env="Local"', page.text)
-                self.assertEqual(page.text.count(f"<code>{build}</code>"), 1)
+                self.assertEqual(page.text.count(f"Local &middot; v{ui_release()}</div>"), 1)
+                self.assertNotIn(f"<code>{build}</code>", page.text)
                 self.assertIn(f"adex-brand.css?v={build}", page.text)
 
     def test_login_head_does_not_consume_feedback_or_count_as_attempt(self):
@@ -544,6 +549,31 @@ class AdminChecks(TestCase):
             self.assertEqual(screen.status_code,200)
             with closing(self.control.connect()) as db:
                 self.assertEqual(db.execute("SELECT count(*) FROM government_fct_rates WHERE rate_paise=1025").fetchone()[0],expected)
+
+    def test_shared_filter_fields(self):
+        page = self.admin.get("/Adex/")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn('id="openDates"', page.text)
+        self.assertCountEqual(re.findall(r'data-field="([^"]+)"', page.text), [
+            "channel", "zone", "advertiser", "master_agency", "genre", "sector",
+            "category", "brand", "advertiser_group", "inhouse",
+            "client_type", "sister_agency",
+        ])
+
+    def test_dashboard_gap_note_is_owner_only(self):
+        def shows_gap_note(client):
+            page = client.get("/Adex/")
+            self.assertEqual(page.status_code, 200)
+            self.assertIn('id="briefScope"', page.text)
+            return 'data-show-gap-note' in page.text
+
+        self.assertTrue(shows_gap_note(self.admin))
+        for role in ("viewer", "admin"):
+            with self.subTest(role=role):
+                self.reader = role + "@example.org"
+                self.user = self.app.test_client()
+                self.create(role)
+                self.assertFalse(shows_gap_note(self.user))
 
     def test_source_gaps_are_owner_only_and_refresh_after_publication(self):
         path = "/Adex/admin?tab=gaps"

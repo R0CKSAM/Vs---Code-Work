@@ -46,9 +46,9 @@
   <div class="filter-controls">
     <div class="filter-toolbar">
       <button class="filter-button date-trigger" id="openDates" type="button" aria-expanded="false" aria-controls="datePanel"><span>Date range</span> <strong id="dateLabel">Loading dates…</strong></button>
-      {% set primary = ['channel', 'zone', 'advertiser', 'master_agency'] %}
-      {% set excluded = primary + ['sheet', 'month_year', 'fy', 'quarter', 'length_seconds'] %}
-      {% for field in primary + (dimensions | reject('in', excluded) | list) %}
+      {% for field in ['channel', 'zone', 'advertiser', 'master_agency', 'genre', 'sector',
+                       'category', 'brand', 'advertiser_group', 'inhouse',
+                       'client_type', 'sister_agency'] %}
       <button class="filter-button" data-field="{{ field }}"{% if field in filter_aliases %} data-value-aliases='{{ filter_aliases[field] | tojson }}'{% endif %}{% if field in case_insensitive_filters %} data-ignore-case{% endif %} type="button" aria-expanded="false" aria-controls="filterValues">{{ dimensions[field] }}</button>
       {% endfor %}
       <div class="filter-actions" id="filterActions">
@@ -149,8 +149,15 @@
 </aside>
 {% endblock %}
 {% block content %}
+<button id="overviewScroll" type="button" aria-label="Free scrolling" aria-pressed="false" aria-controls="briefing">
+  <svg viewBox="0 0 20 34" width="20" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="m6 8 4-4 4 4M6 26l4 4 4-4"/>
+    <rect x="8" y="12" width="4" height="10" rx="2" fill="currentColor" stroke="none"/>
+  </svg>
+  <span aria-hidden="true"></span>
+</button>
 <section id="briefing" aria-label="Sales briefing">
-  <div id="briefScope"></div><div id="briefCards"></div>
+  <div id="briefScope"{% if g.owner %} data-show-gap-note{% endif %}></div><div id="briefCards"></div>
 </section>
 <div id="libraryBar" hidden></div>
 <section id="reportLibrary" hidden aria-label="Data tables"></section>

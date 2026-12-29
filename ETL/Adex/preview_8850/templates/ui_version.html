@@ -1,5 +1,2 @@
 {% set label = 'Live' if ui_environment == 'Production' else ui_environment %}
-<div class="adex-version" data-env="{{ ui_environment }}" tabindex="0" role="group"
-     aria-label="{{ label }} Adex v{{ ui_release }}, UI build {{ ui_build }}">
-  {{ label }} &middot; v{{ ui_release }} <code>{{ ui_build }}</code>
-</div>
+<div class="adex-version" data-env="{{ ui_environment }}">{{ label }} &middot; v{{ ui_release }}</div>

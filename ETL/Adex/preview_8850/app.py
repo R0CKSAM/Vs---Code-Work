@@ -223,7 +223,7 @@ REPORT_ACCESS = {
     "yearly_overview": {"tables/channel", "tables/zones"},
     "zones": {"tables/zones"}, "zone_advertisers": {"tables/zones"},
     "zone_channels": {"tables/zones"},
-    "channel_clients": {"activity", "opportunities", "sales-analysis", "tables/advertiser", "v4"},
+    "channel_clients": {"activity", "overview/extra", "opportunities", "sales-analysis", "tables/advertiser", "v4"},
     "sales_opportunities": {"opportunities", "tables/agency"},
     "sales_analysis": {"tables/channel", "tables/agency", "tables/advertiser"},
 }

@@ -88,7 +88,7 @@ body.edition-two{display:grid;grid-template-columns:clamp(178px,14.5vw,222px) mi
 .edition-two .filter-toolbar button{width:100%;justify-content:space-between;min-height:38px}
 .edition-two .filter-panel{position:fixed;z-index:10}
 .edition-two main{display:block;overflow:auto;background:transparent;margin:0;padding:0 var(--space) 24px;border-radius:0;min-height:0}
-.edition-two:not(.old-report) main>:not(#briefing,dialog,script){display:none!important}
+.edition-two:not(.old-report) main>:not(#briefing,#overviewScroll,dialog,script){display:none!important}
 .edition-two.old-report main{
   --card-edge:var(--panel-line);
   --card-radius:16px;

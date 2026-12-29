@@ -6,9 +6,14 @@ Run `..\..\venv\Scripts\python.exe -B local_preview.py --local-revenue` from ETL
 
 ## Comparing UI versions
 
-Check the lower right of the login page or open the account menu. Hover, tap or focus the short version label to see the build code. The release number comes from `preview_8850/ui_version.py`. The eight-character code changes with the Adex templates and static assets. It excludes the separately served ECharts library, server code, accounts and report data. Local pages recheck the files on render. The production app calculates the code on startup.
+The login page and account menu show the environment and release, for example `Local · v7.1` or `Live · v7.1`. The automatic build code stays in asset URLs for browser caching. Refreshing the page or restarting the server keeps the same release.
 
-Develop and test on 8850 first. Pushing PC3 alone leaves the live dashboard unchanged. Promote the tested UI files to the Adex package in `vetorptdashboard`, keeping its production authentication and database integration. After deployment and restart, compare both UI codes and test the affected flows.
+Run these steps from `ETL/Adex` with the project Python interpreter.
+
+1. Update the production checkout's remote reference with `git -C ../../vetorptdashboard fetch origin main`. Choose `patch` for fixes (7.0 → 7.0.1), `minor` for features or UI improvements (7.9 → 7.10), or `major` for a redesign or architecture change (7.10 → 8.0).
+2. Run `python release_adex.py minor` with the chosen type. It calculates the candidate from `origin/main` and writes `preview_8850/VERSION`. Repeat preparation as needed. Verify the preview on 8850. Run `python -m unittest check_release_adex` to simulate publication entirely on disk.
+3. Promote and stage the reviewed Adex changes in `vetorptdashboard`, preserving its production authentication and database integration. Include the version reader on the first release. Leave `adex/VERSION` to the release command.
+4. Only after deployment approval, run `python release_adex.py minor --publish` with the same type. This fetches main, checks the candidate, writes the version, commits the staged Adex files and pushes main. A direct Git push bypasses versioning. If the push fails, inspect the local release commit and remote branch before retrying. Verify the live label and affected flows after restart.
 
 ## Access
 

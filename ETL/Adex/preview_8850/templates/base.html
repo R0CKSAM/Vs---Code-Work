@@ -51,7 +51,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>{% block title %}Adex Dashboard{% endblock %}</title>
-  <link rel="icon" href="{{ url_for('india_tv_logo') }}" type="image/png">
+  <link rel="icon" href="{{ url_for('static', filename='favicon.jpg', v=ui_build) }}" type="image/jpeg">
   {% if g.user and config.get('WORKBOOK_ADMIN') %}
   <script src="{{ url_for('static',filename='theme.js',v=ui_build) }}" data-user="{{ g.user.username }}"></script>
   {% endif %}
