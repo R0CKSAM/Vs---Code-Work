@@ -11,6 +11,41 @@
 {% block content %}
 {{ super() }}
 {% if message %}<p role="alert" class="feedback">{{ message }}</p>{% endif %}
+{% if saved_reference %}<p class="success" role="status">{{ saved_reference }} saved. Published reports are unchanged.</p>{% endif %}
+<details class="paper reference-panel" id="references">
+  <summary>Reference workbooks <span class="badge">Optional · {{ references|selectattr("modified")|list|length }} of {{ references|length }} installed</span></summary>
+  <p>Adex uses Dashboard Data as supplied unless an installed reference has a matching value. You can upload either reference in any order. Published reports stay unchanged until you review and publish a new data upload.</p>
+  {% if busy %}<p>Finish the open workbook review before changing references.</p>{% endif %}
+  <div class="reference-grid">
+    {% for ref in references %}
+    <form method="post" action="{{ url_for('workbook_action') }}" class="reference-slot" data-reference="{{ ref.key }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="reference-info">
+        <div>{{ workbook_icon() }}<strong>{{ ref.name }}</strong></div>
+        <small>{{ 'Zones, client types, agencies and Inhouse status' if ref.key=='zone' else 'Network, language, genre and BARC region' }}</small>
+        <small class="{{ 'installed' if ref.modified else '' }}">{{ 'Installed · ' ~ ref.modified if ref.modified else 'Using Dashboard Data' }}</small>
+      </div>
+      {% if not busy %}
+      <button type="button" data-pick aria-label="{{ 'Replace' if ref.modified else 'Upload' }} {{ ref.name }}">{{ 'Replace' if ref.modified else 'Upload' }}</button>
+      <input hidden type="file" accept=".xlsx" aria-label="Choose {{ ref.name }}">
+      <div data-transfer hidden>
+        <progress aria-label="Reference upload" value="0" max="1"></progress>
+        <div><span role="status"></span><button type="button" class="secondary" data-cancel>Cancel</button></div>
+      </div>
+      <p role="alert" hidden></p>
+      {% endif %}
+    </form>
+    {% endfor %}
+  </div>
+  <small>Excel (.xlsx) · Up to 10 MB each · Files are checked before saving.</small>
+</details>
+<dialog id="confirm-reference" aria-labelledby="reference-title">
+  <h2 id="reference-title">Review reference workbook</h2>
+  <p id="reference-name"></p><strong id="reference-summary"></strong>
+  <p class="feedback" id="reference-conflicts" hidden></p>
+  <p id="reference-effect"></p>
+  <form method="dialog" class="actions"><button value="cancel" class="secondary" autofocus>Cancel</button><button id="save-reference" value="yes">Save reference</button></form>
+</dialog>
 <div class="upload-layout">
   <section class="paper upload-panel">
   {% if current and current.state == "checking" %}
@@ -85,7 +120,7 @@
   {% else %}
     <h2>Smart Upload</h2>
     <p>Upload a new or corrected Excel file. We’ll compare the data before you publish.</p>
-    {% if current and current.state in ('failed','duplicate') %}
+    {% if not saved_reference and current and current.state in ('failed','duplicate') %}
     {% if current.state == 'duplicate' %}<div class="smart-impact" role="status"><h3>No changes needed</h3><p>{{current.name}} · {{current.skipped|indian}} matching rows</p><small>{{current.error}}</small></div>
     {% if current.untouched %}<p class="review-notes">{{current.untouched|indian}} channel-days absent within this range were left untouched.</p>{% endif %}
     {% else %}<p class="feedback" role="alert">{{ current.error }}</p>{% endif %}

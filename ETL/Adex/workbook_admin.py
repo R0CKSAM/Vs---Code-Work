@@ -18,6 +18,9 @@ from werkzeug.datastructures import FileStorage
 from daily_workbook import validate
 from smart_upload import plan, fingerprint, change_book
 from report_dates import build_calendar
+from preview_8850.reference_workbooks import (
+    REFERENCES, REFERENCE_LIMIT, reference_version, review_reference, save_reference,
+)
 
 LIMIT = 100 * 1024 * 1024
 PART_SIZE = 768 * 1024
@@ -72,6 +75,7 @@ class Uploads:
     def __init__(self, root):
         self.root = Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
+        self.lookups = self.root / "lookups"
         self.snapshot = self.root / "adex.parquet"
         self.history = self.root / "history.json"
         self.candidate = self.root / "review.parquet"
@@ -161,12 +165,29 @@ class Uploads:
                                     actor=actor,created=local_time(),**new_totals))
             self.publish(actor,new_totals)
 
-    def start(self, file, actor):
+    def reference_status(self):
+        for key, name in REFERENCES.items():
+            path = self.lookups / name
+            modified = datetime.fromtimestamp(path.stat().st_mtime).strftime("%d %b %Y, %H:%M") if path.is_file() else None
+            yield dict(key=key, name=name, modified=modified)
+
+    def apply_reference(self, stream, review, actor):
+        with self.lock:
+            if self.current and self.current["state"] in {"checking", "review", "publishing"}:
+                raise ValueError("Finish the dashboard workbook review before changing references.")
+            save_reference(self.lookups, stream, review)
+            if self.on_event:
+                self.on_event(actor, "reference_saved", review["name"], detail=json.dumps(review))
+
+    def start(self, file, actor, expected_references=None):
         if not file or not file.filename or not file.filename.lower().endswith(".xlsx"):
             raise ValueError("Select an .xlsx workbook.")
         with self.lock:
             if self.current and self.current["state"] in {"checking", "review", "publishing"}:
                 raise ValueError("Finish the current upload before adding another.")
+            references = reference_version(self.lookups)
+            if expected_references is not None and references != expected_references:
+                raise ValueError("References changed during upload. Please upload the workbook again.")
             self.clean()
             source = self.root / "upload.xlsx"
             file.save(source)
@@ -180,11 +201,11 @@ class Uploads:
             for j in self.jobs:
                 if j["state"]=="published" and ("source_version" in j or "removed_batch" in j or j.get("updated") or j.get("missing") or j.get("removed")):
                     break
-                if j.get("digest")==digest and j["state"]=="published":
+                if j.get("digest")==digest and j["state"]=="published" and j.get("references")==references:
                     previous = j
                     break
             self.jobs.insert(0, dict(id=uuid4().hex, name=Path(file.filename).name[:200],
-                                     actor=actor, created=local_time(), digest=digest, size=size))
+                                     actor=actor, created=local_time(), digest=digest, size=size, references=references))
             if previous:
                 source.unlink()
                 self.update(state="duplicate", rows=previous["rows"], added=0,
@@ -202,6 +223,8 @@ class Uploads:
         changes = self.sources / (job_id + ".parquet")
         try:
             stats = validate(source, incoming, progress)
+            if self.current["references"] != reference_version(self.lookups):
+                raise ValueError("Reference files changed during validation. Please retry.")
             legacy = next((k for k,v in self.batch_map().items() if v == ""), None)
             hidden = tuple(legacy if v == "" and legacy else v for v in self.hidden_batches())
             stats.update(prepare(incoming, self.snapshot, self.candidate, job_id,
@@ -442,7 +465,10 @@ class Uploads:
             busy = current and current["state"] in {"review","checking","publishing"}
             page = max(1,min(request.args.get("page",1,type=int),max(1,(len(history)+29)//30)))
             visible = self.visible_totals()
+            references = list(self.reference_status())
             return render_template("uploads.html", csrf=session["csrf"], current=current,
+                                   references=references,
+                                   saved_reference=session.pop("saved_reference", None),
                                    jobs=history[(page-1)*30:page*30],page=page,total=len(history),
                                    busy=busy,archived=archived,latest=self.current["id"] if self.current else "",
                                    live=self.live_batches(),summary=self.review_rows(current),
@@ -467,13 +493,18 @@ class WorkbookTransfers:
                 item["timer"].cancel()
                 item["stream"].close()
 
-    def begin(self, owner, name, size):
+    def begin(self, owner, name, size, kind):
+        if kind and kind not in REFERENCES:
+            raise ValueError("Choose a valid reference type.")
+        if kind and size > REFERENCE_LIMIT:
+            raise ValueError("Choose a reference workbook up to 10 MB.")
         if not name.lower().endswith(".xlsx") or len(name) > 255 or not 0 < size <= LIMIT:
             raise ValueError("Choose one nonempty .xlsx workbook up to 100 MB.")
         with self.uploads.lock:
             job = self.uploads.current
             if job and job["state"] in {"checking", "review", "publishing"}:
                 raise ValueError("Finish the current review before starting another upload.")
+            versions = None if kind else reference_version(self.uploads.lookups)
         with self.lock:
             if len(self.pending) >= 4:
                 raise ValueError("Too many uploads are in progress. Try again shortly.")
@@ -481,6 +512,7 @@ class WorkbookTransfers:
             timer = Timer(30 * 60, self.discard, args=(key,))
             timer.daemon = True
             self.pending[key] = dict(owner=owner, name=name, size=size, received=0, timer=timer,
+                                     kind=kind, versions=versions,
                                      stream=TemporaryFile(dir=self.uploads.root))
             timer.start()
         return dict(transfer=key, partSize=PART_SIZE)
@@ -488,7 +520,8 @@ class WorkbookTransfers:
     def transfer(self, op, actor):
         owner = (actor, session["csrf"])
         if op == "upload_begin":
-            return self.begin(owner, request.form.get("name", ""), request.form.get("size", 0, type=int))
+            return self.begin(owner, request.form.get("name", ""), request.form.get("size", 0, type=int),
+                              request.form.get("reference", ""))
         key = request.form.get("transfer", "")
         with self.lock:
             item = self.pending.get(key)
@@ -515,13 +548,30 @@ class WorkbookTransfers:
                 return dict(received=item["received"])
             if op == "upload_finish" and received != item["size"]:
                 raise ValueError("The workbook is incomplete. Please retry the upload.")
+            if op == "upload_finish" and item["kind"]:
+                try:
+                    review = review_reference(self.uploads.lookups, item["kind"], stream)
+                except Exception:
+                    self.pending.pop(key)
+                    item["timer"].cancel()
+                    stream.close()
+                    raise
+                item["review"] = review
+                return dict(reference=review["name"], summary=review["summary"],
+                            conflicts=review["conflicts"], replacing=bool(review["previous"]))
+            if op == "upload_apply" and "review" not in item:
+                raise ValueError("Check a reference workbook before saving it.")
             self.pending.pop(key)
             item["timer"].cancel()
         with stream:
             if op == "upload_cancel":
                 return dict(cancelled=True)
+            if op == "upload_apply":
+                self.uploads.apply_reference(stream, item["review"], actor)
+                session["saved_reference"] = item["review"]["name"]
+                return dict(review=url_for("admin"))
             stream.seek(0)
-            self.uploads.start(FileStorage(stream, filename=item["name"]), actor)
+            self.uploads.start(FileStorage(stream, filename=item["name"]), actor, item["versions"])
         return dict(review=url_for("admin"))
 
 
@@ -569,7 +619,7 @@ def register(app, uploads, auth):
     def workbook_action():
         require_workbook_access()
         op = request.form.get("operation")
-        transfer = op in {"upload_begin", "upload_part", "upload_finish", "upload_cancel"}
+        transfer = op in {"upload_begin", "upload_part", "upload_finish", "upload_cancel", "upload_apply"}
         try:
             if transfer:
                 return jsonify(transfers.transfer(op, g.user["username"]))

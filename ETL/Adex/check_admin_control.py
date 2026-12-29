@@ -758,7 +758,8 @@ class AdminChecks(TestCase):
         self.assertEqual(send("finish").status_code, 400)
         self.assertEqual(part(3, b"def").json, {"received": 6})
         captured = []
-        def capture(file, actor):
+        def capture(file, actor, references):
+            self.assertEqual(set(references), {"zone", "barc"})
             captured.append((file.filename, file.read(), actor))
         with patch.object(self.control.uploads, "start", side_effect=capture):
             self.assertEqual(send("finish").json["review"], "/Adex/admin")
@@ -771,6 +772,100 @@ class AdminChecks(TestCase):
         self.assertEqual(oversized.status_code, 400)
         self.assertTrue(send("cancel").json["cancelled"])
         self.assertEqual(part(0, b"abc").status_code, 400)
+
+    def test_private_reference_setup_and_replacement(self):
+        from io import BytesIO
+        from openpyxl import Workbook
+        from preview_8850.reference_workbooks import REFERENCES, REFERENCE_LIMIT
+
+        self.create("admin")
+        queue = self.control.uploads
+        self.assertFalse(queue.lookups.exists())
+        route = "admin/workbooks"
+
+        def post(client, op, **fields):
+            return self.post(client, route, operation="upload_" + op, **fields)
+
+        def check(client, kind, data):
+            started = post(client, "begin", name="changed.xlsx", size=len(data), reference=kind)
+            key = started.json["transfer"]
+            response = post(client, "part", transfer=key, offset=0, part=(BytesIO(data), "blob"))
+            self.assertEqual(response.json["received"], len(data))
+            self.assertEqual(post(client, "apply", transfer=key).status_code, 400)
+            return key, post(client, "finish", transfer=key)
+
+        def sample(kind, value="North"):
+            book = Workbook()
+            sheet = book.active
+            if kind == "zone":
+                sheet.title = "Inhouse"
+                sheet.append(["Adv","Zone","Corporate/SME/Retail/GOVT","Master Agency","Sister Agency",
+                              None,None,"ChannelxAdvertiser","Status"])
+                sheet.append(["Sample", value, "SME","Master","Sister",None,None,"TVSample","No"])
+            else:
+                sheet.title = "List"
+                sheet.append(["BARC Channel","Channel Language","Network","Language","Genre","State / Region"])
+                sheet.append(["India TV","Hindi","Network","Hindi","News","India"])
+            data = BytesIO()
+            book.save(data)
+            return data.getvalue()
+
+        before = queue.snapshot.read_bytes()
+        self.assertIn('id="file"', self.admin.get("/Adex/admin").text)
+        for extra in ({"reference":"../bad"}, {"reference":"zone","size":REFERENCE_LIMIT+1}):
+            self.assertEqual(post(self.admin, "begin", **({"name":"a.xlsx","size":9} | extra)).status_code, 400)
+        self.assertEqual(check(self.admin, "barc", b"bad")[1].status_code, 400)
+        first = sample("zone")
+        self.assertEqual(check(self.admin, "barc", first)[1].status_code, 400)
+        key, checked = check(self.admin, "zone", first)
+        self.assertFalse(checked.json["replacing"])
+        self.assertEqual(post(self.user, "apply", transfer=key).status_code, 400)
+        self.assertEqual(post(self.admin, "apply", transfer=key).status_code, 200)
+        self.assertEqual(post(self.admin, "apply", transfer=key).status_code, 400)
+        self.assertEqual(check(self.admin, "zone", first)[1].status_code, 400)
+        key, checked = check(self.user, "barc", sample("barc"))
+        self.assertEqual(post(self.user, "apply", transfer=key).status_code, 200)
+        self.assertIn('id="file"', self.user.get("/Adex/admin").text)
+        old_key, _ = check(self.admin, "zone", sample("zone","East"))
+        revised = sample("zone","West")
+        new_key, checked = check(self.user, "zone", revised)
+        self.assertTrue(checked.json["replacing"])
+        self.assertEqual(post(self.user, "apply", transfer=new_key).status_code, 200)
+        self.assertEqual(post(self.admin, "apply", transfer=old_key).status_code, 400)
+        target = queue.lookups / REFERENCES["zone"]
+        self.assertEqual(target.read_bytes(), revised)
+        self.assertEqual(target.with_suffix(".previous.xlsx").read_bytes(), first)
+        self.assertEqual(before, queue.snapshot.read_bytes())
+        self.assertIsNone(queue.current)
+        with closing(self.control.connect()) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM activity WHERE action='reference_saved'").fetchone()[0], 3)
+            self.assertTrue(self.control.journal.verify(db))
+
+        # The exact same export can produce a correction after a reference update.
+        from check_workbook_admin import workbook
+        from workbook_admin import totals
+        queue.snapshot.rename(self.path / "fixture.parquet")
+        with duckdb.connect() as db:
+            queue.published = totals(db, queue.snapshot)
+        export = workbook([(1, 10)]).read()
+
+        def upload_daily():
+            response = self.post(self.admin, route, operation="upload", workbook=(BytesIO(export), "daily.xlsx"))
+            self.assertEqual(response.status_code, 303)
+            deadline = monotonic() + 30
+            while queue.current["state"] == "checking" and monotonic() < deadline:
+                sleep(.05)
+            self.assertEqual(queue.current["state"], "review", queue.current)
+
+        pending, _ = check(self.admin, "zone", first)
+        upload_daily()
+        self.assertEqual(post(self.admin, "apply", transfer=pending).status_code, 400)
+        queue.finish(queue.current["id"], "publish", self.email)
+        pending, _ = check(self.admin, "zone", first)
+        self.assertEqual(post(self.admin, "apply", transfer=pending).status_code, 200)
+        upload_daily()
+        self.assertEqual((queue.current["updated"], queue.current["added"]), (1, 0))
+        self.assertEqual(queue.published["seconds"], 10)
 
     def test_workbook_handover_and_role_changes(self):
         from check_workbook_admin import workbook
@@ -822,7 +917,7 @@ class AdminChecks(TestCase):
         current = queue.current["id"]
         for action in ("file","changes"):
             self.assertEqual(self.user.get(f"/Adex/admin/workbooks/{second}/{action}").status_code,403)
-        for op in ("upload","upload_begin","upload_part","upload_finish","upload_cancel",
+        for op in ("upload","upload_begin","upload_part","upload_finish","upload_cancel","upload_apply",
                    "discard","publish","replace","restore","archive","unarchive","unpublish","delete_file"):
             self.assertEqual(decide(current,op,complete="yes",version=version).status_code,403)
         self.assertEqual(queue.current["id"],current)

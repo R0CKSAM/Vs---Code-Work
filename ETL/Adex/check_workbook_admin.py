@@ -19,7 +19,7 @@ HEADER = ("Month/Year|Year&Week|Date|Channel|Network|Channel Language|Sector|Cat
           "Concatnate|Inhouse|Genre|Zone|State/City|CORPORATE/SME/RETAIL/GOVT|Master AGENCY|Sister Agency")
 
 
-def workbook(spots, reverse=False, inhouse="#N/A"):
+def workbook(spots, reverse=False, inhouse="#N/A", fields=None):
     book = Workbook()
     sheet = book.active
     sheet.title = " "
@@ -31,6 +31,7 @@ def workbook(spots, reverse=False, inhouse="#N/A"):
     for day, duration in spots:
         values = {"Date": datetime(2026, 1, day), "Channel": "India TV", "Month/Year": "January 2026",
                   "Advertiser": "Sample", "Length (sec)": duration, "Inhouse": inhouse}
+        values.update(fields or {})
         sheet.append([values.get(key) for key in headers])
     data = BytesIO()
     book.save(data)
@@ -51,6 +52,46 @@ class WorkbookTests(TestCase):
         while self.queue.current["state"] == "checking" and monotonic() < deadline:
             sleep(.05)
         return self.queue.current
+
+    def test_dashboard_data_with_optional_references(self):
+        import duckdb
+        from preview_8850.reference_workbooks import REFERENCES
+
+        source = self.folder / "daily.xlsx"
+        workbook([(1, 45)], fields={"Zone": "West", "Master AGENCY": "Original",
+                 "Network": "Source", "Channel Language": "English", "Genre": "Sports",
+                 "Concatnate": "TVSample"}).save(source)
+        for zone, barc in ((False, False), (True, False), (False, True), (True, True)):
+            with self.subTest(zone=zone, barc=barc):
+                folder = self.folder / f"{zone}-{barc}"
+                folder.mkdir()
+                refs = folder / "lookups"
+                if zone or barc:
+                    refs.mkdir()
+                if zone:
+                    book = Workbook()
+                    sheet = book.active
+                    sheet.title = "Inhouse"
+                    sheet.append(["Adv","Zone","Corporate/SME/Retail/GOVT","Master Agency","Sister Agency",
+                                  None,None,"ChannelxAdvertiser","Status"])
+                    sheet.append(["Sample","East","SME","New","Partner",None,None,"TVSample","Yes"])
+                    book.save(refs / REFERENCES["zone"])
+                if barc:
+                    book = Workbook()
+                    sheet = book.active
+                    sheet.title = "List"
+                    sheet.append(["BARC Channel","Channel Language","Network","Language","Genre","State / Region"])
+                    sheet.append(["India TV","Hindi","Updated","Hindi","News","India"])
+                    book.save(refs / REFERENCES["barc"])
+                target = folder / "daily.parquet"
+                stats = validate(source, target, lambda _: None)
+                self.assertEqual((stats["rows"], stats["seconds"], stats["conflicts"]), (1, 45, 0))
+                with duckdb.connect() as db:
+                    row = db.execute("""SELECT zone, master_agency, inhouse, network, language, genre,
+                                      barc_language, barc_region FROM read_parquet(?)""", [str(target)]).fetchone()
+                self.assertEqual(row[:3], ("East","New","Yes") if zone else ("West","Original","#N/A"))
+                self.assertEqual(row[3:], ("Updated","Hindi","News","Hindi","India") if barc else
+                                 ("Source","English","Sports",None,None))
 
     def test_validation_preserves_neighboring_files(self):
         source = self.folder / "source"
