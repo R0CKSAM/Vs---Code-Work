@@ -239,7 +239,6 @@ body.edition-two{display:grid;grid-template-columns:clamp(178px,14.5vw,222px) mi
 }
 #briefCards .advertiser-groups h3{margin:0 auto 0 0;padding-right:6px}
 #briefCards .advertiser-groups h3 .peer-picker{font-size:17px;color:var(--accent-dark);background:var(--tint);max-width:min(90vw,300px)}
-#briefCards .advertiser-results .brief-table{max-height:max(45vh,calc(100dvh - 252px))}
 #briefCards .advertiser-groups button{
   display:flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:4px 9px;
   border:1px solid var(--panel-line);border-radius:9px;background:white;color:var(--channel-ink);
@@ -253,12 +252,26 @@ body.edition-two{display:grid;grid-template-columns:clamp(178px,14.5vw,222px) mi
 #briefCards .advertiser-groups button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:white}
 #briefCards .advertiser-groups button[aria-pressed=true] b{background:#ffffff30;color:inherit}
 @container (max-width:920px){
+  #briefCards .advertiser-groups button{gap:4px;padding-inline:5px;font-size:13px}
+  #briefCards .advertiser-groups h3 .peer-picker{font-size:14px}
+  #briefCards .advertiser-groups b{padding:2px 4px}
+}
+@container (max-width:770px){
   #briefCards .advertiser-groups h3{flex-basis:100%}
   #briefCards .advertiser-groups button{flex:auto}
 }
 @container (max-width:665px){
-  #briefCards .advertiser-groups button{flex:1 0 45%;gap:4px;padding-inline:4px}
-  #briefCards .advertiser-groups button:first-of-type{flex-basis:100%}
+  #briefCards .advertiser-groups h3,
+  #briefCards .advertiser-groups > button:first-of-type{flex:1 1 calc(50% - 4px);min-width:0}
+  #briefCards .advertiser-groups h3{padding:0}
+  #briefCards .advertiser-groups h3 .peer-picker{width:100%;font-size:13px}
+  #briefCards .advertiser-groups > button{flex:1 0 21%;gap:3px;padding:4px 2px;font-size:13px}
+}
+@container (max-width:480px){
+  #briefCards .advertiser-groups > button{font-size:12px;line-height:1.2}
+  #briefCards .advertiser-groups > button:not(:first-of-type){flex-direction:column;gap:1px}
+  #briefCards .advertiser-groups h3 .peer-picker{min-width:0;height:100%;padding-inline:5px}
+  #briefCards .advertiser-groups h3 .peer-picker span{white-space:normal;line-height:1.1}
 }
 /* Virtual rows use a fixed height for scroll offsets. */
 #briefCards .advertiser-list .wide-buyers{table-layout:fixed;--buyer-name:clamp(132px,20vw,260px);font-size:15px}
@@ -639,9 +652,9 @@ th[aria-sort=ascending] .year-arrows svg:last-child,th[aria-sort=descending] .ye
 .zone-toolbar,.zone-key{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .zone-toolbar{justify-content:space-between}
 .zone-units{display:flex;gap:2px;border-radius:10px;padding:3px;background:#eff6f5;border:1px solid #bfd7d3}
-#briefCards .zone-units button{min-width:40px;min-height:34px;padding:4px 12px;font-size:15px;font-weight:750;border:0;border-radius:7px;background:transparent;color:#214451;cursor:pointer}
-#briefCards .zone-units button:enabled:hover:not([aria-pressed=true]){background:var(--hover-wash)}
-#briefCards .zone-units button[aria-pressed=true]{background:var(--accent);color:white}
+#matrixTools .zone-units button{min-width:40px;min-height:34px;padding:4px 12px;font-size:15px;font-weight:750;border:0;border-radius:7px;background:transparent;color:#214451;cursor:pointer}
+#matrixTools .zone-units button:enabled:hover:not([aria-pressed=true]){background:var(--hover-wash)}
+#matrixTools .zone-units button[aria-pressed=true]{background:var(--accent);color:white}
 .zone-key{margin-top:8px;font-size:15px;color:#12364a}
 .zone-key>*{padding:4px 9px;border-radius:6px;background:#edf3f6;font-weight:700}
 .zone-key>span{background:#eef2f6;color:var(--channel-ink)}

@@ -139,7 +139,7 @@
             list.append(option);
           }
           picker.replaceChildren(list);
-          picker.style.width="212px";
+          picker.style.removeProperty("width");
           return ()=>(list.querySelector('[aria-pressed="true"]')||list.firstElementChild).focus({preventScroll:true});
         });
       }
@@ -154,6 +154,8 @@
         if(current)button.setAttribute("aria-current","page");
         else button.removeAttribute("aria-current");
         caption.textContent=current?current.textContent.trim():label;
+        button.title=caption.textContent;
+        button.setAttribute("aria-label",caption.textContent);
       }
     }
     sync();
@@ -335,8 +337,43 @@
   detailButton.hidden=true;
   detailButton.className="detail-button";
   heading.parentElement.after(detailButton,el("openDates"),filters,el("resetFilters"),el("applyFilters"));
+  // One set of controls follows the active table. Reserve room for navigation
+  // and the date range before deciding whether it fits beside the title.
+  const matrixTools=make("div","","matrix-controls");
+  matrixTools.id="matrixTools";
+  matrixTools.setAttribute("role","group");
+  matrixTools.setAttribute("aria-label","FCT table controls");
+  const headerBar=filterHeader.parentElement;
+  function placeMatrixTools(){
+    const available=headerBar.clientWidth-(el("applyFilters").classList.contains("pending")?150:0);
+    const fullNavWidth=detailButton.hidden?1690:1910;
+    const collapsed=document.body.classList.contains("rail-closed");
+    // Avoid adding another row of navigation when reading a table on a laptop.
+    const iconNav=collapsed && matrixTools.childElementCount>0 && available>=(detailButton.hidden?1350:1620) && available<fullNavWidth;
+    const compactNav=!iconNav && headerBar.classList.contains("table-reading") && available<fullNavWidth;
+    headerBar.classList.toggle("table-icon-nav",iconNav);
+    headerBar.classList.toggle("table-compact-nav",compactNav);
+    if(!matrixTools.childElementCount)return;
+    const required=collapsed&&!compactNav?fullNavWidth:(detailButton.hidden?1160:1470)+(compactNav?115:0);
+    const inline=iconNav || available>=required;
+    matrixTools.classList.toggle("compact",inline && available<required+210);
+    const parent=inline?filterHeader:filterSiteHeader;
+    if(matrixTools.parentElement!==parent){
+      if(inline)detailButton.before(matrixTools);
+      else parent.append(matrixTools);
+    }
+  }
+  const toolSize=new ResizeObserver(placeMatrixTools);
+  headerBar.addEventListener("tablelayout",()=>{
+    placeMatrixTools();
+    const matrix=readingTable();
+    if(matrix)fitMatrixEnd(matrix);
+  });
+  toolSize.observe(headerBar);
+  toolSize.observe(el("applyFilters"));
   window.syncBriefingMode=(mode,tab)=>{
     const old=mode==="old";
+    if(old)matrixTools.replaceChildren();
     syncPerformanceNav();
     document.body.classList.toggle("old-report",old);
     el("briefing").hidden=old;
@@ -429,6 +466,9 @@
     }
   }
   let restoring;
+  function readingTable(){
+    return cards.querySelector(".named-matrix,.page-matrix .advertiser-results table");
+  }
   const reportScrolls=".brief-zone-matrix .brief-table,.advertiser-results .brief-table,.advertiser-counts .brief-table,.impact-scroll,.ym-scroll";
   function savedOrder(selector){
     const th=cards.querySelector(selector+" th[aria-sort]");
@@ -437,14 +477,17 @@
   window.captureReport=()=>{
     if(reportMode || !performanceViews.has(view) || cards.dataset.page!==view)return;
     const sorted=cards.querySelector(".agency-matrix th[aria-sort]");
-    const search=cards.querySelector(".agency-find");
+    const search=matrixTools.querySelector(".agency-find");
     const selected=cards.querySelector(".advertiser-list")?.dataset;
     const impact=cards.querySelector(".buyer-impact")?.dataset;
+    const matrix=readingTable();
+    const matrixTop=matrix && matrix.getBoundingClientRect().top-scroller.getBoundingClientRect().top;
     return {page:view,top:scroller.scrollTop,left:scroller.scrollLeft,channel:selected?.channel,group:selected?.group,
+      matrixTop:matrixTop<0?matrixTop:null,
       impactChannel:impact?.channel,impactField:impact?.field,
       comparisonChannels:Array.from(cards.querySelectorAll(".comparison-grid .fct-waterfall"),card=>card.dataset.channel),
       countOrder:savedOrder(".advertiser-counts"),buyerOrder:savedOrder(".advertiser-results"),
-      buyerSearch:cards.querySelector(".buyer-search")?.value,periodView:cards.querySelector("[data-period-view]")?.dataset.periodView,
+      buyerSearch:matrixTools.querySelector(".buyer-search")?.value,periodView:cards.querySelector("[data-period-view]")?.dataset.periodView,
       column:sorted?.cellIndex,ascending:sorted?.getAttribute("aria-sort")==="ascending",
       search:search?.dataset.query,exact:search?.dataset.exact==="true",
       scrolls:Array.from(cards.querySelectorAll(reportScrolls),el=>[el.scrollLeft,el.scrollTop,el.querySelectorAll("tbody tr").length])};
@@ -553,9 +596,37 @@
     chart.style.setProperty("--rank-start",Math.max(0,top-8)+"px");
     chart.style.setProperty("--rank-space",Math.max(0,Math.floor(height-top-(paged?8:12)))+"px");
   }
+  // Use the spare space below the card so the last screen begins with a whole
+  // row under the sticky headings. Leave normal wheel and touch scrolling alone.
+  function fitMatrixEnd(table){
+    const panel=table.closest(".page-matrix");
+    const groups=panel.querySelector(".advertiser-groups");
+    const toolbar=groups?.offsetHeight||0;
+    if(groups)panel.style.setProperty("--group-height",toolbar+"px");
+    const height=scroller.clientHeight;
+    const bottom=panel.getBoundingClientRect().bottom;
+    const padding=parseFloat(getComputedStyle(el("briefing")).paddingBottom);
+    const start=bottom+padding-height+toolbar+table.tHead.getBoundingClientRect().height;
+    let row=table.tBodies[0].lastElementChild,spare=0;
+    if(table.offsetHeight+toolbar>height){
+      while(row){
+        const gap=row.getBoundingClientRect().top-start;
+        if(gap<0)break;
+        spare=gap;
+        row=row.previousElementSibling;
+      }
+    }
+    // Round up to avoid a sliver of the preceding row at fractional zoom.
+    panel.style.marginBottom=(spare>0?Math.floor(spare)+1:0)+"px";
+  }
   const reportSize=new ResizeObserver(entries=>{
     for(const {target} of entries){
       if(target.matches(".report-story"))reportInsights.fit(target);
+    }
+    const table=readingTable();
+    if(table){
+      scroller.onscroll?.();
+      fitMatrixEnd(table);
     }
     fitReport();
   });
@@ -588,6 +659,7 @@
     data=null;
     heading.textContent=title;
     scroller.onscroll=null;
+    matrixTools.replaceChildren();
     scope.replaceChildren();
     cards.replaceChildren();
     other.replaceChildren();
@@ -730,13 +802,9 @@
     }
     return group;
   }
-  function zoneToolbar(panel){
-    const header=make("div","","zone-toolbar");
-    const tools=make("div","","matrix-controls");
-    tools.append(unitControls(panel));
-    header.append(panel.firstElementChild,tools);
-    panel.append(header);
-    return tools;
+  function tableControls(panel,periods,search){
+    matrixTools.replaceChildren(periods,search,unitControls(panel));
+    placeMatrixTools();
   }
   function panel(title, size=12, tone="") {
     const p=make("article","","span"+size+" "+tone);
@@ -800,7 +868,7 @@
       sort.setAttribute("aria-label",sort.title);
     });
   }
-  function matrixHeader(head,headers,tools,rows,priorOnly,update){
+  function matrixHeader(head,headers,title,field,rows,priorOnly,update){
     const dimension=headers[0];
     const plural=dimension==="Brand"?"brands":dimension==="Zone"?"zones":"agencies";
     const prompt="Search "+plural;
@@ -809,8 +877,7 @@
     let query=restoring?.search??"",exact=Boolean(restoring?.exact);
     const count=make("span","","matrix-count");
     count.setAttribute("role","status");
-    tools.previousElementSibling.append(count);
-    const field=make("div","","matrix-filter");
+    title.append(count);
     const toggle=action("",null,"agency-find");
     const caption=make("span");
     toggle.append(outlineIcon("search"),caption,outlineIcon("chevron"));
@@ -822,7 +889,6 @@
     clear.setAttribute("aria-label",clear.title);
     clear.append(outlineIcon("close"));
     field.append(toggle,clear);
-    tools.prepend(field);
     for(const label of headers)head.append(make("th",label));
     const markSort=sortableHeader(head,order,()=>refresh(true),(label,i)=>i?label+(priorOnly()?" previous FCT":" current FCT"):label);
     function filter(value,selected){
@@ -1229,8 +1295,52 @@
     arrange(wrap.clientWidth);
     new ResizeObserver(([entry])=>arrange(entry.contentRect.width)).observe(wrap);
   }
+  function renderMatrixRows(body,rows,makeRow,fillRow,footer){
+    const count=rows.length;
+    // Keep every name in the document for search, focus and stable scroll geometry.
+    // Only the FCT cells need to be built as their rows approach the viewport.
+    const slots=rows.map(makeRow);
+    const buffer=32;
+    // Keep the leading values mounted to keep column widths stable on jumps.
+    const pinned=Math.min(count,2*buffer);
+    for(let i=0;i<pinned;i++)fillRow(rows[i],slots[i]);
+    let first=pinned,end=pinned;
+    function fill(start,stop){
+      for(let i=start;i<stop;i++){
+        if(i<first||i>=end)fillRow(rows[i],slots[i]);
+      }
+      for(let i=first;i<end;i++){
+        if(i<start||i>=stop){
+          const row=slots[i];
+          while(row.cells.length>1)row.lastElementChild.remove();
+        }
+      }
+      first=start;
+      end=stop;
+    }
+    function fillViewport(){
+      const top=scroller.getBoundingClientRect().top;
+      const bottom=top+scroller.clientHeight;
+      if((first===pinned||slots[first].getBoundingClientRect().top<top-400) &&
+         (end===count||slots[end-1].getBoundingClientRect().bottom>bottom+400))return;
+      let low=0,high=count;
+      while(low<high){
+        const mid=(low+high)>>1;
+        if(slots[mid].getBoundingClientRect().bottom<=top)low=mid+1;
+        else high=mid;
+      }
+      let last=low;
+      while(last<count && slots[last].getBoundingClientRect().top<bottom)last++;
+      fill(Math.max(pinned,low-buffer),Math.max(pinned,Math.min(count,last+buffer)));
+    }
+    const deferred=count>150;
+    if(!deferred)fill(pinned,count);
+    if(footer)slots.push(footer);
+    body.replaceChildren(...slots);
+    scroller.onscroll=deferred?fillViewport:null;
+  }
   // Bound DOM size for broad selections without truncating the list or its CSV.
-  function wideAdvertisers(wrap,grid,count,render){
+  function wideAdvertisers(grid,count,render){
     const body=grid.tBodies[0],header=grid.tHead.rows[0];
     const rowHeight=64,channelWidth=148;
     grid.classList.add("wide-buyers");
@@ -1249,10 +1359,12 @@
     let last="",rows=[];
     function draw(){
       if(!rows.length)return;
-      const first=Math.max(0,Math.floor(wrap.scrollTop/rowHeight)-6);
-      const end=Math.min(rows.length,Math.ceil((wrap.scrollTop+wrap.clientHeight)/rowHeight)+6);
-      const left=Math.max(0,Math.floor(wrap.scrollLeft/channelWidth)-3);
-      const right=Math.min(count,Math.ceil((wrap.scrollLeft+wrap.clientWidth)/channelWidth)+3);
+      const viewport=scroller.getBoundingClientRect(),origin=body.getBoundingClientRect();
+      const top=Math.max(0,viewport.top-origin.top);
+      const first=Math.max(0,Math.floor(top/rowHeight)-6);
+      const end=Math.min(rows.length,Math.ceil((top+scroller.clientHeight)/rowHeight)+6);
+      const left=Math.max(0,Math.floor(scroller.scrollLeft/channelWidth)-3);
+      const right=Math.min(count,Math.ceil((scroller.scrollLeft+scroller.clientWidth)/channelWidth)+3);
       const key=[first,end,left,right].join();
       if(key===last)return;
       last=key;
@@ -1266,12 +1378,10 @@
       if(end<rows.length)visible.append(spacer((rows.length-end)*rowHeight));
       body.replaceChildren(visible);
     }
-    wrap.onscroll=draw;
-    new ResizeObserver(draw).observe(wrap);
+    scroller.onscroll=draw;
     return next=>{
       rows=next;
       last="";
-      wrap.scrollTop=0;
       grid.setAttribute("aria-rowcount",rows.length+2);
       grid.tFoot.rows[0].setAttribute("aria-rowindex",rows.length+2);
       if(rows.length)draw();
@@ -1408,6 +1518,7 @@
         unreported.has(focus)?null:selected);
       return group=>openDetails(selected,group);
     }
+    card.classList.add("page-matrix");
     const rows=clients.map(([name])=>({name,id:name.trim().toLowerCase()}));
     const shortcuts=new Map(),bar=make("div","","advertiser-groups");
     bar.setAttribute("role","group");
@@ -1435,6 +1546,10 @@
     searchBox.append(outlineIcon("search"),search);
     function show(channel,group){
       if(chosen===channel && card.dataset.group===group)return;
+      // Replacing a long list briefly shortens the page. Restore the toolbar
+      // at its current position, with the new list starting just below it.
+      const groupTop=chosen && scroller.scrollTop+
+        results.getBoundingClientRect().top-bar.getBoundingClientRect().bottom;
       if(chosen!==channel){
         chosen=channel;
         if(scopes.length>1){
@@ -1478,12 +1593,9 @@
       resetResults(results);
       const reference=channel===combined?selected:channel;
       const ordered=channel===combined?columns:[channel,...columns.filter(c=>c!==channel)];
-      const toolbar=make("div","","buyer-toolbar");
       const periods=periodControls(card,currentLabel,priorLabel,()=>sortBuyers());
-      const heading=make("div","","buyer-periods");
-      heading.append(make("b","FCT seconds"),periods);
-      toolbar.append(heading,matches,searchBox,unitControls(results));
-      results.append(toolbar);
+      tableControls(results,periods,searchBox);
+      results.append(matches);
       const wrap=make("div","","brief-table table-scroll"),grid=make("table");
       grid.setAttribute("aria-label","FCT seconds by advertiser and channel");
       const header=grid.createTHead().insertRow(),body=grid.createTBody();
@@ -1543,13 +1655,16 @@
         csv.disabled=!filtered.length;
         sortBuyers();
       }
-      function renderBuyer({id,name},left=0,right=ordered.length){
+      function buyerRow({name}){
         const tr=make("tr");
         const label=make("td");
         const next=canView("overview/brand")?"overview/brand":"zones";
         label.append(drillName(name,next,{advertiser:name}));
         label.title=name;
         tr.append(label);
+        return tr;
+      }
+      function buyerValues({id},tr,left=0,right=ordered.length){
         if(left)tr.insertCell().colSpan=left;
         for(let i=left;i<right;i++){
           const c=ordered[i];
@@ -1561,9 +1676,8 @@
         appendTotals(tr,[peerTotal(id,"now"),peerTotal(id,"before")],combined.now.get(id),combined.before.get(id));
         return tr;
       }
-      const status=make("span","","sr-only");
-      results.append(status);
-      const render=ordered.length>30?wideAdvertisers(wrap,grid,ordered.length,renderBuyer):progressiveRows(body,status);
+      const renderWide=ordered.length>30?wideAdvertisers(grid,ordered.length,
+        (buyer,left,right)=>buyerValues(buyer,buyerRow(buyer),left,right)):null;
       const defaultColumn=channel===combined?header.cells.length-1:1;
       const peerColumn=columns.length>1?ordered.length+1:-1;
       const order=restoring?.buyerOrder??{column:defaultColumn,direction:-1};
@@ -1583,13 +1697,22 @@
           if(!column)return direction*collator.compare(a.name,b.name);
           return direction*(value(a.id)-value(b.id))||collator.compare(a.name,b.name);
         });
-        render(filtered,buyer=>renderBuyer(buyer),header.cells.length,"No matching advertisers.",false,restoring?.scrolls[0]?.[2]);
+        // A header sort returns to the first result without hiding the controls on a search.
+        const offset=wrap.getBoundingClientRect().top-scroller.getBoundingClientRect().top-bar.offsetHeight;
+        if(offset<0)scroller.scrollTop+=offset;
+        if(renderWide)renderWide(filtered);
+        else if(filtered.length)renderMatrixRows(body,filtered,buyerRow,buyerValues);
+        else{
+          scroller.onscroll=null;
+          tableMessage(body,header.cells.length,"No matching advertisers.");
+        }
       }
       search.oninput=()=>{
         if(!results.style.minHeight)results.style.minHeight="min(60vh, "+results.offsetHeight+"px)";
         filterBuyers();
       };
       filterBuyers();
+      if(groupTop!=null)scroller.scrollTop=groupTop;
       // Expand the full numeric matrix only on confirmed CSV download.
       exportRows=[headers];
       function csvAmounts(row,now,before){
@@ -1633,22 +1756,31 @@
     restoring=state?.owner===filterStorageKey && state.ui?.page===view && state.active===active.toString()?state.ui:null;
     reportSize.disconnect();
     renderPage(view);
-    const headers=cards.querySelectorAll(".yr-strip,.report-story");
+    const headers=cards.querySelectorAll(".yr-strip,.report-story,.named-matrix,.advertiser-list.page-matrix,.advertiser-groups");
     fitReport();
     if(headers.length){
       for(const part of [scroller,scope,...headers])reportSize.observe(part);
     }
     scroller.scrollLeft=restoring?.left||0;
     if(restoring){
+      // Include the final row spacing before the browser clamps the saved offset.
+      const matrix=readingTable();
+      if(matrix)fitMatrixEnd(matrix);
       cards.querySelectorAll(reportScrolls).forEach((el,i)=>{
         const pos=restoring.scrolls[i];
         if(pos)el.scrollTo({left:pos[0],top:pos[1],behavior:"instant"});
       });
       previousTop=restoring.top;
+      // The insight above the table can have a different height with the rail open.
+      if(matrix && restoring.matrixTop!=null){
+        previousTop=scroller.scrollTop+matrix.getBoundingClientRect().top-
+          scroller.getBoundingClientRect().top-restoring.matrixTop;
+      }
       restoring=null;
       history.replaceState({...state,ui:null},"");
     }
     scroller.scrollTop=previousTop;
+    scroller.onscroll?.();
   }
   function coverageNote(){
     if(!scope.hasAttribute("data-show-gap-note"))return;
@@ -1665,6 +1797,7 @@
     scope.append(note);
   }
   function renderPage(page){
+    matrixTools.replaceChildren();
     heading.textContent=tableRoutes.get(tableKey)?.label||titles[page];
     for(const b of viewButtons)b.setAttribute("aria-pressed",String(b.dataset.view===page));
     cards.replaceChildren();scope.replaceChildren();other.replaceChildren();
@@ -2544,14 +2677,17 @@
     }
     function channelMatrix(dimension,names,areas,totals,previous){
       const z=panel("FCT seconds by channel",12,"brief-zone-matrix agency-matrix page-matrix");
-      const tools=zoneToolbar(z);
+      const title=z.firstElementChild;
+      const search=make("div","","matrix-filter");
+      const toolbar=make("div","","zone-toolbar");
       const key=make("div","","zone-key");
       const priorOnly=()=>z.dataset.periodView==="before";
-      key.append(periodControls(z,range(year),previous?range(year-1):null,()=>refreshOrder()),
-        make("span","Highest FCT in row"));
+      tableControls(z,periodControls(z,range(year),previous?range(year-1):null,()=>refreshOrder()),search);
+      key.append(make("span","Highest FCT in row"));
       if(previous)key.append(make("small","YoY change (%)","ratio-label"));
       if(canView("activity"))key.append(make("small","Select a name to see advertisers.","drill-hint"));
-      z.append(key);
+      toolbar.append(title,key);
+      z.append(toolbar);
       const wrap=make("div","","brief-table"), matrix=make("table");
       matrix.classList.toggle("named-matrix",breakdown);
       matrix.setAttribute("aria-label","FCT seconds by "+dimension.toLowerCase()+" and channel");
@@ -2561,19 +2697,20 @@
       const body=matrix.createTBody();
       const csvHeader=[dimension,"Channel",range(year)+" FCT sec.",previous?range(year-1)+" FCT sec.":"Prior unavailable","YoY","Leader"];
       const field=matrixFields.get(page)||"zone";
-      function matrixRow(area,cells,footer=false,exportOnly=false){
-        const tr=exportOnly?null:make("tr"),records=[];
-        if(tr){
-          const rowLabel=make("th");
-          const name=footer?area:drillName(area,"activity",{[field]:area});
-          if(breakdown && name.nodeType===Node.TEXT_NODE){
-            const label=make("span",name.textContent);
-            label.title=name.textContent;
-            rowLabel.append(label);
-          }else rowLabel.append(name);
-          rowLabel.scope="row";
-          tr.append(rowLabel);
-        }
+      function matrixRow(area,footer=false){
+        const tr=make("tr"),rowLabel=make("th");
+        const name=footer?area:drillName(area,"activity",{[field]:area});
+        if(breakdown && name.nodeType===Node.TEXT_NODE){
+          const label=make("span",name.textContent);
+          label.title=name.textContent;
+          rowLabel.append(label);
+        }else rowLabel.append(name);
+        rowLabel.scope="row";
+        tr.append(rowLabel);
+        return tr;
+      }
+      function matrixValues(area,cells,tr){
+        const exportOnly=!tr,records=[];
         const index=!exportOnly&&priorOnly()?1:0;
         const max=Math.max(...cells.map(c=>c[index]));
         // Compute YoY from the combined seconds. Only channels compete for the lead.
@@ -2598,6 +2735,7 @@
             pair.classList.add("zone-comparison");
             const priorFct=zoneValue("Prior",priorValue);
             const change=make("span",isNew?"New":signedShare(yoy),"zone-yoy");
+            if(change.textContent.length>5)change.classList.add("wide-change");
             markChange(change,yoy);
             change.title=!comparable?"Incomplete channel coverage for these periods":
               isNew?"Current FCT with no FCT in the prior period":
@@ -2607,15 +2745,14 @@
           cell.append(pair);
           tr.append(cell);
         });
-        return {tr,records};
+        return records;
       }
       const rows=Array.from(areas,([label,cells])=>({
         label,key:(label||"Unassigned").toLowerCase(),cells,
         currentTotal:cells.reduce((sum,c)=>sum+c[0],0),priorTotal:cells.reduce((sum,c)=>sum+c[1],0)
       }));
-      let restoreCount=restoring?.scrolls[0]?.[2]||0;
       let insightsReady=false,story;
-      const refreshOrder=matrixHeader(head,headers,tools,rows,priorOnly,(visible,filtered,reorder)=>{
+      const refreshOrder=matrixHeader(head,headers,title,search,rows,priorOnly,(visible,filtered,reorder)=>{
         // Start a new sort at the first row without scrolling back through the insight.
         if(wrap.isConnected){
           const offset=wrap.getBoundingClientRect().top-scroller.getBoundingClientRect().top;
@@ -2641,12 +2778,12 @@
         let footer;
         generateRows=null;
         if(count){
-          const total=matrixRow("Total",sums,true);
-          footer=total.tr;
+          footer=matrixRow("Total",true);
+          matrixValues("Total",sums,footer);
           if(filtered)footer.cells[0].textContent="Total ("+count+")";
           generateRows=function*(){
-            for(const row of visible)yield* matrixRow(row.label,row.cells,false,true).records;
-            yield* matrixRow("Total",sums,true,true).records;
+            for(const row of visible)yield* matrixValues(row.label,row.cells);
+            yield* matrixValues("Total",sums);
           };
         }else{
           footer=make("tr");
@@ -2658,21 +2795,9 @@
           footer.append(empty);
           footer.insertCell().colSpan=headers.length-1;
         }
-        body.replaceChildren(footer);
         csv.disabled=!count;
-        const batch=Math.max(20,Math.min(150,Math.floor(1200/headers.length)));
-        let shown=0;
-        function append(size){
-          const slice=visible.slice(shown,shown+size);
-          footer.before(...slice.map(row=>matrixRow(row.label,row.cells).tr));
-          shown+=slice.length;
-          if(shown>=count)scroller.onscroll=null;
-        }
-        scroller.onscroll=()=>{
-          if(scroller.scrollTop+scroller.clientHeight>=scroller.scrollHeight-350)append(batch);
-        };
-        append(Math.max(batch,restoreCount));
-        restoreCount=0;
+        renderMatrixRows(body,visible,row=>matrixRow(row.label),
+          (row,tr)=>matrixValues(row.label,row.cells,tr),footer);
       });
       wrap.append(matrix);
       z.append(wrap);

@@ -913,7 +913,7 @@ function placeSinglePicker() {
     activityPicker.hidePopover();
     return;
   }
-  const avoidNavigation = !activityPickerAnchor.closest("dialog") && !filterHeader.contains(activityPickerAnchor);
+  const avoidNavigation = !activityPickerAnchor.closest("dialog") && !filterSiteHeader.contains(activityPickerAnchor);
   const navigationBottom = filterSiteHeader.getBoundingClientRect().bottom;
   const safeTop = avoidNavigation ? Math.max(8, navigationBottom + 8) : 8;
   if (activityPicker.classList.contains("peer-menu") && anchor.bottom < safeTop) {

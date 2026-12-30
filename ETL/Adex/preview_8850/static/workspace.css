@@ -351,7 +351,7 @@
 }
 #workspaceNav svg, .admin-workspace .paper svg { stroke-linecap: round; stroke-linejoin: round; }
 #briefCards .zone-units, #dateModes { border-radius: 16px; }
-#briefCards .zone-units button, #dateModes button, #datePanel :is(.month,.date-preset) {
+#matrixTools .zone-units button, #dateModes button, #datePanel :is(.month,.date-preset) {
   border-radius: var(--control-radius);
 }
 .rail-brand .brand span, .edition-two .workspace-identity span {
@@ -650,7 +650,6 @@ body.rail-closed:not(.rail-moving) #workspaceNav { visibility: hidden; }
   .admin-workspace #workspaceNav { width: var(--rail-width); justify-self: end; }
 }
 @media (prefers-reduced-motion:no-preference) {
-  body.rail-moving { transition: grid-template-columns 230ms cubic-bezier(.22,.72,.26,1); }
   #workspaceNav :is(.workspace-nav,.admin-tabs,.table-children),
   #datePanel, #datePresets, #monthGrid,
   #briefCards :is(.impact-scroll, .heat-scroll, .ym-scroll, .wf-plot, .score-scroll) {
@@ -933,7 +932,7 @@ aside#workspaceNav {
     border-top: 0;
     border-left: 1px solid #ffffff38;
   }
-  .rail-closed .performance-nav:has([aria-current]) + .filter-header {
+  .rail-closed .header-bar:not(.table-compact-nav) .performance-nav:has([aria-current]) + .filter-header {
     display: flex;
     flex: 0 1 auto;
     max-width: calc(100% - 590px);
@@ -942,13 +941,34 @@ aside#workspaceNav {
   .rail-closed .performance-nav:has([aria-current]) + .filter-header > button:not(#openDates) {
     flex-shrink: 0;
   }
-  .rail-closed .performance-nav:has([aria-current]) + .filter-header .report-heading {
+  .rail-closed .header-bar:not(.table-compact-nav) .performance-nav:has([aria-current]) + .filter-header .report-heading {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
   }
+}
+.rail-closed .table-compact-nav .performance-nav { display: none; }
+/* Preserve the active report name and fit its controls in the same row. */
+.rail-closed .table-icon-nav .performance-nav:has([aria-current]) {
+  flex-basis: 255px;
+  margin-left: 6px;
+  padding-left: 6px;
+  gap: 2px;
+}
+.rail-closed .header-bar.table-icon-nav .performance-nav:has([aria-current]) + .filter-header {
+  max-width: calc(100% - 355px);
+}
+.table-icon-nav .performance-nav button { padding-inline: 6px; gap: 3px; }
+.table-icon-nav .performance-nav button:not([aria-current]) :is(span, svg:last-child) { display: none; }
+.table-icon-nav .performance-nav button:not([aria-current]) svg:first-child { display: block; }
+.edition-two .header-bar.table-icon-nav { padding-left: 12px; }
+.edition-two .header-bar.table-icon-nav > .account-menu { margin-right: 12px; }
+.table-icon-nav .performance-nav:has([aria-current]) + .filter-header { padding-right: 12px; }
+@container report-header (max-width: 1420px) {
+  .table-icon-nav .filter-header > .header-action[aria-expanded] { width: var(--tool-size); }
+  .table-icon-nav .filter-header > .header-action[aria-expanded] span { display: none; }
 }
 @container report-header (max-width: 1380px) {
   .rail-closed .performance-nav:has([aria-current]) + .filter-header > #openDates {
@@ -968,6 +988,13 @@ aside#workspaceNav {
     max-width: 33cqi;
   }
 }
+#activityPicker:has(> .performance-options) {
+  width: max-content;
+  min-width: min(14rem, calc(100vw - 16px));
+  max-width: calc(100vw - 16px);
+  padding: 6px;
+}
+.performance-options { grid-template-columns: minmax(0, 1fr); }
 .performance-nav button, .performance-options button {
   display: inline-flex;
   align-items: center;
@@ -975,9 +1002,9 @@ aside#workspaceNav {
   min-height: 38px;
   border-radius: 11px;
   font-weight: 700;
-  white-space: nowrap;
 }
 .performance-nav button {
+  white-space: nowrap;
   padding: 7px clamp(9px, 1.3cqi, 17px);
   font-size: clamp(14px, 1.45cqi, 16px);
   color: white;
@@ -1139,7 +1166,8 @@ aside#workspaceNav {
   .edition-two :is(.filter-controls .filter-button:not(.has-selection),.filter-panel :is(.secondary,.back-button,#valueSort),
       dialog .secondary,#dateModes button,.library-tabs button,.library-card button,
       .library-back,.account-panel nav button):enabled:hover:not([aria-pressed=true],[aria-expanded=true]),
-  #briefCards :is(.brief-link,.zone-units button,.advertiser-counts button,.zone-reset,
+  #matrixTools .zone-units button:enabled:hover:not([aria-pressed=true]),
+  #briefCards :is(.brief-link,.advertiser-counts button,.zone-reset,
       #v4 .v-tabs button,#v4 .v-head button,#v4 .v-insight-controls button):enabled:hover:not([aria-pressed=true]),
   .admin-workspace :is(.paper,.card,dialog) button.secondary:enabled:hover,
   .admin-workspace .directory .row-actions button:enabled:hover,
@@ -1151,7 +1179,8 @@ aside#workspaceNav {
   }
   .edition-two :is(.filter-controls .filter-button.has-selection,#datePanel button[aria-pressed=true],
       #doneDates,#closeFilters,.brief-close,dialog button:not(.secondary)):enabled:hover,
-  #briefCards :is(.zone-units,#v4 .v-tabs,#v4 .v-head) button[aria-pressed=true]:enabled:hover,
+  #matrixTools .zone-units button[aria-pressed=true]:enabled:hover,
+  #briefCards :is(#v4 .v-tabs,#v4 .v-head) button[aria-pressed=true]:enabled:hover,
   .admin-workspace main button:enabled:not(.secondary,.row-actions button):hover {
     box-shadow: inset 0 0 0 2px var(--highlight);
   }
@@ -1330,9 +1359,22 @@ aside#workspaceNav {
   color: var(--accent-dark);
   font-variant-numeric: tabular-nums;
 }
-.matrix-controls { margin-left: auto; }
+#matrixTools:empty { display: none; }
+#matrixTools {
+  justify-content: center;
+  flex: none;
+  color: var(--ink);
+}
+.filter-header > #matrixTools { margin-right: clamp(4px, 1.2vw, 24px); }
+.site-header > #matrixTools:not(:empty) {
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 7px var(--space) 9px;
+  background: #00152722;
+  border-top: 1px solid #ffffff26;
+}
 .matrix-filter {
-  width: clamp(196px, 17vw, 275px);
+  width: clamp(202px, 13vw, 250px);
   min-height: 40px;
   border: 1px solid var(--brand-edge);
   background: white;
@@ -1343,7 +1385,7 @@ aside#workspaceNav {
   border-color: var(--focus);
   box-shadow: 0 0 0 3px var(--tint);
 }
-#briefCards .matrix-filter button {
+#matrixTools .matrix-filter button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1358,9 +1400,9 @@ aside#workspaceNav {
   border: 0;
   border-radius: 11px;
 }
-#briefCards .matrix-filter button[hidden] { display: none; }
-#briefCards .matrix-filter button:hover { background: var(--hover); }
-#briefCards .matrix-filter .agency-find { flex: 1; }
+#matrixTools .matrix-filter button[hidden] { display: none; }
+#matrixTools .matrix-filter button:hover { background: var(--hover); }
+#matrixTools .matrix-filter .agency-find { flex: 1; }
 .agency-find span { flex: 1; text-align: left; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .matrix-filter svg {
   width: 18px;
@@ -1376,8 +1418,8 @@ aside#workspaceNav {
 .agency-find[aria-expanded=true] svg:last-child { transform: none; }
 .matrix-filter:has(.matrix-clear:not([hidden])) { background: var(--tint); }
 .matrix-filter:has(.matrix-clear:not([hidden])) .agency-find svg:last-child { display: none; }
-#briefCards .matrix-filter .matrix-clear { padding: 0 8px; }
-#briefCards .matrix-filter .matrix-clear:hover { background: var(--hover-wash); color: var(--ink); }
+#matrixTools .matrix-filter .matrix-clear { padding: 0 8px; }
+#matrixTools .matrix-filter .matrix-clear:hover { background: var(--hover-wash); color: var(--ink); }
 #activityPicker.matrix-menu .activity-picker-list { max-height: min(250px, 40dvh); }
 #activityPicker.matrix-menu .activity-picker-option { line-height: 1.4; overflow-wrap: anywhere; }
 .matrix-menu-footer {
@@ -1400,43 +1442,35 @@ aside#workspaceNav {
   color: var(--navy);
   box-shadow: var(--hover-ring);
 }
-#briefCards :is(.agency-matrix,.advertiser-list) .zone-units {
+#matrixTools .zone-units {
   flex: none;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 12px;
 }
-#briefCards :is(.agency-matrix,.advertiser-list) .zone-units button {
+#matrixTools .zone-units button {
   min-height: 32px;
   font-size: 14px;
   border-radius: 9px;
 }
-.buyer-toolbar, .buyer-periods {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.buyer-toolbar { margin-top: 14px; }
-.buyer-periods { margin-right: auto; font-size: 14px; }
-#briefCards [data-period-view] {
+#matrixTools, #briefCards [data-period-view] {
   --now-ink: #104ea5;
   --now-bg: #e8f2ff;
   --before-ink: #48576a;
   --before-bg: #eef1f5;
 }
-#briefCards .fct-periods {
+#matrixTools .fct-periods {
   display: inline-flex;
   gap: 6px;
   padding: 0;
   background: none;
 }
-#briefCards .fct-periods button, #briefCards .fct-periods .period-current {
+#matrixTools .fct-periods button, #matrixTools .fct-periods .period-current {
   display: inline-flex;
   gap: 6px;
   align-items: center;
-  padding: 6px 10px;
-  min-height: 34px;
+  padding: 6px 9px;
+  min-height: 40px;
   border-radius: 9px;
   font-size: 14px;
   font-weight: 750;
@@ -1446,12 +1480,12 @@ aside#workspaceNav {
   box-shadow: none;
   opacity: 1;
 }
-#briefCards .fct-periods button[data-period="before"] {
+#matrixTools .fct-periods button[data-period="before"] {
   color: var(--before-ink);
   background: var(--before-bg);
   border-color: #bbc6d2;
 }
-#briefCards .fct-periods button svg {
+#matrixTools .fct-periods button svg {
   width: 15px;
   height: 15px;
   fill: none;
@@ -1461,10 +1495,10 @@ aside#workspaceNav {
   background: currentColor;
   border-radius: 4px;
 }
-#briefCards .fct-periods button[aria-pressed="false"] { background: white; border-color: var(--line); }
-#briefCards .fct-periods button[aria-pressed="false"] svg { background: transparent; stroke: transparent; }
-#briefCards .fct-periods button:disabled { cursor: default; }
-#briefCards .fct-periods button:enabled:is(:hover,:focus-visible) { border-color: currentColor; box-shadow: var(--hover-ring); }
+#matrixTools .fct-periods button[aria-pressed="false"] { background: white; border-color: var(--line); }
+#matrixTools .fct-periods button[aria-pressed="false"] svg { background: transparent; stroke: transparent; }
+#matrixTools .fct-periods button:disabled { cursor: default; }
+#matrixTools .fct-periods button:enabled:is(:hover,:focus-visible) { border-color: currentColor; box-shadow: var(--hover-ring); }
 #briefCards [data-period-view] td :is(.fct-now,.fct-before) {
   display: block;
   font-size: clamp(17px,1.43cqi,21px);
@@ -1498,7 +1532,7 @@ aside#workspaceNav {
 }
 #briefCards .advertiser-counts td:first-child { padding-block: 7px; }
 .matrix-filter.buyer-filter { padding-inline: 10px; gap: 6px; color: var(--accent-dark); }
-#briefCards .buyer-filter input {
+#matrixTools .buyer-filter input {
   font: inherit;
   font-size: 15px;
   min-width: 0;
@@ -1508,34 +1542,30 @@ aside#workspaceNav {
   color: var(--ink);
   background: transparent;
 }
+#matrixTools.compact { gap: 6px; margin-right: 4px; }
+#matrixTools.compact .matrix-filter { width: 168px; }
+#matrixTools.compact .matrix-filter button,
+#matrixTools.compact .fct-periods button,
+#matrixTools.compact .zone-units button {
+  padding-inline: 6px;
+  font-size: 13px;
+  gap: 4px;
+}
+#matrixTools.compact .zone-units button { min-width: 30px; }
+#matrixTools.compact .buyer-filter { padding-inline: 7px; }
+#matrixTools.compact .buyer-search { font-size: 13px; }
+.filter-header:has(> #matrixTools.compact) h1 { font-size: 21px; }
 #briefCards .advertiser-list thead th { padding: 4px 3px; }
 #briefCards .advertiser-list thead th:not(:first-child) { min-width: 99px; }
-#briefCards .advertiser-list .brief-table { scroll-padding-block: 64px 70px; }
+#briefCards .advertiser-counts .brief-table { scroll-padding-block: 64px 70px; }
 #briefCards .advertiser-list .advertiser-results td.empty { text-align: center; padding: 24px; }
 #briefCards .advertiser-results .buyer-total { min-width: 112px; }
-#briefCards .advertiser-results .buyer-toolbar .matrix-count { white-space: nowrap; }
-@container briefing (max-width: 880px) {
-  .matrix-filter.buyer-filter { flex: 1 1 180px; }
-  .buyer-periods { flex-basis: 100%; }
-}
-@container briefing (max-width: 590px) {
-  .matrix-filter.buyer-filter { flex-basis: 100%; order: 1; }
-  .buyer-toolbar .matrix-count { margin-right: auto; }
-  .buyer-toolbar .zone-units { margin-left: auto; }
-  .buyer-periods { gap: 5px; font-size: 13px; }
-  #briefCards .buyer-toolbar .zone-units button { padding-inline: 6px; min-width: 30px; }
-  #briefCards .fct-periods button { padding-inline: 6px; }
-}
-#briefCards .agency-matrix .zone-key { gap: 6px 10px; margin-top: 9px; }
+#briefCards .advertiser-results > .matrix-count:not([hidden]) { display: inline-block; margin-top: 8px; }
+#briefCards .agency-matrix .zone-key { gap: 6px 10px; margin: 0; }
 #briefCards .agency-matrix .zone-key > * { font-size: 13px; border-radius: 7px; line-height: 1.4; }
 #briefCards .agency-matrix .zone-key small { background: none; padding-inline: 0; }
 #briefCards .agency-matrix .zone-key span { background: var(--surface); }
-#briefCards .agency-matrix .brief-table {
-  margin-top: 10px;
-  border: 1px solid var(--line);
-  border-radius: 13px;
-  overscroll-behavior-inline: contain;
-}
+#briefCards .agency-matrix .brief-table { margin-top: 10px; }
 #briefCards .agency-matrix tbody tr > th:first-child,
 #briefCards .advertiser-list tr > td:first-child {
   font-size: clamp(16px, 1.3vw, 20px);
@@ -1586,19 +1616,26 @@ aside#workspaceNav {
 }
 #briefCards .agency-matrix .zone-yoy { font-size: 13px; min-width: 46px; }
 /* Agency and brand names share spare width with the channel totals. */
+#briefCards .named-matrix tbody th { border-right: 1px solid var(--line); }
 @media (min-width: 651px) {
   #briefCards .named-matrix tr > th:first-child {
     width: clamp(148px, 24cqi, 460px);
     min-width: 138px;
     max-width: 460px;
   }
-  #briefCards .named-matrix tbody tr > th:first-child {
-    height: calc(2.5em + 8px);
-    padding-block: 4px;
-  }
   #briefCards .named-matrix tr > :is(td,th):not(:first-child) { min-width: 112px; }
   #briefCards .named-matrix .zone-comparison { min-width: 0; gap: 2px; }
   #briefCards .named-matrix .zone-yoy { min-width: 40px; padding-inline: 3px; }
+}
+/* Reserve space for changes without squeezing out the name column on laptops. */
+#briefCards .agency-matrix[data-period-view="both"] .named-matrix thead th:not(:first-child) {
+  min-width: clamp(138px, 11.5cqi, 180px);
+}
+@container briefing (max-width: 1450px) {
+  #briefCards .named-matrix .zone-yoy.wide-change {
+    font-size: 11px;
+    padding-inline: 2px;
+  }
 }
 @media (min-width: 651px) and (hover: hover) {
   #briefCards .named-matrix tbody th > :is(button.report-drill,span[title]) {
@@ -1614,6 +1651,7 @@ aside#workspaceNav {
 #briefCards .agency-matrix tbody tr:last-child > * {
   position: sticky;
   bottom: 0;
+  z-index: 1;
   border-top-color: var(--brand-edge);
   background: var(--tint);
 }
@@ -1626,10 +1664,11 @@ body.edition-two main:has(#briefing:not([hidden]) .page-matrix) {
   container: briefing / inline-size;
 }
 #briefing:not([hidden]):has(.page-matrix) {
+  --space: clamp(6px, .6vw, 12px);
   container: none;
   width: min-content;
   min-width: 100%;
-  padding: 0 var(--space) 16px;
+  padding: 0 var(--space) 8px;
   --report-width: calc(100cqi - 2 * var(--space));
 }
 #briefCards:has(> .page-matrix) {
@@ -1638,12 +1677,47 @@ body.edition-two main:has(#briefing:not([hidden]) .page-matrix) {
 }
 #briefCards .page-matrix {
   min-width: min-content;
-  --inset: 17px; /* Panel padding plus border */
+  --inset: 9px;
+  padding: calc(var(--inset) - 1px);
 }
+#briefCards .page-matrix :is(.zone-toolbar,.advertiser-groups) {
+  padding: 3px 4px;
+}
+/* Size the reserved rows against the viewport, so opening the sidebar doesn't
+   change the scroll distance or the amount of space reserved for FCT values. */
+#briefCards .page-matrix :is(.named-matrix,.advertiser-results table):not(.wide-buyers) tbody tr {
+  height: 38px;
+}
+#briefCards .page-matrix[data-period-view="both"] :is(.named-matrix,.advertiser-results table):not(.wide-buyers) tbody tr {
+  height: clamp(48px, 3vw + 10px, 54px);
+}
+#briefCards .page-matrix :is(.named-matrix,.advertiser-results table) :is(tbody,tfoot) tr:not([aria-hidden]) > :is(td,th) {
+  padding-block: 3px;
+}
+#briefCards .page-matrix :is(.named-matrix,.advertiser-results table) tr > :first-child {
+  line-height: 1.12;
+}
+#briefCards .page-matrix td :is(.fct-now,.fct-before) {
+  line-height: 1.1;
+  padding-block: 0;
+}
+#briefCards .page-matrix thead tr > th {
+  height: 38px;
+  padding-block: 3px;
+}
+#briefCards .page-matrix button.agency-sort { min-height: 30px; padding-block: 4px; }
 #briefCards .page-matrix .brief-table {
   max-height: none;
-  overflow: visible;
+  /* Clip the four corners without creating another scroll container.
+     The sticky heading and totals still follow the main report. */
+  overflow: clip;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--control-radius) + 1px);
   container-type: normal;
+}
+#briefCards .page-matrix table {
+  border-collapse: separate;
+  border-spacing: 0;
 }
 /* Give the short zone table a full viewport after the insight scrolls away. */
 #briefCards[data-page="zones"] .report-story + .page-matrix:has(tbody tr:nth-child(5)) {
@@ -1662,18 +1736,54 @@ body.edition-two main:has(#briefing:not([hidden]) .page-matrix) {
   width: var(--report-width);
   margin-inline: 0;
 }
-#briefCards .page-matrix :is(.zone-toolbar,.zone-key) {
+#briefCards .page-matrix :is(.zone-toolbar,.advertiser-groups) {
   position: sticky;
   left: calc(var(--space) + var(--inset));
   width: calc(var(--report-width) - 2 * var(--inset));
 }
-#briefCards .page-matrix thead th:first-child { border-start-start-radius: 12px; }
-#briefCards .page-matrix thead th:last-child { border-start-end-radius: 12px; }
-#briefCards .page-matrix tbody button { scroll-margin-block: 64px; }
+/* One set of live channel and group controls stays above the column headings. */
+#briefCards .page-matrix .advertiser-groups {
+  top: 0;
+  z-index: 4;
+  padding: 5px 4px;
+  background: white;
+}
+/* Mask the side gutters when a wide table pans beneath the pinned controls. */
+@container briefing (max-width: 1120px) {
+  #briefCards .advertiser-groups {
+    --gutter: calc(var(--space) + var(--inset));
+    box-shadow: var(--gutter) 0 white, calc(-1 * var(--gutter)) 0 white;
+  }
+}
+#briefCards .advertiser-results thead th { top: var(--group-height, 44px); }
+#briefCards .page-matrix .advertiser-results .brief-table { margin-top: 0; }
+#briefCards .page-matrix thead th:first-child { border-start-start-radius: var(--control-radius); }
+#briefCards .page-matrix thead th:last-child { border-start-end-radius: var(--control-radius); }
+#briefCards :is(.agency-matrix tbody tr:last-child,.advertiser-results tfoot tr) > * {
+  border-bottom: 0;
+}
+#briefCards :is(.agency-matrix tbody tr:last-child,.advertiser-results tfoot tr) > :first-child {
+  border-end-start-radius: var(--control-radius);
+}
+#briefCards :is(.agency-matrix tbody tr:last-child,.advertiser-results tfoot tr) > :last-child {
+  border-end-end-radius: var(--control-radius);
+}
+/* When a row slides behind a pinned corner, keep the exposed arc the
+   colour of the card. Limit the shadow to the corner cell itself. */
+#briefCards :is(.page-matrix thead tr,.agency-matrix tbody tr:last-child,.advertiser-results tfoot tr)
+  > :is(:first-child,:last-child)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 var(--control-radius) white;
+  clip-path: inset(0);
+  pointer-events: none;
+}
+#briefCards .page-matrix tbody button { scroll-margin-block: calc(64px + var(--group-height, 0px)) 64px; }
 @container (min-width:940px) and (max-width:1120px) {
   #briefCards .agency-matrix .zone-comparison { min-width: 123px; gap: 2px; }
   #briefCards .agency-matrix td:has(.zone-comparison) { padding-inline: 2px; }
-  #briefCards .page-matrix { padding-inline: 10px; --inset: 11px; }
 }
 @media (max-width: 650px) {
   #briefCards .agency-matrix .zone-key { font-size: 13px; gap: 4px; }
@@ -1687,18 +1797,25 @@ body.edition-two main:has(#briefing:not([hidden]) .page-matrix) {
   }
   #briefCards .agency-matrix tbody tr > th:first-child,
   #briefCards .advertiser-list tr > td:first-child { font-size: clamp(15px, 3.85vw, 16px); }
-  .matrix-controls { width: 100%; gap: 6px; }
-  .matrix-filter { flex: 1; }
-  #briefCards .agency-matrix .zone-units button { padding-inline: 8px; min-width: 32px; }
-  #briefCards .matrix-filter button { gap: 5px; padding-inline: 6px; }
+  #matrixTools .matrix-filter { flex: 1 1 155px; }
+  #matrixTools .zone-units button { padding-inline: 8px; min-width: 32px; }
+  #matrixTools .matrix-filter button { gap: 5px; padding-inline: 6px; }
+  #matrixTools .fct-periods button { padding-inline: 6px; }
   #briefCards .agency-matrix .zone-key :is(.drill-hint,.ratio-label) { display: none; }
   #briefCards .agency-matrix h2 { gap: 5px; }
   .matrix-count { font-size: 12px; padding: 3px 7px; }
 }
+@media (max-width: 550px) {
+  .site-header > #matrixTools:not(:empty) { gap: 6px; }
+  #matrixTools .matrix-filter { order: -1; flex-basis: 100%; }
+  #matrixTools .fct-periods { flex: 1; gap: 4px; }
+  #matrixTools .fct-periods button { flex: 1; justify-content: center; font-size: 13px; gap: 4px; }
+}
 @media (max-width: 365px) {
+  #matrixTools .fct-periods button { padding-inline: 3px; font-size: 12px; }
   .agency-find svg:last-child { display: none; }
-  #briefCards .matrix-filter button { font-size: 13px; }
-  #briefCards .agency-matrix .zone-units button { min-width: 28px; padding-inline: 6px; font-size: 13px; }
+  #matrixTools .matrix-filter button { font-size: 13px; }
+  #matrixTools .zone-units button { min-width: 28px; padding-inline: 6px; font-size: 13px; }
 }
 #briefScope .coverage-note::before {
   content: "";
@@ -1741,8 +1858,7 @@ body.edition-two main:has(#briefing:not([hidden]) .page-matrix) {
   .yr-strip .kpi-label { font-size: 13px; gap: 4px; }
 }
 @container briefing (max-width:510px) {
-  #briefCards .brief-zone-matrix { padding: 12px 9px; }
-  #briefCards .page-matrix { --inset: 10px; }
+  #briefCards .page-matrix { --inset: 6px; }
   #briefCards .brief-zone-matrix h2 { font-size: 18px; }
   #briefCards .monthly-heat, #briefCards .year-channels { padding: 10px 7px; }
   #briefCards[data-page="overview"] .monthly-heat :is(th,td) {
