@@ -151,11 +151,10 @@ body.admin-workspace .site-header {
 .admin-workspace .paper button:disabled,.admin-workspace .paper button:disabled:hover{background:var(--disabled);color:var(--muted);border-color:transparent;cursor:not-allowed}
 .admin-workspace .history td small{display:block;color:var(--muted);font-size:12px}
 .admin-workspace .paper :is(.quiet,summary){color:var(--accent);cursor:pointer;font-weight:750;text-decoration:none}
-.admin-workspace .paper .quiet:hover{text-decoration:underline}
+.admin-workspace .paper :is(.quiet,summary):is(:hover,:focus-visible){color:var(--secondary-ink)}
 .admin-workspace .directory .review-head input[type=search]{width:clamp(170px,24vw,290px)}
 .admin-workspace .directory .review-head .actions{margin:0}
 .admin-workspace .directory .row-actions button{min-height:28px;padding:4px 10px;border:1px solid var(--line);color:var(--accent-dark);background:var(--surface);font-size:12px}
-.admin-workspace .directory .row-actions button:hover{color:white;background:var(--accent-dark)}
 .admin-workspace .directory .table-scroll{max-height:60vh;margin-block:16px}
 .admin-workspace .directory th{background:var(--hover);position:sticky;top:0;text-transform:uppercase;color:var(--muted);font-size:12px;letter-spacing:.04em}
 .admin-workspace .directory :is(td,th){padding:9px 10px;text-align:left;white-space:nowrap}

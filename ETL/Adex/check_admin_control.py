@@ -139,6 +139,12 @@ class AdminChecks(TestCase):
         comparison="/Adex/api/briefing?_section=overview&impact=1&channel=India+TV"
         self.assertEqual(self.admin.get(comparison).get_json()["impact"]["peerChannels"],["Second"])
         self.assertEqual(self.user.get(comparison).get_json()["impact"]["peerChannels"],[])
+        other = self.admin.get(comparison.replace("India+TV","Second")).get_json()
+        self.assertEqual(other["focus"], "Second")
+        self.assertEqual(other["impact"]["peerChannels"], ["India TV"])
+        for field in ("brand", "category", "master_agency"):
+            self.assertEqual(other["impact"][field][0][1], 16)
+        self.assertEqual(other["clients"][0][1], 16)
         data = self.user.get("/Adex/api/months").get_json()
         self.assertEqual(data["months"],["2026-01"])
         self.assertEqual(list(data["calendar"]),["2026-01-01"])

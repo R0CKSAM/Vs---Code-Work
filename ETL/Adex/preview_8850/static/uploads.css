@@ -12,7 +12,7 @@
 .paper,.dataset,.admin-workspace dialog{border-radius:18px;border:1px solid var(--line);min-width:0;padding:clamp(16px,2vw,26px)}
 .upload-panel>p{margin:4px 0 17px}
 .drop,#checking,.empty{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;text-align:center}
-.drop{position:relative;cursor:pointer;border:1.5px dashed var(--control);border-radius:13px;background:var(--surface);min-height:166px;padding:17px;transition:background .15s}
+.drop{position:relative;cursor:pointer;border:1.5px dashed var(--control);border-radius:13px;background:var(--surface);min-height:166px;padding:17px}
 .drop:is(:hover,.drag,:focus-within){background:var(--hover);border-color:var(--accent)}
 .drop:focus-within{outline:3px solid #1868c255;outline-offset:3px}
 .drop input{position:absolute;inset:0;height:100%;opacity:0;cursor:pointer}
@@ -58,8 +58,8 @@
 .period{font-size:clamp(18px,1.8vw,24px);letter-spacing:-.03em}
 .dataset dl{border-block:1px solid #ffffff42;margin:22px 0;padding:18px 0;justify-content:space-between;flex-wrap:wrap}
 .dataset dd,.review-metrics dd{margin:2px 0 0;font-size:clamp(18px,1.7vw,23px);font-weight:800}
-.dataset a{color:white;margin-top:auto;align-self:flex-start;text-decoration:none;font-weight:750}
-.dataset a:hover{text-decoration:underline}
+.dataset a{color:white;margin-top:auto;align-self:flex-start;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px;font-weight:750}
+.dataset a:is(:hover,:focus-visible){text-decoration-color:currentColor}
 .history{margin-top:20px;padding:0;overflow:hidden}
 .history .review-head{padding:18px 24px;border-bottom:1px solid var(--line)}
 .empty{padding:35px 14px 42px}

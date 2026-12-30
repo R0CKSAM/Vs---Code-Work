@@ -93,8 +93,7 @@ function analysisRows(columns) {
 function renderAnalysisScope() {
   const scope = el("salesAnalysisScope");
   const report = analysisReport;
-  scope.replaceChildren(node("span", analysisPeriodLabel("current"), "scope-current"), " vs ",
-    node("span", analysisPeriodLabel("prior"), "scope-prior"));
+  showScopePeriods(scope, analysisPeriodLabel("current"), analysisPeriodLabel("prior"));
   const channels = report.channels.length <= 5 ? report.channels.join(", ") : `${report.channels.length} selected channels`;
   if (report.channels.length) {
     scope.append(report.auto_channels ? " · Matching channels · " : " · ", node("b",channels,"channel-name"), " · FCT seconds");
@@ -257,12 +256,8 @@ function buildScorecard(report){
     for(const label of labels)tr.append(node("th",label));
     return table.createTBody();
   };
-  const periods=analysisPeriods.map(analysisPeriodLabel);
   const plot=after.length<=20;
-  const dates=node("p","","score-dates");
-  dates.append(node("b",periods[0],"period-prior")," / ",node("b",periods[1],"period-current"));
-  chart.append(dates);
-  const ranks=matrix(chart,["Prior","Seconds","Rank","Current","Seconds","YoY"]);
+  const ranks=matrix(chart,["Previous","Seconds","Rank","Current","Seconds","YoY"]);
   const shares=matrix(block("Share and change in FCT"),["Channel","Prior share","Current share","Change (pp)","FCT change (sec)","Current sec per hour"]);
   function delta(row,value,fmt){
     const cell=row.insertCell();

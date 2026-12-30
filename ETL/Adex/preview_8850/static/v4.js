@@ -33,11 +33,11 @@ function renderV4(root,data,tab,switchTab,publish){
     add(host,"p","Choose a channel and a date range with records in both years.");return;
   }
   const period=p=>p.label||dateLabel(p.from,p.to);
+  applyReportDates({prior:period(prior),current:period(now)},true);
   const multi=now.from.slice(0,4)!==now.to.slice(0,4);
   const previousLabel=multi?period(prior):year-1,currentLabel=multi?period(now):year;
   const context=add(host,"div","","v-context");
-  context.append(node("b",focus,"focus-name")," / ",node("b",period(now),"period-current"),
-    " vs ",node("b",period(prior),"period-prior")," / "+channels.length+" channels");
+  context.append(node("b",focus,"focus-name")," / "+channels.length+" channels");
   const zones=tab==="zones",sales=tab==="shortlist",months=tab==="months",movement=tab==="movement";
   const fmt=n=>n==null?"—":number.format(n);
   const signed=n=>(n>0?"+":"")+fmt(n);

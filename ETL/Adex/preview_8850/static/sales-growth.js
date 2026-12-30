@@ -106,8 +106,7 @@ function growthPeriod(period) {
 
 function renderGrowthScope() {
   const subtitle = el("growthScope");
-  subtitle.replaceChildren(node("span", growthPeriod("current"), "scope-current"));
-  if (growthSection === "movement") subtitle.append(" vs ", node("span", growthPeriod("prior"), "scope-prior"));
+  showScopePeriods(subtitle, growthPeriod("current"), growthSection === "movement" && growthPeriod("prior"));
   const channelScope = growthData.channels.length <= 5 ? growthData.channels.join(", ")
     : `${number.format(growthData.channels.length)} selected channels`;
   if (!growthData.channels.length) {

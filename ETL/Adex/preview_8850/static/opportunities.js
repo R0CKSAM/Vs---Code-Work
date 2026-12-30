@@ -206,8 +206,7 @@ function describeOpportunityScope(scope, scopeLabel, group) {
     notes.push(`Excluded for incomplete current coverage: ${issueLabel}`);
   }
   if (group) notes.unshift(group.agency, group.zone);
-  scopeLabel.replaceChildren(node("span", label(scope.current), "scope-current"));
-  if (scope.prior.length) scopeLabel.append(" vs ", node("span", label(scope.prior), "scope-prior"));
+  showScopePeriods(scopeLabel, label(scope.current), scope.prior.length && label(scope.prior));
   const channelLabel = node(view === "shortlist" ? "button" : "span", channel, "scope-channel");
   if (view === "shortlist") {
     channelLabel.type = "button";

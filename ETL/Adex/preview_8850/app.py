@@ -627,13 +627,14 @@ def create_app(directory, snapshot, seed=None):
                            AND coalesce(sum(sec) FILTER (WHERE station=?), 0) <= 0
                     ) AS eligible
                 """, [year, focus, focus]).fetchone()[0]
-            if include_impact and focus == DEFAULT_CHANNEL and section != "overview/extra":
+            if include_impact and section != "overview/extra":
                 # These names come from the existing permission-scoped coverage scan.
-                # The comparison picker can change channel without changing the report.
+                # The impact picker also works when a different channel has focus.
                 available_peers = days_by_channel if window else coverage
                 impact["peerChannels"] = sorted(
                     (name for name in available_peers if name and name != focus), key=str.casefold
                 )
+            if include_impact and focus == DEFAULT_CHANNEL and section != "overview/extra":
                 # An advertiser can be retained on one channel but lapsed on another.
                 # Aggregate across all months and zones before assigning its cohort.
                 impact["peers"] = db.execute("""

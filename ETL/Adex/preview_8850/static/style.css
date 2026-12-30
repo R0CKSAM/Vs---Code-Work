@@ -514,9 +514,6 @@ thead th,thead th.number{text-align:center;text-transform:uppercase;letter-spaci
 .sales-heading h2{font-weight:800}
 .sales-heading .opportunity-scope{min-width:0;margin:0;color:#45586a;line-height:1.65;overflow-wrap:anywhere}
 .sales-heading .opportunity-scope span{padding:2px 5px;border-radius:5px;font-weight:750}
-.sales-heading :is(.scope-current,.scope-prior){white-space:nowrap}
-.sales-heading .scope-current{color:#124e36;background:#dcefe4}
-.sales-heading .scope-prior{color:#254b72;background:#e1ebf7}
 .sales-heading .scope-channel{color:#314a58;background:#eaf0f1}
 .sales-heading button.scope-channel{min-height:24px;max-width:100%;padding:2px 7px;vertical-align:middle;white-space:normal;overflow-wrap:anywhere;font-weight:750;border-color:#a9bfc4}
 .sales-heading button.scope-channel:hover{color:#233a46;background:#dbe7e9}

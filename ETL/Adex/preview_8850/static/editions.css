@@ -188,7 +188,7 @@ body.edition-two{display:grid;grid-template-columns:clamp(178px,14.5vw,222px) mi
 }
 .edition-two .period-prior,#v4 .v-prior span{background:var(--prior-fill);color:var(--prior-ink);font-weight:800}
 .edition-two .period-current,#v4 .v-current span{background:var(--current-fill);color:var(--current-ink);font-weight:800}
-.edition-two :is(.comparison-dates,.score-dates,.v-context) :is(.period-prior,.period-current,.focus-name),
+.edition-two :is(.comparison-dates,.sales-heading,.v-context) :is(.period-prior,.period-current,.focus-name),
 #v4 :is(.v-prior,.v-current) span{display:inline-block;max-width:100%;padding:3px 7px;border-radius:6px}
 .edition-two .focus-name{font-weight:800;color:var(--current-strong)}
 .edition-two :is(b,span).channel-name,.brief-peers span,#v4 .v-channel span{color:var(--channel-ink);font-weight:800}
@@ -196,12 +196,19 @@ body.edition-two{display:grid;grid-template-columns:clamp(178px,14.5vw,222px) mi
 .comparison-dates span{text-shadow:none}
 #briefCards #v4 th:is(.period-prior,.period-current) button{color:white;font-weight:800}
 #briefCards #v4 th:is(.period-prior,.period-current) button:is(:hover,:focus-visible){background:#ffffff24}
-#briefCards .advertiser-list :is(h3,.comparison-dates){margin:12px 0 6px}
+#briefCards .advertiser-list h3{margin:12px 0 6px}
 #briefCards .advertiser-list .brief-table{margin-top:8px;border:1px solid var(--panel-line);border-radius:10px;max-height:60vh}
-#briefCards .advertiser-counts .brief-table{max-height:300px}
-#briefCards .advertiser-list table{border-collapse:separate;border-spacing:0;font-size:15px;font-variant-numeric:tabular-nums}
+#briefCards .advertiser-counts .brief-table{max-height:330px}
+#briefCards .advertiser-list table{
+  border-collapse:separate;border-spacing:0;font-size:clamp(15px,1.4cqi,18px);
+  font-variant-numeric:tabular-nums;line-height:1.3
+}
 #briefCards .advertiser-list :is(th,td){text-align:center;padding:6px 10px;white-space:nowrap}
-#briefCards .advertiser-list th{z-index:2;color:white;background:var(--channel-ink);font-weight:800;text-transform:none;letter-spacing:normal}
+#briefCards .advertiser-list th{
+  z-index:2;color:white;background:var(--channel-ink);font-weight:800;text-transform:none;letter-spacing:normal;
+  font-size:clamp(14px,1.3cqi,16px);height:44px;white-space:normal
+}
+#briefCards .advertiser-list table:not(.wide-buyers) th:first-child{width:24%}
 #briefCards .advertiser-list tr>:first-child{position:sticky;left:0;text-align:left;white-space:normal;min-width:clamp(118px,16vw,222px);max-width:clamp(140px,22vw,320px);overflow-wrap:anywhere;border-right:1px solid var(--panel-line)}
 #briefCards .advertiser-list th:first-child{z-index:3}
 #briefCards .advertiser-list td{background:white;color:var(--ui-muted)}
@@ -227,9 +234,9 @@ body.edition-two{display:grid;grid-template-columns:clamp(178px,14.5vw,222px) mi
   #briefCards .advertiser-list :is(.buyer-total,.advertiser-counts tr>:last-child){position:sticky;right:0}
 }
 #briefCards .advertiser-counts td{padding-block:3px}
-#briefCards .advertiser-counts button{background:transparent;border:0;font-weight:800;font-size:14px;color:var(--channel-ink);min-width:64px;min-height:30px;padding:4px 9px;text-decoration:underline;text-underline-offset:3px}
-#briefCards .advertiser-counts button:hover{background:var(--ui-tint)}
-#briefCards .advertiser-counts button[aria-pressed=true]{background:var(--accent);color:white;text-decoration:none}
+#briefCards .advertiser-counts td button{background:transparent;border:0;font-weight:800;font-size:inherit;color:var(--channel-ink);min-width:64px;min-height:34px;padding:4px 9px;text-decoration:underline;text-underline-offset:3px}
+#briefCards .advertiser-counts td button:hover{background:var(--ui-tint)}
+#briefCards .advertiser-counts td button[aria-pressed=true]{background:var(--accent);color:white;text-decoration:none}
 #briefCards .advertiser-groups{
   display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px;container-type:inline-size
 }
@@ -254,17 +261,22 @@ body.edition-two{display:grid;grid-template-columns:clamp(178px,14.5vw,222px) mi
   #briefCards .advertiser-groups button{flex:1 0 45%;gap:4px;padding-inline:4px}
   #briefCards .advertiser-groups button:first-of-type{flex-basis:100%}
 }
-#briefCards .advertiser-list .wide-buyers{table-layout:fixed;--buyer-name:clamp(132px,20vw,260px)}
+/* Virtual rows use a fixed height for scroll offsets. */
+#briefCards .advertiser-list .wide-buyers{table-layout:fixed;--buyer-name:clamp(132px,20vw,260px);font-size:15px}
 #briefCards .advertiser-list .wide-buyers :is(th,td){width:var(--buyer-width);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #briefCards .advertiser-list .wide-buyers tr>:first-child{width:var(--buyer-name);white-space:nowrap}
 #briefCards .advertiser-list .wide-buyers tbody tr{height:var(--buyer-height)}
 #briefCards .advertiser-list .wide-buyers tr[aria-hidden] td{position:static;padding:0;border:0}
-#briefCards .advertiser-results td strong{color:var(--current-ink);font-size:16px}
-#briefCards .advertiser-results td small{display:block;color:var(--prior-ink);font-weight:650;font-size:14px}
+#briefCards .advertiser-results td strong{color:var(--current-ink);font-size:clamp(16px,1.45cqi,19px)}
+#briefCards .advertiser-results td small{display:block;color:var(--prior-ink);font-weight:650;font-size:clamp(14px,1.2cqi,16px)}
+#briefCards .wide-buyers td strong{font-size:16px}
+#briefCards .wide-buyers td small{font-size:14px}
+@container briefing (max-width:1150px){
+  #briefCards .advertiser-results :is(th,td){padding-inline:6px}
+}
 @media (max-width:520px){
   #briefCards .advertiser-results :is(th,td){padding-inline:4px;font-size:14px}
   #briefCards .advertiser-results td strong{font-size:14px}
-  #briefCards .advertiser-results tr>:first-child{min-width:106px;max-width:106px}
   #briefCards .advertiser-results th:nth-last-child(-n+2){white-space:normal}
 }
 #briefCards .sales-shortlist thead th:nth-child(3){
@@ -275,10 +287,10 @@ body.edition-two{display:grid;grid-template-columns:clamp(178px,14.5vw,222px) mi
 #briefCards .ym-side.selected:not(.traced){background:var(--current-fill);border-radius:6px}
 #briefCards .gap-grid .channel-name{color:var(--channel-ink);font-weight:800}
 #briefCards .gap-grid>span{border-radius:5px;padding-inline:6px}
-#briefCards .wf-col.prior span,#briefCards .buyer-totals>div:first-child small,#briefCards .zone-dates>span:nth-child(2){
+#briefCards .wf-col.prior span,#briefCards .buyer-totals>div:first-child small{
  background:var(--prior-fill);color:var(--prior-ink);font-weight:800;border-radius:5px
 }
-#briefCards .wf-col.current span,#briefCards .buyer-totals>div:last-child small,#briefCards .zone-dates>span:nth-child(3){
+#briefCards .wf-col.current span,#briefCards .buyer-totals>div:last-child small{
  background:var(--current-fill);color:var(--current-ink);font-weight:800;border-radius:5px
 }
 #briefCards .buyer-totals>div small{padding:3px 6px}
@@ -328,7 +340,7 @@ body.edition-two.library-report main :is(#zonesView,#activityView) table thead t
 .edition-two.old-report .score-block tbody td:first-child,.edition-two.old-report .score-block:first-child tbody td:nth-child(4){
  font-weight:800;color:var(--channel-ink)
 }
-.edition-two .sales-heading :is(.scope-current,.scope-prior,.scope-channel,.scope-focus){font-weight:800}
+.edition-two .sales-heading :is(.scope-channel,.scope-focus){font-weight:800}
 .edition-two #dateLabel{font-weight:800}
 #briefCards{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}
 .yr-strip,#briefCards .yr-chart{background:white;border:1px solid var(--panel-line);box-shadow:var(--panel-shadow);border-radius:14px;padding:15px 16px;color:#163345;font-size:13px;font-variant-numeric:tabular-nums}
@@ -353,10 +365,6 @@ body.edition-two.library-report main :is(#zonesView,#activityView) table thead t
   .yr-strip>div:first-of-type{grid-column:1/-1}
   .yr-strip>div:nth-of-type(even){border:none}
 }
-.yr-periods{display:flex;flex-wrap:wrap;gap:5px 8px;grid-column:1/-1;font-size:13px;font-weight:700;color:#334f65}
-.yr-periods span{color:var(--prior-ink);background:var(--prior-fill);border-radius:7px;padding:4px 9px}
-.yr-periods span:last-child{color:var(--current-ink);background:var(--current-fill)}
-#briefCards .ym h2:has(+.yr-periods){margin-bottom:4px}
 #briefCards .yr-gap h2:before{display:none}
 .gap-hero,.gap-note{display:flex;align-items:center;flex-wrap:wrap;gap:5px 9px;overflow-wrap:anywhere}
 .gap-hero strong{font-size:clamp(20px,4cqi,28px);letter-spacing:-.5px}
@@ -373,8 +381,8 @@ body.edition-two.library-report main :is(#zonesView,#activityView) table thead t
  .gap-hero span{margin-left:0}
 }
 .yr-strip strong{display:block;color:var(--current-ink);font-size:clamp(19px,1.7vw,32px);margin:4px 0;letter-spacing:-.035em}
-.yr-strip .increase,.yr-chart .increase,.wf-reference .increase{color:var(--gain-ink)}
-.yr-strip .decline,.yr-chart .decline,.wf-reference .decline{color:var(--loss-ink)}
+.yr-strip .increase,.yr-chart .increase{color:var(--gain-ink)}
+.yr-strip .decline,.yr-chart .decline{color:var(--loss-ink)}
 #briefCards .yr-chart{display:flex;flex-direction:column;container-type:inline-size;gap:10px}
 #briefCards .yr-chart .fct-title{margin:0}
 .buyer-seconds{display:block;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;margin-top:2px}
@@ -450,18 +458,17 @@ body.edition-two.library-report main :is(#zonesView,#activityView) table thead t
 #briefCards .zone-line>:nth-child(2){background:var(--prior-fill);color:var(--prior-ink)}
 #briefCards .zone-line>:nth-child(3){background:var(--current-fill);color:var(--current-ink)}
 #briefCards .zone-head button.zone-order{font:inherit;min-height:30px;padding:0;text-align:center;border:none;border-radius:0;cursor:pointer}
-#briefCards .zone-head button.zone-order:hover{text-decoration:underline}
 #briefCards .zone-tiles .zone-head{background:#f1f6f8;font-weight:700;border:0;border-radius:8px 8px 0 0;overflow:hidden}
-#briefCards .zone-tiles .zone-dates{font-size:clamp(10px,2.6cqi,12px);border:0;color:#42596a;text-wrap:balance}
+#briefCards .zone-head .period-prior,#briefCards .zone-head button.zone-order{border-radius:6px;padding:4px}
+#briefCards .zone-head button.zone-order{color:var(--current-ink);background:var(--current-fill)}
 #briefCards .zone-tiles .zone-total{background:#f1f6f8;font-weight:700}
 #briefCards .zone-tiles>button.zone-line{min-height:32px;cursor:pointer;background:white}
-#briefCards .zone-tiles>button.zone-line:is(:hover,:focus-visible){background:#edf8f4;outline:1px solid #007557;outline-offset:-1px}
+#briefCards .zone-tiles>button.zone-line:focus-visible{background:var(--hover-wash);outline:2px solid var(--focus);outline-offset:-2px}
 .zone-tiles .up{color:var(--gain-ink)}
 .zone-tiles .down{color:var(--loss-ink)}
 .zone-line small{font-size:clamp(10px,2.5cqi,12px);font-weight:500;margin-top:2px}
 @container(min-width:500px){
   #briefCards .zone-tiles .zone-line{grid-template-columns:.7fr 1fr 1fr 1.5fr;font-size:14px}
-  #briefCards .zone-tiles .zone-dates{font-size:11px}
   .zone-line>*{padding-block:3px}
   .zone-line>:last-child{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px 7px}
   .zone-line small{margin:0}
@@ -505,7 +512,6 @@ body.edition-two.library-report main :is(#zonesView,#activityView) table thead t
 #briefCards .buyer-flow button:not(.brief-link){padding:3px 5px;font-weight:750;font-size:clamp(11px,2.1cqi,15px);line-height:1.25;white-space:normal;color:#2c4252;background:#e4e9ee}
 #briefCards .buyer-flow button.lapsed{color:var(--loss-ink);background:var(--loss-fill)}
 #briefCards .buyer-flow button.added{color:var(--gain-ink);background:var(--gain-fill)}
-#briefCards .buyer-card button:not(:disabled):is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:3px}
 #briefCards .buyer-flow button:disabled,#briefCards .zone-tiles>button.zone-line:disabled{opacity:1;cursor:default}
 #briefCards .zone-tiles>button.zone-line:disabled:hover{background:white;outline:none}
 @container(min-width:460px){
@@ -579,7 +585,8 @@ body.edition-two.library-report main :is(#zonesView,#activityView) table thead t
 .ym-rank:not(.ym-head) .ym-side span:last-child{color:var(--ink);background:var(--hover);text-align:center;padding-block:3px;border-radius:6px}
 .ym-rank:not(.ym-head) .ym-side.selected b{color:var(--current-ink)}
 .ym-rank:not(.ym-head) .ym-side.selected span:last-child{background:var(--current-strong);color:white}
-.ym-side.traced,.ym-rank>b.traced{background:var(--hover-wash);border-radius:7px}
+.ym-side,.ym-rank>b{border-radius:7px}
+.ym-side.traced,.ym-rank>b.traced{background:var(--hover-wash)}
 .ym-side.traced{box-shadow:inset 3px 0 var(--highlight);border-color:transparent}
 .ym-track b.traced{box-shadow:0 0 0 2px white,0 0 0 4px var(--highlight)}
 .ym-track{position:relative;display:flex;justify-content:space-between;align-items:center;height:46px}
@@ -599,8 +606,7 @@ body.edition-two.library-report main :is(#zonesView,#activityView) table thead t
 .ym-row>b.loss:last-child{background:var(--loss-fill)}
 .ym-rank>b.traced:last-child{box-shadow:inset 0 0 0 2px var(--highlight)}
 @media(prefers-reduced-motion:no-preference){
-  .ym-side,.ym-row>b,.ym-track b{transition:background-color .13s ease,box-shadow .13s ease}
-  .ym-track svg{transition:stroke-width .13s ease,stroke .13s ease}
+  .ym-track svg{transition:stroke-width .16s ease-out,stroke .16s ease-out}
 }
 @media(max-width:1250px){#briefCards .ym.span6{grid-column:span 12}}
 .year-channels .brief-table{border-radius:10px;margin-top:12px}
@@ -625,7 +631,7 @@ body.edition-two.library-report main :is(#zonesView,#activityView) table thead t
 #briefCards .year-channels th:first-child{z-index:3}
 #briefCards .year-channels thead th{padding:0}
 #briefCards .year-channels button.year-sort{position:relative;box-sizing:border-box;width:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:6px 15px;min-height:52px;cursor:pointer;color:inherit;background:transparent;border:0;border-radius:0;font:inherit;text-transform:inherit;white-space:normal}
-#briefCards .year-channels button.year-sort:is(:hover,:focus-visible){background:var(--hover-wash);color:var(--navy);outline:2px solid var(--focus);outline-offset:-2px}
+#briefCards .year-channels button.year-sort:focus-visible{background:var(--hover-wash);color:var(--navy);outline:2px solid var(--focus);outline-offset:-2px}
 .year-arrows{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:grid;gap:3px;pointer-events:none;color:#516978}
 .year-arrows svg{display:block;width:11px;height:11px;margin-block:-2px;fill:none;stroke:currentColor;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
 .year-arrows svg:last-child{transform:rotate(180deg)}
@@ -721,11 +727,12 @@ th[aria-sort=ascending] .year-arrows svg:last-child,th[aria-sort=descending] .ye
  .impact-grid:has(>div:nth-child(2)){grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 .impact-scroll[tabindex]{
+ max-height:var(--first-five);
  overflow-y:auto;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#68918a transparent;
  border-radius:7px;overflow-anchor:none
 }
 /* Give the first scroll gesture room before the second batch is mounted. */
-.impact-scroll.impact-start::after{content:"";display:block;height:3.5em}
+.impact-scroll.impact-start::after{content:"";display:block;height:1.5em}
 .impact-scroll:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 #briefCards .buyer-impact table{table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:clamp(15px,2.8cqi,var(--row-size));line-height:1.25}
 #briefCards .buyer-impact thead{position:sticky;top:0;z-index:1;background:white;box-shadow:0 -1px white}
@@ -743,9 +750,7 @@ th[aria-sort=ascending] .year-arrows svg:last-child,th[aria-sort=descending] .ye
 }
 #briefCards .buyer-impact tbody tr:last-child>*{border-bottom-color:transparent}
 #briefCards .buyer-impact td{white-space:nowrap;font-weight:750}
-#briefCards .buyer-impact .yr-periods span:first-child,
 #briefCards .buyer-impact thead th:nth-child(2){background:var(--prior-strong);color:white}
-#briefCards .buyer-impact .yr-periods span:last-child,
 #briefCards .buyer-impact thead th:nth-child(3){background:var(--current-strong);color:white}
 #briefCards .buyer-impact td:nth-child(2){color:var(--prior-ink);background:var(--prior-fill);font-weight:650}
 #briefCards .buyer-impact td:nth-child(3){color:var(--current-ink);background:var(--current-fill);font-weight:800}
@@ -766,38 +771,7 @@ th[aria-sort=ascending] .year-arrows svg:last-child,th[aria-sort=descending] .ye
  #briefCards .buyer-impact td:nth-child(2){border-radius:6px 0 0 6px}
  #briefCards .buyer-impact td:last-child{border-radius:0 6px 6px 0}
 }
-.fct-waterfall,.wf-comparison{min-width:0}
-.wf-context,.wf-peer-title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px}
-.wf-context{margin:10px 0 12px;color:#405865;font-size:13px}
-.wf-reference{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;font-weight:700;font-size:14px;color:#164454}
-.wf-reference b{background:#005d4f;color:white;padding:4px 10px;border-radius:7px;font-weight:800}
-.wf-reference strong{border-left:1px solid #b5cecb;padding-left:10px}
-.wf-peers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(500px,46%)),1fr));gap:12px}
-.wf-peers.many{max-height:76vh;overflow-y:auto;padding-right:6px;scrollbar-color:#6a9a92 transparent}
-.wf-peer{min-width:0;container-type:inline-size;display:flex;flex-direction:column;border:1px solid #c8deda;border-radius:12px;padding:12px;background:white;transition:border-color .15s,box-shadow .15s}
-.wf-peers.many .wf-peer{content-visibility:auto;contain-intrinsic-height:auto 308px}
-.wf-peer:hover{border-color:var(--highlight);box-shadow:0 3px 12px var(--highlight-ring)}
-.wf-peer-title{background:#f1f5f8;border-bottom:1px solid var(--panel-line);margin:-12px -12px 0;padding:10px 12px;border-radius:11px 11px 0 0}
-.wf-peer-title h3{display:flex;align-items:center;gap:9px;margin:0;color:#0a3341;font-size:18px;line-height:1.25;letter-spacing:-.02em;font-weight:800;overflow-wrap:anywhere}
-.wf-rank{display:inline-grid;place-items:center;min-width:32px;min-height:28px;padding-inline:5px;background:#125067;color:white;font-size:14px;font-weight:800;border-radius:8px;flex:none}
-.wf-peer-title span{font-size:12px;font-weight:700;color:#345369;border-radius:7px;padding:4px 7px}
-.wf-peer-title .increase{color:var(--gain-ink);background:var(--gain-fill)}
-.wf-peer-title .decline{color:var(--loss-ink);background:var(--loss-fill)}
-.wf-peer .wf-summary{margin-top:auto;font-size:13px;gap:5px 9px}
-.wf-peer .wf-summary b{font-size:15px}
-.wf-peer .wf-offset{flex-basis:100%;color:#334e5a;font-weight:500}
-.wf-peer .wf-col{height:110px}
-.wf-peer .wf-col b{font-size:15px}
-.wf-peer .wf-col span,.wf-peer .wf-before-after{font-size:12px}
-@container(max-width:650px){
- .wf-peer .wf-plot{grid-auto-columns:minmax(0,1fr)}
- .wf-peer .wf-col b{font-size:clamp(12px,2.55cqi,15px)}
- .wf-peer .wf-col span{font-size:clamp(11.5px,2.25cqi,13px)}
-}
-@container(max-width:460px){
- .wf-peer .wf-col{height:auto}
- .wf-peer .wf-col b{font-size:13px}
-}
+.fct-waterfall{min-width:0}
 .wf-head,.wf-summary{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
 .wf-head{justify-content:space-between;border-bottom:1px solid #dce7e6;padding-bottom:8px}
 .wf-plot{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(108px,1fr);overflow-x:auto;padding:40px 0 54px}
@@ -850,20 +824,19 @@ th[aria-sort=ascending] .year-arrows svg:last-child,th[aria-sort=descending] .ye
 #briefCards.overview-layout article h2{
   font-size:clamp(22px,1.55vw,26px);font-weight:700;line-height:1.3;letter-spacing:-.025em;text-transform:none
 }
-#briefCards.overview-layout :is(.yr-strip,.buyer-totals,.yr-gap,.wf-reference,.wf-summary,.impact-grid){font-size:var(--row-size)}
-#briefCards.overview-layout :is(.yr-strip>div>div,.yr-periods,.brief-link,.wf-context,.wf-peer-title span,.wf-offset,.impact-grid small,.zone-line small){font-size:var(--label-size)}
+#briefCards.overview-layout :is(.yr-strip,.buyer-totals,.yr-gap,.wf-summary,.impact-grid){font-size:var(--row-size)}
+#briefCards.overview-layout :is(.yr-strip>div>div,.brief-link,.wf-offset,.impact-grid small,.zone-line small){font-size:var(--label-size)}
 #briefCards[data-page="overview"] .yr-strip strong{font-size:clamp(22px,2.05vw,38px)}
 #briefCards[data-page="overview"] .buyer-totals b{font-size:clamp(24px,5cqi,34px)}
 #briefCards[data-page="overview"] .buyer-flow button:not(.brief-link){font-size:clamp(12px,2.9cqi,16px)}
 #briefCards.overview-layout .gap-grid small{font-size:clamp(12px,2.7cqi,15px)}
 #briefCards.overview-layout .gap-hero strong{font-size:clamp(23px,4.5cqi,32px)}
-#briefCards[data-page="overview"] .wf-peer-title h3{font-size:21px}
 #briefCards[data-page="overview"] .wf-summary b{font-size:clamp(17px,1.2vw,20px)}
 #briefCards[data-page="overview"] .wf-col b{font-size:clamp(14px,2.9cqi,20px)}
 #briefCards[data-page="overview"] .wf-col span{font-size:clamp(12px,2.45cqi,16px);line-height:1.2}
 #briefCards[data-page="overview"] :is(.wf-col em,.wf-before-after){font-size:clamp(13px,2.2cqi,15px);line-height:1.2}
 #briefCards.overview-layout .impact-grid strong{font-size:clamp(23px,1.65vw,27px)}
-#briefCards.overview-layout :is(.ym-note,.ym-key,.buyer-totals small,.brief-hourly small,.zone-tiles .zone-dates){
+#briefCards.overview-layout :is(.ym-note,.ym-key,.buyer-totals small,.brief-hourly small){
   font-size:var(--label-size);font-weight:500;line-height:1.35
 }
 #briefCards.overview-layout :is(.ym-head,.zone-tiles .zone-head,.monthly-heat th){
@@ -962,7 +935,6 @@ body.edition-two.library-report main .channel-board table thead th button{color:
 .rank-link svg{position:absolute;left:6%;top:0;width:88%;height:40px;overflow:visible;pointer-events:none}
 .score-block:first-child .score-scroll{isolation:isolate}
 .score-block:first-child th{z-index:2}
-.score-block .score-dates{color:#476575;margin:0 0 12px;font-size:13px}
 @media(max-width:680px){.edition-two.library-report main #zonesView .zone-rollup{padding:10px}}
 
 .edition-two .workspace-nav .table-children + button:not(.brief-data-tab){margin-top:8px}

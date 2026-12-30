@@ -202,6 +202,26 @@ function applyReportDates(labels, compare) {
   updateDateLabel();
 }
 
+// Only abbreviate dates already identified by the report's header. Subperiods
+// (for example a peak week) and incomplete comparisons keep their own dates.
+function periodCaption(label, previous) {
+  if (!label) return previous ? "Previous unavailable" : "Current unavailable";
+  const full = reportDates?.[previous ? "prior" : "current"];
+  return full && label === full ? (previous ? "Previous" : "Current") : compactPeriod(label);
+}
+
+function periodBadge(tag, label, previous) {
+  const badge = node(tag, periodCaption(label, previous), previous ? "period-prior" : "period-current");
+  if (label) badge.title = label;
+  return badge;
+}
+
+function showScopePeriods(host, current, prior) {
+  host.replaceChildren();
+  if (prior) host.append(periodBadge("span", prior, true), " vs ");
+  host.append(periodBadge("span", current, false));
+}
+
 function updateDateLabel() {
   const start = draft.get("from");
   const end = draft.get("to");
@@ -218,11 +238,21 @@ function updateDateLabel() {
     reportMode !== "old" && !selected && defaultDateLabel ? defaultDateLabel : label;
   const prior = applied && reportDates.prior;
   if (prior) {
-    display.replaceChildren(node("span", compactPeriod(current), "date-current"), " ",
-      node("span", "vs " + compactPeriod(prior), "date-prior"));
+    const segment = (label, date, role) => {
+      const part = node("span", "", "date-" + role);
+      part.append(node("small", label), node("b", compactPeriod(date)));
+      part.title = label + " · " + date;
+      return part;
+    };
+    const unit = {daily: "day", weekly: "week", monthly: "month"}[periodMode(start)];
+    const single = start && start === end;
+    const fullYear = /^Jan (\d{4}) – Dec \1$/.test(current);
+    const comparison = fullYear ? "Previous year" : single ? "Same " + unit + " last year" : "Previous";
+    display.replaceChildren(segment(comparison, prior, "prior"),
+      segment(fullYear ? "Current year" : "Current", current, "current"));
   } else display.textContent = reportMode === "old" ? current : compactPeriod(current);
   button.classList.toggle("has-selection", selected);
-  button.title = prior ? "Current · " + current + "\nPrior · " + prior : current;
+  button.title = prior ? "Previous · " + prior + "\nCurrent · " + current : current;
   button.setAttribute("aria-label", "Change dates · " + button.title.replace("\n", " · "));
 }
 

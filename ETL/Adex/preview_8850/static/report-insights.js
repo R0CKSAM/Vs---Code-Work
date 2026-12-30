@@ -10,7 +10,7 @@ const reportInsights=(()=>{
   const sec=x=>n(x)+" sec";
   // A non-zero remainder must not read as a complete loss or full coverage.
   const pct=value=>value>=.995&&value<1?">99%":share.format(value);
-  const periods=(prior,current)=>[prior?compactPeriod(prior):null,compactPeriod(current)];
+  const periods=(prior,current)=>[prior?periodCaption(prior,true):null,periodCaption(current,false)];
   const delta=(a,b)=>a===b?"was unchanged":a===0?"rose from zero":
     (b>a?"rose ":"fell ")+pct(Math.abs(b-a)/a);
   function difference(a,b,unit){
@@ -136,11 +136,42 @@ const reportInsights=(()=>{
     return [sign+rate,"Year over year"];
   }
 
+  // Only these static icon paths go into the SVG. Report values stay in text nodes.
+  const insightMarks={
+    classic:`<path fill="currentColor" d="M13 2Q15 14 26 16Q15 18 13 30Q11 18 1 16Q11 14 13 2Z"/>
+      <path fill="var(--highlight-light)" d="M13 2V16H1Q11 14 13 2ZM13 16H26Q15 18 13 30Z"/>
+      <path fill="currentColor" d="M25 0Q26 6 31 7Q26 8 25 14Q24 8 19 7Q24 6 25 0ZM24 21Q25 25 29 26Q25 27 24 31Q23 27 19 26Q23 25 24 21Z"/>`,
+    executive:`<path stroke="currentColor" stroke-width="3.4" stroke-linecap="round" d="M7 24v-6m8 6V12m8 12V8"/>
+      <path fill="#acffdc" d="M7 2Q8 7 13 8Q8 9 7 14Q6 9 1 8Q6 7 7 2Z"/>`,
+    midnight:`<ellipse cx="16" cy="16" rx="16" ry="7" transform="rotate(-36 16 16)" stroke="currentColor" stroke-width="1.6" fill="none"/>
+      <path fill="currentColor" d="M16 3Q18 14 27 16Q18 18 16 29Q14 18 5 16Q14 14 16 3Z"/>
+      <circle cx="26" cy="8" r="2.4" fill="white"/>`,
+    editorial:`<path stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M16 2v28M2 16h28M6 6l20 20M6 26 26 6M11 5l10 22M5 11l22 10M5 21l22-10M11 27 21 5"/>
+      <circle cx="16" cy="16" r="3" fill="#fff6e6"/>`,
+    breakdown:`<path fill="currentColor" d="m16 2 15 8-15 8L1 10Z"/>
+      <path stroke="currentColor" stroke-linejoin="round" fill="none" stroke-width="3" d="m2 16 14 7 14-7M2 22l14 7 14-7"/>`,
+    compact:`<path stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M2 16h6l4-11 6 22 5-17 3 6h4"/>`
+  };
+
+  function fit(box){
+    const body=box.firstElementChild;
+    const style=getComputedStyle(box);
+    const room=box.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom);
+    if(!body||room<=0)return;
+    delete box.dataset.fit;
+    for(const step of ["snug","dense","scroll"]){
+      if(body.getBoundingClientRect().height<=room+0.5)break;
+      box.dataset.fit=step;
+    }
+  }
+
   function banner(host,key,scope,items){
-    host.querySelector(":scope > .report-story")?.remove();
-    host.classList.toggle("has-story",items.length>0);
+    const previous=host.previousElementSibling;
+    if(previous?.dataset.insight===key)previous.remove();
     if(!items.length)return;
     const box=node("section","","report-story");
+    box.dataset.insight=key;
+    box.setAttribute("aria-label","AI Insights · "+scope);
     const body=span("story-body");
     body.setAttribute("aria-live","polite");
     body.setAttribute("aria-atomic","true");
@@ -158,7 +189,9 @@ const reportInsights=(()=>{
       box.dataset.direction=direction;
       const copy=span("story-copy");
       const topic=span("story-scope");
-      topic.append(span("story-tag","AI Insight"),span("story-subject",subject));
+      const tag=span("story-tag","AI Insights");
+      tag.insertAdjacentHTML("afterbegin",`<svg viewBox="0 0 32 32" aria-hidden="true">${insightMarks[design]}</svg>`);
+      topic.append(tag,span("story-subject",subject));
       const badge=design==="classic"?null:changeBadge(chart);
       const headline=span("story-title",title);
       if(!badge&&value)headline.append(" ",node("em",value));
@@ -168,6 +201,7 @@ const reportInsights=(()=>{
       if(badge){
         const metric=span("story-metric");
         const amount=span("story-amount",badge[0]);
+        if(badge[0].length>5)amount.classList.add("long-value");
         const label=span("story-caption",badge[1]);
         metric.append(amount,label);
         if(design==="midnight")headline.prepend(metric," ");
@@ -179,12 +213,15 @@ const reportInsights=(()=>{
     }
     refresh.onclick=()=>{
       show(true);
+      fit(box);
+      body.scrollTop=0;
       if(!matchMedia("(prefers-reduced-motion: reduce)").matches){
         refresh.firstChild.animate([{transform:"rotate(0)"},{transform:"rotate(360deg)"}],{duration:480,easing:"ease-out"});
       }
     };
     show(false);
-    host.prepend(box);
+    host.before(box);
+    return box;
   }
 
   // A missing row counts as zero only when the source covers that period.
@@ -300,7 +337,7 @@ const reportInsights=(()=>{
 
   function heatmap(host,focus,grain,points,peak,range){
     const period={daily:"day",weekly:"week",monthly:"month"}[grain]||"month";
-    const windowLabel=range?compactPeriod(range):points.length?dateLabel(points[0].id,points.at(-1).id):"";
+    const windowLabel=range?periodCaption(range,false):points.length?dateLabel(points[0].id,points.at(-1).id):"";
     const items=[];
     let up,down,matched=0,gains=0,losses=0;
     for(const p of points){
@@ -379,7 +416,7 @@ const reportInsights=(()=>{
       const stats=breakdown(rows,comparable,r=>[r.label||"Unassigned",r.currentTotal,comparable?r.cells.reduce((s,c)=>s+c[1],0):null]);
       items.push(...highlights(stats,scope+" · "+channels(names),sums.reduce((s,c)=>s+c[0],0),comparable,labels));
     }
-    banner(host,dimension,scope,items);
+    return banner(host,dimension,scope,items);
   }
 
   function advertisers(host,names,[,active,retained,lapsed,added],current,prior,focusChannel){
@@ -388,10 +425,10 @@ const reportInsights=(()=>{
     const before=retained!=null&&prior?retained+lapsed:null;
     const items=[activeFact(labels,before,active)];
     if(before)items.push(fact("Returning advertisers",pct(retained/before)+" of last year’s base",
-      n(retained)+" ran ads again in "+labels[1]+". "+n(lapsed)+" did not return.",
+      n(retained)+" ran ads again this period. "+n(lapsed)+" did not return.",
       portion(labels[0],retained,before,n,"split")));
     if(before!=null&&active)items.push(fact("Added this period",pct(added/active)+" of current advertisers",
-      advertiserCount(added)+" ran ads this period but had no FCT in "+labels[0]+".",
+      advertiserCount(added)+" ran ads this period but had no FCT in the same period last year.",
       portion(labels[1],added,active,n,"split")));
     if(focusChannel){
       const {now,before,comparable,name}=focusChannel;
@@ -401,5 +438,5 @@ const reportInsights=(()=>{
     }
     banner(host,"advertisers","Advertisers · "+channels(names),items);
   }
-  return {overview,heatmap,matrix,advertisers};
+  return {overview,heatmap,matrix,advertisers,fit};
 })();
