@@ -110,9 +110,17 @@
   <button type="button" class="overview-child" data-view="zones" aria-controls="zonesView" aria-pressed="false">
     <span class="workspace-icon" aria-hidden="true"></span>Zone
   </button>
-  <button type="button" class="overview-child" data-view="activity" id="activityTab" aria-controls="activityView" aria-pressed="false">
-    <span class="workspace-icon" aria-hidden="true"></span>Advertiser
+  <button type="button" class="overview-child brief-data-tab" data-table-group="overview-advertiser" aria-controls="overviewAdvertiser" aria-expanded="false" hidden>
+    <span class="workspace-icon" data-icon="people" aria-hidden="true"></span>Advertiser
   </button>
+  <div id="overviewAdvertiser" class="table-children" role="group" aria-label="Advertiser" hidden>
+    <button type="button" data-view="activity/summary" aria-controls="briefing" aria-pressed="false">
+      <span class="workspace-icon" data-icon="trend" aria-hidden="true"></span>Channel summary
+    </button>
+    <button type="button" data-view="activity" id="activityTab" aria-controls="activityView" aria-pressed="false">
+      <span class="workspace-icon" data-icon="people" aria-hidden="true"></span>Advertiser FCT
+    </button>
+  </div>
   <button type="button" class="overview-child" data-view="overview/brand" aria-controls="briefing" aria-pressed="false">
     <span class="workspace-icon" data-icon="tag" aria-hidden="true"></span>Brand
   </button>

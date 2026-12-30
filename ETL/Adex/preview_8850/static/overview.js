@@ -61,7 +61,9 @@ let reportMode = "";
 let tableKey = "";
 const sectionGrants = document.body.hasAttribute("data-sections")
   ? new Set(document.body.dataset.sections.split(" ")) : null;
-const canView = id => !sectionGrants || sectionGrants.has(id);
+// Both advertiser views use the same permission and report data.
+const reportSection = id => id === "activity/summary" ? "activity" : id;
+const canView = id => !sectionGrants || sectionGrants.has(reportSection(id));
 // Each table retains its own query, period rules, drill-downs and CSV export.
 const tableGroups = [
   ["Channel Performance", [
@@ -1645,7 +1647,7 @@ function selectReportView(button, recordHistory = true, key = "", drill = null) 
       }
       restoreFilters(reportState());
     } else if (!detailFrom) restoreFilters(null);
-    history.pushState({...reportState(),from:drill?.label,detailFrom}, "", url);
+    history.pushState({...reportState(),from:drill?.label,detailFrom,advertiser:drill?.advertiser}, "", url);
     updateDraft();
   }
   const basisSlot = document.querySelector(`[data-basis-slot="${view}"]`);
@@ -1673,7 +1675,7 @@ function restoreReport(initial=false) {
     legacy || (["tables","yearly","shortlist"].includes(hash)?hash:"");
   if(tableRoutes.has(key) && allowedView(null,key))return openTable(key,false);
   const target=hash==="overview/agency"?(canView("overview/agency/master")?"overview/agency/master":"overview/agency/sister"):
-    hash==="overview/zone"?"zones":hash==="overview/advertiser"?"activity":hash;
+    hash==="overview/zone"?"zones":hash==="overview/advertiser"?"activity/summary":hash;
   const requested=viewButtons.find(tab=>tab.dataset.view===target && !tab.hidden);
   const button=requested ?? viewButtons.find(tab=>!tab.hidden);
   if (target!==hash || (!requested && (hash || button.dataset.view!=="overview"))) {

@@ -39,6 +39,11 @@ const reportInsights=(()=>{
   function portion(label,value,total,format=n,kind="portion"){
     return {kind,rows:[{label,value:value/total,text:format(value)+" of "+format(total)}]};
   }
+  // These are parts of one advertiser base, not two periods of growth.
+  function advertiserMix(total,retained,otherLabel){
+    const row=(label,count)=>({label,value:count/total,text:n(count)});
+    return {kind:"portion",rows:[row("Both periods",retained),row(otherLabel,total-retained)]};
+  }
   // Two endpoints, on the same zero-based scale as the paired bars.
   function connector(rows,maximum){
     const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
@@ -121,7 +126,7 @@ const reportInsights=(()=>{
   }
 
   function changeBadge({kind,rows}){
-    if(rows.length!==2||kind==="margin")return null;
+    if(rows.length!==2||kind==="margin"||kind==="portion")return null;
     const [a,b]=rows.map(row=>row.value);
     if(kind==="rank"){
       const count=Math.abs(a-b);
@@ -356,8 +361,7 @@ const reportInsights=(()=>{
       const {p,diff}=result;
       const labels=[pointLabel(p,1),pointLabel(p)];
       items.push(fact(labels[1]+" FCT",delta(p.prior,p.current),difference(p.prior,p.current,"seconds")+
-        (matched>1?(result.tied?" Joint largest ":" Largest ")+(grain||"monthly")+" "+(diff>0?"gain":"drop")+" in seconds.":"")+
-        (p.partial?" Missing days count as zero.":""),compare(labels,p.prior,p.current),focus,tone(p.prior,p.current)));
+        (matched>1?(result.tied?" Joint largest ":" Largest ")+(grain||"monthly")+" "+(diff>0?"gain":"drop")+" in seconds.":""),compare(labels,p.prior,p.current),focus,tone(p.prior,p.current)));
     }
     if(matched>1){
       items.push(fact("FCT rose in",pct(gains/matched)+" of "+period+"s",
@@ -377,7 +381,7 @@ const reportInsights=(()=>{
         chart.rows[0].label=windowLabel;
         chart.rows[0].text="Peak "+sec(peak.current);
       }
-      items.push(fact((tied?"Joint peak ":"Peak ")+period,label,detail+(peak.partial?" Missing days count as zero.":""),chart));
+      items.push(fact((tied?"Joint peak ":"Peak ")+period,label,detail,chart));
     }
     banner(host,"heatmap",focus+" · "+(grain||"monthly")+" FCT",items);
   }
@@ -424,12 +428,14 @@ const reportInsights=(()=>{
     const labels=periods(prior,current);
     const before=retained!=null&&prior?retained+lapsed:null;
     const items=[activeFact(labels,before,active)];
-    if(before)items.push(fact("Returning advertisers",pct(retained/before)+" of last year’s base",
-      n(retained)+" ran ads again this period. "+n(lapsed)+" did not return.",
-      portion(labels[0],retained,before,n,"split")));
-    if(before!=null&&active)items.push(fact("Added this period",pct(added/active)+" of current advertisers",
-      advertiserCount(added)+" ran ads this period but had no FCT in the same period last year.",
-      portion(labels[1],added,active,n,"split")));
+    const onChannels=names.length===1?"on "+names[0]:"on any of the "+n(names.length)+" selected channels";
+    if(before)items.push(fact(n(retained)+" of "+advertiserCount(before),"returned",
+      pct(retained/before)+" of advertisers from the same period last year ran ads again this period.",
+      advertiserMix(before,retained,"Last year only")));
+    if(before!=null&&active)items.push(fact("This period,",advertiserCount(active)+" ran ads",
+      added===0?"All of them also advertised in the same period last year.":
+        n(added)+" ("+pct(added/active)+") ran no ads "+onChannels+" in the same period last year.",
+      advertiserMix(active,retained,"This period only")));
     if(focusChannel){
       const {now,before,comparable,name}=focusChannel;
       const ids=new Set([...now.keys(),...before.keys()]);
