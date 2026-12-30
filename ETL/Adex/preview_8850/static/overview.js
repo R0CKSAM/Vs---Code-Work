@@ -64,6 +64,7 @@ const sectionGrants = document.body.hasAttribute("data-sections")
 // Both advertiser views use the same permission and report data.
 const reportSection = id => id === "activity/summary" ? "activity" : id;
 const canView = id => !sectionGrants || sectionGrants.has(reportSection(id));
+const previewReports = document.querySelector('[data-view="testing"]')?.dataset.reports?.split(" ").filter(canView) ?? [];
 // Each table retains its own query, period rules, drill-downs and CSV export.
 const tableGroups = [
   ["Channel Performance", [
@@ -95,6 +96,7 @@ for (const [group,items] of tableGroups) {
   for (const [key,label,report=key] of items) tableRoutes.set(key,{group,label,report});
 }
 function allowedView(id, key = "") {
+  if (id === "testing") return canView(id) && previewReports.length > 0;
   if (key) {
     const route = tableRoutes.get(key);
     return !!route && (!route.parent || canView(route.parent));
@@ -246,12 +248,7 @@ function updateDateLabel() {
       part.title = label + " · " + date;
       return part;
     };
-    const unit = {daily: "day", weekly: "week", monthly: "month"}[periodMode(start)];
-    const single = start && start === end;
-    const fullYear = /^Jan (\d{4}) – Dec \1$/.test(current);
-    const comparison = fullYear ? "Previous year" : single ? "Same " + unit + " last year" : "Previous";
-    display.replaceChildren(segment(comparison, prior, "prior"),
-      segment(fullYear ? "Current year" : "Current", current, "current"));
+    display.replaceChildren(segment("Previous", prior, "prior"), segment("Current", current, "current"));
   } else display.textContent = reportMode === "old" ? current : compactPeriod(current);
   button.classList.toggle("has-selection", selected);
   button.title = prior ? "Previous · " + prior + "\nCurrent · " + current : current;

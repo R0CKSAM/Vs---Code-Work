@@ -67,6 +67,9 @@
   {% if config.get('WORKBOOK_ADMIN') %}
   <link rel="stylesheet" href="{{ url_for('static', filename='adex-brand.css', v=ui_build) }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='workspace.css', v=ui_build) }}">
+  {% if ui_environment == 'Local' and testing_reports %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='matrix-preview.css', v=ui_build) }}">
+  {% endif %}
   <script defer src="{{ url_for('static', filename='workspace.js', v=ui_build) }}"></script>
   {% endif %}
 {% if g.user %}<script src="{{ url_for('static',filename='account.js',v=ui_build) }}" data-view-id="{{ g.view_id }}" defer></script>{% endif %}

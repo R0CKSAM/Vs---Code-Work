@@ -191,7 +191,36 @@ class AdminChecks(TestCase):
             db.execute("UPDATE adex_viewer_access SET sections=? WHERE username=?",
                        ("activity opportunities overview reports sales-analysis sales-growth zones",self.reader))
         self.assertEqual(self.admin.get(edit).text.count('name="section" value='),len(SECTIONS))
-        self.assertNotIn(' data-sections=', self.user.get("/Adex/").text)
+        legacy = self.user.get("/Adex/").text
+        self.assertEqual(set(re.search(r'data-sections="([^"]+)"',legacy)[1].split()),set(SECTIONS)-{"testing"})
+        self.assertNotIn('data-view="testing"',legacy)
+
+    def test_testing_requires_source_and_preserves_channel_limits(self):
+        self.enabled.write_text(json.dumps(list(SECTIONS)))
+        self.create()
+        edit = "/Adex/admin?tab=access&edit=" + self.reader
+        self.assertNotIn('data-view="testing"',self.user.get("/Adex/").text)
+        self.manage("edit",section=["overview","testing"])
+        self.assertIn("For Testing, select",self.admin.get(edit).text)
+        self.assertEqual(self.user.get("/Adex/").status_code,200)
+        self.manage("edit",section=["overview/brand","testing"])
+        self.assertIn('value="testing" checked',self.admin.get(edit).text)
+        self.assertEqual(self.user.get("/Adex/api/months").status_code,401)
+        self.signin(self.user,self.reader,self.password)
+        html = self.user.get("/Adex/").text
+        self.assertIn('data-view="testing" data-reports="overview/brand"',html)
+        api = "/Adex/api/briefing?_section="
+        allowed = self.user.get(api+"overview/brand&breakdown=brand")
+        self.assertEqual(allowed.json["breakdownRows"],[["Sample","India TV",145,None]])
+        for path in ("testing","testing&breakdown=brand","overview/agency/master&breakdown=master_agency","zones","activity"):
+            self.assertEqual(self.user.get(api+path).status_code,403,path)
+        self.enabled.write_text('["testing"]')
+        self.assertNotIn('matrix-preview.js',self.user.get("/Adex/").text)
+        self.assertEqual(self.user.get("/Adex/api/months").status_code,403)
+        self.enabled.write_text(json.dumps(list(SECTIONS)))
+        self.manage("edit",section="overview/brand")
+        self.signin(self.user,self.reader,self.password)
+        self.assertNotIn('matrix-preview.js',self.user.get("/Adex/").text)
 
     def test_agency_grants_and_restricted_routes(self):
         self.enabled.write_text(json.dumps(list(SECTIONS)))

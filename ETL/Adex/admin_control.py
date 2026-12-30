@@ -14,7 +14,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from audit_trail import Journal
 from adex_mail import issue
 from report_catalog import Catalog
-from preview_8850.sections import GROUPS, resolve, viewer_sections
+from preview_8850.sections import GROUPS, TESTING_REPORTS, resolve, viewer_sections
 
 ROLES = ("viewer", "admin")
 CREDENTIAL_MIN = 8
@@ -152,6 +152,9 @@ class Control:
             visible = []
             current_app.logger.error("Invalid section configuration")
         g.sections = g.grants.intersection(resolve(visible))
+        # Testing changes the layout only. It never grants a report by itself.
+        if "testing" in g.sections and g.sections.isdisjoint(TESTING_REPORTS):
+            g.sections = g.sections - {"testing"}
         # Opaque per-login marker for pages open during sign-out or a change of account.
         g.view_id = self.auth.digest(json.dumps([session["csrf"], sorted(g.sections)]))
         if profile["must_change"] and request.endpoint not in {"account", "logout"}:
@@ -363,6 +366,7 @@ class Control:
                 channels = [c for c in self.channels() if scope is None or c in scope]
             return render_template("people.html",tab="access",csrf=session["csrf"],accounts=accounts,
                                    query=query,section_groups=groups,viewer_sections=viewer_sections,access_version=version,
+                                   testing_reports=TESTING_REPORTS,
                                    roles=ROLES if g.owner else ("viewer",),
                                    channels=channels,limited=scope is not None,
                                    shared=bool(self.revenue_connect and g.owner),directory=self.directory(),decode=json.loads,
@@ -458,6 +462,8 @@ class Control:
         sections = sorted(set(form.getlist("section")))
         if not sections or not set(sections) <= g.grants:
             raise ValueError("Choose at least one dashboard section within your own access.")
+        if "testing" in sections and set(sections).isdisjoint(TESTING_REPORTS):
+            raise ValueError("For Testing, select at least one agency, Zone, Advertiser or Brand report.")
         # A partial edit must never expand a restricted account to every channel.
         keep_channels = op == "edit" and "scope" not in form and row["channels"] is not None
         scope = form.get("scope", "selected" if keep_channels else "all")

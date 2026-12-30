@@ -370,6 +370,9 @@
   border-color: var(--line);
 }
 .account-menu summary {
+  -webkit-user-select: none;
+  user-select: none;
+  caret-color: transparent;
   color: var(--accent-dark);
   background: var(--tint);
   border-color: var(--brand-edge);
@@ -487,6 +490,7 @@ body:not(.edition-two) :focus-visible { outline: 3px solid var(--focus); outline
 .admin-workspace .card button.secondary { color: var(--accent-dark); }
 
 body.edition-two {
+  --report-header-scale: 1.1;
   --channel-ink: var(--channel-heading);
   --current-ink: var(--accent-dark);
   --current-strong: var(--accent);
@@ -907,7 +911,7 @@ aside#workspaceNav {
   }
   .edition-two .workspace-identity span { padding-left: 7px; }
   .edition-two .workspace-identity, .edition-two .filter-header {
-    min-height: 56px;
+    min-height: calc(61.6px * var(--report-header-scale));
     padding-block: 5px 7px;
   }
   .edition-two .workspace-rail .workspace-nav { padding-inline: 2px; }
@@ -1194,8 +1198,8 @@ body.edition-two:not(.old-report) .site-header {
     box-shadow: inset 0 0 0 24px #ffffff12,0 0 0 2px var(--highlight-ring);
   }
   .edition-two .filter-header > #openDates:enabled:hover {
-    border-color: var(--highlight);
-    box-shadow: inset 0 0 0 1px var(--highlight), 0 0 0 3px var(--highlight-ring), 0 3px 7px #001c3033;
+    border-color: white;
+    box-shadow: var(--date-depth), 0 0 0 2px var(--brand-light), 0 0 16px var(--brand-light);
     color: var(--accent-dark);
   }
   #matrixTools .fct-periods button:enabled:hover,
@@ -1266,6 +1270,7 @@ body.edition-two:not(.old-report) .site-header {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .edition-two .filter-header > #openDates { transition: box-shadow 160ms ease-out, border-color 160ms ease-out; }
   .edition-two #openDates::after, .edition-two .workspace-download svg { transition: transform 180ms ease-out; }
   #matrixTools .matrix-filter, #findValue { transition: border-color 160ms ease-out, box-shadow 180ms ease-out; }
   @media (hover: hover) and (pointer: fine) {
@@ -1282,56 +1287,78 @@ body.edition-two:not(.old-report) .site-header {
   @media (prefers-reduced-motion: no-preference) { transition-duration: 60ms; }
 }
 .edition-two .filter-header > #openDates {
+  --date-depth: inset 0 1px 0 white, inset 0 -1px 0 var(--line),
+    0 2px 0 var(--control), 0 4px 7px #00142d59;
   min-width: 0;
   max-width: 100%;
-  background: var(--tool-gloss,none),var(--surface);
+  background: linear-gradient(180deg,#fff 38%,var(--surface));
   color: var(--ink);
-  border-color: var(--line);
+  border-color: #ffffffdf;
+  box-shadow: var(--date-depth), 0 0 0 1px #ffffff52,
+    0 0 12px color-mix(in srgb,var(--brand-light) 56%,transparent);
   font-size: clamp(13px, .84vw, 15px);
   letter-spacing: -.012em;
 }
-.edition-two #openDates #dateLabel { min-width: 0; font-weight: 750; text-wrap: balance; }
+.edition-two .filter-header > #openDates[aria-expanded=true] {
+  box-shadow: inset 0 2px 4px #08244e1f, 0 0 0 2px var(--brand-light), 0 0 12px var(--brand-light);
+}
+.edition-two #openDates #dateLabel { min-width: 0; font-weight: 800; text-wrap: balance; }
 .edition-two .filter-header > #openDates:has(.date-prior) {
-  padding-block: 3px;
-  border-radius: var(--tool-corner,15px);
-  background: linear-gradient(white,var(--surface));
-  box-shadow: var(--tool-depth,none);
-  color: var(--ink);
+  padding: 3px 14px 3px 8px;
+  gap: 10px;
+  border-radius: 12px;
+}
+.edition-two .filter-header > #openDates:has(.date-prior) > svg {
+  width: 32px;
+  height: 32px;
+  padding: 6px;
+  border-radius: 9px;
+  color: white;
+  background: linear-gradient(155deg,var(--accent),var(--accent-dark));
+  box-shadow: inset 0 1px 1px #ffffff52, 0 1px 3px #00142d33;
+}
+.edition-two .filter-header > #openDates:has(.date-prior)::after {
+  border-width: 0 2px 2px 0;
 }
 .edition-two #dateLabel:has(.date-prior) {
   display: grid;
-  grid-template-columns: repeat(2,minmax(0,1fr));
-  gap: 4px;
+  grid-template-columns: max-content minmax(0,1fr);
+  gap: 5px 10px;
+  padding-right: 16px;
+  background: linear-gradient(var(--line),var(--line)) right center / 1px 76% no-repeat;
   text-align: left;
+  font-variant-numeric: tabular-nums;
 }
 .edition-two #openDates #dateLabel > span {
   display: grid;
-  gap: 2px;
-  padding: 4px 10px;
-  border-radius: calc(var(--tool-corner,14px) - 4px);
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
   color: var(--current-ink);
-  background: var(--current-fill);
-  box-shadow: inset 0 1px 2px #001c3110;
-  line-height: 1.15;
+  line-height: 1.2;
 }
-.edition-two #openDates #dateLabel .date-prior { color: var(--prior-ink); background: var(--prior-fill); }
-.edition-two #dateLabel small { font-size: 11px; font-weight: 700; letter-spacing: .012em; }
-.edition-two #dateLabel b { font-weight: 800; }
-@media (min-width:851px) {
-  .edition-two .filter-header > #openDates:has(.date-prior) { padding-block: 2px; }
-  .edition-two #openDates #dateLabel > span { padding-block: 2px; gap: 0; }
+.edition-two #openDates #dateLabel .date-prior { color: #344964; }
+.edition-two #dateLabel .date-current { position: relative; }
+.edition-two #dateLabel .date-current::before {
+  content: "";
+  position: absolute;
+  inset: -3px 0 auto;
+  height: 1px;
+  background: color-mix(in srgb,var(--control) 75%,white);
 }
-@media (min-width:1700px) {
-  .edition-two #dateLabel b { line-height: 1.25; }
+.edition-two #dateLabel small {
+  font-size: .86em;
+  line-height: 1.32;
+  font-weight: 800;
+  text-align: center;
+  padding-inline: .75em;
+  border-radius: .45em;
+  color: white;
+  background: var(--current-ink);
 }
-@media (max-width: 540px) {
-  .edition-two #dateLabel:has(.date-prior) { grid-template-columns: 1fr; gap: 2px; }
-  .edition-two #openDates #dateLabel > span {
-    grid-template-columns: 55px 1fr;
-    align-items: center;
-    padding: 4px 6px;
-  }
-}
+.edition-two #dateLabel .date-prior small { background: #e4ebf3; color: inherit; }
+.edition-two #dateLabel .date-prior b { font-weight: 750; }
+.edition-two #dateLabel b { font-weight: 850; }
 @media(min-width:701px) and (max-width:1150px) {
   .edition-two:not(.old-report) .filter-header > #openDates { max-width: 44vw; padding-inline: 9px; gap: 6px; }
 }
@@ -1350,7 +1377,7 @@ body.edition-two:not(.old-report) .site-header {
   .edition-two .filter-header > button { font-size: 13px; }
 }
 @media(max-width:850px) {
-  .edition-two .filter-header { min-height: 54px; padding-inline: var(--space); }
+  .edition-two .filter-header { min-height: calc(66px * var(--report-header-scale)); padding-inline: var(--space); }
   .edition-two .workspace-account { border-top: 0; }
   .edition-two .workspace-download :is(#briefDownload,#reportDownload) { width: 32px; height: 32px; }
   .edition-two .workspace-rail .workspace-nav { scroll-padding-inline: 8px; }
@@ -1372,7 +1399,7 @@ body.edition-two:not(.old-report) .site-header {
   .edition-two .filter-header .detail-button { grid-area: 1 / 2 / 2 / -1; place-self: start end; }
   .edition-two:not(.old-report) .filter-header > #openDates { grid-row: 2; grid-column: 1; }
   .edition-two:not(.old-report) .filter-header > button:not(.detail-button) { grid-row: 2; }
-  .edition-two .filter-header { gap: 6px; padding: 7px 10px; --tool-pad: 9px; }
+  .edition-two .filter-header { gap: 6px; padding: 15px 10px; --tool-pad: 9px; }
   .edition-two #openDates { flex: 1 1 46%; min-width: 0; }
   .edition-two.old-report .filter-header { display: grid; grid-template-columns: minmax(0,1fr) repeat(3,auto); }
   .edition-two.old-report #openDates { grid-area: 2 / 1; }
@@ -1382,6 +1409,15 @@ body.edition-two:not(.old-report) .site-header {
 @media(max-width:530px), (min-width:701px) and (max-width:1020px) {
   .edition-two .filter-header > .header-action { width: var(--tool-size); }
   .edition-two .filter-header > .header-action span { display: none; }
+}
+@media(max-width:530px), (min-width:701px) and (max-width:1349px) {
+  .edition-two .filter-header .compare-target {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 @media (max-width: 540px) {
   .edition-two .workspace-rail-inner {
@@ -1400,9 +1436,12 @@ body.edition-two:not(.old-report) .site-header {
 }
 @media(max-width:400px) {
   .edition-two .filter-header { --tool-pad: 6px; gap: 4px; }
-  .edition-two .filter-header > #openDates { gap: 5px; padding-block: 3px; font-size: 12px; }
-  .edition-two #dateLabel { text-wrap: balance; }
-  .edition-two #openDates svg { display: none; }
+  .edition-two .filter-header > #openDates:has(.date-prior) { gap: 5px; padding-inline: 5px 10px; font-size: clamp(11px,3.2vw,12px); }
+  .edition-two #dateLabel:has(.date-prior) { column-gap: 5px; padding-right: 6px; }
+  .edition-two .filter-header > #openDates:has(.date-prior) > svg { width: 25px; height: 25px; padding: 4px; }
+}
+@media(max-width:349px) {
+  .edition-two .filter-header > #openDates:has(.date-prior) > svg { display: none; }
 }
 
 /* Size the summary by usable report width, including after the rail is toggled. */
@@ -1619,6 +1658,15 @@ body.edition-two:not(.old-report) .site-header {
   background: var(--tool-gloss),var(--before-bg);
   border-color: #bbc6d2;
 }
+#matrixTools .fct-periods .change-toggle[aria-pressed="true"] {
+  color: var(--accent-dark);
+  background: var(--tool-gloss),var(--tint);
+  border-color: var(--brand-edge);
+}
+#matrixTools:has(.change-toggle:disabled) .zone-units { display: none; }
+@media (max-width: 1249px) {
+  #matrixTools.compact .change-toggle span { display: none; }
+}
 #matrixTools .fct-periods button svg {
   width: 15px;
   height: 15px;
@@ -1655,20 +1703,51 @@ body.edition-two:not(.old-report) .site-header {
   background: var(--now-bg);
   white-space: nowrap;
 }
+#briefCards[data-page^="overview/agency/"],
+#briefCards[data-preview=existing]:has(.matrix-preview option[value^="overview/agency/"]:checked) {
+  --row-scale: 1.1;
+  --previous-scale: .9;
+}
 #briefCards [data-period-view] td .fct-before {
   font-weight: 700;
-  font-size: clamp(16px,1.3cqi,19px);
+  font-size: calc(clamp(16px,1.3cqi,19px) * var(--previous-scale,1));
   color: var(--before-ink);
   background: var(--before-bg);
 }
 #briefCards [data-period-view="now"] td .fct-before,
 #briefCards [data-period-view="before"] td .fct-now,
-#briefCards [data-period-view]:not([data-period-view="both"]) :is(.zone-yoy,.ratio-label) { display: none; }
-#briefCards [data-period-view]:not([data-period-view="both"]) .zone-comparison {
+#briefCards [data-period-view="change"] td :is(.fct-now,.fct-before),
+#briefCards [data-period-view="change"] .zone-key > :not(.drill-hint),
+#briefCards .page-matrix.hide-yoy .zone-yoy { display: none; }
+#briefCards .page-matrix:is(.hide-yoy,[data-period-view="change"]) .zone-comparison {
   display: block;
   min-width: 0;
 }
-#briefCards .advertiser-results td .fct-before { margin-top: 2px; }
+#briefCards .page-matrix:not([data-period-view="both"]) .zone-yoy { grid-row: 1; }
+#briefCards .page-matrix[data-period-view="change"] td .zone-yoy {
+  display: inline-block;
+  min-width: 60%;
+  font-size: clamp(12px,1.1cqi,19px);
+  padding: .22em .45em;
+}
+#briefCards .advertiser-results .zone-comparison {
+  grid-template-columns: minmax(max-content,1fr) max-content;
+  min-width: 0;
+  gap: 1px 3px;
+}
+#briefCards .advertiser-results .zone-yoy {
+  min-width: 30px;
+  font-size: clamp(10px,.78cqi,13px);
+  padding: 2px 3px;
+}
+@container briefing (max-width: 1250px) {
+  #briefCards .advertiser-results table:not(.wide-buyers) .zone-comparison { grid-template-columns: 1fr; }
+  #briefCards .page-matrix .advertiser-results table:not(.wide-buyers) .zone-yoy { grid-area: auto; padding-block: 1px; }
+  /* Keep virtual rows the same height as populated rows when changes stack. */
+  #briefCards .advertiser-list.page-matrix[data-period-view="both"]:not(.hide-yoy) .advertiser-results table:not(.wide-buyers) tbody tr {
+    height: calc(2.2 * var(--cell-size,20px) + 21px);
+  }
+}
 #briefCards .advertiser-counts td:not(:first-child) {
   font-size: clamp(17px,1.45cqi,21px);
   color: var(--ink);
@@ -1732,7 +1811,6 @@ body.edition-two:not(.old-report) .site-header {
 #briefCards .agency-matrix .zone-key { width: 100%; gap: 6px 10px; margin: 0; }
 #briefCards .agency-matrix .zone-key > * { font-size: 13px; border-radius: 7px; line-height: 1.4; }
 #briefCards .agency-matrix .zone-key small { background: none; padding-inline: 0; }
-#briefCards .agency-matrix .zone-key span { background: var(--surface); }
 #briefCards .agency-matrix .brief-table { margin-top: 10px; }
 #briefCards .agency-matrix tbody tr > th:first-child,
 #briefCards .advertiser-list tr > td:first-child {
@@ -1813,8 +1891,6 @@ body.edition-two:not(.old-report) .site-header {
     overflow: hidden;
   }
 }
-#briefCards .agency-matrix .zone-leader { box-shadow: inset 3px 0 var(--accent); }
-#briefCards .agency-matrix .zone-key > span { box-shadow: inset 3px 0 var(--accent); }
 #briefCards .advertiser-list .wide-buyers tbody td { padding-block: 3px; }
 #briefCards .agency-matrix tbody tr:last-child > * {
   border-top-color: var(--brand-edge);
@@ -1864,20 +1940,32 @@ body.edition-two main:has(#briefing:not([hidden]) .page-matrix) {
   & .advertiser-results tbody tr:not(:hover) > td {
     background-color: white;
   }
-  & :is(td:last-child,.zone-leader) :is(.fct-now,.fct-before) {
+  & td:last-child :is(.fct-now,.fct-before) {
     font-weight: 800;
   }
 }
+/* Rank only the active FCT value, leaving the YoY badge independent. */
+[data-fct-rank="1"] { --rank-fill: #c6efce; --rank-ink: #006100; }
+[data-fct-rank="2"] { --rank-fill: #ffeb9c; --rank-ink: #805000; }
+[data-fct-rank="3"] { --rank-fill: #ffc7ce; --rank-ink: #9c0006; }
+#briefCards .page-matrix.agency-matrix td :is(.fct-now,.fct-before)[data-fct-rank],
+#briefCards .agency-matrix .zone-key [data-fct-rank],
+#briefCards .impact-rank[data-fct-rank] {
+  background: var(--rank-fill);
+  color: var(--rank-ink);
+  font-weight: 800;
+}
+#briefCards .agency-matrix .zone-key [data-fct-rank] { padding-inline: 7px; }
 #briefCards .page-matrix :is(.zone-toolbar,.advertiser-groups) {
   padding: 3px 4px;
 }
 /* Size the reserved rows against the viewport, so opening the sidebar doesn't
    change the scroll distance or the amount of space reserved for FCT values. */
 #briefCards .page-matrix :is(.named-matrix,.advertiser-results table):not(.wide-buyers) tbody tr {
-  height: 38px;
+  height: calc(38px * var(--row-scale,1));
 }
 #briefCards .page-matrix[data-period-view="both"] :is(.named-matrix,.advertiser-results table):not(.wide-buyers) tbody tr {
-  height: clamp(48px, 3vw + 10px, 54px);
+  height: calc(clamp(48px, 3vw + 10px, 54px) * var(--row-scale,1));
 }
 #briefCards .page-matrix :is(.named-matrix,.advertiser-results table) :is(tbody,tfoot) tr:not([aria-hidden]) > :is(td,th) {
   padding-block: 3px;
@@ -2001,7 +2089,7 @@ body.edition-two main:has(#briefing:not([hidden]) .page-matrix) {
   }
   .edition-two:not(.old-report) .workspace-identity,
   .edition-two:not(.old-report) .filter-header {
-    min-height: 44px;
+    min-height: calc(clamp(48.4px,3.6vw,49.5px) * var(--report-header-scale));
     padding-block: 3px 5px;
   }
   .edition-two:not(.old-report) .filter-header {
@@ -2018,13 +2106,6 @@ body.edition-two main:has(#briefing:not([hidden]) .page-matrix) {
       padding-inline: 0;
     }
     .edition-two:not(.old-report) .header-action span { display: none; }
-    .filter-header:has(#matrixTools:not(:empty)) .compare-target {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-    }
   }
   .edition-two:not(.old-report) .filter-header > :is(#openDates,.header-action,.detail-button) {
     font-size: var(--tool-font);
@@ -2037,13 +2118,22 @@ body.edition-two main:has(#briefing:not([hidden]) .page-matrix) {
     border-radius: var(--tool-corner);
     white-space: normal;
   }
-  .edition-two:not(.old-report) #openDates #dateLabel > span {
-    padding: 2px 4px;
-    border-radius: calc(var(--tool-corner) - 3px);
-    gap: 1px;
+  .edition-two:not(.old-report) .filter-header > #openDates:has(.date-prior) {
+    padding-inline: 5px 10px;
+    gap: 6px;
   }
-  .edition-two:not(.old-report) #dateLabel small { font-size: 10px; }
-  .edition-two:not(.old-report) :is(.header-action,#openDates,.matrix-filter,.performance-nav button) svg {
+  .edition-two:not(.old-report) #dateLabel:has(.date-prior) {
+    column-gap: 7px;
+    padding-right: 9px;
+  }
+  .edition-two:not(.old-report) #dateLabel small { font-size: max(10px,.86em); padding-inline: .55em; }
+  .edition-two:not(.old-report) .filter-header > #openDates:has(.date-prior) > svg {
+    width: 26px;
+    height: 26px;
+    padding: 5px;
+    border-radius: 7px;
+  }
+  .edition-two:not(.old-report) :is(.header-action,.matrix-filter,.performance-nav button) svg {
     width: 14px;
     height: 14px;
   }
@@ -2070,9 +2160,7 @@ body.edition-two main:has(#briefing:not([hidden]) .page-matrix) {
     padding-inline: 4px 7px;
   }
   @media (max-width: 1149px) {
-    .edition-two:not(.old-report) .filter-header > #openDates > svg { display: none; }
-    .edition-two:not(.old-report) #openDates #dateLabel > span { padding-inline: 2px; }
-    .edition-two:not(.old-report) #openDates #dateLabel { font-size: 10.5px; }
+    .edition-two:not(.old-report) #dateLabel:has(.date-prior) { column-gap: 5px; padding-right: 6px; }
     .rail-closed .header-bar.table-icon-nav .performance-nav:has([aria-current]) + .filter-header {
       gap: 4px;
     }
@@ -2142,9 +2230,9 @@ body.edition-two main:has(#briefing:not([hidden]) .page-matrix) {
   }
   #briefCards .page-matrix button.agency-sort { min-height: 25px; padding: 2px 14px 2px 4px; }
   #briefCards .page-matrix .year-arrows { right: 2px; }
-  #briefCards .page-matrix :is(.named-matrix,.advertiser-results table):not(.wide-buyers) tbody tr { height: 30px; }
+  #briefCards .page-matrix :is(.named-matrix,.advertiser-results table):not(.wide-buyers) tbody tr { height: calc(30px * var(--row-scale,1)); }
   #briefCards .page-matrix[data-period-view="both"] :is(.named-matrix,.advertiser-results table):not(.wide-buyers) tbody tr {
-    height: clamp(36px, 3.15vw, 48px);
+    height: calc(clamp(36px, 3.15vw, 48px) * var(--row-scale,1));
   }
   #briefCards .page-matrix :is(.named-matrix,.advertiser-results table) :is(tbody,tfoot) tr:not([aria-hidden]) > :is(td,th) {
     padding: 2px 3px;
@@ -2154,7 +2242,7 @@ body.edition-two main:has(#briefing:not([hidden]) .page-matrix) {
     padding-inline: 6px;
   }
   #briefCards .page-matrix td .fct-now { font-size: var(--cell-size); }
-  #briefCards .page-matrix td .fct-before { font-size: calc(var(--cell-size) - 1px); margin-top: 1px; }
+  #briefCards .page-matrix td .fct-before { font-size: calc((var(--cell-size) - 1px) * var(--previous-scale,1)); margin-top: 1px; }
   #briefCards .page-matrix.agency-matrix .zone-yoy {
     min-width: 31px;
     font-size: clamp(10px,.82vw,12px);
@@ -2179,9 +2267,10 @@ body.edition-two main:has(#briefing:not([hidden]) .page-matrix) {
      before the five standard channels and Total would need a horizontal pan. */
   @container briefing (max-width: 840px) {
     #briefCards .page-matrix { --cell-size: 12px; }
-    #briefCards .page-matrix td :is(.fct-now,.fct-before) { padding-inline: 1px; font-size: var(--cell-size); }
+    #briefCards .page-matrix td :is(.fct-now,.fct-before) { padding-inline: 1px; }
+    #briefCards .page-matrix td .fct-before { font-size: calc(var(--cell-size) * var(--previous-scale,1)); }
     /* Reserve the third line before offscreen channel values are rendered. */
-    #briefCards .page-matrix.agency-matrix[data-period-view="both"] table.named-matrix tbody tr { height: 50px; }
+    #briefCards .page-matrix.agency-matrix[data-period-view="both"] table.named-matrix tbody tr { height: calc(50px * var(--row-scale,1)); }
     #briefCards .page-matrix.agency-matrix[data-period-view] thead th:not(:first-child),
     #briefCards .page-matrix.agency-matrix tr > td:not(:first-child) { min-width: 74px; }
     #briefCards .page-matrix.agency-matrix .zone-comparison { grid-template-columns: 1fr; }
@@ -2196,6 +2285,34 @@ body.edition-two main:has(#briefing:not([hidden]) .page-matrix) {
       letter-spacing: -.02em;
     }
     #briefCards .page-matrix .year-arrows { right: 0; }
+  }
+}
+/* The six zone rows stretch to fill the report. Scale their contents with
+   the space beside the sidebar, keeping the full seconds and YoY together. */
+@container briefing (min-width: 841px) {
+  #briefCards[data-page="zones"] .page-matrix,
+  #briefCards[data-preview=existing]:has(.matrix-preview option[value="zones"]:checked) .page-matrix {
+    --zone-size: clamp(14px, min(1.72cqi, var(--page-height, 800px) * .037), 26px);
+    --zone-pad: clamp(1px, var(--page-height, 600px) * .009 - 2px, 6px);
+
+    & table:not(.named-matrix) tbody tr > th:first-child {
+      font-size: clamp(14px, var(--zone-size) * .94, 23px);
+      line-height: 1.2;
+    }
+    & td :is(.fct-now,.fct-before) {
+      font-size: var(--zone-size);
+      padding: var(--zone-pad) 2px;
+      border-radius: 6px;
+    }
+    &[data-period-view="both"] td .fct-before {
+      font-size: calc(var(--zone-size) * .90);
+      margin-top: 0;
+    }
+    & .zone-comparison { row-gap: 3px; }
+    & .zone-yoy {
+      font-size: clamp(10px, 1.13cqi, 15px);
+      padding-block: clamp(3px, .32cqi, 6px);
+    }
   }
 }
 @media (max-width: 650px) {
@@ -2214,7 +2331,7 @@ body.edition-two main:has(#briefing:not([hidden]) .page-matrix) {
   #matrixTools .zone-units button { padding-inline: 8px; min-width: 32px; }
   #matrixTools .matrix-filter button { gap: 5px; padding-inline: 6px; }
   #matrixTools .fct-periods button { padding-inline: 6px; }
-  #briefCards .agency-matrix .zone-key :is(.drill-hint,.ratio-label) { display: none; }
+  #briefCards .agency-matrix .zone-key .drill-hint { display: none; }
   #briefCards .agency-matrix h2 { gap: 5px; }
   .matrix-count { font-size: 12px; padding: 3px 7px; }
 }
@@ -2224,7 +2341,16 @@ body.edition-two main:has(#briefing:not([hidden]) .page-matrix) {
   #matrixTools .fct-periods { flex: 1; gap: 4px; }
   #matrixTools .fct-periods button { flex: 1; justify-content: center; font-size: 13px; gap: 4px; }
 }
+@media (max-width: 650px) {
+  #matrixTools:has(.change-toggle) {
+    width: 100%;
+    gap: 6px;
+  }
+  #matrixTools:has(.change-toggle) .fct-periods { flex: 1 0 100%; }
+  #matrixTools:has(.change-toggle) .matrix-filter { order: 0; flex: 1 1 0; }
+}
 @media (max-width: 365px) {
+  #matrixTools .change-toggle span { display: none; }
   #matrixTools .fct-periods button { padding-inline: 3px; font-size: 12px; }
   .agency-find svg:last-child { display: none; }
   #matrixTools .matrix-filter button { font-size: 13px; }
@@ -3037,15 +3163,15 @@ main.overview-pages > #overviewScroll:is(:hover,:focus-visible) { border-color: 
 /* Leave the impact lists independently scrollable as rows load. */
 #briefCards .buyer-impact .fct-title { gap: 8px 14px; }
 #briefCards .buyer-impact .fct-title h2 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   padding: 0;
   margin: 0;
-  min-width: 0;
 }
-#briefCards .buyer-impact .fct-title button.peer-picker { max-width: min(54cqi,260px); }
+#briefCards[data-page="overview"] .buyer-impact .impact-tools button.peer-picker {
+  font-size: clamp(15px, 1.35cqi, 21px);
+  max-width: min(100%, 260px);
+}
 .impact-tabs,.impact-tools { display: flex; align-items: center; gap: 10px; }
+.impact-tools { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
 .impact-tabs {
   padding: 3px;
   gap: 3px;
@@ -3068,6 +3194,8 @@ main.overview-pages > #overviewScroll:is(:hover,:focus-visible) { border-color: 
 .impact-status { color: var(--accent-dark); font-weight: 650; }
 .impact-status:empty { display: none; }
 .impact-grid { position: relative; }
+.impact-context { margin-left: 10px; color: #405865; font-size: 13px; font-weight: 500; white-space: nowrap; }
+.impact-grid > :is(.top,.new-entry) > .impact-scroll { margin-top: 6px; }
 .impact-grid strong { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 9px; }
 .impact-count {
   color: var(--accent);
@@ -3080,29 +3208,28 @@ main.overview-pages > #overviewScroll:is(:hover,:focus-visible) { border-color: 
 }
 .impact-name { display: grid; grid-template-columns: 1.6em minmax(0,1fr); gap: 4px; align-items: center; }
 .impact-rank { text-align: center; font-size: .86em; color: #516479; font-weight: 650; }
+.impact-rank[data-fct-rank] { border-radius: 6px; line-height: 1.55; }
 #briefCards .impact-name button.report-drill { text-align: left; text-decoration-color: transparent; overflow-wrap: anywhere; }
 #briefCards .impact-name button.report-drill:is(:hover,:focus-visible) { text-decoration-color: var(--secondary-ink); }
 .impact-grid[aria-busy=true] { min-height: 260px; }
 .impact-grid > .comparison-loader { z-index: 2; border: 0; }
-@container (width > 960px) {
+@container (width > 1040px) {
   #briefCards .buyer-impact .fct-title {
     display: grid;
-    grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+    grid-template-columns: minmax(max-content,1fr) auto minmax(max-content,1fr);
   }
-  .impact-tools { justify-self: end; }
 }
-@container (max-width: 960px) {
+@container (max-width: 1040px) {
   .impact-tabs { order: 1; width: 100%; }
   .impact-tabs button { flex: 1; }
 }
 @container (max-width: 510px) {
   .impact-tabs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
   #briefCards .buyer-impact .fct-title h2 { font-size: 18px; }
-  #briefCards .buyer-impact .impact-tools { width: 100%; justify-content: space-between; }
+  #briefCards .buyer-impact .impact-tools { width: 100%; }
 }
 @container (max-width: 315px) {
-  #briefCards .buyer-impact .fct-title h2 { flex-wrap: wrap; gap: 6px; font-size: 16px; }
-  #briefCards .buyer-impact .fct-title button.peer-picker { max-width: 100%; }
+  #briefCards .buyer-impact .fct-title h2 { font-size: 16px; }
   #briefCards.overview-layout .buyer-impact .impact-tools .brief-link { font-size: 12px; padding-inline: 0; }
 }
 .overview-pages #briefCards .buyer-impact {
@@ -3125,6 +3252,7 @@ main.overview-pages > #overviewScroll:is(:hover,:focus-visible) { border-color: 
 .overview-pages #briefCards .impact-grid > div > small { grid-column: 1/-1; margin: 0 0 6px; }
 .overview-pages #briefCards .impact-scroll {
   grid-column: 1/-1;
+  grid-row: 3;
   align-self: stretch;
   overflow-y: auto;
   container-type: size;

@@ -52,6 +52,7 @@ if (profile) {
   const channelSearch = channelBox.querySelector("input[type=search]");
   const grants = document.getElementById("sectionGrants");
   const choices = [...grants.querySelectorAll('[name="section"]')];
+  const testing = grants.querySelector('[name="section"][value="testing"]');
   const groups = [...grants.querySelectorAll(".grant-group")].map(box =>
     [box, [...box.closest(".grant-row").querySelectorAll('[name="section"]')]]);
   groups.push([document.getElementById("allSections"), choices]);
@@ -84,6 +85,8 @@ if (profile) {
     const selected = choices.filter(item => item.checked).length;
     document.getElementById("grantCount").textContent = selected + " of " + choices.length + " selected";
     choices[0]?.setCustomValidity(!selected ? "Select at least one section." : "");
+    testing?.setCustomValidity(testing.checked && !grants.querySelector("[data-testing-report]:checked")
+      ? "For Testing, select at least one agency, Zone, Advertiser or Brand report." : "");
     channelBox.hidden = fields.scope.value !== "selected";
     const missingChannel = !channelBox.hidden && !channelBox.querySelector('[name="channel"]:checked');
     channelSearch.setCustomValidity(missingChannel ? "Select at least one dashboard channel." : "");

@@ -43,12 +43,13 @@
   <label><input type="checkbox" aria-label="All {{ group }} sections" class="grant-group"> {{group}}</label>
   <div class="picks">
     {% for key,label in items.items() %}
-    <label><input type="checkbox" name="section" value="{{key}}" {% if key in grants %}checked{% endif %}>
+    <label><input type="checkbox" name="section" value="{{key}}" {% if key in grants %}checked{% endif %} {% if key in testing_reports %}data-testing-report{% endif %}>
       {{label}}{% if key not in g.sections %} <small>Paused</small>{% endif %}</label>
     {% endfor %}
   </div>
 </div>
 {% endfor %}
+{% if 'testing' in g.grants %}<small>Testing previews layouts for the selected agency, Zone, Advertiser and Brand reports. It uses the same channel access.</small>{% endif %}
 <small>Data tables V1–V3 show only the selected report groups. V4 includes zones, client movement, shortlist and monthly data.</small>
 </fieldset>
 {% set chosen=decode(selected.channels) if not create and selected.channels else [] %}

@@ -19,7 +19,7 @@ from werkzeug.exceptions import HTTPException
 from government_fct import CENTRAL_ADVERTISERS, GOVERNMENT_SCOPES, RATE_FIELDS, RATE_SCHEMA, STATE_ADVERTISERS, parse_rate_card
 from .ui_version import register_ui
 from .import_data import FIELDS, LABELS, LOOKUP_DIMENSIONS, ROOT
-from .sections import ALL_SECTIONS, GROUPS, MATRICES, SECTIONS
+from .sections import ALL_SECTIONS, GROUPS, MATRICES, SECTIONS, STANDARD_SECTIONS, TESTING_REPORTS
 from overview_summary import summarize_overview
 from report_dates import report_calendar, report_db, select_window
 from sales_analysis import sales_analysis as aggregate_sales_analysis
@@ -247,9 +247,9 @@ def check_section_access():
             required = MATRICES[field]
             if section in ("overview", required) and required in g.sections and not impact:
                 return
-        elif section is None and g.sections == ALL_SECTIONS:
+        elif section is None and STANDARD_SECTIONS <= g.sections:
             return
-        elif section in g.sections and section not in MATRICES.values() and (
+        elif section != "testing" and section in g.sections and section not in MATRICES.values() and (
                 section not in GROUPS["Reports"] or section == "v4"):
             if not impact or section in ("overview", "overview/extra"):
                 return
@@ -395,6 +395,7 @@ def create_app(directory, snapshot, seed=None):
             return render_template("awaiting_data.html", empty_scope=True, csrf=session["csrf"])
         defaults = [name for name in DECK_CHANNELS if name in available]
         return render_template("overview.html", dimensions=DIMENSIONS,
+                               testing_reports=[s for s in TESTING_REPORTS if s in g.sections] if "testing" in g.sections else [],
                                allowed_sections=sorted(g.sections), restricted=g.sections != ALL_SECTIONS,
                                filter_aliases=FILTER_ALIASES, case_insensitive_filters=CASE_INSENSITIVE_FILTERS,
                                default_channels=defaults,
