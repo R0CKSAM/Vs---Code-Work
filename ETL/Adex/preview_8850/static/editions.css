@@ -806,7 +806,6 @@ th[aria-sort=ascending] .year-arrows svg:last-child,th[aria-sort=descending] .ye
 }
 #briefCards.overview-layout article{padding:16px}
 #briefCards[data-page="overview"] .fct-waterfall{display:flex;flex-direction:column}
-#briefCards[data-page="overview"] .fct-waterfall .wf-summary{margin-top:auto}
 #briefCards[data-page="overview"] .fct-waterfall .wf-plot{grid-auto-columns:minmax(0,1fr)}
 #briefCards[data-page="overview"] .fct-waterfall .wf-col{height:clamp(114px,19cqi,176px)}
 @container(max-width:460px){

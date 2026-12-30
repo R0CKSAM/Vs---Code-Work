@@ -1585,6 +1585,29 @@ aside#workspaceNav {
   grid-template-columns: minmax(max-content,1fr) max-content;
 }
 #briefCards .agency-matrix .zone-yoy { font-size: 13px; min-width: 46px; }
+/* Agency and brand names share spare width with the channel totals. */
+@media (min-width: 651px) {
+  #briefCards .named-matrix tr > th:first-child {
+    width: clamp(148px, 24cqi, 460px);
+    min-width: 138px;
+    max-width: 460px;
+  }
+  #briefCards .named-matrix tbody tr > th:first-child {
+    height: calc(2.5em + 8px);
+    padding-block: 4px;
+  }
+  #briefCards .named-matrix tr > :is(td,th):not(:first-child) { min-width: 112px; }
+  #briefCards .named-matrix .zone-comparison { min-width: 0; gap: 2px; }
+  #briefCards .named-matrix .zone-yoy { min-width: 40px; padding-inline: 3px; }
+}
+@media (min-width: 651px) and (hover: hover) {
+  #briefCards .named-matrix tbody th > :is(button.report-drill,span[title]) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+}
 #briefCards .agency-matrix .zone-leader { box-shadow: inset 3px 0 var(--accent); }
 #briefCards .agency-matrix .zone-key > span { box-shadow: inset 3px 0 var(--accent); }
 #briefCards .advertiser-list .wide-buyers tbody td { padding-block: 3px; }
@@ -1598,6 +1621,8 @@ aside#workspaceNav {
 /* Let the report scroll as one surface. Only the channel grid needs extra width. */
 body.edition-two main:has(#briefing:not([hidden]) .page-matrix) {
   padding: 0;
+  /* Size the report against the width left beside the vertical scrollbar. */
+  scrollbar-gutter: stable;
   container: briefing / inline-size;
 }
 #briefing:not([hidden]):has(.page-matrix) {
@@ -2322,9 +2347,44 @@ body.edition-two main:has(#briefing:not([hidden]) .page-matrix) {
   background: var(--accent);
   border-radius: 5px;
 }
-#briefCards .comparison-grid .wf-summary { justify-content: center; }
-#briefCards .comparison-grid .peer-picker { min-width: min(9em,100%); }
-#briefCards .comparison-grid .fct-waterfall > h2 { flex-wrap: wrap; }
+#briefCards .comparison-grid .wf-channel {
+  container: channel-header / inline-size;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+}
+#briefCards .wf-channel h2 { min-width: 0; max-width: 100%; }
+#briefCards .wf-channel .peer-note { flex: none; color: var(--secondary-ink); }
+#briefCards[data-page="overview"] .wf-channel .wf-summary {
+  flex: none;
+  margin: 0 0 0 auto;
+  padding: 0;
+  background: transparent;
+  justify-content: flex-end;
+  gap: 4px 9px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+#briefCards .wf-channel .wf-summary > span { font-size: 14px; font-weight: 600; color: var(--muted); }
+#briefCards .wf-channel .wf-summary b { white-space: nowrap; }
+#briefCards[data-page="overview"] .wf-channel .wf-summary b + b {
+  font-size: 15px;
+  padding: 4px 9px;
+}
+@container channel-header (width < 690px) {
+  #briefCards .wf-channel .peer-note:not([hidden]) + .wf-summary > span {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+}
+@container channel-header (width < 510px) {
+  #briefCards .wf-channel .wf-summary > span {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+  #briefCards .wf-channel .peer-note { max-width: 4em; line-height: 1.15; }
+}
+@container channel-header (width < 440px) {
+  #briefCards .wf-channel .wf-summary { flex-direction: column; align-items: flex-end; }
+  #briefCards .wf-channel h2 { flex: 1; }
+}
 /* Keep the card geometry stable when switching scrolling modes. */
 #overviewScroll { display: none; }
 body.edition-two main.section-scroll:has(#briefing:not([hidden])) { scroll-snap-type: y mandatory; }
@@ -2383,8 +2443,9 @@ main.overview-pages > #overviewScroll:is(:hover,:focus-visible) { border-color: 
 .overview-pages #briefCards > :is(.ym,.year-ranks) { scroll-margin-top: var(--rank-start); }
 .overview-pages #briefCards .comparison-grid {
   grid-template-rows: auto auto minmax(min-content,1fr) auto minmax(min-content,1fr);
-  min-height: var(--sheet);
+  min-height: calc(var(--sheet) - clamp(36px, 5dvh, 50px));
 }
+.overview-pages.section-scroll #briefCards .comparison-grid { min-height: var(--sheet); }
 .overview-pages #briefCards article.monthly-heat {
   scroll-margin-top: var(--heat-start, 0px);
   min-height: calc(var(--half-sheet) - var(--heat-start, 0px));
@@ -2413,8 +2474,6 @@ main.overview-pages > #overviewScroll:is(:hover,:focus-visible) { border-color: 
   height: auto;
   min-height: 66px;
 }
-.overview-pages #briefCards .wf-summary { padding: 6px 9px; gap: 3px 8px; }
-.overview-pages #briefCards .comparison-body > .wf-summary { margin-top: 5px; }
 
 /* Leave the impact lists independently scrollable as rows load. */
 #briefCards .buyer-impact .fct-title { gap: 8px 14px; }
@@ -2550,8 +2609,7 @@ main.overview-pages > #overviewScroll:is(:hover,:focus-visible) { border-color: 
   }
   .overview-pages #briefCards article.comparison-card h2 { font-size: 18px; }
   .overview-pages #briefCards .buyer-totals { padding-bottom: 5px; }
-  .overview-pages #briefCards .wf-summary { font-size: 14px; padding-block: 4px; }
-  .overview-pages #briefCards .wf-summary b { font-size: 16px; }
+  #briefCards[data-page="overview"] .wf-channel .wf-summary b { font-size: 16px; }
   .overview-pages #briefCards[data-page="overview"] .comparison-body .wf-plot { padding-block: 40px 56px; }
   .overview-pages #briefCards[data-page="overview"] .wf-col span { font-size: clamp(12px,2.35cqi,14px); }
   .overview-pages #briefCards[data-page="overview"] .wf-before-after { font-size: 13px; }
@@ -2581,8 +2639,6 @@ main.overview-pages > #overviewScroll:is(:hover,:focus-visible) { border-color: 
   .overview-pages #briefCards .heat-scroll table:only-child { height: auto; border-spacing: 3px; }
   .overview-pages #briefCards[data-page="overview"] .monthly-heat :is(th,td) { padding-block: 2px; font-size: 14px; }
   .overview-pages #briefCards .wf-head { padding-bottom: 3px; }
-  .overview-pages #briefCards .wf-summary { padding-block: 3px; line-height: 1.15; }
-  .overview-pages #briefCards .wf-summary :is(.increase,.decline) { padding-block: 1px; }
   .overview-pages #briefCards[data-page="overview"] .comparison-body .wf-col { min-height: 44px; }
   .overview-pages #briefCards .buyer-totals { padding: 0; }
   .overview-pages #briefCards .buyer-impact table { line-height: 1.08; }

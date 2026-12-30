@@ -2256,8 +2256,13 @@
         button.type="button";
         button.title="Change channel for this column";
         button.append(caption);
-        const note=make("small","Outside the channel filter","peer-note");
-        waterfall.firstElementChild.append(second?button:caption,note);
+        const note=make("small","Outside filter","peer-note");
+        note.title="This channel is outside the dashboard’s channel filter.";
+        const channelHeader=make("div","","fct-title wf-channel");
+        const channelTitle=waterfall.firstElementChild;
+        channelTitle.append(second?button:caption);
+        channelHeader.append(channelTitle,note);
+        waterfall.append(channelHeader);
         const flowTitle=flow.firstElementChild;
         const header=make("div","","fct-title");
         header.append(flowTitle);
@@ -2288,11 +2293,13 @@
             setLoading(false);
           }
           waterfall.dataset.channel=caption.textContent=name;
+          channelHeader.querySelector(".wf-summary")?.remove();
           note.hidden=inReport(name);
           flowTitle.textContent="Advertisers on "+name;
           movement.hidden=true;
           if(second){
             button.setAttribute("aria-label",side+" channel, currently "+name);
+            button.title=name+" · Change channel for this column";
             bindSinglePicker(button,side+" channel",()=>options,name,display,"Search channels");
           }
           if(!cache.has(name)){
@@ -2334,7 +2341,8 @@
           counts.Active=peer.active??counts.Retained+counts.Added;
           if(comparable){
             const {plot,summary}=waterfallChart(previous,current,rows);
-            fctBody.replaceChildren(plot,summary);
+            channelHeader.append(summary);
+            fctBody.replaceChildren(plot);
           }else fctBody.replaceChildren(make("p","Prior-year comparison unavailable for this channel."));
           buyerBody.replaceChildren();
           movement.hidden=false;
@@ -2545,6 +2553,7 @@
       if(canView("activity"))key.append(make("small","Select a name to see advertisers.","drill-hint"));
       z.append(key);
       const wrap=make("div","","brief-table"), matrix=make("table");
+      matrix.classList.toggle("named-matrix",breakdown);
       matrix.setAttribute("aria-label","FCT seconds by "+dimension.toLowerCase()+" and channel");
       const headers=[dimension,...names,"Total"];
       const totalComparable=previous && names.every(name=>covered.has(name));
@@ -2556,7 +2565,12 @@
         const tr=exportOnly?null:make("tr"),records=[];
         if(tr){
           const rowLabel=make("th");
-          rowLabel.append(footer?area:drillName(area,"activity",{[field]:area}));
+          const name=footer?area:drillName(area,"activity",{[field]:area});
+          if(breakdown && name.nodeType===Node.TEXT_NODE){
+            const label=make("span",name.textContent);
+            label.title=name.textContent;
+            rowLabel.append(label);
+          }else rowLabel.append(name);
           rowLabel.scope="row";
           tr.append(rowLabel);
         }
