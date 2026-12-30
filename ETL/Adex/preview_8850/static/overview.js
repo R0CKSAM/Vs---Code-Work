@@ -48,7 +48,7 @@ let reportRequest;
 let reportLoadingTimer;
 let optionRequest;
 let dateRequest;
-let optionOffset = 0;
+let hasMoreOptions = false;
 let searchTimer;
 let revision;
 let field;
@@ -405,6 +405,7 @@ function updateFilterReset() {
 }
 
 function updateDraft() {
+  if (!el("filterValues").hidden) updateFieldSelection();
   const savedDraft = new URLSearchParams(draft);
   for (const [field, entry] of Object.entries(drillFilters)) {
     entry.draft = draft.getAll(field);
@@ -441,24 +442,42 @@ function updateDraft() {
   }
 }
 
-async function loadOptions(append = false) {
-  if (el("filterValues").hidden) return;
+function updateFieldSelection() {
+  const count = draft.getAll(field).length;
+  const clear = el("clearField");
+  clear.disabled = !count;
+  clear.querySelector("b").hidden = !count;
+  clear.querySelector("b").textContent = count;
+  clear.setAttribute("aria-label", count ? "Clear selection (" + count + ")" : "Clear selection");
+}
+
+function beginOptionSearch() {
   clearTimeout(searchTimer);
   optionRequest?.abort();
+  hasMoreOptions = false;
+  el("retryOptions").hidden = true;
+  // Keep the list in place during typing, but prevent clicks on old results.
+  el("options").inert = true;
+}
+
+async function loadOptions(append = false) {
+  if (el("filterValues").hidden || (append && optionRequest)) return;
+  if (!append) beginOptionSearch();
   optionRequest = new AbortController();
   const current = optionRequest;
-  if (!append) {
-    optionOffset = 0;
-    el("options").replaceChildren();
+  const list = el("options");
+  // Keep the count steady during automatic prefetch. Only explicit requests need a spinner.
+  if (!append || !el("retryOptions").hidden) {
+    el("optionStatus").textContent = "Loading values…";
+    el("optionStatus").classList.add("loading-inline");
   }
-  el("moreOptions").hidden = true;
+  hasMoreOptions = false;
+  el("retryOptions").hidden = true;
   const selectedField = field;
   const params = new URLSearchParams(draft);
   params.set("q", el("findValue").value);
-  params.set("offset", optionOffset);
-  params.set("sort", valueDirection);
-  el("optionStatus").textContent = "Loading values…";
-  el("optionStatus").classList.add("loading-inline");
+  params.set("offset", append ? list.childElementCount : 0);
+  params.set("sort", valueSort.dataset.order);
   try {
     const result = await get("/api/options/" + selectedField + "?" + params, current.signal);
     if (current !== optionRequest || current.signal.aborted) return;
@@ -486,14 +505,26 @@ async function loadOptions(append = false) {
       label.append(box, node("span", blank(value)));
       return label;
     });
-    el("options").append(...options);
-    optionOffset += options.length;
-    el("optionStatus").textContent = optionOffset ? number.format(optionOffset) + " values shown" : "No matching values.";
-    el("moreOptions").hidden = !result.more;
+    if (append) list.append(...options);
+    else {
+      list.replaceChildren(...options);
+      list.scrollTop = 0;
+    }
+    const count = list.childElementCount;
+    hasMoreOptions = result.more && options.length > 0;
+    el("optionStatus").textContent = !count ? "No matching values" :
+      number.format(count) + (hasMoreOptions ? "+ values" : count === 1 ? " value" : " values");
   } catch (error) {
-    if (!current.signal.aborted) el("optionStatus").textContent = error.message;
+    if (current.signal.aborted || current !== optionRequest) return;
+    if (!append) list.replaceChildren();
+    el("optionStatus").textContent = error.message;
+    el("retryOptions").hidden = false;
   } finally {
-    if (current === optionRequest) el("optionStatus").classList.remove("loading-inline");
+    if (current === optionRequest) {
+      optionRequest = null;
+      if (!current.signal.aborted) list.inert = false;
+      el("optionStatus").classList.remove("loading-inline");
+    }
   }
 }
 
@@ -1215,9 +1246,10 @@ el("drillCsv").onclick = () => {
 };
 
 function closePanels(restoreFocus = false) {
-  if (activityPickerAnchor === el("valueSort") && activityPicker.matches(":popover-open")) activityPicker.hidePopover();
   clearTimeout(searchTimer);
   optionRequest?.abort();
+  hasMoreOptions = false;
+  el("options").replaceChildren();
   dateRequest?.abort();
   el("filterValues").hidden = el("datePanel").hidden = true;
   el("openDates").setAttribute("aria-expanded", "false");
@@ -1228,8 +1260,11 @@ function closePanels(restoreFocus = false) {
 function placePanel(panel, anchor) {
   const rect = anchor.getBoundingClientRect();
   panel.style.insetInlineStart = popupLeft(panel, rect.left) + "px";
-  panel.style.insetBlockStart = Math.min(rect.bottom + 5, innerHeight * .35) + "px";
-  panel.style.maxHeight = (innerHeight - parseFloat(panel.style.insetBlockStart) - 10) + "px";
+  // Leave space for the value list on short screens, even for the last filter.
+  const limit = panel.id === "filterValues" ? Math.max(8, innerHeight - 540) : innerHeight;
+  const top = Math.min(rect.bottom + 5, innerHeight * .35, limit);
+  panel.style.insetBlockStart = top + "px";
+  panel.style.maxHeight = (innerHeight - top - 10) + "px";
 }
 
 function revealFilterPanel(panel) {
@@ -1502,6 +1537,7 @@ for (const button of fieldButtons) button.onclick = () => {
   button.setAttribute("aria-expanded", "true");
   el("filterValues").hidden = false;
   el("filterHeading").textContent = labels.get(field);
+  updateFieldSelection();
   el("findValue").value = "";
   revealFilterPanel(el("filterValues"));
   el("findValue").focus({preventScroll: true});
@@ -1510,8 +1546,8 @@ for (const button of fieldButtons) button.onclick = () => {
 el("closeFilters").onclick = () => closePanels(true);
 el("clearField").onclick = () => {
   draft.delete(field);
+  for (const box of el("options").querySelectorAll("input:checked")) box.checked = false;
   updateDraft();
-  loadOptions();
 };
 document.addEventListener("keydown", event => {
   if (event.key !== "Escape") return;
@@ -1548,26 +1584,23 @@ window.addEventListener("scroll", repositionFilterPanel, {passive: true});
 filterControls.addEventListener("scroll", repositionFilterPanel, {passive: true});
 document.querySelector("main").addEventListener("scroll", repositionFilterPanel, {passive: true});
 el("findValue").oninput = () => {
-  clearTimeout(searchTimer);
-  optionRequest?.abort();
-  el("options").replaceChildren();
-  el("moreOptions").hidden = true;
+  beginOptionSearch();
   el("optionStatus").textContent = "Searching…";
   searchTimer = setTimeout(loadOptions, 180);
 };
-const valueDirections = new Map([["asc", "A–Z"], ["desc", "Z–A"]]);
-let valueDirection = "asc";
-function bindValueSort() {
-  const button = el("valueSort");
-  button.textContent = valueDirections.get(valueDirection);
-  bindSinglePicker(button, "Sort options", () => [...valueDirections], valueDirection, value => {
-    valueDirection = value;
-    bindValueSort();
-    loadOptions();
-  }, false);
-}
-bindValueSort();
-el("moreOptions").onclick = () => loadOptions(true);
+const valueSort = el("valueSort");
+valueSort.onclick = () => {
+  const descending = valueSort.dataset.order === "asc";
+  valueSort.dataset.order = descending ? "desc" : "asc";
+  valueSort.querySelector("span").textContent = descending ? "Z–A" : "A–Z";
+  valueSort.setAttribute("aria-label", descending ? "Z–A, sort ascending" : "A–Z, sort descending");
+  valueSort.title = descending ? "Sort A–Z" : "Sort Z–A";
+  loadOptions();
+};
+el("options").addEventListener("scroll", ({currentTarget: list}) => {
+  if (hasMoreOptions && list.scrollHeight - list.scrollTop - list.clientHeight < 240) loadOptions(true);
+}, {passive: true});
+el("retryOptions").onclick = () => loadOptions(el("options").childElementCount > 0);
 el("resetFilters").onclick = () => {
   closePanels();
   el("resetFiltersDialog").showModal();

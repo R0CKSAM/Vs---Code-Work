@@ -6,7 +6,7 @@
   const presets = {
     blue:   ["#105bb8", "#ffac3e"],
     cyan:   ["#006a80", "#ffac3e"],
-    purple: ["#6941c6", "#53e2b5"]
+    black:  ["#000000", "#808080"]
   };
   const hex = /^#[0-9a-f]{6}$/i;
   let picker, colors;
@@ -38,6 +38,7 @@
 
   function read(value) {
     // Previous versions stored the preset name or a single primary hex.
+    if (value === "purple") return presets.black;
     if (Object.hasOwn(presets, value)) return presets[value];
     const [primary, secondary] = (value || "").toLowerCase().split(",");
     return hex.test(primary) ? [primary, hex.test(secondary) ? secondary : presets.cyan[1]] : presets.cyan;

@@ -51,7 +51,7 @@
   --scroll-color: #7188a6;
   --drop-glow: #1962b8;
 }
-:root:is([data-theme="custom"], [data-theme="purple"]) {
+:root:is([data-theme="custom"], [data-theme="black"]) {
   --accent: var(--custom-tone);
   --accent-dark: color-mix(in srgb, var(--accent) 76%, #091324);
   --navy: color-mix(in srgb, var(--accent) 48%, #091324);
@@ -77,6 +77,16 @@
   --scroll-color: color-mix(in srgb, var(--accent) 76%, white);
   --drop-glow: var(--accent);
 }
+:root[data-theme="black"] {
+  --accent: var(--custom-color);
+  --accent-dark: #1b1b1b;
+  --navy: #111;
+  --ink: #171717;
+  --muted: #525252;
+  --header-start: var(--accent);
+  --header-end: #303030;
+  --scroll-color: #777;
+}
 :root {
   --secondary: #ffac3e;
   --highlight: var(--secondary);
@@ -86,6 +96,7 @@
   --highlight-ring: color-mix(in srgb, var(--highlight) 32%, transparent);
   --hover-wash: color-mix(in srgb, var(--secondary) 14%, white);
   --hover-ring: inset 0 0 0 1px var(--highlight), 0 2px 5px var(--highlight-ring);
+  --selected-ring: inset 0 0 0 2px var(--highlight);
   --panel-radius: clamp(15px, 1.4vw, 20px);
   --control-radius: 12px;
   --banner: linear-gradient(105deg, var(--navy) 5%, var(--banner-mid) 58%, var(--accent));
@@ -224,7 +235,7 @@
   margin-right: .12em;
   transition: transform .16s;
 }
-#briefCards[data-page="overview"] :is(.comparison-card,.buyer-impact) button.peer-picker:hover {
+#briefCards[data-page="overview"] :is(.comparison-card,.buyer-impact) button.peer-picker:enabled:hover:not([aria-expanded=true]) {
   color: var(--navy);
   background: var(--hover-wash);
   border-color: var(--highlight);
@@ -310,7 +321,7 @@
   border-width: 0 2px 2px 0;
   transform: translate(-3px,-2px) rotate(45deg);
 }
-#activityPicker.peer-menu button:is(:hover,:focus-visible) {
+#activityPicker.peer-menu button:enabled:not([aria-pressed=true]):is(:hover,:focus-visible) {
   background: var(--hover-wash);
   color: var(--ink);
   box-shadow: inset 3px 0 var(--highlight);
@@ -436,7 +447,7 @@
   color: var(--accent-dark);
   margin-bottom: 2px;
 }
-.theme-presets label:hover, .account-panel .theme-random:hover {
+.theme-presets label:has(:enabled:not(:checked)):hover, .account-panel .theme-random:enabled:hover {
   background: var(--hover-wash);
   border-color: var(--secondary-ink);
   color: var(--navy);
@@ -791,10 +802,10 @@ aside#workspaceNav {
     border-inline-start: 0;
     padding-inline-start: 0;
   }
-  .edition-two .workspace-nav :is(#overviewAgency,#overviewAdvertiser):not([hidden]) { margin-inline-start: 12px; }
+  .edition-two .workspace-nav :is(#overviewAgency,#overviewAdvertiser):not([hidden]) { margin-inline-start: 6px; }
   .edition-two .workspace-nav :is(#overviewAgency,#overviewAdvertiser) button {
-    padding: 5px 4px 5px 8px;
-    gap: 6px;
+    padding: 5px 3px 5px 5px;
+    gap: 4px;
     border-radius: 11px;
   }
   .edition-two .workspace-nav :is(#overviewAgency,#overviewAdvertiser) .workspace-icon { width: 16px; flex: none; }
@@ -886,12 +897,25 @@ aside#workspaceNav {
     display: grid;
     grid-template-rows: subgrid;
     min-width: 0;
-    width: clamp(178px,14.5vw,222px);
+    width: var(--rail-width);
     justify-self: end;
   }
   .edition-two .workspace-rail-inner { min-width: 0; }
-  .edition-two .workspace-identity, .edition-two .filter-header { min-height: 68px; }
+  .edition-two .workspace-identity {
+    --logo-height: clamp(21px,1.55vw,25px);
+    gap: 7px;
+  }
+  .edition-two .workspace-identity span { padding-left: 7px; }
+  .edition-two .workspace-identity, .edition-two .filter-header {
+    min-height: 56px;
+    padding-block: 5px 7px;
+  }
   .edition-two .workspace-rail .workspace-nav { padding-inline: 2px; }
+  .edition-two .workspace-rail .workspace-nav .brief-data-tab:not(.overview-child) {
+    padding-inline: 6px 4px;
+    gap: 5px;
+    font-size: clamp(12px,.9vw,14px);
+  }
   .edition-two .workspace-rail small { font-size: 11px; letter-spacing: .11em; }
 }
 @media (min-width:851px) and (max-width:1250px), (min-width:851px) and (max-height:950px) {
@@ -904,6 +928,14 @@ aside#workspaceNav {
 }
 .edition-two .site-header, .edition-two .header-bar { min-width: 0; }
 .edition-two .site-header { border-radius: 0 0 15px 15px; }
+/* A single light source for the report toolbar and its raised controls. */
+body.edition-two:not(.old-report) .site-header {
+  background:
+    linear-gradient(90deg,transparent 12%,var(--brand-light) 62%,var(--highlight)) bottom / 100% 2px no-repeat,
+    radial-gradient(ellipse 55% 185% at 78% -70%,#ffffff26,transparent),
+    linear-gradient(112deg,var(--header-start),var(--header-mid) 62%,var(--header-end));
+  box-shadow: inset 0 1px #ffffff17,0 2px 4px #021b3014,0 5px 14px #05243412;
+}
 .edition-two .site-header .rail-switch { border-radius: 50%; }
 .performance-nav { display: none; }
 .rail-closed .header-bar:has(.performance-nav) {
@@ -922,7 +954,7 @@ aside#workspaceNav {
   gap: 4px;
 }
 /* Use the active destination as the visible title when the header fits one row. */
-@container report-header (min-width: 1240px) {
+@container report-header (min-width: 1000px) {
   .rail-closed .performance-nav:has([aria-current]) {
     order: 0;
     flex: 1 0 465px;
@@ -1075,22 +1107,31 @@ aside#workspaceNav {
 }
 #dataCoverage strong { grid-column: 1/-1; color: var(--ink); font-weight: 800; text-wrap: balance; }
 #dataCoverage svg { color: var(--accent); }
-@media (min-width: 1251px) {
-  #dataCoverage:not([hidden]) { font-size: 13px; }
+@media (min-width: 851px) {
+  #dataCoverage:not([hidden]) {
+    margin-inline: 1px;
+    padding-inline: 6px;
+    font-size: clamp(11.5px,.8vw,12.5px);
+  }
+}
+.edition-two:not(.old-report) {
+  --tool-corner: 12px;
+  --tool-depth: inset 0 1px #ffffffc9,inset 0 -1px #001d3114,0 1px 2px #001d3121,0 3px 6px #001d3112;
+  --tool-gloss: linear-gradient(180deg,#ffffff4d,transparent 68%);
 }
 .edition-two .filter-header {
-  --tool-size: 38px;
+  --tool-size: 40px;
   --tool-pad: 14px;
 }
-.edition-two .filter-header > :is(#openDates, .header-action, .detail-button) {
+.edition-two .filter-header > button:is(:where(#openDates), .header-action, .detail-button) {
   min-height: var(--tool-size);
   font-size: clamp(14px, .9vw, 16px);
   padding: 6px var(--tool-pad);
   border: 1px solid #d4e8ff65;
-  border-radius: 22px;
+  border-radius: var(--tool-corner,22px);
   color: white;
-  background: #ffffff15;
-  box-shadow: inset 0 1px #ffffff12;
+  background: linear-gradient(#ffffff25,#ffffff0a);
+  box-shadow: inset 0 1px #ffffff23,0 2px 3px #001c3026;
   font-weight: 700;
   line-height: 1.25;
   gap: 8px;
@@ -1112,8 +1153,8 @@ aside#workspaceNav {
 .edition-two .filter-header > #resetFilters {
   width: var(--tool-size);
   padding: 0;
-  color: var(--highlight-light);
-  background: color-mix(in srgb, var(--navy) 35%, transparent);
+  color: white;
+  background: linear-gradient(#ffffff17,#ffffff04),color-mix(in srgb, var(--navy) 35%, transparent);
 }
 .edition-two .filter-header > :is(#openDates, .header-action, .detail-button)[aria-expanded=true] {
   background: #fff;
@@ -1128,6 +1169,17 @@ aside#workspaceNav {
   border-color: var(--highlight-edge);
 }
 .edition-two .filter-header > button:focus-visible { outline: 2px solid var(--highlight-light); outline-offset: 2px; }
+.site-header #matrixTools button:focus-visible {
+  outline: 2px solid var(--highlight-light);
+  outline-offset: 2px;
+}
+.site-header #matrixTools .zone-units button:focus-visible {
+  outline-color: var(--accent-dark);
+  outline-offset: -3px;
+}
+.site-header #matrixTools .zone-units button[aria-pressed=false]:focus-visible {
+  outline-color: white;
+}
 /* Highlight available actions without shifting the layout or obscuring selections. */
 @media (hover: hover) and (pointer: fine) and (forced-colors: none) {
   /* Apply the wash to the data row, leaving linked text and status badges readable. */
@@ -1136,17 +1188,28 @@ aside#workspaceNav {
     background-color: var(--hover-wash);
   }
   #briefCards #v4 tbody tr:hover:not([aria-selected=true],.v-total) { --row-bg: var(--hover-wash); }
-  .edition-two .options label:hover,
-  .edition-two .activity-picker-option:enabled:hover,
-  #briefCards .matrix-filter button:enabled:hover {
-    background: var(--hover-wash);
-    color: var(--navy);
+  /* Preserve the selected state and contrast while the pointer crosses the toolbar. */
+  .edition-two .filter-header > :is(.header-action,.detail-button):enabled:hover:not([aria-expanded=true],#applyFilters) {
+    border-color: var(--highlight-light);
+    box-shadow: inset 0 0 0 24px #ffffff12,0 0 0 2px var(--highlight-ring);
   }
-  .edition-two .filter-header > :is(#openDates,.header-action,.detail-button):enabled:hover {
-    background: var(--highlight-light);
-    color: var(--ink);
-    border-color: var(--highlight-edge);
-    box-shadow: inset 0 1px #ffffff75, 0 0 0 3px var(--highlight-ring), 0 3px 9px #001f4838;
+  .edition-two .filter-header > #openDates:enabled:hover {
+    border-color: var(--highlight);
+    box-shadow: inset 0 0 0 1px var(--highlight), 0 0 0 3px var(--highlight-ring), 0 3px 7px #001c3033;
+    color: var(--accent-dark);
+  }
+  #matrixTools .fct-periods button:enabled:hover,
+  #matrixTools .matrix-filter:hover:not(:focus-within,:has([aria-expanded=true])),
+  #filterValues #findValue:hover:not(:focus) {
+    border-color: var(--highlight);
+    box-shadow: var(--hover-ring);
+  }
+  #matrixTools .zone-units button:enabled:hover:not([aria-pressed=true]) {
+    background-color: var(--hover-wash);
+    box-shadow: inset 0 0 0 1px var(--highlight);
+  }
+  .site-header #matrixTools .zone-units button:enabled:hover:not([aria-pressed=true]) {
+    background-color: #ffffff18;
   }
   #workspaceNav :is(.workspace-nav button:enabled,.admin-tabs a):hover:not(
       [aria-current],[aria-pressed=true],.current-category[aria-expanded=false]) {
@@ -1163,10 +1226,11 @@ aside#workspaceNav {
     box-shadow: inset 0 0 0 1px var(--highlight);
   }
   .account-menu summary:hover { box-shadow: 0 0 0 3px var(--highlight-ring); }
-  .edition-two :is(.filter-controls .filter-button:not(.has-selection),.filter-panel :is(.secondary,.back-button,#valueSort),
-      dialog .secondary,#dateModes button,.library-tabs button,.library-card button,
-      .library-back,.account-panel nav button):enabled:hover:not([aria-pressed=true],[aria-expanded=true]),
-  #matrixTools .zone-units button:enabled:hover:not([aria-pressed=true]),
+  .edition-two :is(.filter-controls .filter-button:not(.has-selection),.filter-panel :is(.secondary,.back-button),
+      dialog .secondary,#dateModes button,#valueSort,.library-tabs button,.library-card button,
+      .library-back,.account-panel nav button,.analysis-nav button,.layout-choice button,.view-basis button,
+      #activityPicker .activity-picker-option):enabled:hover:not([aria-pressed=true],[aria-expanded=true],#closeFilters),
+  #briefCards :is(.impact-tabs,.advertiser-groups) button:enabled:hover:not([aria-pressed=true],[aria-expanded=true]),
   #briefCards :is(.brief-link,.advertiser-counts button,.zone-reset,
       #v4 .v-tabs button,#v4 .v-head button,#v4 .v-insight-controls button):enabled:hover:not([aria-pressed=true]),
   .admin-workspace :is(.paper,.card,dialog) button.secondary:enabled:hover,
@@ -1177,13 +1241,23 @@ aside#workspaceNav {
     border-color: var(--highlight);
     box-shadow: var(--hover-ring);
   }
-  .edition-two :is(.filter-controls .filter-button.has-selection,#datePanel button[aria-pressed=true],
+  /* Preserve the fill and check mark of the active choice. */
+  .edition-two :is(.filter-controls .filter-button.has-selection,.filter-controls .filter-button[aria-expanded=true],
       #doneDates,#closeFilters,.brief-close,dialog button:not(.secondary)):enabled:hover,
+  .edition-two .filter-header > :is(.header-action[aria-expanded=true],#applyFilters.pending):enabled:hover,
+  .edition-two :is(#datePanel,#activityPicker,.library-tabs,.analysis-nav,.layout-choice,.view-basis)
+      button[aria-pressed=true]:enabled:hover,
   #matrixTools .zone-units button[aria-pressed=true]:enabled:hover,
-  #briefCards :is(#v4 .v-tabs,#v4 .v-head) button[aria-pressed=true]:enabled:hover,
+  #briefCards :is(.advertiser-groups,.impact-tabs,.advertiser-counts,#v4 .v-tabs,#v4 .v-head)
+      button[aria-pressed=true]:enabled:hover,
+  #briefCards .peer-picker[aria-expanded=true]:enabled:hover,
+  #briefCards button.chosen:enabled:hover,
+  .theme-presets label:has(:enabled:checked):hover,
+  #options label:has(:enabled:checked):hover,
   .admin-workspace main button:enabled:not(.secondary,.row-actions button):hover {
-    box-shadow: inset 0 0 0 2px var(--highlight);
+    box-shadow: var(--selected-ring);
   }
+  #options label:has(:enabled:not(:checked)):hover { background-color: var(--hover-wash); }
   #briefCards .zone-tiles > button.zone-line:enabled:hover,
   #briefCards .zone-head button.zone-order:enabled:hover,
   #briefCards .year-channels button.year-sort:enabled:hover {
@@ -1192,14 +1266,14 @@ aside#workspaceNav {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .edition-two #openDates::after, .edition-two .workspace-download svg,
-  .edition-two #resetFilters svg { transition: transform 180ms ease-out; }
+  .edition-two #openDates::after, .edition-two .workspace-download svg { transition: transform 180ms ease-out; }
+  #matrixTools .matrix-filter, #findValue { transition: border-color 160ms ease-out, box-shadow 180ms ease-out; }
   @media (hover: hover) and (pointer: fine) {
-    .edition-two #resetFilters:enabled:hover svg { transform: rotate(-32deg); }
     .edition-two .workspace-download button:enabled:hover svg { transform: translateY(2px); }
   }
 }
 .edition-two .filter-header > :is(#openDates,.header-action,.detail-button):enabled:active,
+.edition-two #matrixTools button:enabled:active,
 #workspaceNav :is(button:enabled,.admin-tabs a):active,
 #briefCards :is(button:enabled,#v4 button:enabled):active,
 .edition-two :is(#datePanel,.filter-controls,dialog) button:enabled:active,
@@ -1210,7 +1284,7 @@ aside#workspaceNav {
 .edition-two .filter-header > #openDates {
   min-width: 0;
   max-width: 100%;
-  background: var(--surface);
+  background: var(--tool-gloss,none),var(--surface);
   color: var(--ink);
   border-color: var(--line);
   font-size: clamp(13px, .84vw, 15px);
@@ -1219,8 +1293,9 @@ aside#workspaceNav {
 .edition-two #openDates #dateLabel { min-width: 0; font-weight: 750; text-wrap: balance; }
 .edition-two .filter-header > #openDates:has(.date-prior) {
   padding-block: 3px;
-  border-radius: 15px;
-  background: white;
+  border-radius: var(--tool-corner,15px);
+  background: linear-gradient(white,var(--surface));
+  box-shadow: var(--tool-depth,none);
   color: var(--ink);
 }
 .edition-two #dateLabel:has(.date-prior) {
@@ -1233,14 +1308,22 @@ aside#workspaceNav {
   display: grid;
   gap: 2px;
   padding: 4px 10px;
-  border-radius: 10px;
+  border-radius: calc(var(--tool-corner,14px) - 4px);
   color: var(--current-ink);
   background: var(--current-fill);
+  box-shadow: inset 0 1px 2px #001c3110;
   line-height: 1.15;
 }
 .edition-two #openDates #dateLabel .date-prior { color: var(--prior-ink); background: var(--prior-fill); }
-.edition-two #dateLabel small { font-size: 11px; font-weight: 700; }
+.edition-two #dateLabel small { font-size: 11px; font-weight: 700; letter-spacing: .012em; }
 .edition-two #dateLabel b { font-weight: 800; }
+@media (min-width:851px) {
+  .edition-two .filter-header > #openDates:has(.date-prior) { padding-block: 2px; }
+  .edition-two #openDates #dateLabel > span { padding-block: 2px; gap: 0; }
+}
+@media (min-width:1700px) {
+  .edition-two #dateLabel b { line-height: 1.25; }
+}
 @media (max-width: 540px) {
   .edition-two #dateLabel:has(.date-prior) { grid-template-columns: 1fr; gap: 2px; }
   .edition-two #openDates #dateLabel > span {
@@ -1334,15 +1417,30 @@ aside#workspaceNav {
 #briefing #briefScope:empty { padding: 0; }
 #briefScope:empty + #briefCards:not(:empty) { padding-top: 8px; }
 #briefScope .coverage-note { color: #844509; font-weight: 600; font-size: clamp(14px, .85vw, 16px); }
-#briefCards .agency-matrix .zone-toolbar { gap: 10px 16px; }
-#briefCards .agency-matrix h2,
+#briefCards .page-matrix .zone-toolbar { gap: 6px; }
+.matrix-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+.matrix-heading #matrixTools {
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+#briefCards .matrix-heading h2,
 .matrix-controls, .matrix-filter, .matrix-menu-footer {
   display: flex;
   align-items: center;
   min-width: 0;
   gap: 10px;
 }
-#briefCards .agency-matrix h2 {
+#briefCards .matrix-heading h2 {
+  margin: 0;
   flex-wrap: wrap;
   font-size: clamp(19px, 1.55vw, 24px);
   color: var(--ink);
@@ -1377,13 +1475,32 @@ aside#workspaceNav {
   width: clamp(202px, 13vw, 250px);
   min-height: 40px;
   border: 1px solid var(--brand-edge);
-  background: white;
-  border-radius: 12px;
+  background: linear-gradient(white 45%,var(--surface));
+  border-radius: var(--tool-corner);
+  box-shadow: var(--tool-depth);
   gap: 0;
 }
-.matrix-filter:has([aria-expanded=true],:focus-visible) {
+/* The magnifier, field and clear affordance share a single focus indicator. */
+#matrixTools .matrix-filter:is(:focus-within,:has([aria-expanded=true])) {
   border-color: var(--focus);
-  box-shadow: 0 0 0 3px var(--tint);
+  box-shadow: 0 0 0 2px var(--tint);
+}
+.site-header #matrixTools .matrix-filter:is(:focus-within,:has([aria-expanded=true])) {
+  border-color: var(--brand-light);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand-light) 55%, transparent);
+}
+#matrixTools .matrix-filter :is(input,button):focus-visible {
+  outline: none;
+}
+#matrixTools .matrix-filter:has(.matrix-clear:not([hidden])) button:focus-visible {
+  background: var(--accent-dark);
+  color: white;
+}
+@media (forced-colors: active) {
+  #matrixTools .matrix-filter :is(input,button):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 #matrixTools .matrix-filter button {
   display: flex;
@@ -1398,10 +1515,9 @@ aside#workspaceNav {
   background: transparent;
   padding: 0 11px;
   border: 0;
-  border-radius: 11px;
+  border-radius: calc(var(--tool-corner) - 1px);
 }
 #matrixTools .matrix-filter button[hidden] { display: none; }
-#matrixTools .matrix-filter button:hover { background: var(--hover); }
 #matrixTools .matrix-filter .agency-find { flex: 1; }
 .agency-find span { flex: 1; text-align: left; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .matrix-filter svg {
@@ -1414,12 +1530,12 @@ aside#workspaceNav {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.agency-find svg:last-child { width: 14px; transform: rotate(180deg); }
+.agency-find svg:last-child { width: 14px; color: var(--icon-ink); transform: rotate(180deg); }
 .agency-find[aria-expanded=true] svg:last-child { transform: none; }
 .matrix-filter:has(.matrix-clear:not([hidden])) { background: var(--tint); }
 .matrix-filter:has(.matrix-clear:not([hidden])) .agency-find svg:last-child { display: none; }
 #matrixTools .matrix-filter .matrix-clear { padding: 0 8px; }
-#matrixTools .matrix-filter .matrix-clear:hover { background: var(--hover-wash); color: var(--ink); }
+#matrixTools .matrix-filter .matrix-clear:hover { background: var(--hover); color: var(--ink); }
 #activityPicker.matrix-menu .activity-picker-list { max-height: min(250px, 40dvh); }
 #activityPicker.matrix-menu .activity-picker-option { line-height: 1.4; overflow-wrap: anywhere; }
 .matrix-menu-footer {
@@ -1444,14 +1560,32 @@ aside#workspaceNav {
 }
 #matrixTools .zone-units {
   flex: none;
-  background: var(--surface);
+  background: var(--hover);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--tool-corner);
+  box-shadow: inset 0 2px 4px #041c3014,inset 0 -1px #ffffff5c;
 }
 #matrixTools .zone-units button {
   min-height: 32px;
   font-size: 14px;
-  border-radius: 9px;
+  border-radius: calc(var(--tool-corner) - 4px);
+  color: var(--ink);
+}
+#matrixTools .zone-units button[aria-pressed=true] {
+  color: white;
+  background: linear-gradient(var(--accent),var(--accent-dark));
+  box-shadow: inset 0 1px #ffffff40,0 1px 3px #001b3540;
+}
+.site-header #matrixTools .zone-units {
+  background: #00182e52;
+  border-color: #ffffff38;
+  box-shadow: inset 0 2px 4px #041c3040,0 1px #ffffff1f;
+}
+.site-header #matrixTools .zone-units button { color: white; }
+.site-header #matrixTools .zone-units button[aria-pressed=true] {
+  background: linear-gradient(white,var(--hover));
+  color: var(--accent-dark);
+  box-shadow: var(--tool-depth);
 }
 #matrixTools, #briefCards [data-period-view] {
   --now-ink: #104ea5;
@@ -1471,18 +1605,18 @@ aside#workspaceNav {
   align-items: center;
   padding: 6px 9px;
   min-height: 40px;
-  border-radius: 9px;
+  border-radius: var(--tool-corner);
   font-size: 14px;
   font-weight: 750;
-  background: var(--now-bg);
+  background: var(--tool-gloss),var(--now-bg);
   color: var(--now-ink);
   border: 1px solid #a6c8f4;
-  box-shadow: none;
+  box-shadow: var(--tool-depth);
   opacity: 1;
 }
 #matrixTools .fct-periods button[data-period="before"] {
   color: var(--before-ink);
-  background: var(--before-bg);
+  background: var(--tool-gloss),var(--before-bg);
   border-color: #bbc6d2;
 }
 #matrixTools .fct-periods button svg {
@@ -1493,12 +1627,22 @@ aside#workspaceNav {
   stroke-width: 3;
   border: 1px solid currentColor;
   background: currentColor;
-  border-radius: 4px;
+  border-radius: 50%;
+  box-shadow: inset 0 1px #ffffff38,0 1px 2px #00193424;
 }
-#matrixTools .fct-periods button[aria-pressed="false"] { background: white; border-color: var(--line); }
-#matrixTools .fct-periods button[aria-pressed="false"] svg { background: transparent; stroke: transparent; }
+#matrixTools .fct-periods button[aria-pressed="false"] {
+  color: var(--muted);
+  background: white;
+  border-color: var(--line);
+  box-shadow: inset 0 1px 3px #0019341f;
+}
+.site-header #matrixTools .fct-periods button[aria-pressed="false"] {
+  color: white;
+  background: #00182e42;
+  border-color: #ffffff59;
+}
+#matrixTools .fct-periods button[aria-pressed="false"] svg { background: transparent; stroke: transparent; box-shadow: none; }
 #matrixTools .fct-periods button:disabled { cursor: default; }
-#matrixTools .fct-periods button:enabled:is(:hover,:focus-visible) { border-color: currentColor; box-shadow: var(--hover-ring); }
 #briefCards [data-period-view] td :is(.fct-now,.fct-before) {
   display: block;
   font-size: clamp(17px,1.43cqi,21px);
@@ -1531,17 +1675,25 @@ aside#workspaceNav {
   font-weight: 750;
 }
 #briefCards .advertiser-counts td:first-child { padding-block: 7px; }
-.matrix-filter.buyer-filter { padding-inline: 10px; gap: 6px; color: var(--accent-dark); }
-#matrixTools .buyer-filter input {
-  font: inherit;
-  font-size: 15px;
+.matrix-filter.buyer-filter { padding-inline: 10px; gap: 8px; color: var(--accent-dark); }
+#matrixTools .buyer-search {
+  flex: 1;
+  font-family: inherit;
+  font-size: var(--tool-font,14px);
+  line-height: 1.25;
+  font-weight: 650;
   min-width: 0;
-  height: 36px;
+  min-height: 0;
+  height: calc(var(--tool-height,40px) - 2px);
   padding: 0;
   border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  caret-color: var(--accent);
   color: var(--ink);
   background: transparent;
 }
+#matrixTools .buyer-search::placeholder { color: var(--muted); font-weight: 550; opacity: 1; }
 #matrixTools.compact { gap: 6px; margin-right: 4px; }
 #matrixTools.compact .matrix-filter { width: 168px; }
 #matrixTools.compact .matrix-filter button,
@@ -1553,15 +1705,31 @@ aside#workspaceNav {
 }
 #matrixTools.compact .zone-units button { min-width: 30px; }
 #matrixTools.compact .buyer-filter { padding-inline: 7px; }
-#matrixTools.compact .buyer-search { font-size: 13px; }
-.filter-header:has(> #matrixTools.compact) h1 { font-size: 21px; }
+#matrixTools.compact .buyer-search { font-size: var(--tool-font,13px); }
+.filter-header:has(> #matrixTools.compact) h1 { font-size: var(--report-title,21px); }
 #briefCards .advertiser-list thead th { padding: 4px 3px; }
 #briefCards .advertiser-list thead th:not(:first-child) { min-width: 99px; }
 #briefCards .advertiser-counts .brief-table { scroll-padding-block: 64px 70px; }
 #briefCards .advertiser-list .advertiser-results td.empty { text-align: center; padding: 24px; }
 #briefCards .advertiser-results .buyer-total { min-width: 112px; }
-#briefCards .advertiser-results > .matrix-count:not([hidden]) { display: inline-block; margin-top: 8px; }
-#briefCards .agency-matrix .zone-key { gap: 6px 10px; margin: 0; }
+/* A shorter result set must not send the focused search back to the card.
+   Reserve only the remaining viewport while the toolbar is pinned. */
+#briefCards .page-matrix .zone-toolbar:not(:has(#matrixTools)) ~ :is(.brief-table,.advertiser-results) {
+  min-height: calc(var(--page-height) - var(--group-height, 0px) - var(--inset) - 8px);
+}
+#briefCards .advertiser-groups h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+#briefCards .advertiser-groups .matrix-count {
+  flex: none;
+  white-space: nowrap;
+  padding: 3px 7px;
+  background: var(--surface);
+}
+#briefCards .agency-matrix .zone-key { width: 100%; gap: 6px 10px; margin: 0; }
 #briefCards .agency-matrix .zone-key > * { font-size: 13px; border-radius: 7px; line-height: 1.4; }
 #briefCards .agency-matrix .zone-key small { background: none; padding-inline: 0; }
 #briefCards .agency-matrix .zone-key span { background: var(--surface); }
@@ -1616,7 +1784,7 @@ aside#workspaceNav {
 }
 #briefCards .agency-matrix .zone-yoy { font-size: 13px; min-width: 46px; }
 /* Agency and brand names share spare width with the channel totals. */
-#briefCards .named-matrix tbody th { border-right: 1px solid var(--line); }
+#briefCards .named-matrix tbody th { border-right: 1px solid var(--matrix-column); }
 @media (min-width: 651px) {
   #briefCards .named-matrix tr > th:first-child {
     width: clamp(148px, 24cqi, 460px);
@@ -1649,9 +1817,6 @@ aside#workspaceNav {
 #briefCards .agency-matrix .zone-key > span { box-shadow: inset 3px 0 var(--accent); }
 #briefCards .advertiser-list .wide-buyers tbody td { padding-block: 3px; }
 #briefCards .agency-matrix tbody tr:last-child > * {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
   border-top-color: var(--brand-edge);
   background: var(--tint);
 }
@@ -1678,7 +1843,30 @@ body.edition-two main:has(#briefing:not([hidden]) .page-matrix) {
 #briefCards .page-matrix {
   min-width: min-content;
   --inset: 9px;
+  --matrix-row: color-mix(in srgb, var(--ink) 29%, white);
+  --matrix-column: color-mix(in srgb, var(--ink) 19%, white);
   padding: calc(var(--inset) - 1px);
+}
+#briefCards .page-matrix tbody tr:not([aria-hidden]) > :is(th,td) {
+  border-bottom-color: var(--matrix-row);
+}
+#briefCards .page-matrix tbody td:not(:first-child,:last-child) {
+  border-left: 1px solid var(--matrix-column);
+}
+/* Reserve the period colours for paired values. Keep a solid surface under sticky cells. */
+#briefCards .page-matrix:is([data-period-view="now"],[data-period-view="before"]) {
+  & td :is(.fct-now,.fct-before) {
+    background: transparent;
+    color: var(--ink);
+    margin-block: 0;
+  }
+  &.agency-matrix tbody tr:not(:last-child,:hover) > td,
+  & .advertiser-results tbody tr:not(:hover) > td {
+    background-color: white;
+  }
+  & :is(td:last-child,.zone-leader) :is(.fct-now,.fct-before) {
+    font-weight: 800;
+  }
 }
 #briefCards .page-matrix :is(.zone-toolbar,.advertiser-groups) {
   padding: 3px 4px;
@@ -1711,7 +1899,9 @@ body.edition-two main:has(#briefing:not([hidden]) .page-matrix) {
   /* Clip the four corners without creating another scroll container.
      The sticky heading and totals still follow the main report. */
   overflow: clip;
-  border: 1px solid var(--line);
+  /* The full-height border continued past the pinned Total row's corners. */
+  border: 0;
+  padding: 1px;
   border-radius: calc(var(--control-radius) + 1px);
   container-type: normal;
 }
@@ -1719,15 +1909,30 @@ body.edition-two main:has(#briefing:not([hidden]) .page-matrix) {
   border-collapse: separate;
   border-spacing: 0;
 }
-/* Give the short zone table a full viewport after the insight scrolls away. */
-#briefCards[data-page="zones"] .report-story + .page-matrix:has(tbody tr:nth-child(5)) {
-  display: flex;
-  flex-direction: column;
-  min-height: calc(var(--page-height) - 24px);
+/* Pin each band as a single surface. Moving individual cells independently
+   can expose hairline gaps at fractional zoom during a fast reversal. */
+#briefCards .page-matrix thead {
+  position: sticky;
+  top: 0;
+  z-index: 3;
 }
-#briefCards[data-page="zones"] .page-matrix .brief-table {
+#briefCards .page-matrix thead th { top: auto; }
+#briefCards .page-matrix thead th:not(:first-child,:last-child),
+#briefCards .page-matrix .advertiser-results tfoot td:not(:first-child) {
+  position: relative;
+}
+#briefCards .page-matrix.agency-matrix tbody tr:last-child,
+#briefCards .page-matrix .advertiser-results tfoot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+}
+#briefCards .page-matrix .advertiser-results tfoot td { bottom: auto; }
+#briefCards .agency-matrix tbody tr:last-child td:last-child { position: sticky; }
+/* Let the column headings reach the top even on a short zone report. */
+#briefCards[data-page="zones"] .report-story + .page-matrix:has(tbody tr:nth-child(5)) .brief-table {
   display: grid;
-  flex: 1 0 auto;
+  min-height: calc(var(--page-height) - var(--inset) - 8px);
 }
 #briefScope:has(+ #briefCards > .page-matrix),
 #briefCards:has(> .page-matrix) > .report-story {
@@ -1741,21 +1946,18 @@ body.edition-two main:has(#briefing:not([hidden]) .page-matrix) {
   left: calc(var(--space) + var(--inset));
   width: calc(var(--report-width) - 2 * var(--inset));
 }
-/* One set of live channel and group controls stays above the column headings. */
+/* Keep the sticky toolbar's white backing inside the rounded card without
+   introducing a second scroll container for the headings or totals. */
+#briefCards .page-matrix.advertiser-list { overflow: clip; }
 #briefCards .page-matrix .advertiser-groups {
+  --gutter: calc(var(--space) + var(--inset));
   top: 0;
   z-index: 4;
   padding: 5px 4px;
   background: white;
+  box-shadow: var(--gutter) 0 white, calc(-1 * var(--gutter)) 0 white;
 }
-/* Mask the side gutters when a wide table pans beneath the pinned controls. */
-@container briefing (max-width: 1120px) {
-  #briefCards .advertiser-groups {
-    --gutter: calc(var(--space) + var(--inset));
-    box-shadow: var(--gutter) 0 white, calc(-1 * var(--gutter)) 0 white;
-  }
-}
-#briefCards .advertiser-results thead th { top: var(--group-height, 44px); }
+#briefCards .advertiser-results thead { top: var(--group-height, 44px); }
 #briefCards .page-matrix .advertiser-results .brief-table { margin-top: 0; }
 #briefCards .page-matrix thead th:first-child { border-start-start-radius: var(--control-radius); }
 #briefCards .page-matrix thead th:last-child { border-start-end-radius: var(--control-radius); }
@@ -1784,6 +1986,217 @@ body.edition-two main:has(#briefing:not([hidden]) .page-matrix) {
 @container (min-width:940px) and (max-width:1120px) {
   #briefCards .agency-matrix .zone-comparison { min-width: 123px; gap: 2px; }
   #briefCards .agency-matrix td:has(.zone-comparison) { padding-inline: 2px; }
+}
+/* Laptop reports at native browser zoom. Keep the navigation, filters and
+   period controls on the same baseline, with room for the two date labels. */
+@media (min-width:851px) and (max-width:1699px) {
+  .edition-two:not(.old-report) {
+    --tool-corner: 9px;
+    --tool-font: clamp(11px, .91vw, 13px);
+    --tool-height: clamp(28px, 2.4vw, 34px);
+  }
+  .edition-two:not(.old-report) .site-header {
+    --space: 9px;
+    --report-title: clamp(16px,1.4vw,21px);
+  }
+  .edition-two:not(.old-report) .workspace-identity,
+  .edition-two:not(.old-report) .filter-header {
+    min-height: 44px;
+    padding-block: 3px 5px;
+  }
+  .edition-two:not(.old-report) .filter-header {
+    --tool-size: var(--tool-height);
+    --tool-pad: 7px;
+    gap: 5px;
+  }
+  .edition-two:not(.old-report) .filter-header h1 {
+    font-size: var(--report-title);
+  }
+  @media (max-width: 1349px) {
+    .edition-two:not(.old-report) .filter-header > .header-action {
+      width: var(--tool-size);
+      padding-inline: 0;
+    }
+    .edition-two:not(.old-report) .header-action span { display: none; }
+    .filter-header:has(#matrixTools:not(:empty)) .compare-target {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+  .edition-two:not(.old-report) .filter-header > :is(#openDates,.header-action,.detail-button) {
+    font-size: var(--tool-font);
+    padding-block: 3px;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .edition-two:not(.old-report) .filter-header > #openDates {
+    padding: 2px 5px;
+    border-radius: var(--tool-corner);
+    white-space: normal;
+  }
+  .edition-two:not(.old-report) #openDates #dateLabel > span {
+    padding: 2px 4px;
+    border-radius: calc(var(--tool-corner) - 3px);
+    gap: 1px;
+  }
+  .edition-two:not(.old-report) #dateLabel small { font-size: 10px; }
+  .edition-two:not(.old-report) :is(.header-action,#openDates,.matrix-filter,.performance-nav button) svg {
+    width: 14px;
+    height: 14px;
+  }
+  .edition-two:not(.old-report) .header-bar :is(.rail-switch,.account-menu summary) {
+    width: var(--tool-height);
+    height: var(--tool-height);
+    font-size: 12px;
+  }
+  .rail-closed .header-bar.table-icon-nav { padding-left: 6px; }
+  .rail-closed .header-bar.table-icon-nav > .account-menu { margin-right: 7px; }
+  .rail-closed .table-icon-nav .performance-nav:has([aria-current]) {
+    flex: 1 0 238px;
+    padding: 0 0 0 5px;
+  }
+  .edition-two:not(.old-report) .performance-nav button {
+    font-size: max(12px, var(--tool-font));
+    min-height: var(--tool-height);
+    padding: 4px 5px;
+    border-radius: 7px;
+  }
+  .edition-two .table-icon-nav .performance-nav button:not([aria-current]) { padding-inline: 4px; }
+  .rail-closed .header-bar.table-icon-nav .performance-nav:has([aria-current]) + .filter-header {
+    max-width: calc(100% - 312px);
+    padding-inline: 4px 7px;
+  }
+  @media (max-width: 1149px) {
+    .edition-two:not(.old-report) .filter-header > #openDates > svg { display: none; }
+    .edition-two:not(.old-report) #openDates #dateLabel > span { padding-inline: 2px; }
+    .edition-two:not(.old-report) #openDates #dateLabel { font-size: 10.5px; }
+    .rail-closed .header-bar.table-icon-nav .performance-nav:has([aria-current]) + .filter-header {
+      gap: 4px;
+    }
+    .edition-two:not(.old-report) .table-icon-nav .performance-nav button { font-size: var(--tool-font); }
+    .table-icon-nav #matrixTools.compact { margin-right: 0; }
+    .table-icon-nav #matrixTools.compact .fct-periods button { padding-inline: 3px; }
+  }
+  .site-header > #matrixTools:not(:empty) { padding-block: 4px 6px; }
+  #matrixTools, #matrixTools.compact, #matrixTools .fct-periods { gap: 4px; }
+  #matrixTools .fct-periods button, #matrixTools .fct-periods .period-current,
+  #matrixTools.compact .fct-periods button {
+    min-height: var(--tool-height);
+    padding: 3px 5px;
+    font-size: var(--tool-font);
+    gap: 4px;
+    border-radius: var(--tool-corner);
+  }
+  #matrixTools .fct-periods button svg { width: 12px; height: 12px; }
+  #matrixTools .matrix-filter, #matrixTools.compact .matrix-filter {
+    width: clamp(150px, 12vw, 185px);
+    min-height: var(--tool-height);
+    border-radius: var(--tool-corner);
+  }
+  @media (max-width:1099px) {
+    #matrixTools.compact .buyer-filter { width: 134px; padding-inline: 4px; }
+    #matrixTools.compact .fct-periods button { padding-inline: 3px; }
+    .edition-two:not(.old-report) .filter-header h1 { line-height: 1.1; }
+  }
+  #matrixTools .zone-units { padding: 2px; }
+  .edition-two #matrixTools .zone-units button,
+  .edition-two #matrixTools .matrix-filter button {
+    font-size: var(--tool-font);
+    min-width: 24px;
+    min-height: calc(var(--tool-height) - 6px);
+    padding: 2px 5px;
+    border-radius: 6px;
+  }
+  .edition-two #matrixTools .matrix-filter button { min-height: calc(var(--tool-height) - 2px); }
+  .edition-two .workspace-rail .workspace-nav button {
+    min-height: 31px;
+    padding-block: 4px;
+    font-size: clamp(12px,.95vw,14px);
+  }
+  .edition-two .workspace-rail small { margin-block: 9px 3px; }
+  #briefScope .coverage-note { font-size: 12px; }
+}
+@media (min-width:651px) and (max-width:1699px) {
+  #briefCards .page-matrix {
+    --inset: 6px;
+    --cell-size: clamp(13px, 1.14vw, 17px);
+    --label-size: clamp(11px, .95vw, 14px);
+  }
+  #briefCards .page-matrix .advertiser-groups { padding: 3px 1px; gap: 4px; }
+  #briefCards .page-matrix .advertiser-groups button,
+  #briefCards .page-matrix .advertiser-groups h3 .peer-picker {
+    min-height: 26px;
+    padding: 2px 6px;
+    font-size: var(--label-size);
+    gap: 5px;
+    border-radius: 6px;
+  }
+  #briefCards .advertiser-groups b { padding: 1px 4px; }
+  #briefCards .page-matrix thead tr > th {
+    font-size: var(--label-size);
+    height: 28px;
+    padding: 1px 2px;
+  }
+  #briefCards .page-matrix button.agency-sort { min-height: 25px; padding: 2px 14px 2px 4px; }
+  #briefCards .page-matrix .year-arrows { right: 2px; }
+  #briefCards .page-matrix :is(.named-matrix,.advertiser-results table):not(.wide-buyers) tbody tr { height: 30px; }
+  #briefCards .page-matrix[data-period-view="both"] :is(.named-matrix,.advertiser-results table):not(.wide-buyers) tbody tr {
+    height: clamp(36px, 3.15vw, 48px);
+  }
+  #briefCards .page-matrix :is(.named-matrix,.advertiser-results table) :is(tbody,tfoot) tr:not([aria-hidden]) > :is(td,th) {
+    padding: 2px 3px;
+  }
+  #briefCards .page-matrix :is(.named-matrix,.advertiser-results table) :is(tbody,tfoot) tr > :first-child {
+    font-size: var(--cell-size);
+    padding-inline: 6px;
+  }
+  #briefCards .page-matrix td .fct-now { font-size: var(--cell-size); }
+  #briefCards .page-matrix td .fct-before { font-size: calc(var(--cell-size) - 1px); margin-top: 1px; }
+  #briefCards .page-matrix.agency-matrix .zone-yoy {
+    min-width: 31px;
+    font-size: clamp(10px,.82vw,12px);
+    padding: 2px;
+  }
+  #briefCards .page-matrix.agency-matrix .zone-comparison { min-width: 0; gap: 1px 2px; }
+  #briefCards .page-matrix.agency-matrix[data-period-view] thead th:not(:first-child),
+  #briefCards .page-matrix.agency-matrix tr > td:not(:first-child) { min-width: 105px; }
+  #briefCards .page-matrix.agency-matrix table:not(.named-matrix) tr > th:first-child {
+    min-width: 100px;
+    width: 12cqi;
+    font-size: var(--cell-size);
+  }
+  #briefCards .page-matrix.agency-matrix td:has(.zone-comparison) { padding: 2px; }
+  #briefCards .page-matrix .advertiser-results th:not(:first-child),
+  #briefCards .page-matrix .advertiser-results .buyer-total { min-width: 77px; }
+  #briefCards .page-matrix .advertiser-results table:not(.wide-buyers) tr > :first-child { min-width: 125px; }
+  #briefCards .page-matrix .advertiser-results table:not(.wide-buyers) td { padding-inline: 3px; }
+  #briefCards .page-matrix .matrix-heading h2 { font-size: clamp(16px,1.3vw,20px); }
+  #briefCards .page-matrix .zone-key > *, .matrix-count { font-size: 12px; }
+  /* Use the actual space beside the rail. Stack change below the FCT pair
+     before the five standard channels and Total would need a horizontal pan. */
+  @container briefing (max-width: 840px) {
+    #briefCards .page-matrix { --cell-size: 12px; }
+    #briefCards .page-matrix td :is(.fct-now,.fct-before) { padding-inline: 1px; font-size: var(--cell-size); }
+    /* Reserve the third line before offscreen channel values are rendered. */
+    #briefCards .page-matrix.agency-matrix[data-period-view="both"] table.named-matrix tbody tr { height: 50px; }
+    #briefCards .page-matrix.agency-matrix[data-period-view] thead th:not(:first-child),
+    #briefCards .page-matrix.agency-matrix tr > td:not(:first-child) { min-width: 74px; }
+    #briefCards .page-matrix.agency-matrix .zone-comparison { grid-template-columns: 1fr; }
+    #briefCards .page-matrix.agency-matrix .zone-yoy { grid-area: auto; padding-block: 1px; }
+    #briefCards .page-matrix .advertiser-results table:not(.wide-buyers) tr > :first-child { min-width: 112px; }
+    #briefCards .page-matrix .advertiser-results th:not(:first-child),
+    #briefCards .page-matrix .advertiser-results .buyer-total { min-width: 64px; }
+    #briefCards .page-matrix .advertiser-results td:not(:first-child) { padding-inline: 1px; }
+    #briefCards .page-matrix button.agency-sort {
+      padding-inline: 0 11px;
+      overflow-wrap: break-word;
+      letter-spacing: -.02em;
+    }
+    #briefCards .page-matrix .year-arrows { right: 0; }
+  }
 }
 @media (max-width: 650px) {
   #briefCards .agency-matrix .zone-key { font-size: 13px; gap: 4px; }
@@ -2159,11 +2572,15 @@ body.edition-two main:has(#briefing:not([hidden]) .page-matrix) {
   transition: box-shadow .18s, transform .18s;
 }
 .story-action svg { width: 24px; height: 24px; }
-#briefCards .report-story .story-action:is(:hover,:focus-visible) { box-shadow: 0 0 0 5px color-mix(in srgb,var(--action) 17%,transparent); transform: scale(1.06); }
+#briefCards .report-story .story-action:enabled:is(:hover,:focus-visible) { box-shadow: 0 0 0 5px color-mix(in srgb,var(--action) 22%,transparent); }
 #briefCards .report-story .story-action:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
-#briefCards .report-story .story-action:active { transform: scale(.94); }
+#briefCards .report-story .story-action:enabled:active { transform: scale(.96); }
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .story-action svg { transition: transform 180ms ease-out; }
+  .story-action:enabled:hover svg { transform: rotate(20deg); }
+}
 @media (prefers-reduced-motion: reduce) {
-  #briefCards .report-story button.story-action:is(:hover,:focus-visible,:active) { transition: none; transform: none; }
+  #briefCards .report-story button.story-action:enabled { transition: none; transform: none; }
 }
 .story-visual {
   display: grid;
@@ -2325,6 +2742,29 @@ body.edition-two main:has(#briefing:not([hidden]) .page-matrix) {
   .story-number { max-width: 40vw; }
 }
 
+@media (min-width:851px) and (max-width:1699px) {
+  @container briefing (min-width: 741px) {
+    #briefCards > .report-story {
+      --pad: 14px;
+      block-size: clamp(148px, 12cqi, 190px);
+      padding-block: 9px;
+      gap: 10px;
+    }
+    .story-scope { font-size: 12px; gap: 8px; }
+    .story-tag { font-size: 1.23em; }
+    .story-title { font-size: clamp(25px,2.45cqi,36px); margin-block: 6px 3px; }
+    .story-detail { font-size: clamp(14px,1.2cqi,18px); }
+    .story-visual { font-size: clamp(13px,1.08cqi,16px); padding: 4px 8px; }
+    .story-amount { font-size: clamp(26px,3cqi,44px); }
+    #briefCards[data-page="overview"] .yr-strip {
+      --label-size: clamp(13px,1.15cqi,16px);
+      font-size: clamp(12px,1.1cqi,15px);
+      padding: 10px 6px;
+    }
+    #briefCards[data-page="overview"] .yr-strip strong { font-size: clamp(18px,1.9cqi,28px); }
+    .yr-strip > div { padding-inline: 8px; }
+  }
+}
 /* Fit long names first. Preserve the comparison and keep refresh reachable. */
 .report-story[data-fit] .story-title { font-size: clamp(24px,2.5cqi,42px); margin-block: 6px 3px; }
 .report-story:is([data-fit=dense],[data-fit=scroll]) .story-title { font-size: clamp(21px,2cqi,34px); line-height: 1.1; }
@@ -2369,6 +2809,9 @@ body.edition-two main:has(#briefing:not([hidden]) .page-matrix) {
 }
 @container briefing (max-width: 1100px) {
   #briefCards[data-page="overview"] .yr-strip { --label-size: 14px; }
+  @media (min-width:851px) and (max-width:1699px) {
+    #briefCards[data-page="overview"] .yr-strip { --label-size: 12px; }
+  }
 }
 @container briefing (min-width: 680px) and (max-width: 970px) {
   .yr-strip > div { padding-block: .45em; }
@@ -2620,7 +3063,6 @@ main.overview-pages > #overviewScroll:is(:hover,:focus-visible) { border-color: 
   border-radius: 10px;
   line-height: 1.25;
 }
-#briefCards .impact-tabs button:hover { background: white; box-shadow: inset 0 0 0 1px var(--highlight); }
 #briefCards .impact-tabs button[aria-pressed=true] { background: var(--accent-dark); color: white; }
 #briefCards .buyer-impact .impact-tools .brief-link { margin: 0; float: none; }
 .impact-status { color: var(--accent-dark); font-weight: 650; }

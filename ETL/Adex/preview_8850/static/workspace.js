@@ -105,7 +105,9 @@
     if (row && table.contains(row)) return {row, head, offset: row.getBoundingClientRect().top - bottom};
   }
   const matrixSelector = ".named-matrix,.page-matrix .advertiser-results table";
+  let pendingRail;
   toggle.addEventListener("click", () => {
+    clearTimeout(pendingRail);
     const anchor = rowAnchor(main?.querySelector(matrixSelector));
     collapsed = !(collapsed || automatic);
     automatic = false;
@@ -114,6 +116,7 @@
     changeLayout(true, anchor);
   });
   compact.addEventListener("change", () => {
+    clearTimeout(pendingRail);
     stopSlide();
     syncNavigation();
   });
@@ -133,6 +136,7 @@
     changeLayout(animate, anchor);
   }
   function resetTable() {
+    clearTimeout(pendingRail);
     keepOpen = false;
     setAutomatic(false);
   }
@@ -142,18 +146,29 @@
   changes.observe(cards, {attributes: true, attributeOldValue: true, attributeFilter: ["data-page"]});
   changes.observe(report, {attributes: true, attributeFilter: ["hidden"]});
   desktop.addEventListener("change", () => { if (!desktop.matches) setAutomatic(false); });
-  main.addEventListener("scroll", () => {
+  // Changing the report width mid-gesture stretches sticky cells and reflows
+  // the insight just as the controls move. Wait for a pause in scrolling.
+  function settleRail() {
+    if (collapsed || keepOpen || report.hidden || !desktop.matches ||
+        account?.open || document.querySelector("dialog[open],:popover-open")) return;
     if (automatic) {
       if (main.scrollTop <= 8) setAutomatic(false, true);
       return;
     }
-    if (collapsed || keepOpen || report.hidden || !desktop.matches || main.scrollTop < 140) return;
+    if (main.scrollTop < 140) return;
     const table = cards.querySelector(matrixSelector);
     const fourth = table?.tBodies[0].rows[3];
-    if (!fourth || table.offsetHeight <= main.clientHeight || account?.open || rail.matches(":has(:focus-visible)")) return;
+    if (!fourth || table.offsetHeight <= main.clientHeight || rail.matches(":has(:focus-visible)")) return;
     const edge = table.tHead.rows[0].cells[0].getBoundingClientRect().bottom;
-    if (fourth.getBoundingClientRect().top > edge || document.querySelector("dialog[open],:popover-open")) return;
+    if (fourth.getBoundingClientRect().top > edge) return;
     const anchor = rowAnchor(table);
     if (anchor) setAutomatic(true, true, anchor);
+  }
+  main.addEventListener("scroll", () => {
+    clearTimeout(pendingRail);
+    if (collapsed || keepOpen || report.hidden || !desktop.matches) return;
+    if (automatic ? main.scrollTop <= 8 : main.scrollTop >= 140) {
+      pendingRail = setTimeout(settleRail, 160);
+    }
   }, {passive: true});
 })();

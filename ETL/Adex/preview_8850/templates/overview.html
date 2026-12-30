@@ -80,18 +80,31 @@
     <div class="actions date-actions"><button id="clearDates" class="secondary" type="button">Clear dates</button><button id="doneDates" type="button">Done</button></div>
   </div>
   <div class="filter-panel" id="filterValues" hidden>
-    <div class="panel-head"><h2 id="filterHeading">Filter values</h2><button class="secondary panel-close" id="closeFilters" type="button">Done</button></div>
-    <label class="search-label"><span class="sr-only">Search values</span><input id="findValue" type="search" autocomplete="off" placeholder="Search values"></label>
-    <div class="option-summary"><p id="optionStatus" role="status"></p><div class="sort-values"><span id="valueSortLabel">Sort</span><button id="valueSort" class="filter-button" type="button" aria-labelledby="valueSortLabel valueSort">A–Z</button></div><button id="clearField" class="back-button" type="button">Clear selection</button></div>
-    <div class="options-frame"><div id="options" class="options"></div></div>
-    <button class="secondary" id="moreOptions" type="button" hidden>Show more</button>
+    <div class="panel-head">
+      <div class="filter-caption">
+        <h2 id="filterHeading">Filter values</h2>
+        <span id="optionStatus" role="status"></span>
+      </div>
+      <button id="valueSort" type="button" aria-controls="options" data-order="asc" aria-label="A–Z, sort descending" title="Sort Z–A">
+        <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 14V2m-5 5 5-5 5 5"/></svg>
+        <span>A–Z</span>
+      </button>
+      <button id="clearField" class="back-button" type="button" aria-label="Clear selection">Clear<span> selection</span><b hidden></b></button>
+      <button class="secondary panel-close" id="closeFilters" type="button">Done</button>
+    </div>
+    <label class="search-label">
+      <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
+      <span class="sr-only">Search values</span><input id="findValue" type="search" autocomplete="off" placeholder="Search values">
+    </label>
+    <div class="options-frame"><div id="options" class="options" role="group" aria-labelledby="filterHeading"></div></div>
+    <button class="back-button" id="retryOptions" type="button" hidden>Retry</button>
   </div>
 </div>
 {% endblock %}
 {% block side_navigation %}
 <aside class="workspace-rail" id="workspaceNav" aria-label="Adex navigation">
 <div class="workspace-identity">
-  <img src="{{ url_for('india_tv_white_logo') }}" alt="India TV" width="132" height="36">
+  <img src="{{ url_for('india_tv_logo') }}" alt="India TV" width="132" height="36">
   {% include 'adex_wordmark.html' %}
 </div>
 <div class="workspace-rail-inner">

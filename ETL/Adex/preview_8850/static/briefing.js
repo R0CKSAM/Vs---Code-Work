@@ -54,8 +54,6 @@
   };
   const filters=action("",()=>toggleFilters(filterControls.hidden));
   const other=make("div","","brief-peers");
-  const logo=workspaceRail.querySelector("img");
-  logo.src=(document.body.dataset.appRoot || "")+"/assets/india-tv-logo.png";
   if(viewButtons.some(b=>!b.hidden && (b.dataset.view.startsWith("overview") || ["zones","activity"].includes(b.dataset.view))))nav.prepend(make("small","Performance"));
   if(["opportunities","sales-analysis","sales-growth"].some(canView))nav.querySelector('[data-view="opportunities"]').before(make("small","Sales"));
   nav.querySelector('[data-view="shortlist"]').hidden=true;
@@ -82,15 +80,28 @@
   const compactNav=matchMedia("(max-width:850px)");
   const categories=new Map();
   const shortNames={overview:"Channel",zones:"Yearly zones",activity:"Advertisers",opportunities:"Agencies",category:"Category & brand"};
+  function setExpanded({toggle,menu},expanded){
+    menu.hidden=!expanded;
+    toggle.setAttribute("aria-expanded",String(expanded));
+  }
   function expandCategory(group){
-    for(const [name,{toggle,menu}] of categories){
-      menu.hidden=name!==group;
-      toggle.setAttribute("aria-expanded",String(!menu.hidden));
+    // Performance sections stay independent in the sidebar. Compact menus
+    // share the same popup position, so only one can be visible there.
+    for(const [name,category] of categories){
+      const expanded=category.independent && !compactNav.matches ? category.sidebarOpen : name===group;
+      setExpanded(category,expanded);
     }
   }
-  function registerCategory(group,toggle,menu){
+  function registerCategory(group,toggle,menu,independent=false){
+    const category={menu,toggle,independent,sidebarOpen:true};
+    categories.set(group,category);
     toggle.onclick=()=>{
-      expandCategory(menu.hidden?group:null);
+      if(independent && !compactNav.matches){
+        category.sidebarOpen=!category.sidebarOpen;
+        setExpanded(category,category.sidebarOpen);
+      }else{
+        expandCategory(menu.hidden?group:null);
+      }
       if(!menu.hidden&&!compactNav.matches)menu.scrollIntoView({block:"nearest"});
     };
     menu.addEventListener("click",()=>{
@@ -99,7 +110,6 @@
         toggle.focus({preventScroll:true});
       }
     });
-    categories.set(group,{menu,toggle});
   }
   const performanceGroups=new Map();
   for(const toggle of nav.querySelectorAll(".overview-child[aria-expanded]")){
@@ -107,7 +117,7 @@
     const destinations=menu.querySelectorAll("[data-view]:not([hidden])");
     if(!destinations.length)continue;
     toggle.hidden=false;
-    registerCategory(menu.id,toggle,menu);
+    registerCategory(menu.id,toggle,menu,true);
     for(const tab of destinations)performanceGroups.set(tab.dataset.view,menu.id);
   }
   // Mirror only permitted Performance destinations. Keep routing, filter history
@@ -224,7 +234,7 @@
   });
   nav.addEventListener("keydown",event=>{
     if(event.key!=="Escape")return;
-    const toggle=nav.querySelector("[data-table-group][aria-expanded=true]");
+    const toggle=nav.querySelector(compactNav.matches?'[data-table-group][aria-expanded=true]':'[data-table-group]:not(.overview-child)[aria-expanded=true]');
     if(toggle){
       expandCategory(null);
       toggle.focus({preventScroll:true});
@@ -337,31 +347,83 @@
   detailButton.hidden=true;
   detailButton.className="detail-button";
   heading.parentElement.after(detailButton,el("openDates"),filters,el("resetFilters"),el("applyFilters"));
-  // One set of controls follows the active table. Reserve room for navigation
-  // and the date range before deciding whether it fits beside the title.
+  // The same controls follow the table from its title row to the page header.
+  const scroller=el("briefing").parentElement;
   const matrixTools=make("div","","matrix-controls");
   matrixTools.id="matrixTools";
   matrixTools.setAttribute("role","group");
   matrixTools.setAttribute("aria-label","FCT table controls");
   const headerBar=filterHeader.parentElement;
+  const laptop=matchMedia("(min-width:851px) and (max-width:1699px)");
+  let toolRow=null,toolsPinned=false;
+  function moveTools(parent,before=null){
+    if(matrixTools.parentElement===parent)return;
+    if(parent.moveBefore && matrixTools.isConnected){
+      parent.moveBefore(matrixTools,before);
+    }else{
+      const focused=matrixTools.contains(document.activeElement)?document.activeElement:null;
+      parent.insertBefore(matrixTools,before);
+      focused?.focus({preventScroll:true});
+    }
+  }
+  function pinTools(pinned,height){
+    if(pinned===toolsPinned)return;
+    const atEnd=pinned && scroller.scrollHeight-scroller.clientHeight-scroller.scrollTop<=2;
+    // Preserve scroll geometry while the tools are away, including on phones
+    // where the title and controls can wrap onto separate lines.
+    toolRow.style.minHeight=pinned?height+"px":"";
+    toolsPinned=pinned;
+    placeMatrixTools();
+    // An End key jump can pin a second toolbar line and shorten the viewport.
+    // Fit the last rows before preserving the new bottom edge.
+    if(atEnd){
+      const matrix=readingTable();
+      if(matrix)fitMatrixEnd(matrix);
+      scroller.scrollTop=scroller.scrollHeight;
+    }
+  }
+  const toolVisibility=new IntersectionObserver(entries=>{
+    const entry=entries.at(-1);
+    if(entry.target!==toolRow || !entry.rootBounds)return;
+    pinTools(scroller.scrollTop>0 && !entry.isIntersecting &&
+      entry.boundingClientRect.bottom<=entry.rootBounds.top,entry.boundingClientRect.height);
+  },{root:scroller});
+  // A fast return can reach the top a frame before the observer delivers.
+  scroller.addEventListener("scroll",()=>{
+    if(toolsPinned && scroller.scrollTop<=0)pinTools(false);
+  },{passive:true});
+  function clearMatrixTools(){
+    toolVisibility.disconnect();
+    toolRow=null;
+    toolsPinned=false;
+    matrixTools.replaceChildren();
+    matrixTools.remove();
+    headerBar.classList.remove("table-icon-nav","table-compact-nav");
+  }
   function placeMatrixTools(){
-    const available=headerBar.clientWidth-(el("applyFilters").classList.contains("pending")?150:0);
+    if(!toolRow)return;
+    if(!toolsPinned){
+      headerBar.classList.remove("table-icon-nav","table-compact-nav");
+      matrixTools.classList.remove("compact");
+      moveTools(toolRow);
+      return;
+    }
+    const dense=laptop.matches;
+    const pending=el("applyFilters").classList.contains("pending");
+    const available=headerBar.clientWidth-(pending?(dense?40:150):0);
     const fullNavWidth=detailButton.hidden?1690:1910;
     const collapsed=document.body.classList.contains("rail-closed");
-    // Avoid adding another row of navigation when reading a table on a laptop.
-    const iconNav=collapsed && matrixTools.childElementCount>0 && available>=(detailButton.hidden?1350:1620) && available<fullNavWidth;
-    const compactNav=!iconNav && headerBar.classList.contains("table-reading") && available<fullNavWidth;
+    const iconWidth=dense?(detailButton.hidden?1020:1080):(detailButton.hidden?1350:1620);
+    const iconNav=collapsed && available>=iconWidth && available<fullNavWidth;
+    const compactNav=collapsed && !iconNav && available<fullNavWidth &&
+      (dense || headerBar.classList.contains("table-reading"));
     headerBar.classList.toggle("table-icon-nav",iconNav);
     headerBar.classList.toggle("table-compact-nav",compactNav);
-    if(!matrixTools.childElementCount)return;
-    const required=collapsed&&!compactNav?fullNavWidth:(detailButton.hidden?1160:1470)+(compactNav?115:0);
+    const rowWidth=dense?840:(detailButton.hidden?1160:1450);
+    const required=collapsed&&!compactNav?fullNavWidth:rowWidth+(compactNav?95:0);
     const inline=iconNav || available>=required;
-    matrixTools.classList.toggle("compact",inline && available<required+210);
-    const parent=inline?filterHeader:filterSiteHeader;
-    if(matrixTools.parentElement!==parent){
-      if(inline)detailButton.before(matrixTools);
-      else parent.append(matrixTools);
-    }
+    matrixTools.classList.toggle("compact",inline && (dense || available<required+210));
+    moveTools(inline?filterHeader:filterSiteHeader,inline?detailButton:null);
   }
   const toolSize=new ResizeObserver(placeMatrixTools);
   headerBar.addEventListener("tablelayout",()=>{
@@ -371,9 +433,10 @@
   });
   toolSize.observe(headerBar);
   toolSize.observe(el("applyFilters"));
+  laptop.addEventListener("change",placeMatrixTools);
   window.syncBriefingMode=(mode,tab)=>{
     const old=mode==="old";
-    if(old)matrixTools.replaceChildren();
+    if(old)clearMatrixTools();
     syncPerformanceNav();
     document.body.classList.toggle("old-report",old);
     el("briefing").hidden=old;
@@ -384,6 +447,10 @@
     const detailKey=view==="activity"?"overlap":view==="opportunities"?"shortlist":null;
     detailButton.hidden=!parent && (old || !detailKey);
     detailButton.textContent=parent?"← "+(parent==="activity"?"Advertisers":"Opportunities"):tableRoutes.get(detailKey)?.label||"";
+    if(!parent && detailKey==="overlap"){
+      const [verb,...target]=detailButton.textContent.split(" ");
+      detailButton.replaceChildren(verb,make("span"," "+target.join(" "),"compare-target"));
+    }
     other.hidden=false;
     filterControls.hidden=true;
     filters.setAttribute("aria-expanded","false");
@@ -428,7 +495,6 @@
        el("filterValues").hidden && el("datePanel").hidden) toggleFilters(false);
   },true);
   document.addEventListener("pointerdown",e=>{
-    // The values sort picker is rendered in the top layer outside the filter header.
     if(!filterControls.hidden && !filterHeader.contains(e.target) &&
        !activityPicker.contains(e.target) && !e.target.closest("dialog")) toggleFilters(false);
   });
@@ -522,7 +588,6 @@
     }
     return {buyers,byChannel,names};
   }
-  const scroller=el("briefing").parentElement;
   const scrollToggle=el("overviewScroll");
   const scrollKey="adex.free-scroll:"+accountName;
   let freeScroll=preference(scrollKey)!=="0";
@@ -583,7 +648,7 @@
       scroller.classList.toggle("overview-pages",paged);
       syncScrollMode();
     }
-    if(chart || cards.dataset.page==="zones")cards.style.setProperty("--page-height",height+"px");
+    if(chart || toolRow)cards.style.setProperty("--page-height",height+"px");
     if(!chart)return;
     // Anchor the heatmap scroll stop at the independent insight above it.
     const heat=cards.querySelector(".monthly-heat");
@@ -596,28 +661,45 @@
     chart.style.setProperty("--rank-start",Math.max(0,top-8)+"px");
     chart.style.setProperty("--rank-space",Math.max(0,Math.floor(height-top-(paged?8:12)))+"px");
   }
-  // Use the spare space below the card so the last screen begins with a whole
-  // row under the sticky headings. Leave normal wheel and touch scrolling alone.
+  // Share the last screen's spare pixels among its complete rows. A spacer
+  // after the table would pull the sticky total away from the bottom edge.
+  const fittedRows=new WeakMap();
   function fitMatrixEnd(table){
     const panel=table.closest(".page-matrix");
     const groups=panel.querySelector(".advertiser-groups");
     const toolbar=groups?.offsetHeight||0;
     if(groups)panel.style.setProperty("--group-height",toolbar+"px");
+    // The virtual grid uses fixed heights to map scroll offsets to row indices.
+    if(table.classList.contains("wide-buyers"))return;
     const height=scroller.clientHeight;
+    const previous=fittedRows.get(table);
+    if(previous){
+      if(previous.width===table.offsetWidth && previous.height===height &&
+         previous.toolbar===toolbar && previous.period===panel.dataset.periodView &&
+         previous.last===table.tBodies[0].lastElementChild && previous.total===table.offsetHeight)return;
+      for(const row of previous.rows)row.style.height="";
+      fittedRows.delete(table);
+    }
+    if(table.offsetHeight+toolbar<=height)return;
     const bottom=panel.getBoundingClientRect().bottom;
     const padding=parseFloat(getComputedStyle(el("briefing")).paddingBottom);
     const start=bottom+padding-height+toolbar+table.tHead.getBoundingClientRect().height;
-    let row=table.tBodies[0].lastElementChild,spare=0;
-    if(table.offsetHeight+toolbar>height){
-      while(row){
-        const gap=row.getBoundingClientRect().top-start;
-        if(gap<0)break;
-        spare=gap;
-        row=row.previousElementSibling;
-      }
+    const last=table.tBodies[0].lastElementChild;
+    const rows=[],sizes=[];
+    let spare=0;
+    // Agency and Brand put Total inside tbody. Advertiser uses tfoot.
+    for(let row=table.tFoot?last:last?.previousElementSibling;row;row=row.previousElementSibling){
+      const rect=row.getBoundingClientRect();
+      if(rect.top<start)break;
+      spare=rect.top-start;
+      rows.push(row);
+      sizes.push(rect.height);
     }
-    // Round up to avoid a sliver of the preceding row at fractional zoom.
-    panel.style.marginBottom=(spare>0?Math.floor(spare)+1:0)+"px";
+    if(!rows.length || spare<0.5)return;
+    const extra=spare/rows.length;
+    rows.forEach((row,i)=>{row.style.height=(sizes[i]+extra)+"px";});
+    fittedRows.set(table,{rows,last,height,toolbar,period:panel.dataset.periodView,
+      width:table.offsetWidth,total:table.offsetHeight});
   }
   const reportSize=new ResizeObserver(entries=>{
     for(const {target} of entries){
@@ -659,7 +741,7 @@
     data=null;
     heading.textContent=title;
     scroller.onscroll=null;
-    matrixTools.replaceChildren();
+    clearMatrixTools();
     scope.replaceChildren();
     cards.replaceChildren();
     other.replaceChildren();
@@ -801,6 +883,15 @@
       group.append(button);
     }
     return group;
+  }
+  function tableHeading(card){
+    const toolbar=make("div","","zone-toolbar");
+    toolRow=make("div","","matrix-heading");
+    toolRow.append(card.firstElementChild);
+    toolbar.append(toolRow);
+    card.prepend(toolbar);
+    toolVisibility.observe(toolRow);
+    return toolbar;
   }
   function tableControls(panel,periods,search){
     matrixTools.replaceChildren(periods,search,unitControls(panel));
@@ -1306,6 +1397,12 @@
     for(let i=0;i<pinned;i++)fillRow(rows[i],slots[i]);
     let first=pinned,end=pinned;
     function fill(start,stop){
+      // Retain a bounded strip behind the viewport for quick reversals.
+      // Do not discard and rebuild the same cells on each direction change.
+      if(start<=end && stop>=first){
+        start=Math.max(start-buffer,Math.min(start,first));
+        stop=Math.min(stop+buffer,Math.max(stop,end));
+      }
       for(let i=start;i<stop;i++){
         if(i<first||i>=end)fillRow(rows[i],slots[i]);
       }
@@ -1434,7 +1531,7 @@
     table.scrollTo(0,0);
   }
   // Keep the list sparse even when the channel filter is unrestricted.
-  function advertiserList({clients,focus,names,peers,covered,unreported,priorUnreported,priorLabel,currentLabel,resetResults}){
+  function advertiserList({clients,focus,names,peers,covered,unreported,priorUnreported,priorLabel,currentLabel}){
     const summaryOnly=view==="activity/summary";
     const card=panel(summaryOnly?"Advertisers by channel":"FCT seconds by advertiser",12,"advertiser-list");
     const [current,prior]=peers;
@@ -1526,7 +1623,7 @@
     bar.append(channelLabel);
     const title=make("h3"),results=make("div","","advertiser-results");
     title.setAttribute("aria-live","polite");
-    card.firstElementChild.className="sr-only";
+    tableHeading(card);
     card.append(bar,title,results);
     let chosen;
     for(const group of ["All advertisers",...subsets]){
@@ -1564,6 +1661,7 @@
           },"Search channels");
           channelLabel.replaceChildren(picker);
         }else channelLabel.textContent=channel.name;
+        channelLabel.append(matches);
       }
       const values=counts(channel);
       if(group!=="All advertisers" && !values[groups.indexOf(group)+1])group="All advertisers";
@@ -1590,12 +1688,11 @@
       });
       title.textContent=channel.name+" · "+group+" · "+(members.length?num(members.length):"-");
       title.className="sr-only";
-      resetResults(results);
+      results.replaceChildren();
       const reference=channel===combined?selected:channel;
       const ordered=channel===combined?columns:[channel,...columns.filter(c=>c!==channel)];
       const periods=periodControls(card,currentLabel,priorLabel,()=>sortBuyers());
       tableControls(results,periods,searchBox);
-      results.append(matches);
       const wrap=make("div","","brief-table table-scroll"),grid=make("table");
       grid.setAttribute("aria-label","FCT seconds by advertiser and channel");
       const header=grid.createTHead().insertRow(),body=grid.createTBody();
@@ -1698,7 +1795,7 @@
           return direction*(value(a.id)-value(b.id))||collator.compare(a.name,b.name);
         });
         // A header sort returns to the first result without hiding the controls on a search.
-        const offset=wrap.getBoundingClientRect().top-scroller.getBoundingClientRect().top-bar.offsetHeight;
+        const offset=results.getBoundingClientRect().top-scroller.getBoundingClientRect().top-bar.offsetHeight;
         if(offset<0)scroller.scrollTop+=offset;
         if(renderWide)renderWide(filtered);
         else if(filtered.length)renderMatrixRows(body,filtered,buyerRow,buyerValues);
@@ -1707,10 +1804,7 @@
           tableMessage(body,header.cells.length,"No matching advertisers.");
         }
       }
-      search.oninput=()=>{
-        if(!results.style.minHeight)results.style.minHeight="min(60vh, "+results.offsetHeight+"px)";
-        filterBuyers();
-      };
+      search.oninput=filterBuyers;
       filterBuyers();
       if(groupTop!=null)scroller.scrollTop=groupTop;
       // Expand the full numeric matrix only on confirmed CSV download.
@@ -1797,7 +1891,7 @@
     scope.append(note);
   }
   function renderPage(page){
-    matrixTools.replaceChildren();
+    clearMatrixTools();
     heading.textContent=tableRoutes.get(tableKey)?.label||titles[page];
     for(const b of viewButtons)b.setAttribute("aria-pressed",String(b.dataset.view===page));
     cards.replaceChildren();scope.replaceChildren();other.replaceChildren();
@@ -2679,15 +2773,14 @@
       const z=panel("FCT seconds by channel",12,"brief-zone-matrix agency-matrix page-matrix");
       const title=z.firstElementChild;
       const search=make("div","","matrix-filter");
-      const toolbar=make("div","","zone-toolbar");
+      const toolbar=tableHeading(z);
       const key=make("div","","zone-key");
       const priorOnly=()=>z.dataset.periodView==="before";
       tableControls(z,periodControls(z,range(year),previous?range(year-1):null,()=>refreshOrder()),search);
       key.append(make("span","Highest FCT in row"));
       if(previous)key.append(make("small","YoY change (%)","ratio-label"));
       if(canView("activity"))key.append(make("small","Select a name to see advertisers.","drill-hint"));
-      toolbar.append(title,key);
-      z.append(toolbar);
+      toolbar.append(key);
       const wrap=make("div","","brief-table"), matrix=make("table");
       matrix.classList.toggle("named-matrix",breakdown);
       matrix.setAttribute("aria-label","FCT seconds by "+dimension.toLowerCase()+" and channel");
@@ -3078,11 +3171,6 @@
       button.classList.toggle("chosen",selected);
       button.setAttribute("aria-pressed",String(selected));
     }
-    function resetResults(results){
-      // Preserve enough space for the current viewport when a list shrinks.
-      if(results.childElementCount)results.style.minHeight="min(60vh, "+results.offsetHeight+"px)";
-      results.replaceChildren();
-    }
     if(page==="opportunities"){
       const choices=["All","Win back","Prospect"];
       if(!choices.includes(list))list="All";
@@ -3128,7 +3216,9 @@
         peerChart(chartTitle,["Peer channel","FCT seconds","Win back","Prospects"],
           [...byPeer.values()].sort((a,b)=>b[1]-a[1]),1,group+" · Advertisers can appear on multiple channels.",chart);
         const rows=shortlist.flatMap(k=>groups[k].map(r=>[k,...clientRow(r)])).sort((a,b)=>b[4]-a[4]);
-        resetResults(results);
+        // Preserve the shortlist viewport when switching to a shorter group.
+        if(results.childElementCount)results.style.minHeight="min(60vh, "+results.offsetHeight+"px)";
+        results.replaceChildren();
         table(results,["Group",...clientHead],rows);
         csv.disabled=!rows.length;
       }
@@ -3137,7 +3227,7 @@
     }
     if(reportSection(page)==="activity"){
       const names=[...new Set([focus,...active.getAll("channel"),...channels.map(r=>r[0])])];
-      const selectAdvertisers=advertiserList({clients,focus,names,peers:data.peers,covered,unreported,priorUnreported,resetResults,
+      const selectAdvertisers=advertiserList({clients,focus,names,peers:data.peers,covered,unreported,priorUnreported,
         currentLabel:range(year),priorLabel:completePeriods?range(year-1):null});
       if(page==="activity/summary" && data.currentCovered!==false){
         const buyers=panel("Advertisers on "+focus,12,"buyer-card");
