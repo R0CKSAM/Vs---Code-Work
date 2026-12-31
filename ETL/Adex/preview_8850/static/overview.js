@@ -201,8 +201,10 @@ function compactPeriod(label) {
 
 // Comparison reports can default to a shorter period than the full library.
 function applyReportDates(labels, compare) {
-  if (!labels?.current) return;
-  reportDates = {current: labels.current, prior: compare ? labels.prior : null};
+  reportDates = labels?.current ? {
+    current: labels.current, prior: compare ? labels.prior : null,
+    from: active.get("from"), to: active.get("to"), mode: reportMode
+  } : undefined;
   updateDateLabel();
 }
 
@@ -226,6 +228,11 @@ function showScopePeriods(host, current, prior) {
   host.append(periodBadge("span", current, false));
 }
 
+function matchesReportDates(params) {
+  return reportDates && reportDates.mode === reportMode &&
+    reportDates.from === params.get("from") && reportDates.to === params.get("to");
+}
+
 function updateDateLabel() {
   const start = draft.get("from");
   const end = draft.get("to");
@@ -237,10 +244,14 @@ function updateDateLabel() {
     : dateLabel(availableDateMonths[0], availableDateMonths.at(-1));
   const button = el("openDates");
   const display = el("dateLabel");
-  const applied = reportDates && start === active.get("from") && end === active.get("to");
+  const applied = matchesReportDates(draft);
   const current = applied ? reportDates.current :
     reportMode !== "old" && !selected && defaultDateLabel ? defaultDateLabel : label;
   const prior = applied && reportDates.prior;
+  button.classList.toggle("has-selection", selected);
+  const title = prior ? "Previous · " + prior + "\nCurrent · " + current : current;
+  if (button.title === title && display.dataset.mode === reportMode) return;
+  display.dataset.mode = reportMode;
   if (prior) {
     const segment = (label, date, role) => {
       const part = node("span", "", "date-" + role);
@@ -250,9 +261,8 @@ function updateDateLabel() {
     };
     display.replaceChildren(segment("Previous", prior, "prior"), segment("Current", current, "current"));
   } else display.textContent = reportMode === "old" ? current : compactPeriod(current);
-  button.classList.toggle("has-selection", selected);
-  button.title = prior ? "Previous · " + prior + "\nCurrent · " + current : current;
-  button.setAttribute("aria-label", "Change dates · " + button.title.replace("\n", " · "));
+  button.title = title;
+  button.setAttribute("aria-label", "Change dates · " + title.replace("\n", " · "));
 }
 
 function dateCoverageParams(filters) {
@@ -720,7 +730,9 @@ function sortMetric(a, b, direction) {
 }
 
 function refreshView() {
-  reportDates = undefined;
+  // Keep the comparison visible between tabs until the next report resolves.
+  // Legacy tables own their date coverage and may not supply comparison labels.
+  if (reportMode === "old" || !matchesReportDates(active)) reportDates = undefined;
   updateDateLabel();
   refreshAvailableDates();
   window.refreshLibrary?.();

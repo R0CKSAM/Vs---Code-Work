@@ -163,6 +163,31 @@ class DateTests(TestCase):
         row = movement.json["rows"][0]
         self.assertEqual((row["prior"], row["current"]), (517, 1034))
 
+    def test_briefing_matrices_match_period_reports(self):
+        for start, end in (("2026-01-31", "2026-02-02"), ("2026W04", "2026W05"),
+                           ("2026-02", "2026-02"), ("2025-01-03", "2025-01-03")):
+            query = {"from": start, "to": end, "channel": "India TV", "inhouse": "#N/A"}
+            for section in ("activity", "sales-analysis", "zones"):
+                with self.subTest(start=start, section=section):
+                    params = dict(query, _section=section)
+                    payload = self.client.get("/Adex/api/briefing", query_string=params).get_json()
+                    for index, side in enumerate(("current", "prior")):
+                        route = "zone-channels" if section == "zones" else "channel-clients"
+                        report = self.client.get("/Adex/api/" + route,
+                                                 query_string=dict(params, comparison_side=side)).get_json()
+                        if section == "zones":
+                            expected = {(z["name"], c): cell["seconds"] for z in report["zones"]
+                                        for c, cell in zip(report["channels"], z["cells"]) if cell["seconds"]}
+                        else:
+                            expected = {(r["name"].lower(), c): n for r in report["clients"]
+                                        for c, n in r["by_channel"].items() if n}
+                        actual = {(name, c): values[index] for name, c, *values in payload["channelFct"]
+                                  if values[index]}
+                        self.assertEqual(actual, expected)
+                        if side == "current":
+                            self.assertTrue(actual)
+        self.assertNotIn("channelFct", self.query("2026-02"))
+
     def test_week(self):
         result = self.compare("2026W05",None,104,28)
         self.assertIn("01 Feb 2025",result["periods"]["2025"]["label"])

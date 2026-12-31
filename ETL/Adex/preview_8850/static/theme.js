@@ -130,6 +130,10 @@
   document.addEventListener("DOMContentLoaded", () => {
     picker = document.getElementById("themePicker");
     if (!picker) return;
+    // Keep the floating palette outside the collapsible sidebar.
+    document.body.append(picker);
+    const trigger = document.getElementById("themeTrigger");
+    bindAccountSetting(trigger, picker, '.theme-presets input:checked, .theme-random');
     picker.querySelectorAll('[name="workspace-theme"]').forEach(input => {
       const [primary, secondary] = presets[input.value];
       input.parentElement.style.setProperty("--sample-primary", primary);
@@ -170,7 +174,7 @@
       });
     });
     apply(colors);
-    picker.hidden = false;
+    trigger.hidden = false;
   }, {once: true});
   window.addEventListener("storage", event => {
     if (event.key === key || event.key === null) apply(read(event.newValue));

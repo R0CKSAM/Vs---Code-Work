@@ -494,13 +494,17 @@ def create_app(directory, snapshot, seed=None):
             chosen = request.args.getlist("channel")
             focus = DEFAULT_CHANNEL if not chosen or DEFAULT_CHANNEL in chosen else chosen[0]
             include_impact = request.args.get("impact") == "1"
+            include_zones = section in (None, "overview", "overview/extra", "v4")
             if breakdown:
                 # Match the filter's spelling and blank handling, including unassigned spots.
                 expression = DIMENSION_SQL[breakdown]
                 detail_fields = f"coalesce({expression}, '') AS item"
+            elif section == "zones":
+                detail_fields = f"{ZONE_SQL} AS area"
             else:
-                detail_fields = f"""coalesce({ZONE_SQL}, 'Unassigned') AS area,
-                                   {CLIENT_SQL} AS buyer, trim(advertiser) AS label"""
+                detail_fields = f"{CLIENT_SQL} AS buyer, trim(advertiser) AS label"
+                if include_zones:
+                    detail_fields += f", coalesce({ZONE_SQL}, 'Unassigned') AS area"
                 if include_impact:
                     detail_fields += ", category, brand, master_agency"
             # Keep the two periods separate even when the same buyer uses several zones.
@@ -601,7 +605,18 @@ def create_app(directory, snapshot, seed=None):
                 return compressed_json(periods=periods, focus=focus, channels=channels,
                                        **{result_key: rows}, coveredChannels=comparable, missingDays=gaps,
                                        currentCovered=current_covered, revision=version)
-            zones = [] if section not in (None, "overview", "overview/extra", "v4") else db.execute("""
+            # Both sides of the comparison already use the same permitted, filtered
+            # snapshot. Return a sparse matrix instead of scanning it twice more.
+            matrix = {}
+            if window and section in ("zones", "activity", "sales-analysis"):
+                dimension = "area" if section == "zones" else "buyer"
+                matrix["channelFct"] = db.execute(f"""
+                    SELECT {dimension}, station, sum(sec) FILTER (WHERE yr=?),
+                           sum(sec) FILTER (WHERE yr=?)
+                    FROM facts WHERE {dimension} IS NOT NULL GROUP BY 1, 2
+                    ORDER BY 1, 2
+                """, [year, year-1]).fetchall()
+            zones = [] if not include_zones else db.execute("""
                 SELECT area, sum(sec) FILTER(WHERE yr=? AND station=?),
                        sum(sec) FILTER(WHERE yr=? AND station=?),
                        sum(sec) FILTER(WHERE yr=? AND station<>?)
@@ -668,7 +683,7 @@ def create_app(directory, snapshot, seed=None):
                                comparable=focus in comparable, coveredChannels=comparable, missingDays=gaps,
                                currentCovered=current_covered, monthly=monthly, points=points,
                                grain=window.mode if window else "monthly",
-                               clients=clients, impact=impact, revision=version)
+                               clients=clients, impact=impact, revision=version, **matrix)
 
     @app.get("/api/report")
     @auth.require_login

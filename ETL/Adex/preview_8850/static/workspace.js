@@ -32,7 +32,6 @@
       }
     }
     document.body.classList.toggle("rail-closed", hidden);
-    header.classList.toggle("table-reading", automatic);
     if (account) account.open = false;
     if (download) {
       if (hidden && accountNav) accountNav.prepend(download);

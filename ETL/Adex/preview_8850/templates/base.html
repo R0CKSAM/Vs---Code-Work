@@ -8,8 +8,20 @@
     <div class="account-panel">
       <div class="account-details"><strong>{{ g.user.username }}</strong><span>{{ 'Owner' if g.owner else 'Super Admin' if g.user.role == 'admin' else 'Viewer' }}</span></div>
       {% if config.get('WORKBOOK_ADMIN') %}
-      <fieldset class="theme-picker" id="themePicker" hidden>
-        <legend>Dashboard theme</legend>
+      <button id="themeTrigger" type="button" class="account-setting" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3a9 9 0 1 0 0 18c2 0 2.7-1.5 1.7-3.1S13.8 15 16 15h1a4 4 0 0 0 4-4c0-4.4-4.1-8-9-8Z"/>
+          <circle cx="7" cy="12" r=".8"/><circle cx="10" cy="8" r=".8"/><circle cx="15" cy="8" r=".8"/>
+        </svg>
+        <span>Dashboard theme</span>
+        <span class="theme-sample" aria-hidden="true"></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 8-8 8 8"/></svg>
+      </button>
+      <div class="theme-picker" id="themePicker" role="group" aria-label="Dashboard theme" popover>
+        <div class="setting-heading">
+          <strong>Dashboard theme</strong>
+          <button type="button">Done</button>
+        </div>
         <div class="theme-presets">
           {% for name, accent in [('Blue','orange'), ('Cyan','orange'), ('Black','grey')] %}
           <label title="{{ name }} and {{ accent }}">
@@ -29,7 +41,7 @@
           <input type="text" aria-label="{{name}} hex colour" title="Enter a hex colour such as #7745CC or #74C" spellcheck="false" autocomplete="off" maxlength="7" pattern="#?([0-9a-fA-F]{3}){1,2}">
         </div>
         {% endfor %}
-      </fieldset>
+      </div>
       {% endif %}
       <nav aria-label="Account navigation">
         {% if not (g.profile and g.profile.must_change) %}<a href="{{ url_for('overview') }}" {% if request.endpoint == 'overview' %}aria-current="page"{% endif %}>Dashboard</a>{% endif %}
@@ -67,6 +79,7 @@
   {% if config.get('WORKBOOK_ADMIN') %}
   <link rel="stylesheet" href="{{ url_for('static', filename='adex-brand.css', v=ui_build) }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='workspace.css', v=ui_build) }}">
+  {% block report_styles %}{% endblock %}
   {% if ui_environment == 'Local' and testing_reports %}
   <link rel="stylesheet" href="{{ url_for('static', filename='matrix-preview.css', v=ui_build) }}">
   {% endif %}

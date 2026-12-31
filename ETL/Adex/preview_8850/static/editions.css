@@ -280,7 +280,7 @@ body.edition-two{--rail-width:clamp(170px,12vw,188px);display:grid;grid-template
 }
 @media (max-width:520px){
   #briefCards .advertiser-results :is(th,td){padding-inline:4px;font-size:14px}
-  #briefCards .advertiser-results th:nth-last-child(-n+2){white-space:normal}
+  #briefCards .advertiser-results th.buyer-total{white-space:normal}
 }
 #briefCards .sales-shortlist thead th:nth-child(3){
  background:var(--current-strong);color:white;font-weight:800
@@ -645,14 +645,11 @@ th[aria-sort=ascending] .year-arrows svg:last-child,th[aria-sort=descending] .ye
 #briefCards .brief-zone-matrix{padding:16px}
 #briefScope:has(+ #briefCards:is([data-page="zones"],.overview-layout)){font-size:clamp(16px,.93vw,17px)}
 #briefCards .brief-zone-matrix h2{margin:0;font-size:clamp(22px,1.55vw,26px)}
-.zone-toolbar,.zone-key{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.zone-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .zone-toolbar{justify-content:space-between}
 .zone-units{display:flex;gap:2px;border-radius:10px;padding:3px;background:#eff6f5;border:1px solid #bfd7d3}
 #matrixTools .zone-units button{min-width:40px;min-height:34px;padding:4px 12px;font-size:15px;font-weight:750;border:0;border-radius:7px;background:transparent;color:#214451;cursor:pointer}
 #matrixTools .zone-units button[aria-pressed=true]{background:var(--accent);color:white}
-.zone-key{margin-top:8px;font-size:15px;color:#12364a}
-.zone-key>*{padding:4px 9px;border-radius:6px;background:#edf3f6;font-weight:700}
-.zone-key>span{background:#eef2f6;color:var(--channel-ink)}
 #briefCards .brief-zone-matrix .brief-table{border-radius:10px;max-height:65vh;container-type:inline-size}
 #briefCards .brief-zone-matrix :is(td,th){min-width:135px;padding:10px;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
 #briefCards :is(.brief-table,.peer-chart) td.channel-name{color:var(--ink);text-align:left;font-size:15px;font-weight:800}

@@ -30,6 +30,7 @@ function renderV4(root,data,tab,switchTab,publish){
   const year=Math.max(...Object.keys(periods).map(Number));
   const now=periods[year],prior=periods[year-1];
   if(!channels?.length||!data.comparable||![now,prior].every(p=>p&&p.covered===p.expected)){
+    applyReportDates(null);
     add(host,"p","Choose a channel and a date range with records in both years.");return;
   }
   const period=p=>p.label||dateLabel(p.from,p.to);

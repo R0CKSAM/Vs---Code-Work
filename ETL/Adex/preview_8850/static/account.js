@@ -32,6 +32,37 @@ const adexSession = (() => {
 })();
 
 const accountMenu = document.getElementById("accountMenu");
+function bindAccountSetting(trigger, panel, focusSelector) {
+  const avatar = accountMenu.querySelector("summary");
+  trigger.setAttribute("aria-controls", panel.id);
+  trigger.setAttribute("aria-expanded", "false");
+  trigger.onclick = () => {
+    accountMenu.open = false;
+    avatar.focus({preventScroll: true});
+    panel.showPopover();
+    position();
+    panel.querySelector(focusSelector).focus({preventScroll: true});
+  };
+  panel.querySelector(".setting-heading button").onclick = () => panel.hidePopover();
+  panel.addEventListener("beforetoggle", event => {
+    const open = event.newState === "open";
+    trigger.setAttribute("aria-expanded", String(open));
+    if (open) window.addEventListener("resize", position);
+    else window.removeEventListener("resize", position);
+  });
+  function position() {
+    if (!panel.matches(":popover-open")) return;
+    const rect = avatar.getBoundingClientRect();
+    const above = rect.top > innerHeight - rect.bottom;
+    const gap = 8;
+    const left = rect.left < innerWidth / 2 ? rect.left : rect.right - panel.offsetWidth;
+    const limit = document.documentElement.clientWidth - panel.offsetWidth - gap;
+    panel.style.left = Math.max(gap, Math.min(left, limit)) + "px";
+    panel.style.top = above ? "auto" : rect.bottom + gap + "px";
+    panel.style.bottom = above ? innerHeight - rect.top + gap + "px" : "auto";
+    panel.style.maxHeight = Math.max(0, (above ? rect.top : innerHeight - rect.bottom) - 2 * gap) + "px";
+  }
+}
 document.addEventListener("click", event => {
   if (accountMenu.open && !event.composedPath().includes(accountMenu)) accountMenu.open = false;
 });

@@ -1,91 +1,62 @@
-﻿/* A local design switch changes presentation without reloading the active report. */
+// The cross-report picker is restricted to the local Testing page.
 window.createMatrixPreview = function(cards, reports, titles, read, save) {
+  const saved = read("adex-preview-table");
+  let report = reports.includes(saved) ? saved : reports[0];
   const layouts = new Map([
     ["focus", "Focus"], ["monitor", "Monitor"], ["executive", "Executive"], ["existing", "Existing"]
   ]);
-  const saved = read("adex-preview-table");
-  let report = reports.includes(saved) ? saved : reports[0];
   let layout = read("adex-preview-layout");
   if (!layouts.has(layout)) layout = "focus";
-  const bar = node("section", "", "matrix-preview");
-  const controls = node("div", "", "preview-controls");
-  const picker = node("select", "");
-  picker.setAttribute("aria-label", "Table to preview");
-  for (const id of reports) picker.add(new Option(id === "zones" ? "Zone" : titles[id], id));
-  picker.value = report;
-  picker.onchange = () => {
-    report = picker.value;
-    save("adex-preview-table", report);
-    cards.closest("main").scrollTo(0, 0);
-    refreshView();
+  const picker = node("button", "", "peer-picker preview-picker");
+  const tableName = id => id === "zones" ? "Zone" : titles[id];
+  function caption(button, id) {
+    const icon = viewButtons.find(tab => tab.dataset.view === id)?.querySelector("svg");
+    button.replaceChildren(node("span", tableName(id)));
+    if (icon) button.prepend(icon.cloneNode(true));
+  }
+  bindPicker(picker, "Table to preview", menu => {
+    const list = node("div", "", "activity-picker-list preview-options");
+    for (const id of reports) {
+      const option = node("button", "", "activity-picker-option");
+      option.type = "button";
+      caption(option, id);
+      option.setAttribute("aria-pressed", String(id === report));
+      option.onclick = async () => {
+        menu.hidePopover();
+        picker.focus({preventScroll: true});
+        if (id === report) return;
+        report = id;
+        save("adex-preview-table", id);
+        cards.closest("main").scrollTo(0, 0);
+        await refreshView();
+        if (picker.isConnected && document.activeElement === document.body) picker.focus({preventScroll: true});
+      };
+      list.append(option);
+    }
+    menu.replaceChildren(list);
+    menu.style.width = "min(222px, calc(100vw - 16px))";
+    return () => list.querySelector('[aria-pressed="true"]').focus({preventScroll: true});
+  });
+  picker.onkeydown = event => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      picker.click();
+    }
   };
-  const styles = node("div", "", "preview-styles");
-  styles.setAttribute("role", "group");
-  styles.setAttribute("aria-label", "Table design");
-  const legend = node("div", "", "preview-legend");
-  const stats = node("div", "", "preview-stats");
-  for (const [id, label] of layouts) {
-    const button = node("button", label);
-    button.type = "button";
-    button.dataset.layout = id;
-    button.onclick = () => {
-      layout = id;
-      save("adex-preview-layout", id);
-      apply();
-    };
-    styles.append(button);
-  }
-  const choice = node("label", "Table");
-  choice.append(picker);
-  controls.append(choice, styles, legend);
-  bar.append(controls, stats);
-
-  function apply() {
-    cards.dataset.preview = layout;
-    for (const button of styles.children) {
-      button.setAttribute("aria-pressed", String(layout === button.dataset.layout));
-    }
-  }
+  // Keep the picker accessible while a report loads or has no matching rows.
   function mount() {
-    legend.replaceChildren();
-    stats.replaceChildren();
-    cards.prepend(bar);
-    apply();
+    cards.dataset.previewReport = report;
+    caption(picker, report);
+    picker.setAttribute("aria-label", "Table to preview: " + tableName(report));
+    cards.prepend(picker);
   }
-  function columns(table, names, focus) {
-    const featured = names.indexOf(focus);
-    if (featured >= 0) table.tHead.rows[0].cells[featured + 1].classList.add("preview-focus");
-    legend.replaceChildren(node("span", "Highest FCT", "preview-key"),
-      node("span", "↑ Growth", "positive"), node("span", "↓ Decline", "negative"));
-  }
-  function summary(names, totals, comparable, rows, values) {
-    stats.replaceChildren();
-    if (!rows.length) return;
-    function fact(label, subject, value, tone = "") {
-      const item = node("div", "");
-      const text = node("b", subject);
-      text.title = subject;
-      item.append(node("small", label), text, node("span", value, tone));
-      stats.append(item);
+
+  return {
+    get report() { return report; }, mount, picker, layouts,
+    get layout() { return layout; },
+    set layout(value) {
+      layout = value;
+      save("adex-preview-layout", value);
     }
-    const now = totals.reduce((sum, pair) => sum + (pair[0] ?? 0), 0);
-    const before = totals.reduce((sum, pair) => sum + (pair[1] ?? 0), 0);
-    const peak = Math.max(...totals.map(pair => pair[0] ?? 0));
-    const delta = now - before;
-    fact("Current FCT", number.format(now) + " sec", comparable && before ? signedShare(delta / before) + " YoY" : "",
-      !comparable || !delta ? "" : delta > 0 ? "positive" : "negative");
-    if (comparable) {
-      let up, down;
-      for (const row of rows) {
-        const [name, current, prior] = values(row);
-        const difference = current - prior;
-        if (difference > (up?.difference ?? 0)) up = {name, difference};
-        if (difference < (down?.difference ?? 0)) down = {name, difference};
-      }
-      if (up) fact("Largest gain", up.name || "Unassigned", "+" + number.format(up.difference) + " sec", "positive");
-      if (down) fact("Largest drop", down.name || "Unassigned", number.format(down.difference) + " sec", "negative");
-    }
-    if (peak) fact("Top channel", names.filter((_, i) => totals[i][0] === peak).join(" / "), number.format(peak) + " sec");
-  }
-  return {get report() { return report; }, mount, columns, summary};
+  };
 };
