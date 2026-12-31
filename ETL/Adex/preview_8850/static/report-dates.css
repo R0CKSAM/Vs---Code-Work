@@ -30,7 +30,7 @@
 }
 #dateSteps [aria-current=step] {color:var(--accent-dark)}
 #dateSteps [aria-current=step] b {background:var(--accent);border-color:var(--accent);color:#fff}
-#datePanel :is(#cancelDates,#editCurrent) {
+#datePanel #editCurrent {
   background:transparent;
   border:none;
   font-size:13px;
@@ -40,7 +40,7 @@
   text-decoration:underline;
   text-underline-offset:3px;
 }
-#datePanel :is(#cancelDates,#editCurrent):hover {background:var(--tint)}
+#datePanel #editCurrent:hover {background:var(--tint)}
 #dateModes {display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);padding:3px;border-radius:12px}
 #dateModes button {
   flex:1;

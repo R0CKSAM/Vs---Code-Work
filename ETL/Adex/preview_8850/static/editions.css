@@ -386,8 +386,6 @@ body.edition-two.library-report main :is(#zonesView,#activityView) table thead t
 .yr-strip .decline,.yr-chart .decline{color:var(--loss-ink)}
 #briefCards .yr-chart{display:flex;flex-direction:column;container-type:inline-size;gap:10px}
 #briefCards .yr-chart .fct-title{margin:0}
-.buyer-seconds{display:block;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;margin-top:2px}
-@container(max-width:340px){#briefCards .buyer-flow button:has(.buyer-seconds){padding-inline:1px;font-size:10px}.buyer-seconds{white-space:normal;overflow-wrap:anywhere}}
 @media(max-width:1100px){
   #briefCards :is(.yr-chart,.yr-gap,.zone-summary).span6{grid-column:span 12}
 }
@@ -478,7 +476,6 @@ body.edition-two.library-report main :is(#zonesView,#activityView) table thead t
   #briefCards .zone-tiles>button.zone-line{min-height:30px}
 }
 #briefCards .buyer-card.span5{padding:16px}
-@container(max-width:459px){.fct-waterfall + .buyer-card .buyer-flow svg{height:154px}}
 #briefCards .buyer-card:has(.buyer-flow){display:flex;flex-direction:column}
 .buyer-card .buyer-flow{margin-block:auto}
 #briefCards .blue{border-top:3px solid var(--channel-ink)}
@@ -509,23 +506,39 @@ body.edition-two.library-report main :is(#zonesView,#activityView) table thead t
 .buyer-totals>div:last-child{text-align:right}
 .buyer-totals small{display:block;font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:.04em}
 .buyer-totals b{color:#153638;font-size:clamp(21px,4.5cqi,30px);vertical-align:middle}
-.buyer-flow{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:4px}
-.buyer-flow svg{width:100%;height:110px;display:block;grid-column:1/-1}
+.buyer-flow {
+  --flow-top:0px;
+  --flow-bottom:0px;
+  --retained-band:#dce3e9;
+  --lapsed-band:#ffe1b2;
+  --added-band:#ccebbf;
+  position:relative;
+}
+.buyer-flow svg{width:100%;height:154px;display:block;padding-block:var(--flow-top) var(--flow-bottom)}
+@container(min-width:460px){.buyer-flow svg{height:228px}}
 #briefCards .buyer-card button:not(.brief-link){border:none;background:transparent;padding:0;min-height:30px;font-size:13px;color:inherit;cursor:pointer}
-#briefCards .buyer-flow button:not(.brief-link){padding:3px 5px;font-weight:750;font-size:clamp(11px,2.1cqi,15px);line-height:1.25;white-space:normal;color:#2c4252;background:#e4e9ee}
-#briefCards .buyer-flow button.lapsed{color:var(--loss-ink);background:var(--loss-fill)}
-#briefCards .buyer-flow button.added{color:var(--gain-ink);background:var(--gain-fill)}
+/* A matching label background keeps narrow flows legible without rescaling the data. */
+#briefCards .buyer-flow button:not(.brief-link){
+  position:absolute;
+  top:calc(var(--flow-top) + (100% - var(--flow-top) - var(--flow-bottom)) * var(--band-center));
+  transform:translate(-50%,-50%);
+  width:max-content;
+  max-width:calc(24% - 4px);
+  border-radius:9px;
+  padding:2px clamp(3px,1cqi,10px);
+  background:var(--band-fill);
+  color:var(--band-ink);
+  font-weight:750;
+  font-size:clamp(12px,2cqi,14px);
+  line-height:1.15;
+  white-space:normal;
+}
+#briefCards .buyer-flow button.retained{left:50%;max-width:60%;--band-fill:var(--retained-band);--band-ink:#2c4252}
+.buyer-flow button.lapsed{left:32%;--band-fill:var(--lapsed-band);--band-ink:var(--loss-ink)}
+.buyer-flow button.added{left:68%;--band-fill:var(--added-band);--band-ink:var(--gain-ink)}
+#briefCards .buyer-flow button.empty-band{--band-fill:transparent;--band-ink:var(--muted)}
 #briefCards .buyer-flow button:disabled,#briefCards .zone-tiles>button.zone-line:disabled{opacity:1;cursor:default}
 #briefCards .zone-tiles>button.zone-line:disabled:hover{background:white;outline:none}
-@container(min-width:460px){
-  .buyer-flow.thin-bands svg{height:168px}
-  .buyer-flow:not(.thin-bands){display:block}
-  .buyer-flow:not(.thin-bands) svg{height:228px}
-  #briefCards .buyer-flow:not(.thin-bands) button{position:absolute;transform:translate(-50%,-50%);background:transparent;padding:0;min-height:0;line-height:1.2;font-size:clamp(12px,2cqi,14px);width:24%}
-  .buyer-flow button.retained{left:50%}
-  .buyer-flow button.lapsed{left:32%}
-  .buyer-flow button.added{left:68%}
-}
 .brief-ring{float:left;width:min(46%,175px);position:relative;margin-right:20px}
 .brief-ring svg{transform:rotate(-90deg);display:block}
 .brief-hourly{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;text-align:center;color:#173344}
@@ -870,7 +883,6 @@ th[aria-sort=ascending] .year-arrows svg:last-child,th[aria-sort=descending] .ye
   #briefCards[data-page="overview"] .wf-plot:has(.wf-retained){padding:54px 0 71px}
 }
 @container(max-width:340px){
-  #briefCards[data-page="overview"] .buyer-flow button:has(.buyer-seconds){font-size:11px}
 }
 
 /* Data tables library and report surfaces */

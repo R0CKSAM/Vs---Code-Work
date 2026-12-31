@@ -196,9 +196,6 @@
   box-shadow: 0 0 0 3px var(--highlight-ring), inset 0 0 0 1px var(--secondary-ink);
 }
 #briefCards .buyer-card button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
-@container (max-width: 459px) {
-  .comparison-body .buyer-flow svg { height: 154px; }
-}
 @container briefing (width < 1000px) {
   .comparison-body .buyer-flow { margin-block: 13px; }
 }
@@ -677,37 +674,42 @@ body:is(.admin-workspace,.edition-two) .site-header {
 }
 .admin-workspace #workspaceNav .workspace-account:empty { display: none; }
 .admin-workspace #workspaceNav .workspace-account:has(.rail-switch) { padding: 10px 18px; }
-.admin-workspace #workspaceNav .account-menu summary { color: white; background: var(--accent); }
 #workspaceNav .workspace-account:has(.rail-switch) .account-panel {
   position: fixed;
   inset: auto auto 66px 12px;
   max-height: calc(100dvh - 84px);
   overflow: auto;
 }
-#workspaceNav .rail-switch {
-  width: 36px;
-  height: 36px;
-  color: var(--accent-dark);
-  background: #ffffffbf;
-  border-color: var(--brand-edge);
-  box-shadow: 0 2px 5px #092d640d;
-}
-#workspaceNav .rail-switch:is(:hover,:focus-visible) {
-  color: var(--navy);
-  background: var(--hover-wash);
-  border-color: var(--highlight);
-}
-.edition-two.library-home .workspace-download { display: none; }
-.edition-two .workspace-download :is(#briefDownload,#reportDownload) {
-  width: 36px;
-  height: 36px;
+/* Share one footprint across the sidebar's three actions. */
+#workspaceNav .workspace-account { --action-size: 36px; }
+#workspaceNav .workspace-account :is(.rail-switch, .workspace-download > button, .account-menu > summary) {
+  width: var(--action-size);
+  height: var(--action-size);
   padding: 0;
   border: 1px solid var(--brand-edge);
-  border-radius: 50%;
-  background: #ffffffbf;
+  border-radius: var(--control-radius);
+  background: #fff;
   color: var(--accent-dark);
   box-shadow: 0 2px 5px #092d640d;
 }
+#workspaceNav .workspace-account .account-menu > summary {
+  color: white;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+#workspaceNav .workspace-account :is(.rail-switch, .workspace-download > button:enabled, .account-menu > summary):is(:hover,:focus-visible) {
+  border-color: var(--highlight);
+  box-shadow: 0 0 0 3px var(--highlight-ring);
+}
+#workspaceNav .workspace-account :is(.rail-switch, .workspace-download > button:enabled):is(:hover,:focus-visible) {
+  color: var(--navy);
+  background: var(--hover-wash);
+}
+#workspaceNav .workspace-account .account-menu[open] > summary,
+#workspaceNav .workspace-account .account-menu > summary:is(:hover,:focus-visible) {
+  background: var(--accent-dark);
+}
+.edition-two.library-home .workspace-download { display: none; }
 .edition-two .account-panel .workspace-download :is(#briefDownload,#reportDownload) {
   width: 100%;
   border: none;
@@ -719,7 +721,7 @@ body:is(.admin-workspace,.edition-two) .site-header {
 }
 .edition-two .account-panel .workspace-download button::after { content: "Download CSV"; }
 .edition-two .account-panel #briefDownload:not([hidden]) { display: flex; align-items: center; }
-.edition-two .workspace-download :is(#briefDownload,#reportDownload):enabled:is(:hover,:focus-visible) {
+.edition-two .account-panel .workspace-download :is(#briefDownload,#reportDownload):enabled:is(:hover,:focus-visible) {
   color: var(--navy);
   background: var(--hover-wash);
   border-color: var(--highlight);
@@ -1232,14 +1234,15 @@ body.edition-two .site-header .rail-switch:hover { background: #ffffff30; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .edition-two .filter-header > #openDates { transition: box-shadow 160ms ease-out, border-color 160ms ease-out; }
-  .edition-two #openDates::after, .edition-two .workspace-download svg { transition: transform 180ms ease-out; }
-  #matrixTools .matrix-filter, #findValue { transition: border-color 160ms ease-out, box-shadow 180ms ease-out; }
-  @media (hover: hover) and (pointer: fine) {
-    .edition-two .workspace-download button:enabled:hover svg { transform: translateY(2px); }
+  .edition-two #openDates::after { transition: transform 180ms ease-out; }
+  #workspaceNav .workspace-account :is(.rail-switch, .workspace-download > button, .account-menu > summary) {
+    transition: background-color 160ms ease-out, border-color 160ms ease-out, box-shadow 160ms ease-out, color 160ms ease-out;
   }
+  #matrixTools .matrix-filter, #findValue { transition: border-color 160ms ease-out, box-shadow 180ms ease-out; }
 }
 .edition-two .filter-header > :is(#openDates,.header-action,.detail-button):enabled:active,
 .edition-two #matrixTools button:enabled:active,
+#workspaceNav .workspace-account :is(.rail-switch:enabled,.workspace-download > button:enabled,.account-menu > summary):is(:hover,:focus-visible):active,
 #workspaceNav :is(button:enabled,.admin-tabs a):active,
 #briefCards :is(button:enabled,#v4 button:enabled):active,
 .edition-two :is(#datePanel,.filter-controls,dialog) button:enabled:active,
@@ -1337,7 +1340,7 @@ body.edition-two .site-header .rail-switch:hover { background: #ffffff30; }
 @media(max-width:850px) {
   .edition-two .filter-header { min-height: calc(66px * var(--report-header-scale)); padding-inline: var(--space); }
   .edition-two .workspace-account { border-top: 0; }
-  .edition-two .workspace-download :is(#briefDownload,#reportDownload) { width: 32px; height: 32px; }
+  .edition-two #workspaceNav .workspace-account { --action-size: 32px; }
   .edition-two .workspace-rail .workspace-nav { scroll-padding-inline: 8px; }
 }
 @media(max-width:700px) {
@@ -3134,7 +3137,7 @@ main.overview-pages > #overviewScroll:is(:hover,:focus-visible) { border-color: 
     font-size: clamp(14px,1.36cqi,16px);
   }
 }
-.overview-pages #briefCards .comparison-body .buyer-flow:not(.thin-bands) svg {
+.overview-pages #briefCards .comparison-body .buyer-flow svg {
   height: clamp(115px, var(--half-sheet) - 232px, 320px);
 }
 .overview-pages #briefCards[data-page="overview"] .comparison-body .wf-plot {

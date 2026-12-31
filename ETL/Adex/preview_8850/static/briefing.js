@@ -1212,7 +1212,6 @@
     svg.setAttribute("aria-hidden","true");
     plot.append(svg);
     const unit=94/Math.max(previous,current);
-    if(Math.min(retained,lapsed,added)*unit<26)plot.classList.add("thin-bands");
     function shape(tag,attrs){
       const node=document.createElementNS(svg.namespaceURI,tag);
       for(const [key,value] of Object.entries(attrs))node.setAttribute(key,value);
@@ -1221,17 +1220,20 @@
     function cap(x,y,height,fill){
       if(height)shape("rect",{x,y,width:8,height,rx:2,fill});
     }
-    // Keep the last 24% of each branch level so both label lines sit on the band.
+    // Each branch has a level section for its label. Leave the flow proportional even for one advertiser.
     const split=retained*unit,loss=unit*lapsed,gain=unit*added;
+    // Reserve room inside the chart for labels centred on very thin ribbons.
+    if(split<40)plot.style.setProperty("--flow-top","17px");
+    if(Math.min(loss,gain)<40)plot.style.setProperty("--flow-bottom","17px");
     function branch(height,fill,mirror){
       if(!height)return;
       const bottom=146-height;
       shape("path",{fill,transform:mirror?"translate(600 0) scale(-1 1)":"translate(0 0)",
         d:`M8 ${split} C64 ${split} 64 ${bottom} 120 ${bottom} H264 V146 H120 C64 146 64 ${split+height} 8 ${split+height} Z`});
     }
-    if(split)shape("rect",{x:8,y:0,width:584,height:split,fill:"#dce3e9"});
-    branch(loss,"#ffe1b2",false);
-    branch(gain,"#ccebbf",true);
+    if(split)shape("rect",{x:8,y:0,width:584,height:split,fill:"var(--retained-band)"});
+    branch(loss,"var(--lapsed-band)",false);
+    branch(gain,"var(--added-band)",true);
     cap(0,0,previous*unit,"#153638");
     cap(592,0,current*unit,"#153638");
     cap(264,146-loss,loss,"#bc5905");
@@ -1239,7 +1241,9 @@
     for(const group of ["Lapsed","Retained","Added"]){
       const n=counts[group];
       const button=action((n?num(n):"-")+" "+group.toLowerCase(),()=>selectGroup(group),group.toLowerCase());
-      button.style.top=(group==="Retained"?split/2:146-n*unit/2)/146*100+"%";
+      const center=group==="Retained"?split/2:146-n*unit/2;
+      button.style.setProperty("--band-center",center/146);
+      button.classList.toggle("empty-band",!n);
       button.disabled=!n||!selectGroup||!canView("activity");
       plot.append(button);
     }
