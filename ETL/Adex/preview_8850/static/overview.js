@@ -1307,23 +1307,47 @@ let availableDays = [];
 const reportingWeeks = new Map();
 const dayFormat = new Intl.DateTimeFormat("en-GB", {day:"numeric", month:"short", year:"numeric", timeZone:"UTC"});
 const calendarModes = el("dateModes");
-let compareMode = "yoy", editingSide = "current";
+let compareMode = "yoy", dateStep = "current", yearPicker = false;
 let ranges = {};
+const isComparisonReport = () => calendarModes && reportMode !== "old";
 function saveRange() {
-  ranges[editingSide] = [rangeStart, rangeEnd || rangeStart];
+  if (dateStep !== "compare") ranges[dateStep] = [rangeStart, rangeEnd || rangeStart];
 }
-function editRange(side) {
+function currentBounds() {
+  if (ranges.current[0]) return ranges.current;
+  const keys = dateKeys(), end = keys.at(-1);
+  return [keys.find(k=>k.startsWith(end?.slice(0,4))), end];
+}
+function rangeText([a,b]) {
+  if (!a || !b) return "Choose dates";
+  const bounds = monthBounds(a,b,availableDays);
+  if (dateMode === "weekly") {
+    const codes = a===b ? monthLabel(a) : compactPeriod(dateLabel(a,b));
+    const first = reportingWeeks.get(a)?.[0], last = reportingWeeks.get(b)?.at(-1);
+    return first && last ? codes+" · "+compactPeriod(dateLabel(first,last)) : codes;
+  }
+  return compactPeriod(dateLabel(...(bounds || [a,b])));
+}
+function changeDateStep(step) {
   saveRange();
-  editingSide = side;
-  showRange(...ranges[side]);
-  if (!rangeStart && side === "prior" && ranges.current[0]) {
-    const [,b] = previousRange(dateKeys(), ...ranges.current);
-    if (b && dateKeys().includes(b)) {
-      calendarYear = b.slice(0,dateMode === "daily" ? 7 : 4);
+  if (dateStep==="prior" && rangeStart) compareMode="custom";
+  dateStep = step;
+  const panel = el("datePanel");
+  if (step === "compare") {
+    paintComparison();
+  } else {
+    const [a,b] = ranges[step];
+    showRange(a,b);
+    if (step === "prior" && !a && !yearPicker) {
+      const [,prev] = previousRange(dateKeys(), ...currentBounds());
+      const anchor = prev && dateKeys().includes(prev) ? prev : currentBounds()[1];
+      calendarYear = anchor.slice(0,dateMode === "daily" ? 7 : 4);
       paintDates();
     }
+    revealSelectedWeeks();
   }
-  revealSelectedWeeks();
+  panel.scrollTop = 0;
+  el("dateSteps").focus({preventScroll:true});
 }
 function previousRange(keys, start, end) {
   if (dateMode === "daily") {
@@ -1341,58 +1365,117 @@ function previousRange(keys, start, end) {
   const length = keys.indexOf(end) - first + 1;
   return [keys[first-length], keys[first-1]];
 }
-function paintComparison(keys, start, end) {
-  saveRange();
-  const custom = compareMode === "custom";
-  el("datePanel").classList.toggle("custom-comparison",custom && reportMode !== "old");
-  if (reportMode === "old") return "Change comparison settings on a performance report.";
-  const choices = el("compareRanges");
-  choices.hidden = !custom;
-  for (const button of el("compareModes").children)
-    button.setAttribute("aria-pressed", String(button.dataset.compare === compareMode));
-  if (custom) {
-    for (const button of choices.children) {
-      const side = button.dataset.side;
-      const [a,b] = ranges[side];
-      button.setAttribute("aria-pressed", String(side === editingSide));
-      button.querySelector("span").textContent = a ?
-        compactPeriod(dateLabel(...(monthBounds(a,b,availableDays)||[a,b]))) :
-        side === "current" ? "Latest year to date" : "Choose dates";
+// Use the same bounds as the server for partial months and reporting weeks.
+function lastYearText(keys, start, end) {
+  const prior = k=>String(+k.slice(0,4)-1)+k.slice(4);
+  const a = prior(start), b = prior(end);
+  if (!keys.includes(a) || !keys.includes(b)) return "";
+  if (dateMode === "daily") {
+    for (let year=+start.slice(0,4); year<=+end.slice(0,4); year++) {
+      const leap = year+"-02-29";
+      if (start<=leap && leap<=end && new Date(leap+"T00:00:00Z").getUTCMonth()===1) return "";
     }
-    el("doneDates").disabled ||= !ranges.prior[0];
-    if (!keys.length) return "No dates available";
-    if (!ranges.prior[0]) return "Choose a comparison range to continue.";
-    const count = ([a,b])=>dateMode==="daily" ? 1+(Date.parse(b)-Date.parse(a))/86400000 :
-      keys.filter(key=>key>=a&&key<=b).length;
-    const [a,b] = ranges.current;
-    const current = count(a ? [a,b] : [keys.at(-1)?.slice(0,4)+"-01",keys.at(-1)]);
-    const other = count(ranges.prior);
-    const unit = {monthly:"month",daily:"day",weekly:"week"}[dateMode];
-    const label = n=>n+" "+unit+(n===1?"":"s");
-    return "Current · "+label(current)+"   vs   Comparison · "+label(other);
-  }
-  if (compareMode === "none") return "Current period only";
-  if (compareMode === "previous" && start && end) {
-    const [a,b] = previousRange(keys,start,end);
-    if (!keys.includes(a) || !keys.includes(b)) {
-      el("doneDates").disabled = true;
-      return "Previous period unavailable. Choose a later range or use Custom.";
+  } else if (dateMode === "weekly") {
+    const weekday = d=>new Date(d+"T00:00:00Z").getUTCDay();
+    const dates = [];
+    for (const key of keys.filter(k=>k>=start && k<=end)) {
+      const old = new Map((reportingWeeks.get(prior(key))||[]).map(day=>[weekday(day),day]));
+      for (const day of reportingWeeks.get(key)) {
+        const match = old.get(weekday(day));
+        if (!match) return "";
+        dates.push(match);
+      }
     }
-    return "Previous · "+dateLabel(...(monthBounds(a,b,availableDays)||[a,b]));
+    dates.sort();
+    return compactPeriod(dateLabel(a,b))+" · "+compactPeriod(dateLabel(dates[0],dates.at(-1)));
+  } else {
+    const [lo,hi] = monthBounds(start,end,availableDays) || [start+"-01",null];
+    const first = prior(lo), last = hi && prior(hi).replace(/-02-29$/, "-02-28");
+    if (first<availableDays[0]) return "";
+    if (hi) return compactPeriod(dateLabel(first,last));
   }
-  return "";
+  return rangeText([a,b]);
+}
+function dateStage() {
+  const compare = dateStep === "compare", current = dateStep === "current";
+  const panel = el("datePanel");
+  panel.dataset.step = dateStep;
+  el("currentStep").setAttribute("aria-current",current?"step":"false");
+  el("compareStep").setAttribute("aria-current",current?"false":"step");
+  el("compareStep").hidden = !isComparisonReport();
+  el("compareSettings").hidden = current;
+  el("compareModes").hidden = !compare;
+  if (!current) el("chosenCurrent").textContent = rangeText(currentBounds());
+  calendarModes.hidden = !current;
+  panel.querySelector(".date-layout").hidden = compare;
+  el("dateHint").hidden = compare;
+  el("dateSummary").hidden = compare;
+  el("clearDates").hidden = !current;
+  el("backDates").hidden = current;
+  el("doneDates").textContent = current && isComparisonReport() ? "Next · Compare →" : "Apply";
+  el("dateComparison").replaceChildren();
+}
+function paintComparison() {
+  dateStage();
+  const keys = dateKeys(), [start,end] = currentBounds();
+  const options = el("compareModes");
+  options.replaceChildren();
+  const [a,b] = previousRange(keys,start,end);
+  const previous = keys.includes(a) && keys.includes(b) ? rangeText([a,b]) : "";
+  const lastYear = lastYearText(keys,start,end);
+  const unit = {daily:"day",weekly:"week",monthly:"month"}[dateMode];
+  const n = dateMode==="daily" ? 1+(Date.parse(end)-Date.parse(start))/86400000 :
+    keys.indexOf(end)-keys.indexOf(start)+1;
+  const choices = [
+    ["yoy","Same period last year",lastYear],
+    ["previous",n===1 ? "Previous "+unit : "Previous "+n+" "+unit+"s",previous]
+  ];
+  // Day shortcuts are ordinary custom comparisons once applied.
+  if (dateMode==="daily") {
+    const iso = d=>d.toISOString().slice(0,10);
+    const move = (key,months,days)=>{
+      const d = new Date(key+"T00:00:00Z");
+      d.setUTCMonth(d.getUTCMonth()-months);
+      d.setUTCDate(d.getUTCDate()-days);
+      return d;
+    };
+    for (const [label,m,d] of [["Same dates last month",1,0],["One week earlier",0,7]]) {
+      const shifted = [start,end].map(k=>iso(move(k,m,d)));
+      if (shifted.every((key,i)=>keys.includes(key) && (!m || key.slice(-2)===[start,end][i].slice(-2))) &&
+          (shifted[0]!==a || shifted[1]!==b) && (m ? n<=31 : n<=7)) {
+        choices.push([m?"month":"week",label,rangeText(shifted),shifted]);
+      }
+    }
+  }
+  choices.push(["custom",yearPicker?"Choose another year":"Custom "+(unit==="day"?"dates":unit+"s"),ranges.prior[0]?rangeText(ranges.prior):"Open calendar"],
+               ["none","No comparison","Current period only"]);
+  // Recompute shortcuts after going back and changing the current range.
+  const selected = choices.find(([mode,,label])=>mode===compareMode && label);
+  if (selected?.[3]) ranges.shortcut = selected[3];
+  if (!selected) compareMode = lastYear ? "yoy" : "none";
+  if (previous && previous===lastYear) choices.splice(compareMode==="previous"?0:1,1);
+  for (const [mode,title,detail,shifted] of choices) {
+    const button = node("button","");
+    button.type = "button";
+    button.dataset.compare = mode;
+    button.disabled = !detail;
+    button.setAttribute("aria-pressed",String(mode===compareMode));
+    button.append(node("b",title),node("span",detail||"No matching data"));
+    if (mode==="custom") button.append(node("i","›"));
+    button.onclick = ()=>{
+      if (mode==="custom") return changeDateStep("prior");
+      compareMode = mode;
+      if (shifted) ranges.shortcut = shifted;
+      for (const item of options.children) item.setAttribute("aria-pressed",String(item===button));
+    };
+    options.append(button);
+  }
+  el("doneDates").disabled = false;
+  placePanel(el("datePanel"), el("openDates"));
 }
 if (calendarModes) {
-  el("compareModes").onclick = event=>{
-    const mode = event.target.closest("button")?.dataset.compare;
-    if (!mode || mode === compareMode) return;
-    compareMode = mode;
-    editRange(mode === "custom" ? "prior" : "current");
-  };
-  el("compareRanges").onclick = event=>{
-    const side = event.target.closest("button")?.dataset.side;
-    if (side && side !== editingSide) editRange(side);
-  };
+  el("editCurrent").onclick = ()=>changeDateStep("current");
+  el("backDates").onclick = ()=>changeDateStep(dateStep==="prior"?"compare":"current");
 }
 function periodMode(key) {
   return key?.includes("W") ? "weekly" : key?.length === 10 ? "daily" : "monthly";
@@ -1451,29 +1534,73 @@ function revealSelectedWeeks() {
     ? start - viewport.top : Math.max(0, end - viewport.bottom);
   if (delta) grid.scrollBy({top: delta, behavior: "instant"});
 }
+function paintCalendarPage(pages, daily) {
+  const title = el("calendarYear");
+  if (!calendarModes || !calendarYear || yearPicker) {
+    title.textContent = calendarYear || "No data";
+    return;
+  }
+  const year = calendarYear.slice(0,4);
+  const chooser = (label,values,selected,display,change)=>{
+    if (values.length === 1) return node("span",display(selected));
+    const select = node("select","");
+    select.setAttribute("aria-label",label);
+    for (const value of values) select.add(new Option(display(value),value,false,value===selected));
+    select.onchange = ()=>{
+      calendarYear = change(select.value);
+      el("monthGrid").scrollTop = 0;
+      paintDates();
+      title.querySelector('[aria-label="'+label+'"]')?.focus({preventScroll:true});
+    };
+    return select;
+  };
+  title.replaceChildren();
+  if (daily) title.append(chooser("Calendar month",pages.filter(k=>k.startsWith(year)),calendarYear,
+    k=>monthLabel(k).split(" ")[0],k=>k));
+  title.append(chooser("Calendar year",[...new Set(pages.map(k=>k.slice(0,4)))],year,k=>k,k=>{
+    const target = k+calendarYear.slice(4);
+    return pages.includes(target) ? target : pages.filter(id=>id.startsWith(k)).at(-1);
+  }));
+}
 function paintDates() {
   const keys = dateKeys(), pages = calendarPages(keys), page = pages.indexOf(calendarYear);
   const daily = dateMode === "daily", weekly = dateMode === "weekly";
   const panel = el("datePanel"), grid = el("monthGrid");
   const unit = daily ? "day" : weekly ? "week" : "month";
   if (calendarModes) {
-    panel.dataset.mode = dateMode;
+    panel.dataset.mode = yearPicker ? "yearly" : dateMode;
+    panel.querySelector(".date-year").hidden = yearPicker;
+    panel.querySelector(".date-quick").hidden = yearPicker;
     for (const button of calendarModes.children) {
-      button.setAttribute("aria-pressed", String(dateMode === button.dataset.mode));
+      button.setAttribute("aria-pressed", String(panel.dataset.mode === button.dataset.mode));
       button.disabled = button.dataset.mode === "weekly" && !reportingWeeks.size;
     }
-    el("doneDates").textContent = "Apply";
-    el("doneDates").disabled = !keys.length;
+
   }
-  el("calendarYear").textContent = calendarYear ? (daily ? monthLabel(calendarYear) : calendarYear) : "No data";
+  paintCalendarPage(pages, daily);
   el("prevYear").disabled = page <= 0;
   el("nextYear").disabled = page < 0 || page === pages.length - 1;
   el("prevYear").setAttribute("aria-label",daily ? "Previous month" : "Previous year");
   el("nextYear").setAttribute("aria-label",daily ? "Next month" : "Next year");
-  grid.setAttribute("aria-label","Available "+unit+"s");
+  grid.setAttribute("aria-label",yearPicker?"Available years":"Available "+unit+"s");
   const scroll = grid.scrollTop;
   grid.replaceChildren();
-  if (calendarYear && daily) {
+  if (yearPicker) {
+    for (const year of pages.slice().reverse()) {
+      const monthsOfYear = keys.filter(key=>key.startsWith(year));
+      const a = monthsOfYear[0], b = monthsOfYear.at(-1);
+      const button = node("button","","month year-choice");
+      button.type = "button";
+      button.dataset.period = year;
+      button.setAttribute("aria-pressed",String(a===rangeStart && b===rangeEnd));
+      button.append(node("b",year),node("span",rangeText([a,b])));
+      button.onclick = ()=>{
+        showRange(a,b);
+        grid.querySelector('[data-period="'+year+'"]')?.focus({preventScroll:true});
+      };
+      grid.append(button);
+    }
+  } else if (calendarYear && daily) {
     for (const name of ["Mo","Tu","We","Th","Fr","Sa","Su"]) grid.append(node("span",name));
     const stamp = new Date(calendarYear+"-01T00:00:00Z");
     for (let i=0; i<(stamp.getUTCDay()+6)%7; ++i) grid.append(node("span",""));
@@ -1496,17 +1623,18 @@ function paintDates() {
     }
   }
   const presets = [];
-  if (keys.length) {
+  if (keys.length && !yearPicker) {
     const latest = keys.at(-1);
-    if (!daily && !weekly && reportMode !== "old" && editingSide === "current") presets.push(["Latest year to date","",""]);
+    if (!daily && !weekly && reportMode !== "old" && dateStep === "current") presets.push(["Latest year to date","",""]);
     presets.push(["Latest "+unit,latest,latest]);
     for (const n of daily ? [7,14,30] : weekly ? [4,8,13] : [3,6,12]) {
       if (keys.length >= n) presets.push(["Last "+n+" "+unit+"s",keys.at(-n),latest]);
     }
-    const years = [...new Set(keys.map(k=>k.slice(0,4)))].reverse();
-    for (const yr of years) {
-      const inYear = keys.filter(k=>k.startsWith(yr));
-      presets.push([yr,inYear[0],inYear.at(-1)]);
+    if (!calendarModes) {
+      for (const yr of [...new Set(keys.map(k=>k.slice(0,4)))].reverse()) {
+        const inYear = keys.filter(k=>k.startsWith(yr));
+        presets.push([yr,inYear[0],inYear.at(-1)]);
+      }
     }
     presets.push(["Full available range",keys[0],latest]);
   }
@@ -1521,45 +1649,31 @@ function paintDates() {
     };
     return button;
   }));
-  const bounds = !daily && !weekly && monthBounds(rangeStart,rangeEnd||rangeStart,availableDays);
-  el("dateSummary").textContent = !keys.length ? "No dates available" : choosingEnd
-    ? monthLabel(rangeStart)+" selected. Pick an end "+unit+" or "+(calendarModes?"apply.":"use Done.")
-    : bounds ? dateLabel(...bounds) : rangeStart ? dateLabel(rangeStart,rangeEnd) : presets[0][0];
-  if (calendarModes) {
-    const end = rangeEnd || rangeStart || keys.at(-1);
-    const start = rangeStart || (reportMode === "old" ? keys[0] : keys.find(k=>k.startsWith(end?.slice(0,4))));
-    const prior = k => String(+k.slice(0,4)-1)+k.slice(4);
-    const comparison = el("dateComparison");
-    comparison.replaceChildren();
-    const message = paintComparison(keys,start,end);
-    if (message) comparison.textContent = message;
-    else if (start && end) {
-      const before = prior(start), through = prior(end);
-      let missing = !keys.includes(before) || !keys.includes(through);
-      let label = dateLabel(before,through);
-      if (weekly) {
-        // Reporting weeks follow the workbook, including short opening weeks.
-        const weekday = d => new Date(d+"T00:00:00Z").getUTCDay();
-        missing = keys.some(k => {
-          if (k < start || k > end) return false;
-          const previous = new Set((reportingWeeks.get(prior(k)) || []).map(weekday));
-          return reportingWeeks.get(k).some(day => !previous.has(weekday(day)));
-        });
-      } else if (daily && keys.some(k => k >= start && k <= end && k.endsWith("-02-29"))) {
-        label = "No equivalent for 29 Feb";
-        missing = true;
-      } else if (!daily) {
-        const partial = monthBounds(start,end,availableDays);
-        if (partial) {
-          const shifted = partial.map(day => prior(day).replace(/-02-29$/, "-02-28"));
-          label = dateLabel(...shifted);
-          missing ||= shifted[0] < availableDays[0];
-        }
-      }
-      comparison.append(node("b","Prior year"),node("span",label+(missing?" · Full comparison unavailable":"")));
-    }
-    if (!panel.hidden) placePanel(panel,el("openDates"));
+  const selected = rangeStart ? [rangeStart,rangeEnd||rangeStart] : currentBounds();
+  if (!calendarModes) {
+    el("dateSummary").textContent = rangeStart ? dateLabel(...selected) : "Full available range";
+    return;
   }
+  saveRange();
+  dateStage();
+  const custom = dateStep==="prior";
+  const empty = !keys.length || (custom && !rangeStart);
+  el("doneDates").disabled = empty;
+  el("dateHint").textContent = yearPicker ? "Select a reporting year. Partial years show available dates only." :
+    choosingEnd ? "Select an end "+unit+" or continue with just this "+unit+"." :
+    "Select one "+unit+", or select a start and end "+unit+".";
+  const summary = el("dateSummary");
+  const period = reportMode==="old" && !rangeStart ? [keys[0],keys.at(-1)] : selected;
+  summary.replaceChildren(node("span",custom?"Compare with":"Current"),
+    node("strong",!keys.length?"No dates available":empty?"Choose a "+(yearPicker?"year":unit):rangeText(period)));
+  if (custom && !empty) {
+    const length=([a,b])=>dateMode==="daily"?1+(Date.parse(b)-Date.parse(a))/86400000:
+      keys.indexOf(b)-keys.indexOf(a)+1;
+    const now=length(currentBounds()), old=length(selected);
+    const count=n=>n+" "+unit+(n===1?"":"s");
+    if (now!==old) el("dateComparison").textContent = "Comparing totals for "+count(now)+" against "+count(old)+".";
+  }
+  if (!panel.hidden) placePanel(panel,el("openDates"));
 }
 function moveYear(offset) {
   const pages = calendarPages(dateKeys());
@@ -1569,12 +1683,14 @@ function moveYear(offset) {
 }
 if (calendarModes) calendarModes.onclick = event => {
   const mode = event.target.dataset.mode;
-  if (!mode || mode === dateMode) return;
-  dateMode = mode;
-  editingSide = "current";
+  if (!mode || mode === (yearPicker?"yearly":dateMode)) return;
+  yearPicker = mode === "yearly";
+  dateMode = yearPicker ? "monthly" : mode;
   ranges.prior = ["",""];
-  const latest = dateKeys().at(-1);
-  showRange(latest || "",latest || "");
+  compareMode = "yoy";
+  const keys = dateKeys(), latest = keys.at(-1) || "";
+  const first = yearPicker ? keys.find(k=>k.startsWith(latest.slice(0,4))) : latest;
+  showRange(first || "",latest);
   revealSelectedWeeks();
 };
 
@@ -1586,10 +1702,11 @@ el("openDates").onclick = async () => {
   rangeEnd = draft.get("to") || "";
   dateMode = calendarModes ? periodMode(rangeStart || rangeEnd) : "monthly";
   compareMode = draft.get("compare") || "yoy";
-  editingSide = "current";
+  dateStep = "current";
+  yearPicker = false;
   ranges = {current:[rangeStart,rangeEnd], prior:[draft.get("compare_from")||"",draft.get("compare_to")||""]};
   if (calendarModes) {
-    el("compareSettings").hidden = reportMode === "old";
+    dateStage();
     el("datePanel").scrollTop = 0;
   }
   choosingEnd = false;
@@ -1604,7 +1721,7 @@ el("openDates").onclick = async () => {
     revealSelectedWeeks();
   };
   revealFilterPanel(el("datePanel"));
-  el("cancelDates").focus({preventScroll: true});
+  (el("dateSteps") || el("cancelDates")).focus({preventScroll:true});
   const params = dateCoverageParams(draft).toString();
   const reuse = params === dateCoverageKey;
   if (!reuse || !availableDateMonths) {
@@ -1616,6 +1733,7 @@ el("openDates").onclick = async () => {
   dateLayout.inert = true;
   if (calendarModes) {
     el("compareSettings").inert = true;
+    el("clearDates").disabled = true;
     el("doneDates").disabled = true;
   }
   if (calendarModes) calendarModes.inert = true;
@@ -1632,25 +1750,43 @@ el("openDates").onclick = async () => {
       if (!reportingWeeks.has(key)) reportingWeeks.set(key,[]);
       reportingWeeks.get(key).push(day);
     }
-    if (calendarModes) el("compareSettings").inert = false;
     drawCalendar();
+    dateLayout.inert = false;
+    if (calendarModes) {
+      el("compareSettings").inert = false;
+      calendarModes.inert = false;
+      el("clearDates").disabled = false;
+    }
     el("datePanel").scrollTop = 0;
   } catch (error) {
-    if (!current.signal.aborted) el("dateSummary").textContent = error.message;
-  } finally {
-    if (current === dateRequest) {
-      el("dateSummary").classList.remove("loading-inline");
-      dateLayout.inert = false;
-      if (calendarModes) calendarModes.inert = false;
+    if (!current.signal.aborted) {
+      el("dateSummary").textContent = error.message;
+      el("datePresets").replaceChildren();
+      el("monthGrid").replaceChildren();
+      el("doneDates").disabled = true;
     }
+  } finally {
+    if (current === dateRequest) el("dateSummary").classList.remove("loading-inline");
   }
 };
 el("prevYear").onclick = () => moveYear(-1);
 el("nextYear").onclick = () => moveYear(1);
-el("clearDates").onclick = () => { dateMode = "monthly"; compareMode = "yoy"; editingSide = "current"; ranges.prior = ["",""]; showRange("",""); };
+el("clearDates").onclick = () => {
+  dateMode = "monthly";
+  yearPicker = false;
+  compareMode = "yoy";
+  ranges.prior = ["",""];
+  showRange("","");
+};
 el("cancelDates").onclick = () => { closePanels(); el("openDates").focus(); };
 el("doneDates").onclick = () => {
+  if (dateStep==="current" && isComparisonReport()) return changeDateStep("compare");
   saveRange();
+  if (dateStep==="prior") compareMode = "custom";
+  else if (["month","week"].includes(compareMode)) {
+    ranges.prior = ranges.shortcut;
+    compareMode = "custom";
+  }
   comparisonFields().forEach(key=>draft.delete(key));
   const comparisonReady = compareMode !== "custom" || ranges.prior[0];
   if (calendarModes && compareMode !== "yoy" && comparisonReady && (reportMode !== "old" || ranges.current[0])) {

@@ -57,27 +57,25 @@
     </div>
     <div class="selections" id="selections" aria-label="Selected filters"></div>
   </div>
-  <div class="filter-panel date-panel" id="datePanel" hidden>
-    <div class="panel-head"><h2>Date range</h2><button class="secondary panel-close" id="cancelDates" type="button">Cancel</button></div>
+  <div class="filter-panel date-panel" id="datePanel" role="dialog" aria-label="Choose date ranges" hidden>
+    <div class="panel-head">
+      {% if config.get('WORKBOOK_ADMIN') %}
+      <h2 id="dateSteps" tabindex="-1"><span id="currentStep"><b>1</b> Current period</span><i aria-hidden="true"></i><span id="compareStep"><b>2</b> Compare with</span></h2>
+      {% else %}<h2>Date range</h2>{% endif %}
+      <button class="secondary panel-close" id="cancelDates" type="button">Cancel</button>
+    </div>
     {% if config.get('WORKBOOK_ADMIN') %}
-    <div id="dateModes" role="group" aria-label="Date grouping">
-      <button type="button" data-mode="monthly" aria-pressed="true">Monthly</button>
-      <button type="button" data-mode="weekly" aria-pressed="false">Weekly</button>
-      <button type="button" data-mode="daily" aria-pressed="false">Daily</button>
+    <div id="compareSettings" hidden>
+      <div class="chosen-period"><span>Current</span><strong id="chosenCurrent"></strong><button id="editCurrent" type="button">Edit</button></div>
+      <div id="compareModes" role="group" aria-label="Compare with"></div>
     </div>
-    <div id="compareSettings">
-      <strong>Compare with</strong>
-      <div id="compareModes" role="group" aria-label="Compare with">
-        <button type="button" data-compare="yoy">Last year</button>
-        <button type="button" data-compare="previous">Previous period</button>
-        <button type="button" data-compare="custom">Custom</button>
-        <button type="button" data-compare="none">Off</button>
-      </div>
-      <div id="compareRanges" role="group" aria-label="Range to edit" hidden>
-        <button type="button" data-side="current">Current<span></span></button>
-        <button type="button" data-side="prior">Compare with<span></span></button>
-      </div>
+    <div id="dateModes" role="group" aria-label="Choose a period by">
+      <button type="button" data-mode="yearly">Year</button>
+      <button type="button" data-mode="monthly">Month</button>
+      <button type="button" data-mode="weekly">Week</button>
+      <button type="button" data-mode="daily">Dates</button>
     </div>
+    <p id="dateHint"></p>
     {% endif %}
     <div class="date-layout">
       <div>
@@ -90,7 +88,8 @@
     {% if config.get('WORKBOOK_ADMIN') %}
     <div id="dateComparison" aria-live="polite"></div>
     {% endif %}
-    <div class="actions date-actions"><button id="clearDates" class="secondary" type="button">Clear dates</button><button id="doneDates" type="button">Done</button></div>
+    <div class="actions date-actions"><button id="clearDates" class="secondary" type="button">Reset dates</button>
+      {% if config.get('WORKBOOK_ADMIN') %}<button id="backDates" class="secondary" type="button" hidden>← Back</button>{% endif %}<button id="doneDates" type="button">Done</button></div>
   </div>
   <div class="filter-panel" id="filterValues" hidden>
     <div class="panel-head">
