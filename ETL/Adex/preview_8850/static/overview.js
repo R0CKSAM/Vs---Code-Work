@@ -357,6 +357,12 @@ function selectionKey(params) {
     JSON.stringify([field, filterValueKey(field, value)])).sort());
 }
 
+// Rebuilding manual filters can move an edited field to the end of the query.
+function matchesReportFilters(serialized) {
+  return typeof serialized === "string" && (serialized === active.toString() ||
+    selectionKey(new URLSearchParams(serialized)) === selectionKey(active));
+}
+
 function readSavedFilters() {
   const parse = value => {
     const params = new URLSearchParams();
@@ -440,7 +446,7 @@ function updateDraft() {
   manualFilters.draft = savedDraft;
   const state = history.state;
   if (state?.owner === filterStorageKey) {
-    history.replaceState({...state, ...reportState(), ui:state.active === active.toString() ? state.ui : null}, "");
+    history.replaceState({...state, ...reportState(), ui:state.ui && matchesReportFilters(state.active) ? state.ui : null}, "");
   }
   drawSelections();
   updateDateLabel();

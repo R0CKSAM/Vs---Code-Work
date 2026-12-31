@@ -728,14 +728,14 @@ th[aria-sort=ascending] .year-arrows svg:last-child,th[aria-sort=descending] .ye
 .impact-grid .up{--accent:var(--gain-ink);--mark:var(--gain-mark)}
 .impact-grid>div.new-entry{--accent:var(--new-ink);--mark:var(--new-mark)}
 .impact-grid .down{--accent:var(--loss-ink);--mark:var(--loss-mark)}
-.impact-grid>div>b{color:var(--accent);font-weight:800}
+.impact-heading>b{color:var(--accent);font-weight:800}
 .impact-grid strong{display:block;margin-top:4px;color:var(--accent)}
 .impact-grid small{display:block;color:#405865;margin:3px 0 9px}
 @container(max-width:850px){
  .impact-grid>div{padding:9px}
 }
 @container(min-width:890px){
- .impact-grid:has(>div:nth-child(2)){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .impact-grid:has(>div:nth-child(2)):not(:has(>.is-expanded)){grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 .impact-scroll[tabindex]{
  max-height:var(--first-five);

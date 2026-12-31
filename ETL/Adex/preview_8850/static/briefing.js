@@ -14,6 +14,8 @@
     layers:"M12 3 2 8l10 5 10-5ZM2 12l10 5 10-5M2 16l10 5 10-5",
     search:"M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6",
     close:"M6 6l12 12M18 6 6 18",
+    expand:"M14 4h6v6M20 4l-6.5 6.5M10 20H4v-6M4 20l6.5-6.5",
+    collapse:"M20 10h-6V4M14 10l6-6M4 14h6v6M10 14l-6 6",
     master:"M3 9h18L12 3ZM6 12v6m6-6v6m6-6v6M3 21h18",
     sister:"M9 3h6v6H9zM3 15h6v6H3zM15 15h6v6h-6zM12 9v3M6 15v-3h12v3",
     agency:"M3 21h18M5 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M9 7h.5m3 0h.5M9 11h.5m3 0h.5M9 21v-6h4v6M17 10h3v11",
@@ -457,9 +459,9 @@
   el("openDates").addEventListener("click",()=>{filterControls.hidden=true;filters.setAttribute("aria-expanded","false");});
   let data, key, list="All", target=25, seconds=6000, exportRows=[], generateRows;
   const scopeFields=["zone","master_agency","sister_agency","category","advertiser","brand","channel"];
-  function drill(id,filters){
+  function drill(id,filters,advertiser){
     const button=viewButtons.find(b=>b.dataset.view===id);
-    if(button && !button.hidden)selectReportView(button,true,"",{filters,label:titles[view]});
+    if(button && !button.hidden)selectReportView(button,true,"",{filters,label:titles[view],advertiser});
   }
   function drillName(name,id,filters){
     const label=name||"Unassigned";
@@ -504,7 +506,7 @@
     const matrixTop=matrix && matrix.getBoundingClientRect().top-scroller.getBoundingClientRect().top;
     return {page:view,top:scroller.scrollTop,left:scroller.scrollLeft,channel:selected?.channel,group:selected?.group,
       matrixTop:matrixTop<0?matrixTop:null,
-      impactChannel:impact?.channel,impactField:impact?.field,
+      impactChannel:impact?.channel,impactField:impact?.field,impactExpanded:impact?.expanded,
       comparisonChannels:Array.from(cards.querySelectorAll(".comparison-grid .fct-waterfall"),card=>card.dataset.channel),
       countOrder:savedOrder(".advertiser-counts"),buyerOrder:savedOrder(".advertiser-results"),
       buyerSearch:matrixTools.querySelector(".buyer-search")?.value,periodView:cards.querySelector("[data-period-view]")?.dataset.periodView,
@@ -1907,8 +1909,8 @@
     }
     const initial=groups.includes(list) && (list==="Active"||selected.comparable)?list:"All advertisers";
     const selection=restoring??(history.state?.owner===filterStorageKey?history.state.advertiser:null);
-    const saved=scopes.find(c=>c.name===selection?.channel);
-    if(saved && groups.includes(selection.group))show(saved,selection.group);
+    const saved=selection?.channel==null?scopes[0]:scopes.find(c=>c.name===selection.channel);
+    if(saved && groups.includes(selection?.group))show(saved,selection.group);
     else show(initial==="All advertisers"?scopes[0]:selected,initial);
     list="All";
   }
@@ -1917,7 +1919,7 @@
     generateRows=null;
     exportRows=[];
     const state=history.state;
-    restoring=state?.owner===filterStorageKey && state.ui?.page===view && state.active===active.toString()?state.ui:null;
+    restoring=state?.owner===filterStorageKey && state.ui?.page===view && matchesReportFilters(state.active)?state.ui:null;
     reportSize.disconnect();
     renderPage(view);
     const headers=cards.querySelectorAll(".yr-strip,.report-story,.named-matrix,.advertiser-list.page-matrix,.advertiser-groups");
@@ -3053,10 +3055,8 @@
         const tools=make("div","","impact-tools");
         const exportImpacts=action("Export all",exportAll,"brief-link");
         exportImpacts.title="Export all four breakdowns for this channel, up to 100 rows per list";
-        const openAdvertisers=action("Active advertisers ↗",()=>{
-          list="Active";
-          drill("activity",{channel:channelName});
-        },"brief-link");
+        const openAdvertisers=action("Active advertisers ↗",()=>drill("activity",{},{group:"Active"}),"brief-link");
+        openAdvertisers.title="View active advertisers across the selected channels";
         tools.append(openAdvertisers,exportImpacts,names.length>1?picker:make("b",focus,"focus-name"));
         header.append(titleBar,tabs,tools);
         const note=make("small","","impact-status");
@@ -3177,6 +3177,7 @@
             return;
           }
           loader.remove();
+          delete insights.dataset.expanded;
           grid.replaceChildren();
           if(!report.currentCovered){
             note.textContent="No current FCT records for "+channelName+" in this period.";
@@ -3199,8 +3200,11 @@
           }
           function impact(group,items,tone){
             const box=make("div","",tone);
-            const heading=make("b",tone==="new-entry"?"New "+plural:group);
-            box.append(heading);
+            const name=tone==="new-entry"?"New "+plural:group;
+            const heading=make("b",name);
+            const bar=make("div","","impact-heading");
+            bar.append(heading);
+            box.append(bar);
             grid.append(box);
             if(!items.length){
               box.append(make("small","No matching "+plural));
@@ -3212,7 +3216,7 @@
             const count=make("span","","impact-count"),amount=make("span");
             total.append(count,amount);
             const viewport=make("div","","impact-scroll");
-            box.append(total);
+            bar.append(total);
             if(tone==="new-entry"){
               heading.append(make("span","No previous FCT","impact-context"));
               heading.title="No FCT on "+channelName+" in the prior period";
@@ -3235,9 +3239,8 @@
               const position=shown+index+1;
               const badge=make("span",String(position),"impact-rank");
               if(position<=3)badge.dataset.fctRank=position;
-              // The card's channel ranks brands locally. Compare the brand across the user's channels.
-              const filters=field==="brand"?{brand:name}:{[field]:name,channel:channelName};
-              ranked.append(badge,drillName(name,field==="advertiser"?"overview/brand":"activity",filters));
+              // The card's channel ranks the list locally. Keep the report's channel selection.
+              ranked.append(badge,drillName(name,field==="advertiser"?"overview/brand":"activity",{[field]:name}));
               label.append(ranked);
               label.scope="row";
               if(!comparing){
@@ -3268,13 +3271,34 @@
               if(viewport.scrollTop>0&&viewport.scrollHeight-viewport.scrollTop<=viewport.clientHeight*1.35)appendBatch();
             }
             appendBatch();
-            if(shown===limit)return;
+            if(lists.length>1){
+              const toggle=action("",()=>expandCard(!box.classList.contains("is-expanded")),"impact-toggle");
+              bar.append(toggle);
+              function expandCard(open,initial=false){
+                box.classList.toggle("is-expanded",open);
+                if(open)insights.dataset.expanded=tone;
+                else if(!initial)delete insights.dataset.expanded;
+                toggle.replaceChildren(outlineIcon(open?"collapse":"expand"));
+                toggle.setAttribute("aria-expanded",String(open));
+                toggle.title=open?"Show all four cards":"Expand "+name;
+                toggle.setAttribute("aria-label",toggle.title);
+                if(open && shown===batches[0] && shown<limit)appendBatch();
+                if(initial)return;
+                toggle.focus({preventScroll:true});
+                (open?insights:box).scrollIntoView({block:open?"start":"nearest",behavior:"instant"});
+              }
+              box.onkeydown=event=>{
+                if(event.key==="Escape" && box.classList.contains("is-expanded"))expandCard(false);
+              };
+              expandCard(saved?.impactExpanded===tone,true);
+            }
+            if(limit<=batches[0])return;
             viewport.tabIndex=0;
             viewport.setAttribute("role","region");
             viewport.setAttribute("aria-label",title+" · "+group+" · Scroll for up to "+limit+" rows");
-            viewport.addEventListener("scroll",loadMore,{passive:true});
+            if(shown<limit)viewport.addEventListener("scroll",loadMore,{passive:true});
             // Stacked cards size to five natural rows. Desktop uses the available panel height.
-            const fifth=body.rows[shown-1];
+            const fifth=body.rows[batches[0]-1];
             const restoreRows=saved?.scrolls[Array.from(cards.querySelectorAll(reportScrolls)).indexOf(viewport)]?.[2]||0;
             while(shown<limit && shown<restoreRows)appendBatch();
             new ResizeObserver(()=>{
