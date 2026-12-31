@@ -4,7 +4,7 @@
   const root = document.documentElement;
   const key = "adex.workspace.theme:" + document.currentScript.dataset.user;
   const presets = {
-    blue:   ["#105bb8", "#ffac3e"],
+    brown:  ["#743f2b", "#f3b686"],
     cyan:   ["#006a80", "#ffac3e"],
     black:  ["#000000", "#808080"]
   };
@@ -38,10 +38,11 @@
 
   function read(value) {
     // Previous versions stored the preset name or a single primary hex.
+    if (value === "blue" || value === "#105bb8,#ffac3e") return presets.brown;
     if (value === "purple") return presets.black;
     if (Object.hasOwn(presets, value)) return presets[value];
     const [primary, secondary] = (value || "").toLowerCase().split(",");
-    return hex.test(primary) ? [primary, hex.test(secondary) ? secondary : presets.cyan[1]] : presets.cyan;
+    return hex.test(primary) ? [primary, hex.test(secondary) ? secondary : presets.cyan[1]] : presets.brown;
   }
 
   function apply(pair) {

@@ -25,31 +25,31 @@
   --scroll-color: #628c95;
   --drop-glow: #007186;
 }
-:root[data-theme="blue"] {
-  --ink: #102c54;
-  --muted: #475e7b;
-  --line: #d2dfef;
-  --accent: #105bb8;
-  --accent-dark: #0b408b;
-  --focus: #1868c2;
-  --tint: #deecff;
-  --hover: #edf5ff;
-  --surface: #f5f8fd;
-  --control: #9bb2d0;
-  --disabled: #e7edf6;
-  --navy: #092d64;
-  --header-start: #0b326b;
-  --header-mid: #104d98;
-  --header-end: #155ca9;
-  --banner-mid: #0c458f;
-  --page-glow: #e5effe;
-  --brand-light: #77b6ff;
-  --brand-edge: #b4cbea;
-  --table-head: #123d73;
-  --channel-heading: #153f61;
-  --icon-ink: #587198;
-  --scroll-color: #7188a6;
-  --drop-glow: #1962b8;
+:root[data-theme="brown"] {
+  --ink: #342522;
+  --muted: #735e55;
+  --line: #e8ded8;
+  --accent: #743f2b;
+  --accent-dark: #552e23;
+  --focus: #935034;
+  --tint: #f6ede7;
+  --hover: #fcf6f1;
+  --surface: #fbf9f7;
+  --control: #bb9e91;
+  --disabled: #f1eae6;
+  --navy: #361e19;
+  --header-start: #331f1d;
+  --header-mid: #522e23;
+  --header-end: #75422c;
+  --banner-mid: #583226;
+  --page-glow: #f5eee9;
+  --brand-light: #f3c6a8;
+  --brand-edge: #dcc5b8;
+  --table-head: #522e23;
+  --channel-heading: #552f23;
+  --icon-ink: #885541;
+  --scroll-color: #a67c66;
+  --drop-glow: #8a5438;
 }
 :root:is([data-theme="custom"], [data-theme="black"]) {
   --accent: var(--custom-tone);
@@ -641,9 +641,7 @@ body.edition-two main {
 }
 /* The logo belongs to the navigation column, the title to the report. */
 body:is(.admin-workspace,.edition-two) .site-header {
-  background:
-    linear-gradient(90deg, var(--custom-color, var(--accent)), var(--secondary) 90%) bottom / 100% 3px no-repeat,
-    linear-gradient(105deg, var(--header-start), var(--header-mid) 65%, var(--header-end));
+  background: linear-gradient(105deg, var(--header-start), var(--header-mid) 58%, var(--header-end));
   border: 0;
   box-shadow: 0 3px 12px #0b366813;
 }
@@ -762,7 +760,7 @@ body.rail-closed:not(.rail-moving) #workspaceNav { visibility: hidden; }
 #workspaceNav[popover] .nav-trigger { color: var(--accent-dark); }
 aside#workspaceNav {
   border: 0;
-  background: linear-gradient(174deg,#fff 6%,var(--surface) 56%,var(--hover));
+  background: #fff;
   box-shadow: inset -1px 0 var(--line);
 }
 .edition-two .workspace-nav > button, .admin-tabs a {
@@ -887,10 +885,13 @@ aside#workspaceNav {
 .admin-tabs a[aria-current], .edition-two .workspace-nav > button[aria-pressed=true],
 .edition-two .workspace-nav > .current-category[aria-expanded=false],
 .edition-two .workspace-nav .table-children button[aria-pressed=true] {
-  background: var(--accent-dark);
+  background: var(--tint);
   font-weight: 800;
-  color: #fff;
-  box-shadow: inset 0 1px #ffffff1f, 0 2px 5px #082e641a;
+  color: var(--accent-dark);
+  box-shadow: none;
+}
+.edition-two .workspace-nav .table-children button[aria-pressed=true] {
+  box-shadow: inset 3px 0 var(--accent);
 }
 .admin-tabs a::before, .edition-two .workspace-nav > button::before {
   content: "";
@@ -900,7 +901,7 @@ aside#workspaceNav {
   height: 50%;
   top: 25%;
   border-radius: 3px;
-  background: var(--highlight);
+  background: var(--accent);
   transform: scaleY(.25);
   opacity: 0;
 }
@@ -917,7 +918,7 @@ aside#workspaceNav {
 .admin-tabs a[aria-current] svg,
 .workspace-nav > :is(button[aria-pressed=true],.current-category[aria-expanded=false]) .workspace-icon::before,
 .workspace-nav button[aria-pressed=true] .workspace-icon svg {
-  color: var(--highlight);
+  color: var(--accent);
 }
 @media (prefers-reduced-motion:no-preference) {
   :is(.edition-two,.admin-workspace) :is(button,.admin-tabs a,summary,.account-panel nav a,
@@ -963,6 +964,43 @@ aside#workspaceNav {
   overscroll-behavior: contain;
 }
 
+/* The channel key shares the rail's selection treatment without acting as a menu. */
+@media (min-width: 851px) {
+  #workspaceNav .brief-peers:empty { display: none; }
+  #workspaceNav .brief-peers {
+    gap: 2px;
+    padding: 8px 2px 2px;
+    border-top: 1px solid var(--line);
+  }
+  #workspaceNav .brief-peers small { margin: 2px 8px 5px; }
+  #workspaceNav .brief-peers :is(b,span) {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 4px 9px;
+    border-radius: 8px;
+    color: var(--ink);
+    font-weight: 550;
+    overflow-wrap: anywhere;
+  }
+  #workspaceNav .brief-peers :is(b,span)::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    flex: none;
+    background: var(--control);
+    border-radius: 50%;
+  }
+  #workspaceNav .brief-peers b {
+    background: var(--tint);
+    color: var(--accent-dark);
+    font-weight: 800;
+  }
+  #workspaceNav .brief-peers b::before { background: var(--accent); }
+  @media (max-height: 780px) {
+    #workspaceNav .brief-peers :is(b,span) { padding-block: 2px; }
+  }
+}
 /* The rail and toolbar share the same grid track, even when controls wrap. */
 @media (min-width:851px) {
   body.edition-two .workspace-rail {
@@ -1000,15 +1038,12 @@ aside#workspaceNav {
 }
 .edition-two .site-header, .edition-two .header-bar { min-width: 0; }
 .edition-two .site-header { border-radius: 0 0 15px 15px; }
-/* A single light source for the report toolbar and its raised controls. */
-body.edition-two:not(.old-report) .site-header {
-  background:
-    linear-gradient(90deg,transparent 12%,var(--brand-light) 62%,var(--highlight)) bottom / 100% 2px no-repeat,
-    radial-gradient(ellipse 55% 185% at 78% -70%,#ffffff26,transparent),
-    linear-gradient(112deg,var(--header-start),var(--header-mid) 62%,var(--header-end));
-  box-shadow: inset 0 1px #ffffff17,0 2px 4px #021b3014,0 5px 14px #05243412;
+body.edition-two .site-header .rail-switch {
+  border-radius: 50%;
+  background: #ffffff1c;
+  border-color: transparent;
 }
-.edition-two .site-header .rail-switch { border-radius: 50%; }
+body.edition-two .site-header .rail-switch:hover { background: #ffffff30; }
 .edition-two .report-heading {
   display: flex;
   align-items: center;
@@ -1151,8 +1186,9 @@ body.edition-two:not(.old-report) .site-header {
   }
   #workspaceNav :is(.workspace-nav button[aria-pressed=true],.admin-tabs a[aria-current],
       .current-category[aria-expanded=false]):hover {
-    background: var(--navy);
-    box-shadow: inset 0 0 0 1px var(--highlight);
+    background: color-mix(in srgb,var(--tint),var(--accent) 7%);
+    color: var(--accent-dark);
+    box-shadow: none;
   }
   .account-menu summary:hover { box-shadow: 0 0 0 3px var(--highlight-ring); }
   .edition-two :is(.filter-controls .filter-button:not(.has-selection),.filter-panel :is(.secondary,.back-button),
@@ -1212,15 +1248,13 @@ body.edition-two:not(.old-report) .site-header {
   @media (prefers-reduced-motion: no-preference) { transition-duration: 60ms; }
 }
 .edition-two .filter-header > #openDates {
-  --date-depth: inset 0 1px 0 white, inset 0 -1px 0 var(--line),
-    0 2px 0 var(--control), 0 4px 7px #00142d59;
+  --date-depth: 0 2px 5px #160c0824;
   min-width: 0;
   max-width: 100%;
-  background: linear-gradient(180deg,#fff 38%,var(--surface));
-  color: var(--ink);
+  background: white;
+  color: var(--accent-dark);
   border-color: #ffffffdf;
-  box-shadow: var(--date-depth), 0 0 0 1px #ffffff52,
-    0 0 12px color-mix(in srgb,var(--brand-light) 56%,transparent);
+  box-shadow: var(--date-depth);
   font-size: clamp(13px, .84vw, 15px);
   letter-spacing: -.012em;
 }
@@ -1238,9 +1272,8 @@ body.edition-two:not(.old-report) .site-header {
   height: 32px;
   padding: 6px;
   border-radius: 9px;
-  color: white;
-  background: linear-gradient(155deg,var(--accent),var(--accent-dark));
-  box-shadow: inset 0 1px 1px #ffffff52, 0 1px 3px #00142d33;
+  color: var(--accent-dark);
+  background: var(--tint);
 }
 .edition-two .filter-header > #openDates:has(.date-prior)::after {
   border-width: 0 2px 2px 0;
@@ -1269,7 +1302,7 @@ body.edition-two:not(.old-report) .site-header {
   position: absolute;
   inset: -3px 0 auto;
   height: 1px;
-  background: color-mix(in srgb,var(--control) 75%,white);
+  background: var(--line);
 }
 .edition-two #dateLabel small {
   font-size: .86em;
@@ -1282,7 +1315,7 @@ body.edition-two:not(.old-report) .site-header {
   background: var(--current-ink);
 }
 .edition-two #dateLabel .date-prior small { background: #e4ebf3; color: inherit; }
-.edition-two #dateLabel .date-prior b { font-weight: 750; }
+.edition-two #dateLabel .date-prior b { font-weight: 550; }
 .edition-two #dateLabel b { font-weight: 850; }
 @media(min-width:701px) and (max-width:1150px) {
   .edition-two:not(.old-report) .filter-header > #openDates { max-width: 44vw; padding-inline: 9px; gap: 6px; }
@@ -1443,6 +1476,66 @@ body.edition-two:not(.old-report) .site-header {
   border-radius: var(--tool-corner);
   box-shadow: var(--tool-depth);
   gap: 0;
+}
+/* Docked controls belong to the header. Keep the original order on the card. */
+.edition-two .site-header #matrixTools .matrix-filter {
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--hover) 72%, white);
+  border-color: transparent;
+  box-shadow: none;
+  overflow: clip;
+}
+.site-header #matrixTools .matrix-filter button { color: var(--ink); font-weight: 600; }
+.edition-two .filter-header > button:is(.header-action,.detail-button) {
+  border-radius: 99px;
+  background: #ffffff14;
+  border-color: #ffffff45;
+  box-shadow: none;
+}
+@media (min-width: 851px) {
+  .edition-two:not(.old-report) .filter-header:has(> #matrixTools):not(:has(.preview-picker)) {
+    grid-template-columns: minmax(0,max-content) minmax(360px,1fr);
+  }
+  .edition-two .filter-header > #matrixTools:not(:has(.preview-picker)) {
+    container: dock / inline-size;
+    justify-content: flex-end;
+    min-width: 0;
+    padding-left: clamp(8px,1.6vw,30px);
+  }
+}
+@media (min-width: 1450px) {
+  body.edition-two:not(.old-report) .site-header {
+    --report-title: clamp(24px,1.7vw,30px);
+    --tool-font: 15px;
+    --tool-height: 43px;
+  }
+  .edition-two:not(.old-report) :is(.site-header .filter-header,.workspace-rail .workspace-identity) {
+    min-height: clamp(66px,4.7vw,76px);
+  }
+  body.edition-two:not(.old-report) .header-bar .filter-header {
+    gap: 13px;
+    --tool-size: 44px;
+    --tool-pad: 15px;
+  }
+  body.edition-two:not(.old-report) .site-header .filter-header > #openDates:has(.date-prior) {
+    font-size: 16px;
+    gap: 9px;
+    padding: 6px 13px 6px 8px;
+    border-radius: 14px;
+  }
+  .edition-two:not(.old-report) .site-header .filter-header > #openDates:has(.date-prior) > svg {
+    width: 36px;
+    height: 36px;
+    padding: 7px;
+  }
+  body.edition-two:not(.old-report) .site-header .rail-switch { width: 41px; height: 41px; }
+  body.edition-two:not(.old-report) .site-header .filter-header h1 { font-size: var(--report-title); }
+  body.edition-two:not(.old-report) .site-header .filter-header > .header-action {
+    font-size: 16px;
+    gap: 8px;
+    padding-inline: 17px;
+  }
+  body.edition-two:not(.old-report) .header-bar > .account-menu summary { width: 38px; height: 38px; font-size: 15px; }
 }
 /* The magnifier, field and clear affordance share a single focus indicator. */
 #matrixTools .matrix-filter:is(:focus-within,:has([aria-expanded=true])) {
@@ -1713,7 +1806,7 @@ body.edition-two:not(.old-report) .site-header {
 /* A shorter result set must not send the focused search back to the card.
    Reserve only the remaining viewport while the toolbar is pinned. */
 #briefCards .page-matrix .zone-toolbar:not(:has(#matrixTools)) ~ :is(.brief-table,.advertiser-results) {
-  min-height: calc(var(--page-height) - var(--group-height, 0px) - var(--inset) - 8px);
+  min-height: var(--matrix-min-height, calc(var(--page-height) - var(--group-height, 0px) - var(--inset) - 8px));
 }
 #briefCards .advertiser-groups h3 {
   display: flex;
@@ -1933,7 +2026,9 @@ body.edition-two main:has(#briefing:not([hidden]) .page-matrix) {
 /* Let the column headings reach the top even on a short zone report. */
 #briefCards[data-page="zones"] .report-story + .page-matrix:has(tbody tr:nth-child(5)) .brief-table {
   display: grid;
-  min-height: calc(var(--page-height) - var(--inset) - 8px);
+  /* Reserve the pinned heading's inset and table padding above the first zone. */
+  --matrix-min-height: calc(var(--page-height) - var(--inset) - 11px - var(--matrix-gap, 0px));
+  min-height: var(--matrix-min-height);
 }
 #briefScope:has(+ #briefCards > .page-matrix),
 #briefCards:has(> .page-matrix) > .report-story {
@@ -1980,8 +2075,13 @@ body.edition-two main:has(#briefing:not([hidden]) .page-matrix) {
   inset: 0;
   border-radius: inherit;
   box-shadow: 0 0 0 var(--control-radius) white;
-  clip-path: inset(0);
+  /* Keep the mask off the inner seam at fractional column widths. */
+  clip-path: inset(0 calc(100% - var(--control-radius)) 0 0);
   pointer-events: none;
+}
+#briefCards :is(.page-matrix thead tr,.agency-matrix tbody tr:last-child,.advertiser-results tfoot tr)
+  > :last-child::after {
+  clip-path: inset(0 0 0 calc(100% - var(--control-radius)));
 }
 #briefCards .page-matrix tbody button { scroll-margin-block: calc(64px + var(--group-height, 0px)) 64px; }
 @container (min-width:940px) and (max-width:1120px) {

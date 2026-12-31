@@ -215,6 +215,55 @@
   .preview-ranks { gap: 3px; }
   .preview-ranks span { padding: 1px 4px; border-radius: 4px; }
 }
+/* On the dark toolbar, group the key before the search field. The key
+   expands only when the title, dates and actions leave enough room. */
+.site-header #matrixTools .preview-legend {
+  order: -1;
+  color: #ffffffea;
+  background: transparent;
+}
+.site-header #matrixTools .preview-ranks span {
+  color: var(--rank-light);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.site-header .preview-ranks [data-fct-rank="1"] { --rank-light: #86f3cd; }
+.site-header .preview-ranks [data-fct-rank="2"] { --rank-light: #ffdd88; }
+.site-header .preview-ranks [data-fct-rank="3"] { --rank-light: #ffbba9; }
+.site-header #matrixTools .preview-legend .positive { color: #86f3cd; }
+.site-header #matrixTools .preview-legend .negative { color: #ffbba9; }
+@container dock (min-width: 524px) {
+  .site-header #matrixTools .preview-legend {
+    max-width: none;
+    flex-wrap: nowrap;
+    gap: clamp(8px, 2cqi, 20px);
+    font-size: clamp(12px,1.9cqi,16px);
+    padding: 0 0 0 clamp(10px, 2cqi, 24px);
+    border-left: 1px solid #ffffff45;
+    border-radius: 0;
+    margin-inline: 0 auto;
+  }
+  .site-header #matrixTools .preview-ranks {
+    gap: 6px;
+    padding-right: 2cqi;
+    border-right: 1px solid #ffffff45;
+  }
+  .site-header #matrixTools .preview-ranks span { padding: 3px clamp(6px,1cqi,8px); border-radius: 7px; }
+  .edition-two .site-header #matrixTools .matrix-filter {
+    width: clamp(155px,32cqi,264px);
+    flex-shrink: 1;
+    min-width: 144px;
+    min-height: clamp(34px,5.8cqi,46px);
+  }
+  .site-header #matrixTools .matrix-filter :is(button,input) {
+    font-size: clamp(12px,2cqi,16px);
+    padding-inline: 10px;
+  }
+  .edition-two .site-header #matrixTools .matrix-filter svg:first-child {
+    width: clamp(15px,2.5cqi,21px);
+    height: clamp(15px,2.5cqi,21px);
+  }
+}
 @media(max-width: 650px) {
   #matrixTools .matrix-filter { flex-basis: 160px; }
   #matrixTools .preview-legend { max-width: 100%; flex-basis: 100%; }
@@ -237,6 +286,7 @@
   --matrix-column: transparent;
   --main-value: clamp(14px,1.32cqi,21px);
   --row-ink: #1b2c42;
+  --label-inset: clamp(9px,1cqi,16px);
   --band: #f4f7fa;
   --first: #fff;
   --focus-fill: #eef5ff;
@@ -262,7 +312,12 @@
     background: var(--first);
     line-height: 1.28;
     font-weight: 650;
-    padding-inline: clamp(7px,1cqi,16px);
+  }
+  /* The sort button and the row labels share the same left edge. */
+  & table thead th:first-child { padding-inline-start: 3px; }
+  & table thead th:first-child button.agency-sort { padding-inline-start: calc(var(--label-inset) - 3px); }
+  & table :is(tbody,tfoot) tr:not([aria-hidden]) > :first-child {
+    padding-inline: var(--label-inset);
   }
   & table tbody tr > :first-child .report-drill {
     text-decoration: none;
@@ -301,8 +356,27 @@
   --band: #111c31;
   --head-ink: #fff;
   --main-value: clamp(13px,1.04cqi,17px);
-  --focus-fill: var(--first);
+  --matrix-gap: 4px;
+  & table tbody tr { --focus-fill: var(--first); }
+  & .advertiser-results table tr > :is(td,th) { border-inline: 0; }
+  /* Back fractional column boundaries without filling the rounded corners. */
+  & table :is(thead,tfoot),
+  &.agency-matrix table tbody tr:last-child {
+    background: linear-gradient(var(--band) 0 0) center / calc(100% - 2 * var(--control-radius)) 100% no-repeat;
+  }
   & table tbody tr:nth-child(even) { --first: #f6f8fb; }
+  & table thead {
+    top: calc(var(--group-height, 0px) + var(--matrix-gap));
+    box-shadow: 0 calc(-1 * var(--matrix-gap)) white;
+  }
+  & table tfoot,
+  &.agency-matrix table tbody tr:last-child {
+    bottom: var(--matrix-gap);
+    box-shadow: 0 var(--matrix-gap) white;
+  }
+  & table thead th,
+  & table tfoot td,
+  &.agency-matrix table tbody tr:last-child > :is(th,td) { border-block: 0; }
   & table:not(.wide-buyers) tbody tr:not([aria-hidden]) { height: 38px; }
   & table:not(.wide-buyers) tr > :is(th,td) { padding-block: 4px; }
   & table :is(tbody,tfoot) tr > :first-child { font-size: calc(clamp(12px,.9cqi,15px) * var(--matrix-labels)); }
@@ -331,15 +405,48 @@
   --first: white;
   --focus-fill: #e7f3fc;
   --main-value: clamp(14px,1.13cqi,19px);
-  & table:not(.wide-buyers) { border-spacing: 4px; background: #f4f6f9; }
+  --matrix-gap: 4px;
+  --matrix-grid: #e7edf3;
+  --matrix-corner: 8px;
+  & table:not(.wide-buyers) {
+    border-spacing: var(--matrix-gap);
+    background: var(--matrix-grid);
+    border-radius: calc(var(--matrix-corner) + var(--matrix-gap));
+  }
+  /* Paint the space between tiles as one opaque band while rows pass behind it. */
+  & table:not(.wide-buyers) :is(thead,tfoot),
+  &.agency-matrix table tbody tr:last-child {
+    background: var(--matrix-grid);
+    box-shadow: 0 0 0 var(--matrix-gap) var(--matrix-grid);
+  }
+  & table:not(.wide-buyers) thead { top: calc(var(--group-height, 0px) + var(--matrix-gap)); }
+  & table:not(.wide-buyers) tfoot,
+  &.agency-matrix table tbody tr:last-child { bottom: var(--matrix-gap); }
+  & table:not(.wide-buyers) :is(thead tr,tfoot tr) > :is(:first-child,:last-child)::after,
+  &.agency-matrix table tbody tr:last-child > :is(:first-child,:last-child)::after {
+    content: none;
+  }
   & table:not(.wide-buyers) tbody tr:not([aria-hidden]) { height: 58px; }
   &[data-period-view=both] table:not(.wide-buyers) tbody tr:not([aria-hidden]) { height: clamp(65px,5cqi,86px); }
-  & table tr > :is(td,th) { border: 0; border-radius: 6px; padding-block: 5px; }
+  & table tr > :is(td,th) { border: 0; border-radius: var(--matrix-corner); padding-block: 5px; }
+  & table.wide-buyers tbody tr[aria-hidden] td { padding: 0; }
   & table thead th.preview-focus { background: var(--focus-band); }
-  & table tbody tr > :first-child { background: #f4f6f9; }
-  & table tbody tr > td:last-child { background: #e8edf5; }
+  & table tbody tr > :first-child { background: #f9fbfd; }
+  & table tbody tr > td:last-child { background: #f3f6fb; }
   & table tr td .zone-comparison { grid-template-columns: 1fr; min-width: 0; gap: 4px; }
   & table tr td .zone-yoy { grid-area: auto; justify-self: center; }
+  & table tbody tr:hover > :is(td,th) { background: #e0effb; }
+}
+@media (max-height: 660px) {
+  #briefCards[data-page="zones"][data-matrix-layout=executive] .page-matrix table tr td .zone-comparison {
+    row-gap: 2px;
+  }
+}
+@container briefing (max-width: 700px) {
+  #briefCards[data-page][data-matrix-layout=executive] .page-matrix table.named-matrix {
+    border-spacing: 2px 4px;
+    & tr > th:first-child { min-width: 122px; }
+  }
 }
 /* Mirror the header across both kinds of sticky totals. */
 #briefCards[data-page][data-matrix-layout]

@@ -27,8 +27,19 @@ def calendar_for(path, revision, scope=None, hidden=(), batches=(), cutoff=None)
             conditions.append("coalesce(adex_batch,'') NOT IN (SELECT unnest(?::VARCHAR[]))")
             params.append(list(batches))
         where = " WHERE "+" AND ".join(conditions) if conditions else ""
-        rows = db.execute("SELECT DISTINCT air_date, year_week FROM read_parquet(?)" + where + " ORDER BY 1",params).fetchall()
-    return build_calendar(rows, hidden, cutoff)
+        rows = db.execute("""
+            SELECT air_date, year_week, list(DISTINCT trim(channel))
+            FROM read_parquet(?)
+        """ + where + " GROUP BY 1, 2 ORDER BY 1", params).fetchall()
+    days, weeks = build_calendar(((day, week) for day, week, _ in rows), hidden, cutoff)
+    # Keep source names in the scoped calendar. Display names and merges can
+    # change without a workbook upload, so apply them only at report time.
+    channels = defaultdict(set)
+    for raw, _, names in rows:
+        day = date.fromisoformat(raw)
+        if day in days:
+            channels[day].update(names)
+    return days, weeks, {day: frozenset(names) for day, names in channels.items()}
 
 
 def build_calendar(rows, hidden=(), cutoff=None):
@@ -170,6 +181,20 @@ class Window:
         rows = [r for r in self.rows if both or r[1] == side]
         self.install_rows(db, rows)
 
+    def coverage(self, channels_by_day, aliases, focus):
+        """Count each reporting channel once per day, before dashboard filters."""
+        points = defaultdict(int)
+        counts = defaultdict(lambda: [0, 0])
+        for day, side, index, _ in self.rows:
+            names = channels_by_day.get(day, ())
+            if aliases:
+                names = {aliases.get(name, name) for name in names}
+            if focus in names:
+                points[side, index] += 1
+            for name in names:
+                counts[name][side] += 1
+        return dict(points), dict(counts)
+
     @staticmethod
     def install_rows(db, rows):
         db.execute("""CREATE TEMP TABLE selected_dates AS SELECT unnest(?::VARCHAR[]) AS air_date,
@@ -231,7 +256,8 @@ def yearly_dates(window, days, weeks):
 
 
 def report_calendar(snapshot):
-    return calendar_for(str(snapshot),snapshot.stat().st_mtime_ns,g.get("channel_scope"),
+    stat = snapshot.stat()
+    return calendar_for(str(snapshot),(stat.st_mtime_ns,stat.st_size,stat.st_ino),g.get("channel_scope"),
                         g.get("hidden_days",()),g.get("hidden_batches",()),g.get("cutoff"))
 
 
@@ -254,7 +280,7 @@ def select_window(snapshot):
     if not start and not end and not yearly and not default_window and not request.args.get("comparison_side"):
         return
     try:
-        days, weeks = report_calendar(snapshot)
+        days, weeks, g.channels_by_day = report_calendar(snapshot)
         if not days:
             abort(403, "No data for your assigned channels.")
         if not start and not end:

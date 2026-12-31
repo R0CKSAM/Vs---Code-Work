@@ -8,7 +8,36 @@ import duckdb
 from werkzeug.security import generate_password_hash
 
 from local_preview import ROOT, auth, mounted, preview_app
-from report_dates import Window, span, build_calendar
+from report_dates import Window, span, build_calendar, calendar_for
+
+
+class CoverageTests(TestCase):
+    def test_daily_coverage_obeys_visibility_and_merges_at_request_time(self):
+        with TemporaryDirectory(dir=ROOT / "instance") as folder:
+            path = str(Path(folder) / "coverage.parquet")
+            with duckdb.connect() as db:
+                db.sql("""
+                    SELECT * FROM (VALUES
+                        ('2025-01-01','2025W01','A','old'),
+                        ('2026-01-01','2026W01',' A ','ok'),
+                        ('2026-01-01','','B','ok'),
+                        ('2026-01-01','2026W01','B','ok'),
+                        ('2026-01-02','2026W01','B','ok'),
+                        ('2026-01-03','2026W01','C','hidden')
+                    ) AS t(air_date, year_week, channel, adex_batch)
+                """).write_parquet(path)
+            days, weeks, channels = calendar_for(path, 1)
+            window = Window("2026-01-01", "2026-01-02", days, weeks)
+            points, counts = window.coverage(channels, {"B": "A"}, "A")
+            self.assertEqual(counts, {"A": [2, 1]})
+            self.assertEqual(points, {(0, 0): 1, (0, 1): 1, (1, 0): 1})
+            first = date(2026, 1, 1)
+            self.assertEqual(calendar_for(path, 1, scope=("A",))[2][first], {"A"})
+            self.assertEqual(calendar_for(path, 1, scope=())[2], {})
+            self.assertNotIn(date(2026, 1, 3), calendar_for(path, 1, batches=("hidden",))[2])
+            self.assertNotIn(date(2026, 1, 2), calendar_for(path, 1, hidden=("2026-01-02",))[2])
+            self.assertEqual(max(calendar_for(path, 1, cutoff="2026-01-01")[2]), first)
+            self.assertEqual(window.coverage(channels, {}, "A")[1], {"A": [1, 1], "B": [2, 0]})
 
 
 class DateTests(TestCase):

@@ -428,7 +428,7 @@ def create_app(directory, snapshot, seed=None):
         calendar = {}
         if app.config.get("WORKBOOK_ADMIN"):
             try:
-                days, _ = report_calendar(snapshot)
+                days, _, _ = report_calendar(snapshot)
             except ValueError as error:
                 abort(400, str(error))
             calendar = {day.isoformat(): code for day, code in days.items()}
@@ -532,20 +532,10 @@ def create_app(directory, snapshot, seed=None):
             points = None
             gaps = {}
             if window:
-                counts = db.execute("""
-                    SELECT trim(channel), period_side, point_index, count(DISTINCT air_date)
-                    FROM report_rows(?) GROUP BY 1,2,3
-                """, [str(snapshot)]).fetchall()
-                # Count observations before advertiser/zone filters. A recorded day
-                # with no matching spots is zero, a day without source rows is NULL.
-                days_by_point = {}
-                days_by_channel = {}
-                for name, side, i, n in counts:
-                    if name == focus:
-                        days_by_point[side, i] = n
-                    days_by_channel.setdefault(name, [0, 0])[side] += n
-                comparable = [name for name, (now, before) in days_by_channel.items()
-                              if window.prior_available and now and before]
+                # A recorded day without matching spots is zero. A missing day stays NULL.
+                days_by_point, days_by_channel = window.coverage(g.channels_by_day, g.get("channel_names"), focus)
+                comparable = sorted(name for name, (now, before) in days_by_channel.items()
+                                    if name and window.prior_available and now and before)
                 current_covered = bool(days_by_channel.get(focus, [0])[0])
                 expected_days = (len(window.rows_current), len(window.rows_prior))
                 visible = {r[0] for r in channels} | {focus} | set(chosen)
