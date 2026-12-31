@@ -62,16 +62,77 @@
 #datePanel #calendarYear {display:flex;align-items:center;gap:6px}
 #datePanel #calendarYear select {
   width:auto;
-  padding:4px 6px;
+  min-width:82px;
+  min-height:32px;
+  padding:5px 10px;
+  font:inherit;
   font-weight:750;
   color:var(--accent-dark);
   font-size:14px;
-  border-radius:8px;
-  background-color:var(--surface);
-  border:1px solid var(--line);
+  border-radius:10px;
+  background:var(--tint);
+  border:1px solid var(--brand-edge);
   cursor:pointer;
+  transition:background-color .15s,border-color .15s,box-shadow .15s;
 }
-#datePanel #calendarYear select:hover {border-color:var(--accent)}
+#datePanel #calendarYear select:hover {background:var(--hover-wash);border-color:var(--accent)}
+#datePanel #calendarYear select:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+/* Keep native keyboard navigation and the platform picker on older browsers. */
+@supports (appearance:base-select) {
+  #datePanel #calendarYear select,
+  #datePanel #calendarYear select::picker(select) {appearance:base-select}
+  #datePanel #calendarYear select {
+    min-width:96px;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+  }
+  #datePanel #calendarYear select:open {
+    background:var(--accent);
+    color:white;
+    border-color:var(--accent);
+    box-shadow:0 2px 5px #13283e20;
+    outline:none;
+  }
+  #datePanel #calendarYear select::picker-icon {
+    content:"";
+    width:7px;
+    height:7px;
+    margin:0 2px 3px 0;
+    border:solid currentColor;
+    border-width:0 2px 2px 0;
+    transform:rotate(45deg);
+    color:inherit;
+  }
+  #datePanel #calendarYear select:open::picker-icon {transform:rotate(225deg);margin-block:3px 0}
+  #datePanel #calendarYear select::picker(select) {
+    margin-block:5px;
+    padding:4px;
+    max-height:min(224px,45dvh);
+    overscroll-behavior:contain;
+    scrollbar-width:thin;
+    border:1px solid var(--line);
+    border-radius:12px;
+    background:white;
+    box-shadow:0 6px 22px #13283e24,0 1px 3px #13283e10;
+  }
+  #datePanel #calendarYear option {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    padding:8px 10px;
+    border-radius:8px;
+    font-size:14px;
+    font-weight:600;
+    color:var(--ink);
+    cursor:pointer;
+  }
+  #datePanel #calendarYear option::checkmark {order:1;font-weight:800}
+  #datePanel #calendarYear option:checked {background:var(--tint);color:var(--accent-dark);font-weight:800}
+  #datePanel #calendarYear option:hover {background:var(--hover-wash)}
+  #datePanel #calendarYear option:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+}
 #datePanel .date-year button {padding:0;width:32px;height:30px;font-size:20px;line-height:1;border-color:var(--line);color:var(--accent-dark)}
 #datePanel #monthGrid {display:grid;gap:5px}
 #datePanel :is(.month,.date-preset) {

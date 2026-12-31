@@ -1830,6 +1830,8 @@ el("clearField").onclick = () => {
 };
 document.addEventListener("keydown", event => {
   if (event.key !== "Escape") return;
+  // Let the native month/year picker dismiss itself before closing the date panel.
+  if (event.target.matches("#calendarYear option, #calendarYear select:is(:open)")) return;
   if (!el("filterValues").hidden) closePanels(true);
   else if (!el("datePanel").hidden) { closePanels(); el("openDates").focus(); }
 });
