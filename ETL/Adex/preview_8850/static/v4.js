@@ -31,11 +31,12 @@ function renderV4(root,data,tab,switchTab,publish){
   const now=periods[year],prior=periods[year-1];
   if(!channels?.length||!data.comparable||![now,prior].every(p=>p&&p.covered===p.expected)){
     applyReportDates(null);
-    add(host,"p","Choose a channel and a date range with records in both years.");return;
+    add(host,"p",comparisonMode()==="none"?"Turn on a comparison in the date selector to view this report.":
+      "Choose a channel and a date range with records in both periods.");return;
   }
   const period=p=>p.label||dateLabel(p.from,p.to);
   applyReportDates({prior:period(prior),current:period(now)},true);
-  const multi=now.from.slice(0,4)!==now.to.slice(0,4);
+  const multi=comparisonMode()!=="yoy"||now.from.slice(0,4)!==now.to.slice(0,4);
   const previousLabel=multi?period(prior):year-1,currentLabel=multi?period(now):year;
   const context=add(host,"div","","v-context");
   context.append(node("b",focus,"focus-name")," / "+channels.length+" channels");
@@ -52,7 +53,12 @@ function renderV4(root,data,tab,switchTab,publish){
   }
   let rows=[];
   if(months&&data.points){
-    rows=data.points.map((p,i)=>record(monthLabel(p.id),p.current,p.prior,i));
+    rows=data.points.map((p,i)=>{
+      const before=p.priorId?monthLabel(p.priorId):"—",after=p.id?monthLabel(p.id):"—";
+      const label=comparisonMode()==="yoy"?after:
+        !p.id?"Previous only · "+before:!p.priorId?"Current only · "+after:before+" → "+after;
+      return {...record(label,p.current,p.prior,i),before,after};
+    });
   }else if(months){
     for(let i=0;i<now.expected;i++){
       const stamp=new Date(now.from+"-01T00:00:00Z");
@@ -102,7 +108,7 @@ function renderV4(root,data,tab,switchTab,publish){
   }else if(months){
     const peak=largest(rows.filter(r=>r.current!=null),"current");
     const compared=rows.filter(r=>r.change!=null).length;
-    summary(gains.length+" "+unit.toLowerCase()+(gains.length===1?"":"s")+" above the prior year",peak.name+" had the highest current FCT at "+fmt(peak.current)+" seconds.",
+    summary(gains.length+" "+unit.toLowerCase()+(gains.length===1?"":"s")+" above the previous period",(peak.after||peak.name)+" had the highest current FCT at "+fmt(peak.current)+" seconds.",
       "Periods with growth",gains.length+" of "+compared,period(now));
   }else if(zones){
     const insights=[];
@@ -136,7 +142,7 @@ function renderV4(root,data,tab,switchTab,publish){
     for(const [list,verb] of [[losses,"lost"],[gains,"gained"]]){
       const r=largest(list,"size");
       if(r)fact(list.length>1?"Largest "+(verb==="lost"?"loss":"gain"):"Zone change",r.name+" "+verb+" "+fmt(r.size)+" FCT seconds",
-        summaryLine(r)+(r.growth==null?" No prior FCT.":" "+pct(r.growth)+" YoY."));
+        summaryLine(r)+(r.growth==null?" No prior FCT.":" "+pct(r.growth)+" "+comparisonLabel()+"."));
     }
     const report=data.zoneReports?.[0];
     if(report?.channels.length>1){
@@ -155,7 +161,7 @@ function renderV4(root,data,tab,switchTab,publish){
       const j=Math.floor(Math.random()*(i+1));
       [insights[i],insights[j]]=[insights[j],insights[i]];
     }
-    summary("","","Net FCT change",signed(total.change)+" sec",total.growth==null?"No prior FCT":pct(total.growth)+" YoY",total.change);
+    summary("","","Net FCT change",signed(total.change)+" sec",total.growth==null?"No prior FCT":pct(total.growth)+" "+comparisonLabel(),total.change);
     const controls=add(note,"div","","v-insight-controls");
     note.prepend(controls);
     const label=note.querySelector("small"),headline=note.querySelector("h2"),body=note.querySelector("span");
@@ -178,7 +184,7 @@ function renderV4(root,data,tab,switchTab,publish){
     display(0);
   }else{
     const r=largest(rows,"size");
-    summary(r.name,fmt(r.old)+" prior → "+fmt(r.current)+" current FCT seconds","Largest absolute change",signed(r.change)+" sec",r.growth==null?"New advertiser":pct(r.growth)+" YoY",r.change);
+    summary(r.name,fmt(r.old)+" prior → "+fmt(r.current)+" current FCT seconds","Largest absolute change",signed(r.change)+" sec",r.growth==null?"New advertiser":pct(r.growth)+" "+comparisonLabel(),r.change);
   }
   const grid=add(host,"div","","v-grid");
   const main=add(grid,"div","","v-panel"),detail=add(grid,"div","","v-panel v-detail");
@@ -187,7 +193,7 @@ function renderV4(root,data,tab,switchTab,publish){
   const pills=add(header,"div"),wrap=add(main,"div","","v-scroll");
   const table=add(wrap,"table"),foot=add(main,"div","","v-foot");
   const columns=sales?{name:"Advertiser",group:"Group",peer:"Peer FCT (sec)",top:"Top peer"}:
-    {name:zones?"Zone":months?unit:"Advertiser",old:previousLabel,current:currentLabel,change:"Change (sec)",...(movement?{share:"Share Δ (pp)"}:{growth:"YoY %"})};
+    {name:zones?"Zone":months?unit:"Advertiser",old:previousLabel,current:currentLabel,change:"Change (sec)",...(movement?{share:"Share Δ (pp)"}:{growth:comparisonLabel()+" %"})};
   const defaults=zones?"change":sales?"peer":months?"index":"size";
   let sort,dir,page,filter,selected;
   function reset(){
@@ -200,7 +206,13 @@ function renderV4(root,data,tab,switchTab,publish){
     add(detail,"h2",r.name);
     const callout=add(detail,"div","","v-callout");
     add(callout,"strong",(sales?fmt(r.peer):signed(r.change))+" sec",sales?"":tone(r.change));
-    add(callout,"span",sales?"Peer FCT · "+currentLabel:r.change==null?"Missing source data":r.growth==null?"No prior FCT":pct(r.growth)+" vs "+(months?"the same "+unit.toLowerCase()+" last year":previousLabel));
+    const baseline=r.before||(months&&comparisonMode()==="yoy"?"the same "+unit.toLowerCase()+" last year":previousLabel);
+    const unpaired=months&&(r.before==="—"||r.after==="—");
+    let caption;
+    if(sales)caption="Peer FCT · "+currentLabel;
+    else if(r.change==null)caption=unpaired?"No matching period":"Missing source data";
+    else caption=r.growth==null?"No prior FCT":pct(r.growth)+" vs "+baseline;
+    add(callout,"span",caption);
     function line(label,value,cls=""){
       const d=add(detail,"div","","v-line "+cls);
       add(d,"span",label);add(d,"b",value);
@@ -227,16 +239,16 @@ function renderV4(root,data,tab,switchTab,publish){
           const dot=document.createElementNS(svg.namespaceURI,"circle");
           for(const [k,v] of Object.entries({cx:x,cy:y,r:i===r.index?5:2,fill:color}))dot.setAttribute(k,v);
           const tip=document.createElementNS(svg.namespaceURI,"title");
-          tip.textContent=rows[i].name+" · "+key+" · "+fmt(rows[i][key])+" sec";
+          tip.textContent=((key==="old"?rows[i].before:rows[i].after)||rows[i].name)+" · "+(key==="old"?"Previous":"Current")+" · "+fmt(rows[i][key])+" sec";
           dot.append(tip);svg.append(dot);
         });
       }
       detail.append(svg);
-      line(rows[0].name,rows.at(-1).name);
+      if(rows.length>1)line(rows[0].name,rows.at(-1).name);
       const point=data.points?.[r.index];
-      const oldLabel=point?.priorId?monthLabel(point.priorId):multi?"same month last year":r.name+" "+(year-1);
+      const oldLabel=point?.priorId?monthLabel(point.priorId):multi?"No matching period":r.name+" "+(year-1);
       line("● Prior · "+oldLabel,fmt(r.old),"v-prior");
-      line("● Current · "+(point||multi?r.name:r.name+" "+year),fmt(r.current),"v-current");
+      line("● Current · "+(point?(point.id?r.after:"No matching period"):multi?r.name:r.name+" "+year),fmt(r.current),"v-current");
     }else if(sales){
       line("Group",r.group);line(focus+" · "+previousLabel,fmt(r.old)+" sec","v-prior");line(focus+" · "+currentLabel,"No FCT","v-current");
       for(const [channel,n] of peers(r.name,0))line(channel,fmt(n)+" sec","v-channel");

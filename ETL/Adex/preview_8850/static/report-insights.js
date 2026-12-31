@@ -14,12 +14,12 @@ const reportInsights=(()=>{
   const delta=(a,b)=>a===b?"was unchanged":a===0?"rose from zero":
     (b>a?"rose ":"fell ")+pct(Math.abs(b-a)/a);
   function difference(a,b,unit){
-    if(a===b)return "No change from last year.";
+    if(a===b)return "No change from the previous period.";
     const magnitude=Math.abs(b-a);
     const amount=n(magnitude);
     const label=magnitude<1||amount==="1"?unit.replace(/seconds|advertisers/,word=>word.slice(0,-1)):unit;
-    if(magnitude<1)return (b>a?"Up":"Down")+" by less than 1 "+label+" from last year.";
-    return amount+(b>a?" more ":" fewer ")+label+" than last year.";
+    if(magnitude<1)return (b>a?"Up":"Down")+" by less than 1 "+label+" from the previous period.";
+    return amount+(b>a?" more ":" fewer ")+label+" than in the previous period.";
   }
   const advertiserCount=count=>n(count)+(count===1?" advertiser":" advertisers");
   function pointLabel(point,side=0){
@@ -138,7 +138,7 @@ const reportInsights=(()=>{
     const rate=pct(Math.abs(b-a)/a);
     if(rate.length>6)return null;
     const sign=b===a?"":/^[<>]/.test(rate)?(b>a?"↑ ":"↓ "):(b>a?"+":"−");
-    return [sign+rate,"Year over year"];
+    return [sign+rate,comparisonMode()==="yoy"?"Year over year":"Period change"];
   }
 
   // Only these static icon paths go into the SVG. Report values stay in text nodes.
@@ -260,7 +260,7 @@ const reportInsights=(()=>{
     }
     const top=stats.top;
     if(top&&total>0){
-      const detail=top.name+(comparable?" · "+sec(top.before)+" last year, "+sec(top.now)+" now.":"");
+      const detail=top.name+(comparable?" · "+sec(top.before)+" previously, "+sec(top.now)+" now.":"");
       items.push(fact(top.tied?"Joint leader":"Top contributor",pct(top.now/total)+" of FCT",detail,
         portion(labels[1],top.now,total,sec),scope));
     }
@@ -281,7 +281,7 @@ const reportInsights=(()=>{
     const combined=count>1&&prior&&oldTotal!=null;
     const context=combined?" Across "+n(count)+" channels, FCT "+delta(oldTotal,total)+".":"";
     items.push(fact(focus+" ad volume",old==null?sec(cur):delta(old,cur),
-      old==null?"No comparable period last year.":difference(old,cur,"seconds")+context,
+      old==null?comparisonMode()==="none"?"Current period only.":"No comparable period available.":difference(old,cur,"seconds")+context,
       old==null&&total>0?portion(labels[1],cur,total,sec):compare(labels,old,cur),focus,tone(old,cur)));
     if(combined&&frac!=null&&prev!=null){
       const shift=100*(frac-prev);
@@ -295,7 +295,7 @@ const reportInsights=(()=>{
       const before=rivalPrior?old-(rival[2]??0):null;
       const position=x=>x===0?"Tied":sec(Math.abs(x))+(x>0?" ahead":" behind");
       const detail=before==null?sec(cur)+" on "+focus+" vs "+sec(rival[1]??0)+" on "+rival[0]+".":
-        before===gap?"The gap was unchanged from last year.":
+        before===gap?"The gap was unchanged from the previous period.":
         "The gap shifted by "+sec(Math.abs(gap-before))+" in favour of "+(gap>before?focus:rival[0])+".";
       items.push(fact(focus+" is",position(gap).toLowerCase(),detail,
         compare(labels,before,gap,position,"margin"),focus+" vs "+rival[0],tone(0,gap)));
@@ -333,7 +333,7 @@ const reportInsights=(()=>{
         if(!base)continue;
         const value=lost?a:b;
         items.push(fact(lost?"Lapsed advertisers accounted for":"Added advertisers accounted for",pct(value/base)+" of FCT",
-          advertiserCount(buyers)+(lost?" ran ads last year but did not return.":" ran ads this period but not in the same period last year."),
+          advertiserCount(buyers)+(lost?" ran ads in the previous period only.":" ran ads this period but not in the previous period."),
           portion(labels[lost?0:1],value,base,sec,"split"),focus+" · "+(lost?"Share of prior FCT":"Share of current FCT"),tone(a,b)));
       }
     }
@@ -365,14 +365,14 @@ const reportInsights=(()=>{
     }
     if(matched>1){
       items.push(fact("FCT rose in",pct(gains/matched)+" of "+period+"s",
-        n(gains)+" higher, "+n(losses)+" lower and "+n(matched-gains-losses)+" unchanged vs the same "+period+"s last year.",
+        n(gains)+" higher, "+n(losses)+" lower and "+n(matched-gains-losses)+" unchanged across matched "+period+"s.",
         portion(windowLabel,gains,matched,n,"split")));
     }
     if(peak?.current>0){
       const label=pointLabel(peak);
       const tied=points.some(p=>p.id!==peak.id&&p.current===peak.current);
       const prior=peak.priorId&&peak.prior!=null?peak.prior:null;
-      const detail=prior==null?"No comparison available for this "+period+" last year.":
+      const detail=prior==null?"Highest FCT in the selected period.":
         "FCT "+delta(prior,peak.current)+" vs "+pointLabel(peak,1)+" ("+sec(prior)+").";
       const chart=compare([null,label],null,peak.current);
       if(points.length>1&&points.length<=60&&points.every(point=>point.current!=null)){
@@ -430,11 +430,11 @@ const reportInsights=(()=>{
     const items=[activeFact(labels,before,active)];
     const onChannels=names.length===1?"on "+names[0]:"on any of the "+n(names.length)+" selected channels";
     if(before)items.push(fact(n(retained)+" of "+advertiserCount(before),"returned",
-      pct(retained/before)+" of advertisers from the same period last year ran ads again this period.",
-      advertiserMix(before,retained,"Last year only")));
+      pct(retained/before)+" of advertisers from the previous period ran ads again this period.",
+      advertiserMix(before,retained,"Previous only")));
     if(before!=null&&active)items.push(fact("This period,",advertiserCount(active)+" ran ads",
-      added===0?"All of them also advertised in the same period last year.":
-        n(added)+" ("+pct(added/active)+") ran no ads "+onChannels+" in the same period last year.",
+      added===0?"All of them also advertised in the previous period.":
+        n(added)+" ("+pct(added/active)+") ran no ads "+onChannels+" in the previous period.",
       advertiserMix(active,retained,"This period only")));
     if(focusChannel){
       const {now,before,comparable,name}=focusChannel;

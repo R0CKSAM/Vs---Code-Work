@@ -1,4 +1,4 @@
-"""Map a daily export's calendar onto matched current and prior-year windows."""
+"""Map a daily export's calendar onto independent current and comparison windows."""
 from collections import defaultdict
 from calendar import monthrange
 from datetime import date, timedelta
@@ -81,7 +81,12 @@ def day_label(day):
 
 
 class Window:
-    def __init__(self, start, end, days, weeks):
+    def __init__(self, start, end, days, weeks, comparison="yoy", compare_from="", compare_to=""):
+        if comparison not in {"yoy", "previous", "custom", "none"}:
+            raise ValueError("Unknown comparison mode.")
+        self.comparison = comparison
+        match_year = comparison == "yoy"
+        self.reference = None
         self.units = []
         self.rows = []
         self.complete = True
@@ -94,12 +99,15 @@ class Window:
             while month <= last:
                 end_day = month.replace(day=monthrange(month.year, month.month)[1])
                 current = span(max(lo, month), min(hi, end_day))
-                before = previous(month)
-                old_end = monthrange(before.year, before.month)[1]
-                # Compare a complete month to a complete month, even in leap years.
-                stop = old_end if current[-1] == end_day else min(old_end, current[-1].day)
-                prior = span(before.replace(day=min(current[0].day, old_end)), before.replace(day=stop))
-                self.add(month.isoformat()[:7], before.isoformat()[:7], current, prior, month)
+                prior, old = [], ""
+                if match_year:
+                    before = previous(month)
+                    old = before.isoformat()[:7]
+                    old_end = monthrange(before.year, before.month)[1]
+                    # A complete February includes leap day in either year.
+                    stop = old_end if current[-1] == end_day else min(old_end, current[-1].day)
+                    prior = span(before.replace(day=min(current[0].day, old_end)), before.replace(day=stop))
+                self.add(month.isoformat()[:7], old, current, prior, month)
                 self.complete &= all(day in days for day in current)
                 month = end_day + timedelta(days=1)
         elif week_id(start):
@@ -109,11 +117,13 @@ class Window:
             codes = sorted(code for code in weeks if start <= code <= end)
             for code in codes:
                 current = weeks[code]
-                old = str(int(code[:4])-1) + code[4:]
-                by_weekday = {d.weekday(): d for d in weeks.get(old, [])}
                 if (current[-1]-current[0]).days > 6:
                     raise ValueError("A reporting week spans more than seven days.")
-                prior = [by_weekday.get(d.weekday()) for d in current]
+                prior, old = [], ""
+                if match_year:
+                    old = str(int(code[:4])-1) + code[4:]
+                    by_weekday = {d.weekday(): d for d in weeks.get(old, [])}
+                    prior = [by_weekday.get(d.weekday()) for d in current]
                 self.add(code, old, current, prior, current[-1].replace(day=1))
             if len(self.rows_current) != (weeks[end][-1]-weeks[start][0]).days+1:
                 self.complete = False
@@ -125,23 +135,71 @@ class Window:
             if first not in days or last not in days or last < first:
                 raise ValueError("Choose a valid range of reporting dates.")
             for day in span(first, last):
-                before = previous(day)
+                before = previous(day) if match_year else None
                 self.add(day.isoformat(), before.isoformat() if before else "",
-                         [day], [before], day.replace(day=1))
+                         [day], [before] if match_year else [], day.replace(day=1))
                 if day not in days:
                     self.complete = False
         self.first = self.units[0]["month"]
         self.last = self.units[-1]["month"]
         self.year = int(end[:4])
-        prior, current = self.rows_prior, self.rows_current
-        matched = self.mode == "monthly" or len(prior) == len(current)
-        self.prior_complete = self.complete and matched and all(d in days for d in prior)
-        # Interior holes do not invalidate the rest of a reporting period. Never
-        # silently compare a truncated year outside the permitted source calendar.
+        current = self.rows_current
         self.available = any(d in days for d in current)
-        self.prior_available = (self.available and matched and bool(prior)
-                                and min(prior) >= min(days) and max(prior) <= max(days)
-                                and any(d in days for d in prior))
+        if match_year:
+            prior = self.rows_prior
+            matched = self.mode == "monthly" or len(prior) == len(current)
+            self.prior_complete = self.complete and matched and all(d in days for d in prior)
+            # Ignore interior gaps but never compare a truncated prior year.
+            self.prior_available = (self.available and matched and bool(prior)
+                                    and min(prior) >= min(days) and max(prior) <= max(days)
+                                    and any(d in days for d in prior))
+            return
+
+        self.prior_available = self.prior_complete = False
+        if comparison == "none":
+            return
+        if comparison == "previous":
+            compare_from = compare_to = ""
+            if self.mode == "daily":
+                compare_to = (current[0] - timedelta(days=1)).isoformat()
+                compare_from = (current[0] - timedelta(days=len(current))).isoformat()
+                if not all(date.fromisoformat(d) in days for d in (compare_from, compare_to)):
+                    compare_from = compare_to = ""
+            elif self.mode == "weekly":
+                earlier = sorted(code for code in weeks if code < start)
+                if len(earlier) >= len(self.units):
+                    compare_from, compare_to = earlier[-len(self.units)], earlier[-1]
+            else:
+                offset = self.first.year * 12 + self.first.month - 1 - len(self.units)
+                before = date(offset // 12, offset % 12 + 1, 1)
+                if before >= min(days).replace(day=1):
+                    compare_from = before.isoformat()[:7]
+                    compare_to = (self.first - timedelta(days=1)).isoformat()[:7]
+            if not compare_from or not compare_to:
+                return
+        elif not compare_from or not compare_to:
+            raise ValueError("Select a comparison range.")
+
+        # Construct only the selected dates. A custom comparison never needs
+        # the previous year of either selection.
+        ref = Window(compare_from, compare_to, days, weeks, "none")
+        if ref.mode != self.mode:
+            raise ValueError("Use the same date grouping for both ranges.")
+        self.reference = ref
+        self.prior_available = ref.available and self.available
+        self.prior_complete = ref.complete and self.complete
+        # Keep actual dates and month buckets. Align trend points by position.
+        self.rows.extend((day, 1, i, month) for day, _, i, month in ref.rows)
+        for i, unit in enumerate(ref.units):
+            if i == len(self.units):
+                self.units.append(dict(key="", month=None, counts=(0, 0)))
+            target = self.units[i]
+            target.update(old=unit["key"], counts=(target["counts"][0], unit["counts"][0]))
+
+    def comparison_months(self, current):
+        if self.comparison == "yoy":
+            return [previous(month) for month in current]
+        return sorted({month for _, side, _, month in self.rows if side})
 
     @property
     def rows_current(self):
@@ -160,6 +218,8 @@ class Window:
                     self.rows.append((d, side, index, previous(month) if side else month))
 
     def label(self, prior=False):
+        if prior and self.comparison != "yoy":
+            return self.reference.label() if self.reference else ""
         dates = self.rows_prior if prior else self.rows_current
         if self.mode == "monthly" and dates:
             if dates[0].day == 1 and dates[-1].day == monthrange(dates[-1].year, dates[-1].month)[1]:
@@ -167,7 +227,7 @@ class Window:
             return " – ".join(dict.fromkeys(map(day_label, (dates[0], dates[-1]))))
         if self.mode == "weekly":
             field = "old" if prior else "key"
-            codes = [week_label(unit[field]) for unit in (self.units[0], self.units[-1])]
+            codes = [week_label(unit[field]) for unit in (self.units[0], next(u for u in reversed(self.units) if u["key"]))]
             label = " – ".join(dict.fromkeys(codes))
             if len(dates) != len(self.rows_current):
                 return label
@@ -289,7 +349,10 @@ def select_window(snapshot):
         elif not start or not end:
             start = start or min(days).isoformat()[:7]
             end = end or max(days).isoformat()[:7]
-        window = Window(start, end, days, weeks)
+        comparison = "yoy" if yearly else request.args.get("compare", "yoy")
+        window = Window(start, end, days, weeks, comparison,
+                        request.args.get("compare_from", "") if comparison == "custom" else "",
+                        request.args.get("compare_to", "") if comparison == "custom" else "")
         if yearly:
             g.year_rows, g.year_periods = yearly_dates(window, days, weeks)
     except ValueError as error:
@@ -298,8 +361,9 @@ def select_window(snapshot):
     # The monthly reports still group the selected observations by month.
     prior = request.args.get("comparison_side") == "prior"
     args = request.args.copy()
-    for key, month in (("from", window.first), ("to", window.last)):
-        args[key] = (previous(month) if prior else month).isoformat()[:7]
+    selected = window.reference if prior and window.reference else window
+    for key, month in (("from", selected.first), ("to", selected.last)):
+        args[key] = (previous(month) if prior and not window.reference else month).isoformat()[:7]
     request.args = args
 
 

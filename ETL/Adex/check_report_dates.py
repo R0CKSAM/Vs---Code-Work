@@ -172,6 +172,65 @@ class DateTests(TestCase):
             self.assertEqual((period["from"],period["to"]), (year+"-01", year+"-02"))
             self.assertEqual((period["expected"],period["covered"]), (2,2))
 
+    def test_comparison_windows(self):
+        for mode, start, end, before, through, now, prior in [
+            ("custom", "2026-01-03", "2026-01-04", "2026-01-02", "2026-01-04", 14, 18),
+            ("custom", "2026-01", "2026-01", "2026-02", "2026-02", 992, 42),
+            ("previous", "2026-02", "2026-02", "", "", 42, 992),
+            ("previous", "2026-02-01", "2026-02-02", "", "", 6, 122),
+            ("custom", "2026W05", "2026W05", "2026W05", "2026W05", 104, 104),
+            ("previous", "2026W05", "2026W05", "", "", 104, 378),
+            ("none", "2026-01", "2026-01", "", "", 992, None),
+        ]:
+            with self.subTest(mode=mode, start=start):
+                params = {"from": start, "to": end, "compare": mode, "compare_from": before,
+                          "compare_to": through, "channel": "India TV"}
+                result = self.client.get("/Adex/api/briefing", query_string=params).json
+                self.assertEqual(result["channels"], [["India TV", now, prior]])
+                self.assertEqual(sum(p["prior"] or 0 for p in result["points"]), prior or 0)
+                self.assertEqual(result["comparable"], prior is not None)
+                if before:
+                    self.assertEqual(result["points"][0]["priorId"], before)
+                    self.assertEqual(result["points"][-1]["priorId"], through)
+                if prior:
+                    drill = self.client.get("/Adex/api/report", query_string={**params, "comparison_side":"prior"})
+                    self.assertEqual(drill.json["market_seconds"], prior)
+                movement = self.client.get("/Adex/api/sales-growth/movement", query_string=params)
+                self.assertEqual(movement.json["rows"][0]["current"], now)
+                if prior:
+                    self.assertEqual(movement.json["rows"][0]["prior"], prior)
+
+    def test_unequal_custom_ranges_preserve_unpaired_points(self):
+        params = {"from": "2026-01-03", "to": "2026-01-04", "compare": "custom",
+                  "compare_from": "2026-01-02", "compare_to": "2026-01-04", "channel": "India TV"}
+        result = self.client.get("/Adex/api/briefing", query_string=params).json
+        self.assertEqual([(p["current"], p["prior"]) for p in result["points"]],
+                         [(6, 4), (8, 6), (None, 8)])
+        self.assertEqual(result["points"][-1]["expected"], [0, 1])
+        self.assertEqual(result["points"][-1]["id"], "")
+        self.assertEqual([result["periods"][y]["days"] for y in ("2026", "2025")], [2, 3])
+        for field in ("brand", "master_agency", "sister_agency"):
+            query = dict(params, _section="overview", breakdown=field)
+            report = self.client.get("/Adex/api/briefing", query_string=query).json
+            self.assertEqual(report["breakdownRows"][0][2:], [14, 18])
+
+    def test_previous_across_year_and_leap_day(self):
+        days = dict.fromkeys(span(date(2023, 12, 1), date(2024, 3, 31)), "")
+        jan = Window("2024-01", "2024-01", days, {}, "previous")
+        self.assertEqual(jan.rows_prior, span(date(2023, 12, 1), date(2023, 12, 31)))
+        march = Window("2024-03-01", "2024-03-01", days, {}, "previous")
+        self.assertEqual(march.rows_prior, [date(2024, 2, 29)])
+        feb = Window("2024-02", "2024-02", days, {}, "custom", "2024-03", "2024-03")
+        self.assertEqual((len(feb.rows_current), len(feb.rows_prior)), (29, 31))
+        self.assertEqual(feb.reference.rows_prior, [])
+        self.assertFalse(Window("2023-12", "2023-12", days, {}, "previous").prior_available)
+
+    def test_invalid_comparison_dates(self):
+        for mode, start, end in [("invalid","",""), ("custom","",""), ("custom","2026-01-02","2026-01-03"),
+                                 ("custom","2024-01","2024-01"), ("custom","2026-02","2026-01")]:
+            params = {"from":"2026-01", "to":"2026-02", "compare":mode, "compare_from":start, "compare_to":end}
+            self.assertEqual(self.client.get("/Adex/api/briefing", query_string=params).status_code, 400)
+
     def test_default_sales_window_matches_briefing(self):
         current = self.client.get("/Adex/api/briefing").json["periods"]["2026"]["label"]
         result = self.client.get("/Adex/api/sales-analysis")

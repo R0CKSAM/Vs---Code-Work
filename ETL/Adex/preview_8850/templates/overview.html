@@ -65,6 +65,19 @@
       <button type="button" data-mode="weekly" aria-pressed="false">Weekly</button>
       <button type="button" data-mode="daily" aria-pressed="false">Daily</button>
     </div>
+    <div id="compareSettings">
+      <strong>Compare with</strong>
+      <div id="compareModes" role="group" aria-label="Compare with">
+        <button type="button" data-compare="yoy">Last year</button>
+        <button type="button" data-compare="previous">Previous period</button>
+        <button type="button" data-compare="custom">Custom</button>
+        <button type="button" data-compare="none">Off</button>
+      </div>
+      <div id="compareRanges" role="group" aria-label="Range to edit" hidden>
+        <button type="button" data-side="current">Current<span></span></button>
+        <button type="button" data-side="prior">Compare with<span></span></button>
+      </div>
+    </div>
     {% endif %}
     <div class="date-layout">
       <div>

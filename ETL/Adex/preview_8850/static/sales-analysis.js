@@ -257,7 +257,7 @@ function buildScorecard(report){
     return table.createTBody();
   };
   const plot=after.length<=20;
-  const ranks=matrix(chart,["Previous","Seconds","Rank","Current","Seconds","YoY"]);
+  const ranks=matrix(chart,["Previous","Seconds","Rank","Current","Seconds",comparisonLabel()]);
   const shares=matrix(block("Share and change in FCT"),["Channel","Prior share","Current share","Change (pp)","FCT change (sec)","Current sec per hour"]);
   function delta(row,value,fmt){
     const cell=row.insertCell();

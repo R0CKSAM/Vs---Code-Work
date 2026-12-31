@@ -187,6 +187,18 @@ def channels_with_fct(db, path, current, prior, where, args, period_condition, p
     """, [path, *args, sorted(set(current + prior)), prior, *period_args]).fetchall()]
 
 
+def coverage_by_period(db, path, channels, current, prior):
+    """A day in one selection cannot establish coverage in another in the same month."""
+    rows = db.execute("""
+        SELECT DISTINCT trim(channel), report_month, period_side FROM report_rows(?)
+        WHERE trim(channel) IN (SELECT unnest(?)) AND report_month IN (SELECT unnest(?::DATE[]))
+    """, [path, channels, sorted(set(current + prior))]).fetchall()
+    return {
+        label: {(name, month) for name, month, side in rows if side in (index, None)}
+        for index, label in enumerate(("current", "prior"))
+    }
+
+
 def compressed_json(**payload):
     if g.get("window") and request.endpoint in {"sales_analysis", "sales_opportunities", "sales_growth"}:
         window = g.window
@@ -460,12 +472,17 @@ def create_app(directory, snapshot, seed=None):
             window = g.get("window")
             if window:
                 year = window.year
-                expected = (window.last.year-window.first.year)*12 + window.last.month-window.first.month+1
                 periods = {}
                 for side, available in enumerate((window.available, window.prior_available)):
+                    # The keys identify sides for existing clients. Dates always come
+                    # from the selected range, including same-year comparisons.
+                    selected = window.reference if side and window.reference else window
+                    shift = side if window.comparison == "yoy" else 0
+                    expected = (selected.last.year-selected.first.year)*12 + selected.last.month-selected.first.month+1
                     periods[year-side] = {
-                        "from": f"{window.first.year-side:04d}-{window.first.month:02d}",
-                        "to": f"{window.last.year-side:04d}-{window.last.month:02d}",
+                        "days": len(window.rows_prior if side else window.rows_current),
+                        "from": f"{selected.first.year-shift:04d}-{selected.first.month:02d}",
+                        "to": f"{selected.last.year-shift:04d}-{selected.last.month:02d}",
                         "label": window.label(bool(side)), "expected": expected, "covered": expected if available else 0}
             else:
                 filter_scope(request.args)  # Validate the legacy monthly range before parsing.
@@ -510,7 +527,7 @@ def create_app(directory, snapshot, seed=None):
             # Keep the two periods separate even when the same buyer uses several zones.
             if window:
                 source = "report_rows(?)"
-                keys = "? - period_side AS yr, report_month AS month_key, point_index, air_date"
+                keys = "? - period_side AS yr" if breakdown else "? - period_side AS yr, point_index"
                 bindings = [year, str(snapshot)]
             else:
                 source = """(SELECT unnest(?::DATE[]) AS month_key, unnest(?::INT[]) AS yr)
@@ -550,15 +567,16 @@ def create_app(directory, snapshot, seed=None):
                         missing[1] = 0
                     if any(missing):
                         gaps[name] = missing
-                sums = {(i, year-y): sec for i, y, sec in db.execute("""
-                    SELECT point_index, yr, sum(sec) FROM facts WHERE station=? GROUP BY 1,2
-                """, [focus]).fetchall()}
-                points = [dict(id=unit["key"], priorId=unit["old"],
-                               current=sums.get((i, 0), 0) if (0, i) in days_by_point else None,
-                               prior=sums.get((i, 1), 0) if (1, i) in days_by_point else None,
-                               recorded=[days_by_point.get((side, i), 0) for side in (0, 1)],
-                               expected=unit["counts"])
-                          for i, unit in enumerate(window.units)]
+                if not breakdown:
+                    sums = {(i, year-y): sec for i, y, sec in db.execute("""
+                        SELECT point_index, yr, sum(sec) FROM facts WHERE station=? GROUP BY 1,2
+                    """, [focus]).fetchall()}
+                    points = [dict(id=unit["key"], priorId=unit["old"],
+                                   current=sums.get((i, 0), 0) if (0, i) in days_by_point else None,
+                                   prior=sums.get((i, 1), 0) if (1, i) in days_by_point else None,
+                                   recorded=[days_by_point.get((side, i), 0) for side in (0, 1)],
+                                   expected=unit["counts"])
+                              for i, unit in enumerate(window.units)]
             else:
                 # One coverage scan, independent of advertiser and sales filters.
                 coverage = dict(db.execute("""
@@ -1063,7 +1081,8 @@ def create_app(directory, snapshot, seed=None):
                 offset = current[0].year * 12 + current[0].month - 1 - len(current)
                 previous = months_in_window(datetime(offset // 12, offset % 12 + 1, 1).date(), len(current))
             elif reference == "yoy":
-                previous = [month.replace(year=month.year - 1) for month in current]
+                previous = (g.window.comparison_months(current) if g.get("window") else
+                            [month.replace(year=month.year - 1) for month in current])
             else:
                 previous = []
             if not deck_channels:
@@ -1082,26 +1101,25 @@ def create_app(directory, snapshot, seed=None):
             peers = [channel for channel in candidates if channel != focus] if focus else []
             scope_channels = [focus, *peers] if focus else []
             all_months = sorted(set(current + previous))
-            covered = set(db.execute("""
-                SELECT DISTINCT trim(channel), report_month FROM report_rows(?)
-                WHERE trim(channel) IN (SELECT unnest(?)) AND report_month IN (SELECT unnest(?::DATE[]))
-            """, [path, scope_channels, all_months]).fetchall())
-            missing = [{"channel": channel, "month": month.isoformat()[:7]}
-                       for channel in scope_channels for month in all_months if (channel, month) not in covered]
-            complete_current = {channel for channel in scope_channels if all((channel, month) in covered for month in current)}
+            covered = coverage_by_period(db, path, scope_channels, current, previous)
+            missing = [{"channel": channel, "month": month.isoformat()[:7], "period": label}
+                       for label, months in (("current", current), ("prior", previous))
+                       for channel in scope_channels for month in months if (channel, month) not in covered[label]]
+            complete_current = {channel for channel in scope_channels
+                                if all((channel, month) in covered["current"] for month in current)}
             excluded_peers = [channel for channel in peers if channel not in complete_current or focus not in complete_current]
             reporting_channels = [channel for channel in scope_channels if channel not in excluded_peers]
             compare_peers = len(reporting_channels) > 1
             trend_available = bool(previous and focus) and (not g.get("window") or g.window.prior_available) and all(
-                (channel, month) in covered for channel in reporting_channels for month in all_months
+                item["channel"] not in reporting_channels for item in missing
             )
             scope = {"channels": reporting_channels, "current": [month.isoformat()[:7] for month in current],
                      "prior": [month.isoformat()[:7] for month in previous], "missing": missing,
                      "focus": focus, "focus_choices": focus_choices, "requested_mode": mode,
                      "compare_peers": compare_peers, "trend_available": trend_available, "excluded_peers": excluded_peers,
-                     "reference": reference, "peer_source": peer_source, "requested_peers": peers,
+                     "reference": g.window.comparison if g.get("window") and reference=="yoy" else reference, "peer_source": peer_source, "requested_peers": peers,
                      "normalized_change": trend_available and len(current) != len(previous), "local_dates": bool(local_start),
-                     "current_months_available": sum((focus, month) in covered for month in current),
+                     "current_months_available": sum((focus, month) in covered["current"] for month in current),
                      "deck_channels": deck_channels, "combine_excluded": exclude_combine,
                      "channel_key_conflict": key_channel if selected_channels and key_channel not in selected_channels else None}
             rows = db.execute(f"""
@@ -1200,7 +1218,8 @@ def create_app(directory, snapshot, seed=None):
             except ValueError as error:
                 return jsonify(error=str(error)), 400
             current = matched if tags else months_in_window(begin, length)
-            periods = {"prior": [month.replace(year=month.year - 1) for month in current], "current": current}
+            periods = {"prior": (g.window.comparison_months(current) if g.get("window") else
+                                 [month.replace(year=month.year - 1) for month in current]), "current": current}
             pairs = [(period, month) for period, months in periods.items() for month in months]
             rate_months = {month.isoformat()[:7] for _, month in pairs}
             if g.get("window"):
@@ -1253,10 +1272,7 @@ def create_app(directory, snapshot, seed=None):
                   path, *args, *tag_args, *rate_columns]).fetchall()
             if auto_channels:
                 channels = sorted({row[5] for row in rows}, key=lambda channel: (channel.casefold(), channel))
-            covered = set(db.execute("""
-                SELECT DISTINCT trim(channel), report_month FROM report_rows(?)
-                WHERE trim(channel) IN (SELECT unnest(?)) AND report_month IN (SELECT unnest(?::DATE[]))
-            """, [path, channels, sorted(set(periods["prior"] + current))]).fetchall())
+            covered = coverage_by_period(db, path, channels, current, periods["prior"])
         focus = params.get("focus")
         if focus not in channels:
             focus = DEFAULT_CHANNEL if DEFAULT_CHANNEL in channels else next(iter(channels), None)
@@ -1265,7 +1281,7 @@ def create_app(directory, snapshot, seed=None):
             benchmark = None
         coverage = {}
         for period, months in periods.items():
-            availability = {channel: sum((channel, month) in covered for month in months) for channel in channels}
+            availability = {channel: sum((channel, month) in covered[period] for month in months) for channel in channels}
             coverage[period] = {
                 "months": [month.isoformat()[:7] for month in months], "covered": availability,
                 "complete": all(value == len(months) for value in availability.values())
@@ -1344,7 +1360,10 @@ def create_app(directory, snapshot, seed=None):
                 # Compare only the latest selected year with its matching months in the previous year.
                 year = available[-1].year
                 current = [month for month in current if month.year == year]
-            prior = [month.replace(year=month.year - 1) for month in current] if section == "movement" else []
+            prior = []
+            if section == "movement":
+                prior = (g.window.comparison_months(current) if g.get("window") else
+                         [month.replace(year=month.year - 1) for month in current])
             pairs = [("current", month) for month in current] + [("prior", month) for month in prior]
             if auto_channels:
                 channels = channels_with_fct(db, path, current, prior, where, args,
@@ -1354,13 +1373,9 @@ def create_app(directory, snapshot, seed=None):
                 focus = DEFAULT_CHANNEL if DEFAULT_CHANNEL in channels else next(iter(channels), None)
             if section == "overlap" and group and (group[0] not in channels or group[0] == focus):
                 abort(400, "Choose a peer from the report.")
-            coverage_pairs = db.execute("""
-                SELECT DISTINCT trim(channel), report_month FROM report_rows(?)
-                WHERE trim(channel) IN (SELECT unnest(?)) AND report_month IN (SELECT unnest(?::DATE[]))
-            """, [path, channels, sorted({month for _, month in pairs})]).fetchall()
-            covered = set(coverage_pairs)
+            covered = coverage_by_period(db, path, channels, current, prior)
             coverage = {
-                label: {channel: sum((channel, month) in covered for month in months) for channel in channels}
+                label: {channel: sum((channel, month) in covered[label] for month in months) for channel in channels}
                 for label, months in (("current", current), ("prior", prior))
             }
             complete = {"current": all(value == len(current) for value in coverage["current"].values()),
@@ -1394,7 +1409,7 @@ def create_app(directory, snapshot, seed=None):
             complete_channels = {channel: count == len(current) for channel, count in coverage["current"].items()}
             rows = advertiser_overlap(facts, focus, channels, complete_channels, group)
         elif section == "monthly":
-            covered_months = {(channel, month.isoformat()[:7]) for channel, month in covered}
+            covered_months = {(channel, month.isoformat()[:7]) for channel, month in covered["current"]}
             available_months = {month for _, month in covered_months}
             metadata["comparable_months"] = [month for month in current_months if channels
                                              and all((channel, month) in covered_months for channel in channels)]

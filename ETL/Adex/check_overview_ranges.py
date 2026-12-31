@@ -53,6 +53,41 @@ def audit_year_tables(client, db, calendar):
     print(checked, "yearly totals matched channel tables, zones and source rows")
 
 
+def audit_comparisons(client, db, calendar):
+    """Verify actual selections independently of Window and its bucket mapping."""
+    keys = (lambda day: day, lambda day: day[:7], calendar.get)
+    checked = 0
+    for key in keys:
+        units = sorted({key(day) for day in calendar if key(day)})
+        if len(units) < 5:
+            continue
+        for mode, a, b in [("previous", -4, -3), ("custom", -5, -2), ("custom", -1, -1),
+                           ("custom", -2, -1), ("custom", 0, 1)]:
+            current, prior = (units[-2], units[-1]), (units[a], units[b])
+            params = {"_section":"overview", "impact":"1", "channel":CHANNELS, "inhouse":"#N/A",
+                      "from":current[0], "to":current[1], "compare":mode}
+            if mode == "custom":
+                params.update(compare_from=prior[0], compare_to=prior[1])
+            response = client.get("/Adex/api/briefing", query_string=params)
+            assert response.status_code == 200, params
+            result = response.json
+            for i, bounds in enumerate([current, prior]):
+                days = [d for d in calendar if key(d) and bounds[0] <= key(d) <= bounds[1]]
+                totals = dict(db.execute("""SELECT channel,sum(airtime) FROM selected
+                    WHERE air_date IN (SELECT unnest(?::VARCHAR[])) GROUP BY 1""", [days]).fetchall())
+                assert {r[0]:r[i+1] for r in result["channels"] if r[i+1]} == totals, (params, i)
+                side = ("current","prior")[i]
+                assert sum(p[side] or 0 for p in result["points"]) == totals.get("India TV",0)
+                id_field = "priorId" if i else "id"
+                assert [p[id_field] for p in result["points"] if p[id_field]] == sorted({key(d) for d in days})
+                assert all(p[side] is None for p in result["points"] if not p[id_field])
+                drill = client.get("/Adex/api/report", query_string=dict(params, comparison_side=side))
+                assert drill.json["market_seconds"] == sum(totals.values()), (params, side)
+                assert sum(r[i+1] or 0 for r in result["zones"]) == totals.get("India TV",0)
+                checked += 1
+    print(checked, "comparison sides reconciled against published rows")
+
+
 def audit(client, path):
     with duckdb.connect(config={"threads": 3}) as db:
         db.read_parquet(str(path)).create_view("raw")
@@ -157,6 +192,7 @@ def audit(client, path):
                     (k,expected.get((station,k))) for k in ids], (mode,station)
                 count += len(ids)
         print(len(stations),"channels,",count,"individual current points reconciled")
+        audit_comparisons(client, db, calendar)
         audit_year_tables(client, db, calendar)
 
 
