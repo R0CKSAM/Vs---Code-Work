@@ -1,5 +1,6 @@
 Flask>=3.1,<4
 duckdb>=1.5,<2
+numpy>=1.26,<3
 openpyxl>=3.1,<4
 tzdata
 waitress>=3.0.2,<4

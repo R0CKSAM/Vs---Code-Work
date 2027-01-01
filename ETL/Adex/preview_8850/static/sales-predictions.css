@@ -1,0 +1,68 @@
+#briefCards .outlook .fc-top {font-size:1em;margin:0 0 10px}
+#briefCards .outlook .fc-modes button {padding:.53em .86em;transition:box-shadow .15s ease}
+#briefCards .outlook .fc-modes button:hover {box-shadow:inset 0 0 0 1px currentColor}
+.outlook .sales-banner {
+  background:linear-gradient(115deg,var(--header-start),var(--header-end));
+  border-radius:18px;color:white;padding:1.35em 1.65em;
+  display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap
+}
+.outlook .sales-banner small {letter-spacing:.09em;font-weight:700;opacity:.9}
+#briefCards .outlook .sales-banner h2 {color:inherit;font-size:2em;margin:.12em 0}
+.outlook .sales-stat {padding-left:1.4em;border-left:1px solid #ffffff55}
+.outlook .sales-stat b {display:block;font-size:1.32em}
+.outlook .sales-picks,.outlook .sales-guide {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px;margin:12px 0
+}
+.outlook [data-kind="Grow"],.outlook .positive {--signal:#08704f;--wash:#e3f7ed}
+.outlook [data-kind="Protect"],.outlook .negative {--signal:#ac3b1d;--wash:#fff0e8}
+.outlook [data-kind="Reconnect"] {--signal:#295cb5;--wash:#edf4ff}
+#briefCards .outlook .sales-picks button {
+  border:1px solid var(--panel-line);border-left:4px solid var(--signal);
+  color:var(--muted);font-weight:500;background:linear-gradient(110deg,#fff 45%,var(--wash));
+  text-align:left;padding:1em 1.2em;border-radius:15px;box-shadow:var(--panel-shadow)
+}
+#briefCards .outlook .sales-picks button:hover {background:var(--wash);border-color:var(--signal)}
+.outlook .sales-picks strong {color:var(--signal);text-transform:uppercase;letter-spacing:.055em;font-size:.87em}
+.outlook .sales-picks b,.outlook .sales-guide b {display:block;font-size:1.15em;margin:.24em 0;color:var(--ink);overflow-wrap:anywhere}
+.outlook .sales-guide>* {background:var(--tint);border-radius:12px;padding:.9em;min-width:0}
+.outlook .sales-detail:not(:empty),.outlook .sales-method {margin:12px 0}
+.outlook .lead-panel {margin-top:12px}
+.outlook .lead-panel .sales-detail:not(:empty) {background:var(--tint);padding:1em;border-radius:14px}
+.outlook .peer-bars {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(215px,22%)),1fr));gap:1em}
+@container (min-width:550px) and (max-width:999px){
+  .outlook .peer-bars {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.outlook .peer-bars b {float:right}
+.outlook .peer-bars progress {display:block;width:100%;accent-color:var(--accent);height:.9em;margin-top:.28em}
+#briefCards .outlook .sales-explainer {font-weight:700;color:var(--ink)}
+#briefCards .outlook .sales-scroll tbody button:hover {text-decoration:underline}
+#briefCards .outlook .sales-picks button {min-width:0;white-space:normal}
+.outlook .sales-watch {display:flex;align-items:center;gap:.5em;flex-wrap:wrap;margin:0 0 12px;padding:.65em 1em;border-radius:14px;background:white;border:1px solid var(--panel-line)}
+.outlook .sales-watch b {font-size:.97em;margin-right:.5em}
+#briefCards .outlook .sales-watch button {padding:.5em .7em;background:var(--tint);color:var(--accent-dark);font-size:.92em;overflow-wrap:anywhere;white-space:normal}
+#briefCards .outlook .sales-watch button:hover {background:var(--accent);color:white}
+.outlook .sales-method summary {cursor:pointer;font-weight:750}
+.outlook .sales-bars {display:flex;gap:4px;height:65px;align-items:end;margin:.7em 0}
+.outlook .sales-bars i {flex:1;background:var(--accent);border-radius:5px 5px 0 0}
+#briefCards .outlook p {margin:.6em 0;color:var(--muted);line-height:1.48;font-size:1em}
+#briefCards .outlook input[type=search] {width:min(23em,100%);padding:.68em 1em;border-radius:11px;font:inherit;border:1px solid var(--brand-edge);background:white}
+#briefCards .outlook .sales-scroll {overflow:auto;max-height:65vh;border:1px solid var(--panel-line);border-radius:12px}
+#briefCards .outlook .sales-scroll table {width:100%;table-layout:auto;border-collapse:separate;border-spacing:0;font-size:1em;margin:0}
+#briefCards .outlook :is(td,th) {border:0;border-bottom:1px solid var(--panel-line);padding:.7em .62em;text-align:right;font-size:1em;white-space:nowrap;color:var(--ink);font-variant-numeric:tabular-nums}
+#briefCards .outlook :is(td,th):first-child {text-align:left}
+#briefCards .outlook .sales-scroll table thead th {position:sticky;top:0;background:var(--header-start);color:white;z-index:2;font-weight:700}
+#briefCards .outlook .sales-scroll table thead th button {padding:0;color:white;font-size:1em}
+#briefCards .outlook table button {color:inherit;padding:0;text-align:inherit;white-space:inherit}
+#briefCards .outlook table th button:hover {color:white;background:transparent;text-decoration:underline}
+#briefCards .outlook table td button {color:var(--accent-dark);max-width:23em;min-width:12em;white-space:normal;overflow-wrap:anywhere}
+#briefCards .outlook td:is(.positive,.negative) {color:var(--signal);font-weight:750}
+#briefCards .outlook tbody tr:hover td {background:var(--tint)}
+.outlook td [data-kind] {border-radius:7px;padding:.28em .54em;background:var(--wash,var(--tint));color:var(--signal,var(--muted));font-weight:700}
+@container (max-width:700px){
+  .outlook .sales-stat {border:0;padding:0}
+  #briefCards .outlook .sales-banner h2 {font-size:1.45em}
+  #briefCards .outlook .fc-modes button {flex:1 0 auto;white-space:normal;padding:.5em .62em}
+  #briefCards .outlook .sales-scroll :is(td,th):first-child {position:sticky;left:0;background:white;z-index:1}
+  #briefCards .outlook .sales-scroll table thead th:first-child {background:var(--header-start);z-index:3}
+  #briefCards .outlook table td button {min-width:8em;max-width:10em}
+}

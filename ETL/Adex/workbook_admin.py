@@ -85,6 +85,7 @@ class Uploads:
         self.sources = self.root / "sources"
         self.sources.mkdir(exist_ok=True)
         self.on_event = None
+        self.on_publish = None
         self.live_cache = None
         self.visible_cache = None
         self.lock = Lock()
@@ -310,6 +311,8 @@ class Uploads:
         self.published = new_totals
         self.live_cache = self.visible_cache = None
         self.update(state="published")
+        if self.on_publish:
+            self.on_publish()
 
     def find_job(self, job_id):
         if not re.fullmatch("[a-f0-9]{32}",job_id or ""):

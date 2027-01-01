@@ -874,15 +874,15 @@ aside#workspaceNav {
     border-inline-start: 0;
     padding-inline-start: 0;
   }
-  .edition-two .workspace-nav :is(#overviewAgency,#overviewAdvertiser):not([hidden]) { margin-inline-start: 6px; }
-  .edition-two .workspace-nav :is(#overviewAgency,#overviewAdvertiser) button {
+  .edition-two .workspace-nav .overview-child + .table-children:not([hidden]) { margin-inline-start: 6px; }
+  .edition-two .workspace-nav .overview-child + .table-children button {
     padding: 5px 3px 5px 5px;
     gap: 4px;
     border-radius: 11px;
   }
-  .edition-two .workspace-nav :is(#overviewAgency,#overviewAdvertiser) .workspace-icon { width: 16px; flex: none; }
-  .edition-two .workspace-nav :is(#overviewAgency,#overviewAdvertiser) svg { width: 16px; height: 16px; }
-  .edition-two .workspace-nav :is(#overviewAgency,#overviewAdvertiser) + .overview-child { margin-top: 0; }
+  .edition-two .workspace-nav .overview-child + .table-children .workspace-icon { width: 16px; flex: none; }
+  .edition-two .workspace-nav .overview-child + .table-children svg { width: 16px; height: 16px; }
+  .edition-two .workspace-nav .overview-child + .table-children + .overview-child { margin-top: 0; }
 }
 .admin-tabs a[aria-current], .edition-two .workspace-nav > button[aria-pressed=true],
 .edition-two .workspace-nav > .current-category[aria-expanded=false],

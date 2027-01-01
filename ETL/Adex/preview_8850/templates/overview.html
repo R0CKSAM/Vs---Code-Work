@@ -149,6 +149,23 @@
   <button type="button" class="overview-child" data-view="overview/brand" aria-controls="briefing" aria-pressed="false">
     <span class="workspace-icon" data-icon="tag" aria-hidden="true"></span>Brand
   </button>
+  {% if 'predictions' in allowed_sections %}
+  <button type="button" class="overview-child brief-data-tab" data-table-group="overview-predictions" aria-controls="overviewPredictions" aria-expanded="false" hidden>
+    <span class="workspace-icon" data-icon="forecast" aria-hidden="true"></span>Predictions
+  </button>
+  <div id="overviewPredictions" class="table-children" role="group" aria-label="Predictions" hidden>
+    {% for route, icon, title in [
+      ('predictions', 'target', 'Sales priority'),
+      ('predictions/winback', 'people', 'Win-back & prospects'),
+      ('predictions/backtest', 'timer', 'Backtest'),
+      ('predictions/channel', 'screen', 'Channel forecast')
+    ] %}
+    <button type="button" data-view="{{ route }}" aria-controls="briefing" aria-pressed="false">
+      <span class="workspace-icon" data-icon="{{ icon }}" aria-hidden="true"></span>{{ title }}
+    </button>
+    {% endfor %}
+  </div>
+  {% endif %}
   {% if ui_environment == 'Local' and testing_reports %}
   <button type="button" class="overview-child" data-view="testing" data-reports="{{ testing_reports|join(' ') }}" aria-controls="briefing" aria-pressed="false">
     <span class="workspace-icon" data-icon="flask" aria-hidden="true"></span>Testing
@@ -397,8 +414,16 @@
 {% if ui_environment == 'Local' and testing_reports %}
 <script src="{{ url_for('static',filename='matrix-preview.js',v=ui_build) }}" defer></script>
 {% endif %}
+{% if 'predictions' in allowed_sections %}
+<script src="{{ url_for('static',filename='predictions.js',v=ui_build) }}" defer></script>
+<script src="{{ url_for('static',filename='sales-predictions.js',v=ui_build) }}" defer></script>
+{% endif %}
 <script src="{{ url_for('static',filename='briefing.js',v=ui_build) }}" defer></script>
 {% endblock %}
 {% block report_styles %}
+{% if 'predictions' in allowed_sections %}
+<link rel="stylesheet" href="{{ url_for('static',filename='predictions.css',v=ui_build) }}">
+<link rel="stylesheet" href="{{ url_for('static',filename='sales-predictions.css',v=ui_build) }}">
+{% endif %}
 <link rel="stylesheet" href="{{ url_for('static',filename='matrix-layout.css',v=ui_build) }}">
 {% endblock %}

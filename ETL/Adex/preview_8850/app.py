@@ -2,7 +2,7 @@
 
 import importlib.util
 from contextlib import closing
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from gzip import compress
 from io import BytesIO
 from pathlib import Path
@@ -22,6 +22,8 @@ from .import_data import FIELDS, LABELS, LOOKUP_DIMENSIONS, ROOT
 from .sections import ALL_SECTIONS, GROUPS, MATRICES, SECTIONS, STANDARD_SECTIONS, TESTING_REPORTS
 from overview_summary import summarize_overview
 from report_dates import report_calendar, report_db, select_window
+from .predictions import forecast
+from . import forecast_store, sales_predictions
 from sales_analysis import sales_analysis as aggregate_sales_analysis
 from sales_growth import GROUP_FIELDS, advertiser_overlap, growth_report, monthly_buying
 from sales_opportunities import DEFAULT_CHANNEL, DECK_CHANNELS, DECK_FROM, DECK_TO, build_opportunities
@@ -230,6 +232,8 @@ def months_in_window(begin, length):
 
 
 REPORT_ACCESS = {
+    "predictions": {"predictions"},
+    "sales_outlook": {"predictions"},
     "report": {"tables/channel"}, "advertisers": {"tables/channel"},
     "advertiser_channels": {"tables/channel"},
     "yearly_overview": {"tables/channel", "tables/zones"},
@@ -261,7 +265,7 @@ def check_section_access():
                 return
         elif section is None and STANDARD_SECTIONS <= g.sections:
             return
-        elif section != "testing" and section in g.sections and section not in MATRICES.values() and (
+        elif section not in {"testing", "predictions"} and section in g.sections and section not in MATRICES.values() and (
                 section not in GROUPS["Reports"] or section == "v4"):
             if not impact or section in ("overview", "overview/extra"):
                 return
@@ -459,6 +463,62 @@ def create_app(directory, snapshot, seed=None):
                 FROM report_rows(?) {where} ORDER BY 1
             """, [str(snapshot), *args]).fetchall()
         return jsonify(months=[month for (month,) in available], calendar=calendar)
+
+    @app.get("/api/predictions/sales")
+    @auth.require_login
+    def sales_outlook():
+        field = request.args.get("dimension", "advertiser")
+        width = request.args.get("horizon", "7")
+        if field not in sales_predictions.DIMENSIONS or width not in map(str, sales_predictions.HORIZONS):
+            abort(400, "Choose a valid sales view and forecast length.")
+        mode = request.args.get("mode", "forecast")
+        if mode not in ("forecast", "winback") or (mode == "winback" and field != "advertiser"):
+            abort(400, "Choose a valid sales report.")
+        return predictions_data(field, int(width), mode)
+
+    @app.get("/api/predictions")
+    @auth.require_login
+    def predictions():
+        return predictions_data()
+
+    def predictions_data(field=None, width=None, mode=None):
+        if not snapshot.is_file():
+            return jsonify(error="Waiting for the first workbook import."), 503
+        version = report_revision()
+        latest = max(report_calendar(snapshot)[0], default=None)
+        cutoff = max(g.window.rows_current) if g.get("window") else latest
+        if not cutoff:
+            return jsonify(revision=version, message="Predictions require a workbook with daily FCT records.")
+        filters = request.args.copy()
+        # The end date sets the forecast origin. Earlier history is needed even
+        # when the user selects just one day. The comparison range is never training data.
+        for key in ("from", "to", "report_year"):
+            filters.poplist(key)
+        where, args = filter_scope(filters)
+        match = where.removeprefix(" WHERE ") or "TRUE"
+        # Keep reported days with no matching FCT separate from gaps.
+        with report_db() as db:
+            if mode == "winback":
+                result = forecast_store.winback(db, snapshot, cutoff, width, match, args,
+                                                filters.getlist("channel"))
+                return compressed_json(revision=version, cutoff=cutoff.isoformat(), width=width, **result)
+            if field:
+                rows = forecast_store.daily_rows(db, "permitted_rows", field, match, args, snapshot, cutoff)
+                result = forecast_store.lookup(snapshot, field, width, cutoff, rows)
+                if result is None:
+                    result = sales_predictions.outlook(rows, cutoff, width)
+                if result.get("rows"):
+                    forecast_store.add_context(db, snapshot, field, cutoff, width, match,
+                                               args, filters.getlist("channel"), result)
+                return compressed_json(revision=version, dimension=field, **result)
+            rows = db.execute(f"""
+                SELECT air_date::DATE, coalesce(sum(airtime) FILTER (WHERE {match}), 0)
+                FROM permitted_rows(?)
+                WHERE trim(channel) = 'India TV' AND air_date <= ?
+                GROUP BY air_date ORDER BY 1
+            """, [*args, str(snapshot), cutoff.isoformat()]).fetchall()
+        today = datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
+        return jsonify(revision=version, **forecast(dict(rows), cutoff, today if cutoff == latest else None))
 
     @app.get("/api/briefing")
     @auth.require_login

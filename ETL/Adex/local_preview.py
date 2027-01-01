@@ -70,5 +70,7 @@ if __name__ == "__main__":
     app = preview_app(folder / "preview", seed=folder / "accounts.sqlite3",
                       revenue_connect=local_directory(ROOT) if args.local_revenue else None,
                       mail_sender=adex_mail.configured_sender())
+    from preview_8850.forecast_worker import attach
+    attach(app.extensions["adex_control"].uploads)
     serve(mounted(app), host="127.0.0.1", port=8850, threads=4,
           trusted_proxy="127.0.0.1", trusted_proxy_headers={"x-forwarded-for", "x-forwarded-proto"})

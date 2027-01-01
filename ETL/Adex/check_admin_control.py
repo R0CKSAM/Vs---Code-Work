@@ -192,8 +192,35 @@ class AdminChecks(TestCase):
                        ("activity opportunities overview reports sales-analysis sales-growth zones",self.reader))
         self.assertEqual(self.admin.get(edit).text.count('name="section" value='),len(SECTIONS))
         legacy = self.user.get("/Adex/").text
-        self.assertEqual(set(re.search(r'data-sections="([^"]+)"',legacy)[1].split()),set(SECTIONS)-{"testing"})
+        self.assertEqual(set(re.search(r'data-sections="([^"]+)"',legacy)[1].split()),set(SECTIONS)-{"testing","predictions"})
         self.assertNotIn('data-view="testing"',legacy)
+
+    def test_prediction_access_is_separate_and_channel_scoped(self):
+        self.enabled.write_text(json.dumps(list(SECTIONS)))
+        self.create()
+        api = "/Adex/api/predictions"
+        self.assertEqual(self.user.get(api).status_code, 403)
+        self.assertEqual(self.user.get(api+"/sales").status_code, 403)
+        self.assertEqual(self.user.get(api+"/sales?mode=winback").status_code, 403)
+        for query in ("?dimension=channel", "?horizon=0", "?horizon=365", "?mode=bad", "?mode=winback&dimension=brand"):
+            self.assertEqual(self.admin.get(api+"/sales"+query).status_code, 400)
+        denied = self.user.get("/Adex/").text
+        self.assertNotIn('id="overviewPredictions"', denied)
+        self.assertNotIn('data-view="predictions', denied)
+        self.manage("edit", section="predictions", scope="selected", channel="Second")
+        self.signin(self.user, self.reader, self.password)
+        html = self.user.get("/Adex/").text
+        self.assertIn('aria-controls="overviewPredictions"', html)
+        self.assertEqual(re.findall(r'data-view="(predictions[^"]*)"',html),
+                         ["predictions","predictions/winback","predictions/backtest","predictions/channel"])
+        self.assertEqual(self.user.get("/Adex/api/briefing?_section=predictions").status_code, 403)
+        self.assertIn("No India TV", self.user.get(api).json["message"])
+        self.assertIn("No matching India TV", self.user.get(api+"/sales").json["message"])
+        self.assertNotIn("peers", self.user.get(api+"/sales").json)
+        self.assertNotIn("rows", self.user.get(api+"/sales?mode=winback").json)
+        self.assertIn("Include India TV", self.admin.get(api+"/sales?mode=winback&channel=Second").json["message"])
+        self.assertIn("No India TV", self.admin.get(api+"?channel=Second").json["message"])
+        self.assertIn("More recent", self.admin.get(api+"?from=2026-01&to=2026-01").json["message"])
 
     def test_testing_requires_source_and_preserves_channel_limits(self):
         self.enabled.write_text(json.dumps(list(SECTIONS)))
@@ -891,6 +918,8 @@ class AdminChecks(TestCase):
         with duckdb.connect() as db:
             queue.published = totals(db, queue.snapshot)
         export = workbook([(1, 10)]).read()
+        published = []
+        queue.on_publish = lambda: published.append(queue.current["state"])
 
         def upload_daily():
             response = self.post(self.admin, route, operation="upload", workbook=(BytesIO(export), "daily.xlsx"))
@@ -898,7 +927,9 @@ class AdminChecks(TestCase):
             deadline = monotonic() + 30
             while queue.current["state"] == "checking" and monotonic() < deadline:
                 sleep(.05)
-            self.assertEqual(queue.current["state"], "review", queue.current)
+            # The final state is set just before the audit transaction closes.
+            with queue.lock:
+                self.assertEqual(queue.current["state"], "review", queue.current)
 
         pending, _ = check(self.admin, "zone", first)
         upload_daily()
@@ -909,6 +940,7 @@ class AdminChecks(TestCase):
         upload_daily()
         self.assertEqual((queue.current["updated"], queue.current["added"]), (1, 0))
         self.assertEqual(queue.published["seconds"], 10)
+        self.assertEqual(published, ["published"])
 
     def test_workbook_handover_and_role_changes(self):
         from check_workbook_admin import workbook

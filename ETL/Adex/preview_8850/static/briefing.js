@@ -10,6 +10,7 @@
   };
   const make = (tag, text="", cls="") => node(tag,text,cls);
   const outlinePaths={
+    forecast:"M3 3v18h18M6 15l5-6 4 4 6-9M16 4h5v5",
     flask:"M9 3h6M10 3v6L4 19q-1 2 2 2h12q3 0 2-2L14 9V3M8 13h8",
     layers:"M12 3 2 8l10 5 10-5ZM2 12l10 5 10-5M2 16l10 5 10-5",
     search:"M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6",
@@ -57,14 +58,15 @@
   };
   const filters=action("",()=>toggleFilters(filterControls.hidden));
   const other=make("div","","brief-peers");
-  if(viewButtons.some(b=>!b.hidden && (b.dataset.view.startsWith("overview") || ["zones","activity"].includes(b.dataset.view))))nav.prepend(make("small","Performance"));
+  if(viewButtons.some(b=>!b.hidden && (b.dataset.view.startsWith("overview") || ["zones","activity","predictions"].includes(b.dataset.view))))nav.prepend(make("small","Performance"));
   if(["opportunities","sales-analysis","sales-growth"].some(canView))nav.querySelector('[data-view="opportunities"]').before(make("small","Sales"));
   nav.querySelector('[data-view="shortlist"]').hidden=true;
   nav.querySelector('[data-view="yearly"]').hidden=true;
   const library=el("reportLibrary"), bar=el("libraryBar");
   const libraryButton=nav.querySelector('[data-view="data-tables"]');
   const matrixFields=new Map([["overview/agency/master","master_agency"],["overview/agency/sister","sister_agency"],["overview/brand","brand"]]);
-  for(const id of matrixFields.keys())titles[id]=viewButtons.find(b=>b.dataset.view===id).textContent.trim();
+  const predictionViews=viewButtons.map(b=>b.dataset.view).filter(id=>reportSection(id)==="predictions");
+  for(const id of [...matrixFields.keys(),...predictionViews])titles[id]=viewButtons.find(b=>b.dataset.view===id).textContent.trim();
   for(const icon of nav.querySelectorAll(".workspace-icon[data-icon]")){
     icon.append(outlineIcon(icon.dataset.icon));
   }
@@ -213,7 +215,7 @@
     try{sessionStorage.setItem(name,value);}catch{ /* The in-page selection still applies. */ }
   }
   const overviewViews=new Set(["overview","overview/extra"]);
-  const performanceViews=new Set([...overviewViews,"activity","activity/summary","zones","testing",...matrixFields.keys()]);
+  const performanceViews=new Set([...overviewViews,"activity","activity/summary","zones","testing",...predictionViews,...matrixFields.keys()]);
   const preview=previewReports.length?window.createMatrixPreview(cards,previewReports,titles,preference,savePreference):null;
   const matrixLayout=window.createMatrixLayout(cards,outlineIcon,accountName);
   let version=preference("adex-table-layout");
@@ -689,6 +691,7 @@
     const scopeParams=new URLSearchParams(active);
     const section=reportSection(source);
     scopeParams.set("_section",section);
+    const salesForecast=section==="predictions" && window.salesForecast.query(scopeParams,view);
     if(breakdown)scopeParams.set("breakdown",breakdown);
     const params=scopeParams.toString();
     const overview=view==="overview";
@@ -715,7 +718,8 @@
     if(view==="testing")preview.mount();
     other.replaceChildren();
     try {
-      const response=cached||await get("/api/briefing?"+(overview?"impact=1&":"")+params,current.signal);
+      const endpoint=salesForecast?"/api/predictions/sales?":section==="predictions"?"/api/predictions?":"/api/briefing?";
+      const response=cached||await get(endpoint+(overview?"impact=1&":"")+params,current.signal);
       if(current!==reportRequest) return;
       if(peerPeriods && response.channels?.length){
         const year=Math.max(...Object.keys(response.periods).map(Number));
@@ -1972,6 +1976,15 @@
     delete cards.dataset.previewReport;
     cards.classList.toggle("overview-layout",overviewViews.has(page));
     reportContext();
+    if(reportSection(page)==="predictions"){
+      applyReportDates(null);
+      csv.disabled=true;
+      window.salesForecast.render(cards,data,page,rows=>{
+        exportRows=rows;
+        csv.disabled=rows.length<2;
+      });
+      return;
+    }
     if(page==="testing"){
       preview.mount();
       page=preview.report;

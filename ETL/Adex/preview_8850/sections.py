@@ -8,6 +8,7 @@ GROUPS = {
         "zones": "Zone",
         "activity": "Advertiser",
         "overview/brand": "Brand",
+        "predictions": "Predictions",
         "testing": "Testing",
         "overview/extra": "Extra",
     },
@@ -27,7 +28,7 @@ GROUPS = {
 }
 SECTIONS = {key: label for items in GROUPS.values() for key, label in items.items()}
 ALL_SECTIONS = frozenset(SECTIONS)
-STANDARD_SECTIONS = ALL_SECTIONS - {"testing"}
+STANDARD_SECTIONS = ALL_SECTIONS - {"testing", "predictions"}
 TESTING_REPORTS = ("overview/agency/master", "overview/agency/sister", "zones", "activity", "overview/brand")
 MATRICES = {"master_agency": "overview/agency/master", "sister_agency": "overview/agency/sister",
             "brand": "overview/brand"}

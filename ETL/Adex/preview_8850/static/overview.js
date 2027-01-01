@@ -62,7 +62,8 @@ let tableKey = "";
 const sectionGrants = document.body.hasAttribute("data-sections")
   ? new Set(document.body.dataset.sections.split(" ")) : null;
 // Both advertiser views use the same permission and report data.
-const reportSection = id => id === "activity/summary" ? "activity" : id;
+const reportSection = id => id === "activity/summary" ? "activity" :
+  id?.startsWith("predictions/") ? "predictions" : id;
 const canView = id => !sectionGrants || sectionGrants.has(reportSection(id));
 const previewReports = document.querySelector('[data-view="testing"]')?.dataset.reports?.split(" ").filter(canView) ?? [];
 // Each table retains its own query, period rules, drill-downs and CSV export.
